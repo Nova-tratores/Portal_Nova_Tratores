@@ -188,3 +188,24 @@ describe('planejarPendencias — chamado do app de vendas', () => {
     expect(p.chamadosVendasResolver).toEqual([]);
   });
 });
+
+describe('planejarPendencias — checklist do carro', () => {
+  const pendChk = pend({ id: 'pk', origem: 'checklist', origem_ref: 'pneus', data_ocorrencia: '2026-09-01' });
+  const novo = { id: 'chk-out', placa: 'GAL7A16', mes_referencia: '2026-10' };
+  const item = (resposta: string | null) => ({ checklist_id: 'chk-out', item_key: 'pneus', titulo: 'Pneus', observacao: null, foto_url: null, resposta });
+
+  it('item respondido OK no checklist mais novo fecha a pendência', () => {
+    const p = planejarPendencias(base({ pendencias: [pendChk], checklists: [novo], itensChecklist: [item('ok')] }));
+    expect(p.resolver.map((r) => r.id)).toContain('pk');
+  });
+  it('checklist novo sem resposta para o item NÃO fecha (recém-aberto ou pela metade)', () => {
+    const semLinha = planejarPendencias(base({ pendencias: [pendChk], checklists: [novo], itensChecklist: [] }));
+    expect(semLinha.resolver.map((r) => r.id)).not.toContain('pk');
+    const emBranco = planejarPendencias(base({ pendencias: [pendChk], checklists: [novo], itensChecklist: [item(null)] }));
+    expect(emBranco.resolver.map((r) => r.id)).not.toContain('pk');
+  });
+  it('item ainda com problema não fecha', () => {
+    const p = planejarPendencias(base({ pendencias: [pendChk], checklists: [novo], itensChecklist: [item('problema')] }));
+    expect(p.resolver.map((r) => r.id)).not.toContain('pk');
+  });
+});
