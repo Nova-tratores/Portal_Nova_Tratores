@@ -4,6 +4,7 @@
 import { temCentral } from '@/lib/trabalho/modulo'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { filtrarDestinatarios, type PrefsDestinatario } from '@/lib/notif/prefs'
+import { detalhesCurtos, registrarAtividade } from '@/lib/atividades/registrar'
 import type { Autenticado } from '@/lib/auth/server'
 import type { Ticket, TicketParticipante, TicketStatus, EventoTipo } from './constantes'
 import { STATUS_FINAIS, statusDisponiveis } from './constantes'
@@ -103,7 +104,37 @@ export async function registrarEvento(
     .from('tickets')
     .update({ ultima_atividade_em: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq('id', ticketId)
+  void auditarEvento(ticketId, autorId, tipo, payload)
   return null
+}
+
+// Sistema da aba Atividades pelo tipo do ticket. POP fica de fora: as rotas
+// /api/pops/* registram as ações do POP com nome próprio.
+const SISTEMA_DO_TIPO: Record<string, string> = {
+  generico: 'tickets', reuniao: 'reunioes', compras: 'solicitacao-compras', war_room: 'war-room',
+}
+
+// Cada evento feito por uma PESSOA também vai para o audit_log (aba Atividades).
+// Robô (autor nulo) não entra. Ticket privado: só o número, sem título nem valores.
+async function auditarEvento(ticketId: string, autorId: string | null, tipo: EventoTipo, payload: Record<string, unknown>) {
+  if (!autorId) return
+  try {
+    const { data: t } = await supabaseAdmin.from('tickets')
+      .select('numero, titulo, tipo, visibilidade').eq('id', ticketId).maybeSingle()
+    if (!t || t.tipo === 'pop' || t.tipo === 'pop_revisao') return
+    const privado = t.visibilidade === 'privado'
+    const nomeTipo = t.tipo === 'reuniao' ? 'Reunião' : t.tipo === 'compras' ? 'SC' : 'Ticket'
+    const detalhes = detalhesCurtos(payload)
+    await registrarAtividade({
+      userId: autorId,
+      sistema: SISTEMA_DO_TIPO[t.tipo as string] ?? 'tickets',
+      acao: tipo,
+      entidade: t.tipo as string,
+      entidadeId: ticketId,
+      entidadeLabel: privado ? `${nomeTipo} privado #${t.numero}` : `#${t.numero} ${t.titulo}`,
+      detalhes: privado ? (detalhes.campo ? { campo: detalhes.campo } : {}) : detalhes,
+    })
+  } catch { /* melhor esforço */ }
 }
 
 // Notifica via portal_notificacoes (sino do portal). Nunca notifica o autor;

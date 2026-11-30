@@ -5,6 +5,7 @@
 // Quem decide: o responsável do ticket (aprovador escolhido na submissão) ou o
 // admin do módulo. O ator vem SEMPRE da sessão.
 import { NextRequest, NextResponse } from 'next/server'
+import { auditarPop } from '@/lib/pops/auditoria'
 import { autenticar } from '@/lib/auth/server'
 import { carregarTicket, envolvidos, notificarTicket, podeVerTicket } from '@/lib/tickets/server'
 import { atorDe, carregarPop, carregarVersao, erro, erroBanco, rpc } from '@/lib/pops/server'
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tic
       p_versao: versaoId, p_aprovador: auth.userId, p_aprovar: acao === 'aprovar', p_parecer: parecer || null,
     })
     const pop = await carregarPop(r.pop_id)
+    await auditarPop(auth, acao === 'aprovar' ? 'aprovar_versao' : 'reprovar_versao', pop ? { ...pop, id: r.pop_id } : { id: r.pop_id }, { versao: r.numero })
     await notificarTicket({ ...c.ticket, status: 'fechado' }, [...envolvidos(c.ticket, c.participantes), r.submetido_por || ''],
       auth.userId,
       acao === 'aprovar'

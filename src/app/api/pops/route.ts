@@ -5,6 +5,7 @@
 // POST /api/pops  { area_id, titulo, dono_id?, periodicidade_revisao_dias?, template? }
 //      Cria o POP com a v1 em rascunho. Dono da área ou admin; modelo do sistema só admin.
 import { NextRequest, NextResponse } from 'next/server'
+import { auditarPop } from '@/lib/pops/auditoria'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { atorDe, erro, erroBanco, rpc, usuarioAtivo, usuariosMin, type PopRow } from '@/lib/pops/server'
@@ -89,6 +90,7 @@ export async function POST(req: NextRequest) {
       p_area: areaId, p_titulo: titulo, p_dono: dono, p_autor: auth.userId,
       p_template_tipo: template ? 'sistema' : null, p_periodicidade: periodicidade,
     })
+    await auditarPop(auth, template ? 'criar_modelo' : 'criar_pop', { id: criado.pop_id, codigo: criado.codigo, titulo })
     return NextResponse.json(criado, { status: 201 })
   } catch (e) {
     return erroBanco(e)

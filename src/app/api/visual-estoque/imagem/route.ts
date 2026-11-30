@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { registrarAtividade } from "@/lib/atividades/registrar";
 import { supabaseVE } from "@/lib/visual-estoque/supabase";
 import { protegerRota } from "@/lib/ajustes/permissao-server";
 
@@ -17,6 +18,7 @@ export async function POST(req: NextRequest) {
       .update({ imagem_url })
       .eq("codigo_produto", codigo_produto);
     if (error) throw error;
+    await registrarAtividade({ userId: g.user.id, userNome: g.user.nome, email: g.user.email, sistema: "consulta-estoque", acao: "definir_imagem", entidade: "maquina", entidadeId: codigo_produto, entidadeLabel: codigo_produto });
     return NextResponse.json({ sucesso: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

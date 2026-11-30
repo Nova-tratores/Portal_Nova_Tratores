@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { registrarAtividade } from "@/lib/atividades/registrar";
 import { backfillImagensCatalogo } from "@/lib/visual-estoque/catalogo-crm";
 import { protegerRota } from "@/lib/ajustes/permissao-server";
 
@@ -17,6 +18,7 @@ export async function POST(req: NextRequest) {
     const sobrescrever = body?.sobrescrever === true;
     const r = await backfillImagensCatalogo(conta, sobrescrever);
     if (!r.ok) return NextResponse.json({ erro: r.mensagem || "Falha" }, { status: 500 });
+    await registrarAtividade({ userId: g.user.id, userNome: g.user.nome, email: g.user.email, sistema: "consulta-estoque", acao: "imagens_do_catalogo", entidade: "maquina", entidadeLabel: "Imagens do catálogo do CRM", detalhes: { conta: conta ?? "todas", sobrescrever: sobrescrever ? "sim" : "não" } });
     return NextResponse.json(r);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

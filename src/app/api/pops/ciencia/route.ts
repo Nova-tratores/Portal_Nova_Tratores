@@ -3,6 +3,7 @@
 // GET  /api/pops/ciencia?versao_id=<id> → quem já deu e quem falta (só quem edita o POP)
 // POST /api/pops/ciencia { versao_id }  → dou ciência (qualquer usuário logado; só versão publicada)
 import { NextRequest, NextResponse } from 'next/server'
+import { auditarPop } from '@/lib/pops/auditoria'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { atorDe, carregarPop, carregarVersao, erro, erroBanco, rpc, usuariosMin } from '@/lib/pops/server'
@@ -73,6 +74,10 @@ export async function POST(req: NextRequest) {
     if (!v) return erro('Versão não encontrada', 404)
     if (v.estado !== 'publicado') return erro('Só se dá ciência na versão publicada vigente.', 409)
     const nova = await rpc<boolean>('pops_dar_ciencia', { p_versao: versaoId, p_usuario: auth.userId })
+    if (nova) {
+      const pop = await carregarPop(v.pop_id)
+      await auditarPop(auth, 'dar_ciencia', pop ? { ...pop, id: v.pop_id } : { id: v.pop_id }, { versao: v.numero })
+    }
     return NextResponse.json({ ok: true, nova })
   } catch (e) {
     return erroBanco(e)

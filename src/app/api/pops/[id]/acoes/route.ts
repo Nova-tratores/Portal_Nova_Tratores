@@ -13,6 +13,7 @@
 //   upload_midia { versao_id, content_type }      editar → URL assinada de upload (bucket privado)
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticar } from '@/lib/auth/server'
+import { auditarPop } from '@/lib/pops/auditoria'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { carregarTicket, notificarTicket } from '@/lib/tickets/server'
 import {
@@ -32,7 +33,7 @@ function somarDias(iso: string, dias: number): string {
   return new Date(Date.UTC(y, m - 1, d + dias)).toISOString().slice(0, 10)
 }
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function tratar(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await autenticar(req)
   if (!auth) return erro('Não autenticado', 401)
   const { id } = await params
@@ -211,4 +212,30 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } catch (e) {
     return erroBanco(e)
   }
+}
+
+// Ações que vão para a aba Atividades (upload_midia só gera URL; não muda nada).
+const ACOES_AUDITADAS: Record<string, string> = {
+  duplicar: 'duplicar_pop', promover_template: 'promover_modelo', nova_versao: 'nova_versao',
+  salvar_rascunho: 'salvar_rascunho', submeter: 'enviar_para_aprovacao', descartar_rascunho: 'descartar_rascunho',
+  excluir: 'excluir_pop', revisado: 'confirmar_revisao', exigir_ciencia: 'exigir_ciencia',
+}
+
+export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  // Lê antes: depois de 'excluir' o POP não existe mais.
+  const corpo = await req.clone().json().catch(() => ({})) as Record<string, unknown>
+  const { id } = await ctx.params
+  const pop = uuidValido(id) ? await carregarPop(id).catch(() => null) : null
+  const res = await tratar(req, ctx)
+  const acao = ACOES_AUDITADAS[String(corpo.acao || '')]
+  if (acao && res.status < 400) {
+    const auth = await autenticar(req)
+    if (auth) {
+      const detalhes: Record<string, unknown> = {}
+      if (corpo.acao === 'promover_template') detalhes.modelo = corpo.template === true ? 'sim' : 'não'
+      if (corpo.acao === 'exigir_ciencia' && Array.isArray(corpo.usuarios)) detalhes.pessoas = corpo.usuarios.length
+      await auditarPop(auth, acao, pop ? { ...pop, id } : { id }, detalhes)
+    }
+  }
+  return res
 }

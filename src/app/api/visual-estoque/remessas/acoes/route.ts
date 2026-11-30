@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { registrarAtividade } from "@/lib/atividades/registrar";
 import { getContasOmie, type Conta } from "@/lib/estoque/conta";
 import { protegerRota } from "@/lib/ajustes/permissao-server";
 import {
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ erro: "Ação inválida" }, { status: 400 });
       }
     }
+    await registrarAtividade({ userId: g.user.id, userNome: g.user.nome, email: g.user.email, sistema: "consulta-estoque", acao: `remessas_${acao}`, entidade: "remessas", entidadeLabel: "Remessas", detalhes: { conta: conta || "todas" } });
     return NextResponse.json({ sucesso: true, resultados });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

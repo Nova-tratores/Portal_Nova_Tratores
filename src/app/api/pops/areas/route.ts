@@ -4,6 +4,8 @@
 //   criar_area { sigla, nome } · ativar { area_id, ativo } · renomear { area_id, nome }
 //   papel_add { area_id, user_id, papel } · papel_remover { area_id, user_id, papel }
 import { NextRequest, NextResponse } from 'next/server'
+import { auditarPop } from '@/lib/pops/auditoria'
+import { nomeDaPessoa } from '@/lib/atividades/registrar'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { atorDe, erro, erroBanco, usuarioAtivo, usuariosMin } from '@/lib/pops/server'
@@ -47,6 +49,7 @@ export async function POST(req: NextRequest) {
       if (!nome || nome.length > 80) return erro('Nome obrigatório (até 80).')
       const { data, error } = await supabaseAdmin.from('pops_areas').insert({ sigla, nome }).select('*').single()
       if (error) return erroBanco(error)
+      await auditarPop(auth, 'criar_area', { id: data.id, codigo: sigla, titulo: nome }, undefined, 'area')
       return NextResponse.json({ area: data }, { status: 201 })
     }
     if (!uuidValido(areaId)) return erro('Área não encontrada', 404)
@@ -57,6 +60,8 @@ export async function POST(req: NextRequest) {
       const { data, error } = await supabaseAdmin.from('pops_areas').update(patch).eq('id', areaId).select('*').maybeSingle()
       if (error) return erroBanco(error)
       if (!data) return erro('Área não encontrada', 404)
+      await auditarPop(auth, acao === 'renomear' ? 'renomear_area' : (data.ativo ? 'ativar_area' : 'desativar_area'),
+        { id: areaId, codigo: data.sigla, titulo: data.nome }, undefined, 'area')
       return NextResponse.json({ area: data })
     }
 
@@ -75,6 +80,9 @@ export async function POST(req: NextRequest) {
           .eq('area_id', areaId).eq('user_id', userId).eq('papel', papel)
         if (error) return erroBanco(error)
       }
+      const { data: area } = await supabaseAdmin.from('pops_areas').select('sigla, nome').eq('id', areaId).maybeSingle()
+      await auditarPop(auth, acao === 'papel_add' ? 'dar_papel_area' : 'tirar_papel_area',
+        { id: areaId, codigo: area?.sigla, titulo: area?.nome }, { papel, pessoa: await nomeDaPessoa(userId) }, 'area')
       return NextResponse.json({ ok: true })
     }
 
