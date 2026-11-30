@@ -6,7 +6,7 @@ import SemPermissao from '@/components/SemPermissao'
 import { useAuditLog } from '@/hooks/useAuditLog'
 import { supabase } from '@/lib/supabase'
 import { fetchAuth } from '@/lib/auth/client'
-import { Plus, Trash2, RefreshCw, Factory, Users, FileDown, Menu, ChevronDown, List, LayoutGrid, Check, BarChart3, Tag, Tractor, ShoppingCart } from 'lucide-react'
+import { Plus, Trash2, RefreshCw, Factory, Users, FileDown, Menu, ChevronDown, List, LayoutGrid, Check, BarChart3, Tag, Tractor, ShoppingCart, Truck, ExternalLink } from 'lucide-react'
 import { MSG_SEM_PERMISSAO } from '@/lib/permissoes/ui'
 import dynamic from 'next/dynamic'
 
@@ -333,6 +333,13 @@ function PropostaComercialPageInner() {
                   {tab.icon} {tab.label}
                 </button>
               ))}
+              {/* atalho para as demonstrações de máquina (módulo Remessas) */}
+              {vePropostas && (
+                <a href="/remessas?aba=demos" className="chrome-tab" style={{ textDecoration: 'none' }}
+                  title="Abre as demonstrações de máquina no módulo Remessas">
+                  <Truck size={14} /> Demonstrações <ExternalLink size={12} />
+                </a>
+              )}
             </div>
             <div className="chrome-tabs-base" />
           </div>
