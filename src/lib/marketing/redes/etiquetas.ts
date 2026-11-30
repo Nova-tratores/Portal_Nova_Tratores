@@ -16,6 +16,9 @@ export const TIPOS_POST = [
   { id: 'bastidor', label: 'Bastidor / equipe' },
   { id: 'depoimento', label: 'Depoimento de cliente' },
   { id: 'evento', label: 'Evento' },
+  // 30/11/2026 (José: "nada se encaixa"; "é um post para alimentar o Instagram só"): trator de nuvem, frase, orgulho do campo
+  { id: 'inspiracao', label: 'Alimentar o perfil / inspiração' },
+  { id: 'maquina', label: 'Máquina em destaque' },
 ] as const;
 
 export const FORMATOS_POST = [

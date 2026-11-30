@@ -41,8 +41,10 @@ const baixar = async (url: string) => Buffer.from(await (await fetch(url, { sign
 /** Desenha uma peça (JPG): 1350 = feed, 1920 = em pé. `fundo` evita baixar a cena de novo. */
 export async function desenhar(c: Camadas, altura: 1350 | 1920 = 1350, fundo?: Buffer): Promise<Buffer> {
   const f = fundo || await baixar(c.cena)
+  // 30/11/2026: a conferência do modo conceito manda o PNG cru da IA; marcado como JPG, a cena saía preta
+  const tipo = f[0] === 0x89 && f[1] === 0x50 ? 'image/png' : 'image/jpeg'
   const png = await arteDoPost({
-    layout: 'cena', foto: `data:image/jpeg;base64,${f.toString('base64')}`, altura,
+    layout: 'cena', foto: `data:${tipo};base64,${f.toString('base64')}`, altura,
     data: c.data || undefined, titulo: c.titulo, frase: c.frase, destaque: c.destaque || undefined,
     paleta: c.paleta, posicao: c.posicao, estilo: c.estilo || 'cena',
   })
@@ -93,11 +95,13 @@ export async function novaCena(c: Camadas, pedido?: string): Promise<Camadas> {
     const { data } = await sb.from('mkt_fotos').select('url, modelo').eq('id', c.foto_id).maybeSingle()
     if (data) { base = await baixar((data as { url: string }).url); modelo = (data as { modelo?: string | null }).modelo || '' }
   }
+  if (!base && c.foto_url) base = await baixar(c.foto_url).catch(() => null)   // 30/11: foto da web
+  if (base && c.foto_espelhada) base = await sharp(base, { failOn: 'none' }).rotate().flop().png().toBuffer()
   if (!base) throw new Error('Não achei a foto do trator que gerou esta cena (ela foi apagada do Banco de fotos?).')
   const texto = (pedido || '').trim() || c.cena_pedido || 'A realistic Brazilian farm scene in natural light.'
   // 30/11/2026: modo conceito = pedido com o nome do modelo + foto de molde, e o Claude confere (robo/conceito.ts)
   const png = c.cena_modo === 'conceito' && c.cena_transformacao
-    ? (await montarConceito(base, texto, c.cena_transformacao, c.cena_sacada || '', modelo)).png
+    ? (await montarConceito(base, texto, c.cena_transformacao, c.cena_sacada || '', modelo, (png) => desenhar(c, 1350, png))).png
     : await montarCena(base, texto)
   return { ...c, cena: await guardarCena(png), cena_pedido: texto.slice(0, 1000) }
 }

@@ -30,6 +30,8 @@ export type Camadas = {
   posicao: Posicao
   estilo?: Estilo                // sem estilo = 'cena' (posts antigos)
   foto_id?: string | null
+  foto_espelhada?: boolean       // 30/11: a foto foi espelhada para ficar virada como a referência
+  foto_url?: string              // 30/11: foto achada na web (sem id no banco), ver robo/fotoParecida.ts
   cena_pedido?: string
   cena_modo?: 'foto' | 'conceito' // 30/11: 'conceito' = o trator vira a ideia (nuvem, escultura...), ver robo/cena.ts
   cena_transformacao?: string     // 30/11: modo conceito, o material novo do trator (robo/conceito.ts)

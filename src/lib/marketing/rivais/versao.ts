@@ -13,7 +13,8 @@ import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { ideiaParaReferencia } from '@/lib/marketing/robo/ideia'
 import { montarCena } from '@/lib/marketing/robo/cena'
 import { montarConceito } from '@/lib/marketing/robo/conceito'
-import { gerarPecas, guardarCena, type Camadas } from '@/lib/marketing/robo/camadas'
+import { fotoParecida } from '@/lib/marketing/robo/fotoParecida'
+import { desenhar, gerarPecas, guardarCena, type Camadas } from '@/lib/marketing/robo/camadas'
 import { PALETAS_EM_ORDEM, type Paleta } from '@/lib/marketing/robo/paletas'
 
 type Foto = { id: string; url: string; etiquetas: string[]; usada_em: number; nota: number | null; modelo: string | null; descricao: string | null; largura: number | null }
@@ -41,21 +42,33 @@ export async function arteDaNossaVersao(postId: string, refId: string, data?: { 
   const candidatas = conceito && fotos.some(inteiro) ? fotos.filter(inteiro) : fotos
   const pontos = (f: Foto) => ideia.fotos.filter((e) => f.etiquetas.includes(e)).length * 2 + (f.nota ?? 3) - f.usada_em * 1.5 + Math.random()
     + (conceito ? Math.min(f.largura || 0, 1500) / 500 : 0)
-  const foto = candidatas.sort((a, b) => pontos(b) - pontos(a))[0]
-  const base = Buffer.from(await (await fetch(foto.url, { signal: AbortSignal.timeout(30_000) })).arrayBuffer())
+  const ordem = candidatas.sort((a, b) => pontos(b) - pontos(a))
+  // 30/11/2026 (José: "não está acertando na referência; pode pesquisar também, para que fique na posição o mais próximo
+  // possível"): com a arte deles em mãos, procura na web + banco o Mahindra no MESMO ÂNGULO (robo/fotoParecida.ts)
+  const refBytes = midia.referencia ? await fetch(midia.referencia, { signal: AbortSignal.timeout(30_000) }).then(async (x) => (x.ok ? Buffer.from(await x.arrayBuffer()) : null)).catch(() => null) : null
+  const parecida = refBytes
+    // o banco inteiro entra na disputa (as de trator inteiro primeiro); espelhar só no modo conceito (sem letreiro)
+    ? await fotoParecida(refBytes, [...ordem, ...fotos.filter((f) => !ordem.includes(f))].map((f) => ({ url: f.url, modelo: f.modelo, foto_id: f.id, origem: 'banco' as const })), conceito).catch((e) => { console.warn('[versao] foto parecida:', (e as Error).message); return null })
+    : null
+  if (parecida) console.log(`[versao] foto ${parecida.origem}${parecida.espelhada ? ' espelhada' : ''}: ${parecida.modelo} (${parecida.motivo}) ${parecida.url}`)
+  const foto = parecida
+    ? { id: parecida.foto_id || null, url: parecida.url, modelo: parecida.modelo, usada_em: ordem.find((f) => f.id === parecida.foto_id)?.usada_em ?? null }
+    : { id: ordem[0].id as string | null, url: ordem[0].url, modelo: ordem[0].modelo, usada_em: ordem[0].usada_em as number | null }
+  const base = parecida?.bytes || Buffer.from(await (await fetch(foto.url, { signal: AbortSignal.timeout(30_000) })).arrayBuffer())
 
   const paleta: Paleta = PALETAS_EM_ORDEM[Math.floor(Math.random() * PALETAS_EM_ORDEM.length)]
   // 30/11/2026 (José: "precisa ser um Mahindra"): modo conceito = pedido com o nome do modelo + a foto de molde, e o Claude
   // confere com a foto (robo/conceito.ts). A arte do concorrente não vai para a IA de imagem (ela copiava o trator deles).
-  const feita = conceito ? await montarConceito(base, ideia.cena, ideia.transformacao, ideia.sacada, foto.modelo || '') : null
-  if (feita?.nota) console.log(`[versao] conceito: ${feita.tentativas} tentativa(s), nota ${feita.nota.nota}, mahindra=${feita.nota.parece_mahindra} sacada=${feita.nota.sacada_ok}${feita.nota.problema ? ` (${feita.nota.problema})` : ''}`)
-  const camadas: Camadas = {
-    cena: await guardarCena(feita ? feita.png : await montarCena(base, ideia.cena)),
+  // a parte de texto da arte vem antes, para a conferência olhar o post pronto (o trator não pode encostar no título)
+  const texto: Omit<Camadas, 'cena'> = {
     ...(conceito ? { cena_modo: 'conceito' as const, cena_transformacao: ideia.transformacao.slice(0, 1000), cena_sacada: ideia.sacada.slice(0, 400) } : { cena_modo: 'foto' as const }),
     data: data ? { nome: data.nome.replace(/\s*\(.*\)$/, '').slice(0, 40), dia: `${data.dia.slice(8, 10)}/${data.dia.slice(5, 7)}` } : null,
     titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
-    paleta, posicao: 'alto', estilo: 'cena', foto_id: foto.id, cena_pedido: ideia.cena.slice(0, 1000),
+    paleta, posicao: 'alto', estilo: 'cena', foto_id: foto.id, ...(foto.id ? {} : { foto_url: foto.url }), ...(parecida?.espelhada ? { foto_espelhada: true } : {}), cena_pedido: ideia.cena.slice(0, 1000),
   }
+  const feita = conceito ? await montarConceito(base, ideia.cena, ideia.transformacao, ideia.sacada, foto.modelo || '', (png) => desenhar({ ...texto, cena: '' }, 1350, png)) : null
+  if (feita?.nota) console.log(`[versao] conceito: ${feita.tentativas} tentativa(s), nota ${feita.nota.nota}, mahindra=${feita.nota.parece_mahindra} sacada=${feita.nota.sacada_ok} texto_livre=${feita.nota.texto_livre}${feita.nota.problema ? ` (${feita.nota.problema})` : ''}`)
+  const camadas: Camadas = { ...texto, cena: await guardarCena(feita ? feita.png : await montarCena(base, ideia.cena)) }
   const pecas = await gerarPecas(camadas)
 
   const notas = [
@@ -73,5 +86,5 @@ export async function arteDaNossaVersao(postId: string, refId: string, data?: { 
   let up = await sb.from('site_posts').update({ ...novo, arte: camadas }).eq('id', postId)
   if (up.error && /arte/.test(up.error.message)) up = await sb.from('site_posts').update(novo).eq('id', postId)
   if (up.error) throw new Error(up.error.message)
-  await sb.from('mkt_fotos').update({ usada_em: foto.usada_em + 1 }).eq('id', foto.id)
+  if (foto.id && foto.usada_em != null) await sb.from('mkt_fotos').update({ usada_em: foto.usada_em + 1 }).eq('id', foto.id)
 }
