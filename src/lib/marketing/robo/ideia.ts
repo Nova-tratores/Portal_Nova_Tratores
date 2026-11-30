@@ -79,13 +79,17 @@ export const TEMAS_DIA = [
 let cliente: Anthropic | null = null
 const ia = () => (cliente ??= new Anthropic())
 
-async function pedir(pedido: string): Promise<Ideia> {
+async function pedir(pedido: string, imagem?: string | null): Promise<Ideia> {
+  // com imagem (post de referência de um concorrente), a IA olha a arte antes de escrever a nossa versão
+  const content: Anthropic.MessageParam['content'] = imagem
+    ? [{ type: 'image', source: { type: 'url', url: imagem } }, { type: 'text', text: pedido }]
+    : pedido
   const r = await ia().messages.create({
     model: MODELO,
     max_tokens: 6000,
     output_config: { effort: 'medium', format: { type: 'json_schema', schema: MOLDE as unknown as Record<string, unknown> } },
     system: INSTRUCOES,
-    messages: [{ role: 'user', content: pedido }],
+    messages: [{ role: 'user', content }],
   })
   if (r.stop_reason === 'refusal') throw new Error('a IA recusou esta ideia')
   const txt = r.content.find((b) => b.type === 'text')?.text
@@ -146,6 +150,21 @@ export function ideiaParaCampanha(a: CampanhaDoPost, etapa: EtapaCampanha, dia: 
     'Formato: feed.',
     rodape(c),
   ].filter(Boolean).join('\n'))
+}
+
+/** 30/11/2026 (José: "no 'Fazer a nossa versão' a IA já gera uma imagem relacionada ao post referência com os tratores
+ *  Mahindra"): a IA olha o post do concorrente (imagem + texto) e escreve a versão da Nova, com cena parecida. */
+export function ideiaParaReferencia(ref: { marca: string; legenda: string | null; tipo: string | null; imagem: string | null }, c: Contexto = {}): Promise<Ideia> {
+  return pedir([
+    `Post de referência: um post que deu muito certo no Instagram de ${ref.marca} (concorrente da Nova). Tipo: ${ref.tipo || 'post'}.`,
+    ref.imagem ? 'A imagem anexada é a arte deles.' : 'Não temos a imagem, só o texto.',
+    ref.legenda ? `Texto deles: ${ref.legenda.replace(/\s+/g, ' ').slice(0, 900)}` : '',
+    'Faça a NOSSA versão: mesma ideia, mesmo clima e o que fez o post funcionar (assunto, emoção, tipo de cena), mas do jeito da Nova Tratores, com trator Mahindra e a realidade do produtor da região.',
+    'NUNCA copie o texto, o slogan, a marca, o logo ou a cor de marca deles. Nada de verde e amarelo de outra marca, nada de citar a marca concorrente.',
+    'A cena (em inglês) deve lembrar a cena da referência: o mesmo tipo de lugar, luz e enquadramento. O trator da foto será o Mahindra vermelho.',
+    'Formato: feed.',
+    rodape(c),
+  ].filter(Boolean).join('\n'), ref.imagem)
 }
 
 /** Ideia para um dia comum (seg/qua/sex), sem data especial. */

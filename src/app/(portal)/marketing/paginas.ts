@@ -56,11 +56,15 @@ export const ABAS_MARKETING: AbaMkt[] = [
   ...[
     // 19/11/2026 (José): Acessos é a primeira guia de Redes sociais
     { label: 'Acessos', telas: ['marketing:acessos'] },
-    { label: 'Pedidos e catálogo', telas: ['marketing:pedidos', 'marketing:catalogo'] },
-    { label: 'Promoções', telas: ['marketing:promocoes'] },
+    // 30/11/2026 (José): "coloca o pedido, catálogo e promoção na mesma aba"
+    { label: 'Pedidos, catálogo e promoções', telas: ['marketing:pedidos', 'marketing:catalogo', 'marketing:promocoes'] },
     { label: 'Conteúdo e publicar', telas: ['marketing:conteudo'] },
   ].map((a) => ({ ...a, grupo: 'Redes sociais' as GrupoMkt })),
   ...PAGINAS_MARKETING.filter((p) => p.grupo === 'Eventos')
+    // 30/11/2026 (José): Leads e Consórcio ficam DENTRO de cada campanha (Leads na aba Vendas;
+    // Consórcio numa aba própria, só na campanha que tem página de consórcio). Saem da faixa, mas
+    // continuam em PAGINAS_MARKETING por causa da permissão e dos links antigos.
+    .filter((p) => p.key !== 'marketing:leads' && p.key !== 'marketing:consorcio')
     // a guia Campanhas fica acesa também dentro da roleta (/marketing/campanhas)
     .map((p) => ({ label: p.label, telas: p.key === 'marketing:dashboard' ? [p.key, 'marketing:campanhas'] : [p.key], grupo: 'Eventos' as GrupoMkt })),
 ];

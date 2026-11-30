@@ -13,28 +13,32 @@ import { rankingCategorias, parseValorMisto } from '@/lib/marketing/custos';
 import { textoDaPergunta, PERGUNTAS, SECOES } from '@/lib/marketing/questionario';
 import { Painel, Titulo, Kpi, brl, pct, multiplicador, Vazio, ROSA, dataBR, Selo } from '../ui';
 import Modal from '../Modal';
+import { BOM, BORDA, FUNDO, INFO, MARCA, SUP2, T1, T2, T3 } from '../redes/np';
 import RequisicaoDoCusto from '../RequisicaoDoCusto';
 
 const ETAPAS = STATUS_APOIO.filter((s) => s.etapa > 0);
 
 type Etapa = { rotulo: string; valor: string; dica?: string; cor?: string; conv?: string };
 
-/** A linha de indicadores: números grandes, a conversão pequena embaixo de cada seta. */
+/**
+ * O funil em cartões (30/11/2026, José: "mais dinâmico e moderno"): antes era uma linha só e o "R$ 0,00" saía
+ * cortado. Agora cada etapa é um cartão da grade (2 colunas no celular, até 7 no computador), número grande que
+ * quebra em vez de cortar, seta discreta e o % de passagem da etapa anterior.
+ */
 function Linha({ etapas }: { etapas: Etapa[] }) {
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 4, padding: 12, borderRadius: 14, border: '1px solid var(--portal-border)', background: 'var(--portal-bg-card)' }}>
+    <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, calc(50% - 5px)), 1fr))' }}>
       {etapas.map((e, i) => (
-        <div key={e.rotulo} style={{ display: 'flex', alignItems: 'center', gap: 4, flex: '1 1 120px' }}>
-          {i > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'var(--portal-text-muted, #94a3b8)', fontSize: 11, minWidth: 20 }}>
-              <span style={{ fontSize: 16 }}>→</span>
-              {e.conv && <span style={{ whiteSpace: 'nowrap' }}>{e.conv}</span>}
-            </div>
-          )}
-          <div title={e.dica} style={{ flex: 1, minWidth: 0, padding: '4px 6px' }}>
-            <div style={{ fontSize: 12, color: 'var(--portal-text-muted, #64748b)' }}>{e.rotulo}</div>
-            <div style={{ fontSize: 22, fontWeight: 500, color: e.cor || 'var(--portal-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{e.valor}</div>
+        <div key={e.rotulo} title={e.dica} className="np-entra np-sobe"
+          style={{ display: 'grid', gap: 6, alignContent: 'start', minWidth: 0, padding: '14px 14px 12px', borderRadius: 16, background: FUNDO, border: `1px solid ${BORDA}`, animationDelay: `${i * 60}ms` }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: T2, minWidth: 0 }}>
+            {i > 0 && <i className="fa-solid fa-arrow-right" aria-hidden style={{ fontSize: 11, color: T3, flex: 'none' }} />}
+            <span style={{ overflowWrap: 'anywhere' }}>{e.rotulo}</span>
           </div>
+          <div style={{ fontSize: 24, fontWeight: 600, lineHeight: 1.15, letterSpacing: '-0.01em', color: e.cor || T1, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{e.valor}</div>
+          {e.conv && !e.conv.startsWith('—') && (
+            <span style={{ justifySelf: 'start', fontSize: 13, padding: '2px 8px', borderRadius: 999, background: SUP2, color: T2, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{e.conv}</span>
+          )}
         </div>
       ))}
     </div>
@@ -52,32 +56,32 @@ function indicadores(ficha: any, roi: any): Etapa[] {
   const orcamento: Etapa = { rotulo: 'Orçamento', valor: brl(orc), dica: orc ? (gasto > orc ? `Estourou ${brl(gasto - orc)}.` : `Sobra ${brl(orc - gasto)}.`) : 'Sem orçamento definido.' };
   // Saldo = o que sobrou pra casa: margem das vendas + apoio recebido − gasto (24/11/2026)
   const vSaldo = (Number(roi.margemAtribuida) || 0) + (Number(roi.apoioRecebido) || 0) - gasto;
-  const saldo: Etapa = { rotulo: 'Saldo', valor: brl(vSaldo), cor: vSaldo < 0 ? '#dc2626' : '#16a34a', dica: `Margem ${brl(roi.margemAtribuida ?? 0)} + apoio recebido ${brl(roi.apoioRecebido)} − gasto ${brl(gasto)}.` };
+  const saldo: Etapa = { rotulo: 'Saldo', valor: brl(vSaldo), cor: vSaldo < 0 ? MARCA : BOM, dica: `Margem ${brl(roi.margemAtribuida ?? 0)} + apoio recebido ${brl(roi.apoioRecebido)} − gasto ${brl(gasto)}.` };
   const leads: Etapa = { rotulo: 'Leads', valor: String(roi.leads), dica: roi.metaLeadsPercent !== null ? `${pct(roi.metaLeadsPercent)} da meta` : roi.leadsInformados ? 'Número informado (anotado no papel).' : undefined };
-  const propostas: Etapa = { rotulo: 'Propostas', valor: String(roi.propostasN), conv: `${conv(roi.propostasN, roi.leads)} → proposta`, dica: `${roi.pipelineAbertoN} ainda em aberto · ${brl(roi.pipelineAbertoValor)}` };
+  const propostas: Etapa = { rotulo: 'Propostas', valor: String(roi.propostasN), conv: `${conv(roi.propostasN, roi.leads)} viram proposta`, dica: `${roi.pipelineAbertoN} ainda em aberto · ${brl(roi.pipelineAbertoValor)}` };
   const vendas: Etapa = {
-    rotulo: 'Vendas', valor: String(roi.vendasN), cor: '#16a34a', conv: `${conv(roi.vendasN, roi.propostasN)} → venda`,
+    rotulo: 'Vendas', valor: String(roi.vendasN), cor: BOM, conv: `${conv(roi.vendasN, roi.propostasN)} viram venda`,
     dica: [roi.vendasNaAcao ? `${roi.vendasNaAcao} na ação` : '', roi.vendasDepois ? `${roi.vendasDepois} depois (até ${roi.janelaDias} dias)` : '',
       roi.vendasForaJanela ? `${roi.vendasForaJanela} fora do prazo, não conta` : ''].filter(Boolean).join(' · ') || undefined,
   };
-  const margem: Etapa = { rotulo: roi.margemEstimada ? 'Margem (estimada)' : 'Margem', valor: brl(roi.margemAtribuida ?? 0), cor: '#16a34a',
+  const margem: Etapa = { rotulo: roi.margemEstimada ? 'Margem (estimada)' : 'Margem', valor: brl(roi.margemAtribuida ?? 0), cor: BOM,
     dica: `Receita ${brl(roi.receitaAtribuida)}.${roi.margemEstimada ? ' Venda sem custo cadastrado usa o % padrão do tipo.' : ''}` };
-  const retorno: Etapa = { rotulo: 'Retorno', valor: multiplicador(roi.roi), cor: '#7c3aed', dica: 'Margem dividida pelo custo líquido.' };
+  const retorno: Etapa = { rotulo: 'Retorno', valor: multiplicador(roi.roi), cor: T1, dica: 'Margem dividida pelo custo líquido.' };
   const custoPorLead: Etapa = { rotulo: 'Custo por lead', valor: brl(roi.leads ? gasto / roi.leads : 0), dica: roi.leads ? undefined : 'Nenhum lead ainda.' };
 
   switch (a.tipo) {
     case 'campanha': case 'acao_loja': {
       const part = ficha.roleta ? Number(ficha.roleta.participantes ?? 0) : null;
       return [custoLiq, ...(part !== null ? [{ rotulo: 'Giraram a roleta', valor: String(part) }] : []),
-        { ...leads, conv: part !== null ? `${conv(roi.leads, part)} → lead` : undefined }, propostas, vendas, margem, retorno];
+        { ...leads, conv: part !== null ? `${conv(roi.leads, part)} viram lead` : undefined }, propostas, vendas, margem, retorno];
     }
     case 'feira': case 'dia_de_campo': {
       const vis = (Number(a.publico_estimado) || 0) * (Number(a.dias_participacao) || 1);
       return [custoLiq, { rotulo: a.tipo === 'feira' ? 'Visitantes no stand' : 'Convidados', valor: vis ? String(vis) : '—', dica: 'Estimativa informada na campanha.' },
-        { ...leads, conv: vis ? `${conv(roi.leads, vis)} → lead` : undefined }, propostas, vendas, margem, retorno];
+        { ...leads, conv: vis ? `${conv(roi.leads, vis)} viram lead` : undefined }, propostas, vendas, margem, retorno];
     }
     case 'midia':
-      return [{ ...custoLiq, rotulo: 'Custo' }, leads, custoPorLead, { ...vendas, conv: `${conv(roi.vendasN, roi.leads)} → venda` }, margem, retorno];
+      return [{ ...custoLiq, rotulo: 'Custo' }, leads, custoPorLead, { ...vendas, conv: `${conv(roi.vendasN, roi.leads)} viram venda` }, margem, retorno];
     case 'patrocinio':
       return [{ ...custoLiq, rotulo: 'Custo' }, leads, custoPorLead, retorno];
     case 'brinde':
@@ -99,16 +103,19 @@ function temRespostas(ficha: any) {
 
 export default function ResumoAba({ ficha, roi, onVerFechamento }: { ficha: any; roi: any; onVerFechamento?: () => void }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Linha etapas={indicadores(ficha, roi)} />
       {ficha.acao.objetivo && (
-        <div style={{ fontSize: 13.5, color: 'var(--portal-text)' }}><b style={{ fontWeight: 500 }}>Objetivo:</b> {ficha.acao.objetivo}</div>
+        <div className="np-entra" style={{ display: 'grid', gap: 4, padding: '12px 14px', borderRadius: 16, background: SUP2 }}>
+          <span style={{ fontSize: 13, color: T2 }}>Objetivo</span>
+          <span style={{ fontSize: 15, color: T1, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{ficha.acao.objetivo}</span>
+        </div>
       )}
       {temRespostas(ficha) && (
         <>
           <DestaquesQuestionario ficha={ficha} />
-          <div style={{ fontSize: 13.5, color: 'var(--portal-text-muted, #64748b)' }}>
-            {onVerFechamento && <button onClick={onVerFechamento} style={{ border: 'none', background: 'none', color: '#2563eb', cursor: 'pointer', padding: 0, font: 'inherit' }}>Ver todas as respostas do questionário</button>}
+          <div style={{ fontSize: 15, color: T2 }}>
+            {onVerFechamento && <button onClick={onVerFechamento} style={{ border: 'none', background: 'none', color: INFO, cursor: 'pointer', padding: 0, font: 'inherit' }}>Ver todas as respostas do questionário <i className="fa-solid fa-arrow-right" style={{ fontSize: 11 }} /></button>}
           </div>
         </>
       )}

@@ -2,9 +2,9 @@
 // GET                                   → métricas de todos + última análise da IA
 // POST { acao: 'adicionar', username, tipo? } · { acao: 'remover', username } · { acao: 'tipo', username, tipo }
 //      { acao: 'coletar' } (lê o Instagram agora) · { acao: 'analisar' } (IA escreve a análise agora, ~US$ 0,10)
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { guardarSite, sb } from '@/lib/marketing/redes/server'
-import { MSG_SQL_RIVAIS, analisarRivais, coletarRivais, faltaTabelaRivais, nossaVersao, painelRivais } from '@/lib/marketing/rivais/rivais'
+import { MSG_SQL_RIVAIS, analisarRivais, coletarRivais, faltaTabelaRivais, espiarPerfil, nossaVersao, nossosPosts, painelRivais, referenciasDaData } from '@/lib/marketing/rivais/rivais'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -20,6 +20,13 @@ export async function GET(req: Request) {
   const g = await guardarSite(req, 'conteudo')
   if (g.resposta) return g.resposta
   try {
+    // ?nossos=AAAA-MM-DD,AAAA-MM-DD → o que a Nova postou no Instagram nesse período (faixa do calendário)
+    const nossos = new URL(req.url).searchParams.get('nossos')
+    if (nossos) {
+      const [de, ate] = nossos.split(',')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(de || '') || !/^\d{4}-\d{2}-\d{2}$/.test(ate || '')) return erro('Período inválido.', 400)
+      return NextResponse.json({ ok: true, ...(await nossosPosts(de, ate)) })
+    }
     return NextResponse.json({ ok: true, ...(await painelRivais()), podeEditar: podeEditar(g.user), ia: !!process.env.ANTHROPIC_API_KEY })
   } catch (e) { return erro((e as Error).message) }
 }
@@ -50,7 +57,25 @@ export async function POST(req: Request) {
     // "Fazer a nossa versão": vira ideia no calendário com o post deles anexado
     if (b.acao === 'nossa_versao') {
       if (!b.post) return erro('Falta o post de referência.', 400)
-      return NextResponse.json({ ok: true, postId: await nossaVersao(String(b.post), g.user.nome || 'Radar') })
+      const data = /^d{4}-d{2}-d{2}$/.test(String(b.data_dia || '')) ? { dia: String(b.data_dia), nome: String(b.data_nome || 'Data comemorativa').slice(0, 60) } : undefined
+      const postId = await nossaVersao(String(b.post), g.user.nome || 'Radar', data)
+      // 30/11/2026: a IA já faz a arte com trator Mahindra parecida com a referência (depois da resposta, ~1 a 2 min)
+      const gerando = !!process.env.ANTHROPIC_API_KEY && !!process.env.OPENAI_API_KEY
+      if (gerando) after(async () => {
+        try { const { arteDaNossaVersao } = await import('@/lib/marketing/rivais/versao'); await arteDaNossaVersao(postId, String(b.post), data) }
+        catch (e) { console.warn('[rivais] arte da nossa versão:', (e as Error).message) }
+      })
+      return NextResponse.json({ ok: true, postId, gerando })
+    }
+    // 30/11/2026: ver os dados de um @ sem acompanhar (barra de pesquisa)
+    if (b.acao === 'espiar') {
+      if (!/^[a-z0-9._]{2,30}$/.test(username)) return erro('Escreva o @ do Instagram (ex.: valtrabrasil) ou cole o link do perfil.', 400)
+      return NextResponse.json({ ok: true, ...(await espiarPerfil(username)) })
+    }
+    // 30/11/2026: o que as marcas postaram na mesma data do ano passado (datas comemorativas)
+    if (b.acao === 'referencias_data') {
+      if (!/^d{4}-d{2}-d{2}$/.test(String(b.dia || ''))) return erro('Data inválida.', 400)
+      return NextResponse.json({ ok: true, ...(await referenciasDaData(String(b.dia), String(b.nome || ''))) })
     }
     if (b.acao === 'coletar') return NextResponse.json({ ok: true, ...(await coletarRivais()) })
     if (b.acao === 'analisar') return NextResponse.json({ ok: true, ...(await analisarRivais()) })

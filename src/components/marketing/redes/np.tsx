@@ -26,8 +26,9 @@ export const INFO = 'var(--nt-info, #1F6FA8)';
 export const NEUTRO = 'var(--nt-texto-2, #6B5547)';
 export const AZUL = INFO;
 /** Concorrentes nos gráficos: café → areia (a Nova é sempre MARCA). */
-export const CAFES = ['#6B5547', '#8C7464', '#A8907D', '#C2AC98', '#D6C4B0', '#E8DCCD'];
-export const SOMBRA = '0 8px 24px rgba(43, 29, 23, 0.10)';
+/** Concorrentes nos gráficos (30/11: branco limpo → tons neutros, do mais escuro ao mais claro). */
+export const CAFES = ['#3F3F46', '#71717A', '#A1A1AA', '#C4C4CC', '#D4D4D8', '#E4E4E7'];
+export const SOMBRA = '0 8px 24px rgba(17, 17, 19, 0.08)';
 export const cartaoNP: CSSProperties = { background: FUNDO, border: `1px solid ${BORDA}`, borderRadius: 16, padding: '16px 18px 14px', minWidth: 0 };
 export const campoNP: CSSProperties = {
   width: '100%', minHeight: 44, padding: '8px 12px', borderRadius: 10, boxSizing: 'border-box', font: 'inherit', fontSize: 15,
@@ -106,21 +107,22 @@ export function EstiloNP() {
   return (
     <style>{`
       :root {
-        --nt-fundo: #FBF7F2; --nt-superficie: #FFFFFF; --nt-superficie-2: #F5EEE6; --nt-superficie-3: #EDE3D7;
-        --nt-borda: #E8DCCD; --nt-borda-forte: #D6C4B0;
-        --nt-texto: #2B1D17; --nt-texto-2: #6B5547; --nt-texto-3: #8C7464;
+        /* 30/11/2026 (José: "o estilo/cor tá feio" → escolheu "branco limpo"): branco, linhas clarinhas, texto preto */
+        --nt-fundo: #FAFAFA; --nt-superficie: #FFFFFF; --nt-superficie-2: #F4F4F5; --nt-superficie-3: #E9E9EC;
+        --nt-borda: #EAEAEC; --nt-borda-forte: #D4D4D8;
+        --nt-texto: #111113; --nt-texto-2: #52525B; --nt-texto-3: #71717A;
         --nt-marca: #D7262C; --nt-marca-hover: #B81E23; --nt-marca-suave: #FDECEC; --nt-marca-texto: #A11A1F; --nt-sobre-marca: #FFFFFF;
         --nt-bom: #2E7D4F; --nt-bom-suave: #E7F4EC; --nt-atencao: #B7791F; --nt-atencao-suave: #FDF3E1; --nt-info: #1F6FA8; --nt-info-suave: #E6F0F8;
       }
       [data-theme="dark"] {
-        --nt-fundo: #17110E; --nt-superficie: #211915; --nt-superficie-2: #2A201B; --nt-superficie-3: #352821;
-        --nt-borda: #3A2C24; --nt-borda-forte: #4E3B30;
-        --nt-texto: #F6EEE6; --nt-texto-2: #C9B6A6; --nt-texto-3: #9C8676;
+        --nt-fundo: #0E0E10; --nt-superficie: #18181B; --nt-superficie-2: #202024; --nt-superficie-3: #2A2A30;
+        --nt-borda: #2A2A30; --nt-borda-forte: #3F3F46;
+        --nt-texto: #F4F4F5; --nt-texto-2: #B4B4BC; --nt-texto-3: #8E8E98;
         --nt-marca: #F0464B; --nt-marca-hover: #F7686C; --nt-marca-suave: #3A1A1A; --nt-marca-texto: #FFB3B5;
         --nt-bom: #5CC48A; --nt-bom-suave: #1C3326; --nt-atencao: #E8A94A; --nt-atencao-suave: #3A2A12; --nt-info: #6BB0E3; --nt-info-suave: #162B3B;
       }
       .np-sobe { transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s cubic-bezier(.2,.8,.2,1), border-color .18s ease; }
-      .np-sobe:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(43,29,23,.10); border-color: var(--nt-borda-forte) !important; }
+      .np-sobe:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(17,17,19,.08); border-color: var(--nt-borda-forte) !important; }
       @keyframes npEntra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
       .np-entra { animation: npEntra .45s cubic-bezier(.2,.8,.2,1) both; }
       @keyframes npCresce { from { transform: scaleX(0); } to { transform: scaleX(1); } }

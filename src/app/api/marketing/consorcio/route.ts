@@ -66,7 +66,9 @@ export async function POST(req: Request) {
     if (!slug) return NextResponse.json({ error: 'Link inválido.' }, { status: 400 });
     // aproveita os números do consórcio do evento mais recente (taxas, modelos) — só muda o que precisar
     const { data: ultimo } = await db.from('consorcio_eventos').select('config').order('criado_em', { ascending: false }).limit(1).maybeSingle();
-    const { data, error } = await db.from('consorcio_eventos').insert({ nome, slug, config: ultimo?.config || {} }).select().single();
+    // 30/11/2026: criado de dentro da campanha já nasce ligado a ela (acao_id).
+    const acaoId = typeof b.acao_id === 'string' && /^[0-9a-f-]{36}$/i.test(b.acao_id) ? b.acao_id : null;
+    const { data, error } = await db.from('consorcio_eventos').insert({ nome, slug, config: ultimo?.config || {}, ...(acaoId ? { acao_id: acaoId } : {}) }).select().single();
     if (error) {
       if (error.code === '23505') return NextResponse.json({ error: `Já existe um evento com o link "${slug}".` }, { status: 409 });
       throw error;

@@ -13,6 +13,7 @@ import { ArtesDasRedes, EscolherRedes, IconeRede, LegendaRedes } from '@/compone
 import { REDE, STATUS_POST, faltas, type Arte, type Midia, type RedeId, type StatusPost } from '@/lib/marketing/redes/redes';
 import { COR_PRIOR, NOME_PRIOR, DATAS_AGRO, datasDoDia, guiaDe, temporadasDoMes, type DataAgro } from '@/lib/marketing/redes/datasAgro';
 import { ATENCAO, AZUL, BOM, Campo, MARCA, NEUTRO, SUP2, Secao, T1, T2, T3, Voltar, bt, campoNP, cartaoNP, grade, ic } from '@/components/marketing/redes/np';
+import ReferenciasDaData from '@/components/marketing/redes/ReferenciasDaData';
 import { TIPOS_POST, FORMATOS_POST, GANCHOS, linkWhatsDoPost, linkSiteDoPost } from '@/lib/marketing/redes/etiquetas';
 import { LogoRede } from '@/components/marketing/redes/LogoRede';
 import CalendarioFaixas from '@/components/marketing/redes/CalendarioFaixas';
@@ -380,7 +381,7 @@ export default function CalendarioRedes() {
       title: `${p.titulo} · ${etiqueta.nome}${arrasta ? ' · arraste para mudar o dia' : ''}`,
     };
     const base: React.CSSProperties = { width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer', minWidth: 0, color: T1, opacity: arrastando === p.id ? 0.4 : 1,
-      border: `1px solid color-mix(in srgb, ${etiqueta.cor} 30%, var(--border))`, background: 'var(--surface)', boxShadow: '0 1px 3px rgba(43, 29, 23, .06)' };
+      border: `1px solid color-mix(in srgb, ${etiqueta.cor} 30%, var(--border))`, background: 'var(--surface)', boxShadow: '0 1px 3px rgba(17, 17, 19, .06)' };
     // mês (compacto): uma linha com a miniatura ao lado
     if (compacto) return (
       <button key={p.id} {...comum} style={{ ...base, display: 'grid', gridTemplateColumns: `${lado}px minmax(0, 1fr)`, gap: 8, alignItems: 'center', padding: 4, paddingRight: 8, borderRadius: 10, borderLeft: `3px solid ${etiqueta.cor}` }}>
@@ -566,6 +567,8 @@ export default function CalendarioRedes() {
           <Secao icone="fa-binoculars" titulo="Post de referência" sub="O post do concorrente que inspirou esta ideia. Faça a versão da Nova (o texto e o link estão nas anotações)">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <a href={(r.notas.match(/https:\/\/www\.instagram\.com\/\S+/) || [])[0] || (r.midia as Record<string, string>).referencia} target="_blank" rel="noreferrer"><img src={(r.midia as Record<string, string>).referencia} alt="Post de referência" style={{ width: '100%', maxWidth: 320, borderRadius: 12, display: 'block', border: '1px solid var(--border)' }} /></a>
+            {/* 30/11/2026: a IA faz a nossa versão (arte com Mahindra) em segundo plano; avisa quando ficar pronta */}
+            {r.id && !(r.midia as Record<string, string | null | undefined>).feed && <EsperaVersao id={r.id} />}
           </Secao>
         )}
 
@@ -802,7 +805,7 @@ export default function CalendarioRedes() {
 
         {/* barra de baixo grudada no fim da tela: Gravar sempre à mão */}
         <section style={{ ...cartaoNP, position: 'sticky', bottom: 10, zIndex: 5, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center',
-          boxShadow: '0 8px 28px rgba(43, 29, 23, .12)' }}>
+          boxShadow: '0 8px 28px rgba(17, 17, 19, .12)' }}>
           {erroForm && <span style={{ flexBasis: '100%', color: MARCA, fontSize: 13 }}>{ic('fa-circle-exclamation')} {erroForm}</span>}
           {podeEditar && <button style={{ ...bt(MARCA, true), minHeight: 46, fontSize: 15, padding: '8px 22px' }} disabled={salvando} onClick={() => salvar()}>{ic('fa-floppy-disk')}{salvando ? 'Gravando…' : r.id ? 'Gravar' : 'Pôr no calendário'}</button>}
           <button style={{ ...bt(NEUTRO), minHeight: 46 }} onClick={fechar}>{ic('fa-arrow-left')}Voltar sem gravar</button>
@@ -875,14 +878,14 @@ export default function CalendarioRedes() {
                 {([[false, largo ? 'Semana' : 'Mês', largo ? 'fa-calendar-week' : 'fa-calendar'], [true, 'Ano todo', 'fa-calendar-days']] as const).map(([v, nome, icone]) => (
                   <button key={nome} type="button" onClick={() => ir({ ano: v })}
                     style={{ font: 'inherit', fontSize: 14, fontWeight: 500, minHeight: 38, padding: '6px 16px', borderRadius: 9, border: 'none', cursor: 'pointer', display: 'inline-flex', gap: 7, alignItems: 'center',
-                      background: rota.ano === v ? 'var(--nt-superficie, #FFFFFF)' : 'transparent', color: rota.ano === v ? T1 : T2, boxShadow: rota.ano === v ? '0 1px 2px rgba(43,29,23,.08)' : 'none' }}>{ic(icone)}{nome}</button>
+                      background: rota.ano === v ? 'var(--nt-superficie, #FFFFFF)' : 'transparent', color: rota.ano === v ? T1 : T2, boxShadow: rota.ano === v ? '0 1px 2px rgba(17, 17, 19,.08)' : 'none' }}>{ic(icone)}{nome}</button>
                 ))}
               </span>
               {rota.ano ? <span style={{ fontSize: 17 }}>Próximos 12 meses</span> : largo ? (
                 <>
                   <button style={bt(NEUTRO)} onClick={() => irSemana(somaDias(semana, -7))} title="Semana anterior">{ic('fa-chevron-left')}Anterior</button>
                   <span style={{ fontSize: 17, minWidth: 210, textAlign: 'center' }}>
-                    {nomeDia(semana, { day: 'numeric', month: 'short' })} a {nomeDia(somaDias(semana, 13), { day: 'numeric', month: 'short', year: 'numeric' })}
+                    {nomeDia(semana, { day: 'numeric', month: 'short' })} a {nomeDia(somaDias(semana, 6), { day: 'numeric', month: 'short', year: 'numeric' })}
                   </span>
                   <button style={bt(NEUTRO)} onClick={() => irSemana(somaDias(semana, 7))} title="Próxima semana">Próxima{ic('fa-chevron-right')}</button>
                   {semana !== segundaDe(hoje()) && <button style={bt(AZUL, true)} onClick={() => irSemana(segundaDe(hoje()))}>{ic('fa-location-crosshairs')}Voltar para hoje</button>}
@@ -918,19 +921,12 @@ export default function CalendarioRedes() {
                   onDataAgro={(dia, nome) => { if (podeEditar) novoPost(dia, DATAS_AGRO.find((x) => x.d === dia && x.nome === nome) || null); }} />
               : agenda()}
             {rota.ano && <span style={{ fontSize: 12, color: T3 }}><span style={{ color: BOM }}>●</span> dia com post · <span style={{ color: MARCA }}>○</span> data obrigatória · <span style={{ color: AZUL }}>○</span> data boa. Toque num mês para abrir.</span>}
-            {!rota.ano && largo && podeEditar && (
-              <span style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12.5, color: T2 }}>
-                <span>{ic('fa-hand-pointer')} Toque num dia para criar um post</span>
-                <span>{ic('fa-up-down-left-right')} Arraste um post para mudar o dia</span>
-                <span style={{ color: MARCA }}>{ic('fa-wheat-awn')} Data do agro: tocar cria o post já com a ideia</span>
-              </span>
-            )}
           </section>
 
           {/* O mês inteiro, num modal por cima da semana */}
           {mesAberto && largo && !rota.ano && (
             <div onClick={fecharMes} onKeyDown={(e) => e.key === 'Escape' && fecharMes()} tabIndex={-1}
-              style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(43, 29, 23, .45)', display: 'grid', placeItems: 'center', padding: 16 }}>
+              style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(17, 17, 19, .45)', display: 'grid', placeItems: 'center', padding: 16 }}>
               <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Calendário do mês"
                 style={{ ...cartaoNP, width: 'min(1200px, 100%)', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', display: 'grid', gap: 12 }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -981,6 +977,9 @@ export default function CalendarioRedes() {
                         <div style={{ paddingTop: 6 }}>{guia(x)}</div>
                       </details>
                     )}
+                    {/* 30/11/2026 (José): o que as marcas do radar postaram nessa data no ano passado, para usar de referência */}
+                    <ReferenciasDaData dia={x.d} nome={x.nome} podeEditar={podeEditar} />
+
                     {tem.length ? tem.map((p) => chipPost(p, false))
                       : podeEditar && <button type="button" style={{ ...bt(cor, true), justifyContent: 'center' }} onClick={() => novoPost(x.d, x)}>{ic('fa-plus')}Criar o post</button>}
                   </div>
@@ -998,5 +997,41 @@ export default function CalendarioRedes() {
         </>
       )}
     </div>
+  );
+}
+
+/** 30/11/2026: espera a IA terminar a "nossa versão" (arte com Mahindra, feita em segundo plano). Confere a cada 15 s
+ *  e, quando a arte existe, oferece recarregar (não recarrega sozinho para não perder o que a pessoa estiver digitando). */
+function EsperaVersao({ id }: { id: string }) {
+  const [pronta, setPronta] = useState(false);
+  const [desde] = useState(() => Date.now());
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    if (pronta) return;
+    const t = setInterval(async () => {
+      setAgora(Date.now());
+      const d = hoje();
+      const res = await fetchAuth(`/api/marketing/posts?de=${d}&ate=${d}`);
+      const j = await res.json().catch(() => ({}));
+      const p = [...(j.posts || []), ...(j.ideias || [])].find((x: { id: string }) => x.id === id) as { midia?: Record<string, string> } | undefined;
+      if (p?.midia?.feed) setPronta(true);
+    }, 15_000);
+    return () => clearInterval(t);
+  }, [id, pronta]);
+  const demorou = agora - desde > 4 * 60_000;
+  return (
+    <span style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 10, fontSize: 13, padding: '10px 14px', borderRadius: 10,
+      background: pronta ? 'var(--nt-bom-suave, #E7F4EC)' : 'var(--nt-info-suave, #E6F0F8)', color: pronta ? 'var(--nt-bom, #2E7D4F)' : 'var(--nt-info, #1F6FA8)' }}>
+      {pronta ? (
+        <>
+          <i className="fa-solid fa-circle-check" /> A nossa versão ficou pronta: arte com trator Mahindra e texto novo.
+          <button type="button" onClick={() => window.location.reload()} style={{ ...bt(BOM, true), minHeight: 36 }}>Ver a arte</button>
+        </>
+      ) : demorou ? (
+        <><i className="fa-solid fa-circle-info" /> A IA está demorando. Se não aparecer, use “Editar arte” para fazer à mão.</>
+      ) : (
+        <><i className="fa-solid fa-spinner fa-spin" /> A IA está fazendo a nossa versão com trator Mahindra (1 a 2 minutos). Pode continuar mexendo; avisamos aqui.</>
+      )}
+    </span>
   );
 }

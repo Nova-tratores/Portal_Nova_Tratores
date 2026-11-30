@@ -33,6 +33,19 @@ export default function Concorrentes() {
   const [novo, setNovo] = useState('');
   const [tipoNovo, setTipoNovo] = useState<'revenda' | 'marca'>('revenda');
   const [fazendo, setFazendo] = useState('');
+  const [espiado, setEspiado] = useState<Espiado | null>(null);
+  const filtroLista = novo.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '').toLowerCase();
+
+  /** Barra de pesquisa: lê o @ na hora (sem acompanhar) e mostra os números e os posts que mais deram certo. */
+  async function espiar() {
+    if (!novo.trim()) return;
+    setOcupado('espiar'); setErro(''); setOk(''); setEspiado(null);
+    const r = await fetchAuth('/api/marketing/rivais', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'espiar', username: novo }) });
+    const j = await r.json().catch(() => ({}));
+    setOcupado('');
+    if (!r.ok || !j.ok) { setErro(j.erro || 'Não consegui ler esse perfil.'); return; }
+    setEspiado({ metricas: j.metricas, top: j.top || [] });
+  }
 
   /** "Fazer a nossa versão": cria a ideia no calendário com o post deles anexado e abre o post novo. */
   async function fazerVersao(postId: string) {
@@ -41,7 +54,7 @@ export default function Concorrentes() {
     const j = await r.json().catch(() => ({}));
     setFazendo('');
     if (!r.ok || !j.ok) { setErro(j.erro || 'Não consegui criar a ideia.'); return; }
-    window.location.assign(`/marketing/conteudo?post=${j.postId}`);
+    window.location.assign(`/marketing/conteudo?post=${j.postId}${j.gerando ? '&gerando=1' : ''}`);
   }
 
   const carregar = useCallback(async () => {
@@ -141,18 +154,21 @@ export default function Concorrentes() {
 
 
         <Secao icone="fa-list-check" titulo={`Quem estamos acompanhando (${(d.metricas || []).length})`} sub="Só conta comercial ou de criador abre (perfil pessoal não). As revendas da região entram aqui">
-          {d.podeEditar && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <input style={{ ...campoNP, flex: '1 1 220px' }} placeholder="@ do Instagram ou link do perfil" value={novo} onChange={(e) => setNovo(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && novo.trim()) acao({ acao: 'adicionar', username: novo, tipo: tipoNovo }, 'adicionar', 'Adicionado e lido.').then((x) => x && setNovo('')); }} />
-              {(['revenda', 'marca'] as const).map((t) => <button key={t} type="button" onClick={() => setTipoNovo(t)} style={{ ...bt(NEUTRO, tipoNovo === t), minHeight: 40 }}>{t === 'revenda' ? 'Revenda' : 'Marca'}</button>)}
-              <button type="button" style={bt(MARCA, true)} disabled={!novo.trim() || !!ocupado} onClick={() => acao({ acao: 'adicionar', username: novo, tipo: tipoNovo }, 'adicionar', 'Adicionado e lido.').then((x) => x && setNovo(''))}>
-                {ic('fa-plus')}{ocupado === 'adicionar' ? 'Lendo…' : 'Acompanhar'}
-              </button>
-            </div>
-          )}
+          {/* 30/11/2026 (José): barra de pesquisa — filtra quem já acompanhamos e "Ver dados" de qualquer @ sem acompanhar */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ position: 'relative', flex: '1 1 260px' }}>
+              <span style={{ position: 'absolute', left: 14, top: 12, color: T3 }}>{ic('fa-magnifying-glass')}</span>
+              <input style={{ ...campoNP, paddingLeft: 40 }} placeholder="Pesquisar: @ do Instagram ou link do perfil" value={novo}
+                onChange={(e) => { setNovo(e.target.value); setEspiado(null); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && novo.trim()) espiar(); }} />
+            </span>
+            <button type="button" style={bt(T1)} disabled={!novo.trim() || !!ocupado} onClick={espiar}>{ic('fa-chart-simple')}{ocupado === 'espiar' ? 'Lendo o perfil…' : 'Ver dados'}</button>
+          </div>
+          {espiado && <PerfilEspiado e={espiado} podeEditar={d.podeEditar} jaAcompanha={(d.metricas || []).some((m) => m.username === espiado.metricas.username)}
+            tipo={tipoNovo} onTipo={setTipoNovo} ocupado={ocupado === 'adicionar'}
+            onAcompanhar={() => acao({ acao: 'adicionar', username: espiado.metricas.username, tipo: tipoNovo }, 'adicionar', `@${espiado.metricas.username} entrou no radar.`).then((x) => { if (x) { setNovo(''); setEspiado(null); } })} />}
           <div style={{ display: 'grid', gap: 6 }}>
-            {[...lista, ...comErro].map((m) => (
+            {[...lista, ...comErro].filter((m) => !filtroLista || `${m.username} ${m.nome || ''}`.toLowerCase().includes(filtroLista)).map((m) => (
               <div key={m.username} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '8px 10px', borderRadius: 10, border: `1px solid ${BORDA}` }}>
                 <Avatar m={m} tam={30} />
                 <span style={{ flex: '1 1 200px', minWidth: 0 }}>
@@ -263,7 +279,7 @@ function CartaoPost({ p, onVersao, fazendo }: { p: PostRival & { nome: string; n
       <a href={p.link || '#'} target="_blank" rel="noreferrer" style={{ height: 230, background: SUP2, display: 'grid', placeItems: 'center', color: T3, position: 'relative' }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {p.imagem ? <img src={p.imagem} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : ic('fa-image')}
-        <span style={{ position: 'absolute', top: 8, left: 8, fontSize: 13, padding: '2px 8px', borderRadius: 99, background: 'rgba(43,29,23,.78)', color: '#FFFFFF' }}>{NOME_TIPO[p.tipo || ''] || p.tipo}</span>
+        <span style={{ position: 'absolute', top: 8, left: 8, fontSize: 13, padding: '2px 8px', borderRadius: 99, background: 'rgba(17, 17, 19,.78)', color: '#FFFFFF' }}>{NOME_TIPO[p.tipo || ''] || p.tipo}</span>
         {p.destaque && <span style={{ position: 'absolute', top: 8, right: 8, fontSize: 13, padding: '2px 8px', borderRadius: 99, background: 'var(--nt-info-suave, #E6F0F8)', color: INFO }}>{ic('fa-wand-magic-sparkles')} IA destacou</span>}
       </a>
       <span style={{ display: 'grid', gap: 5, padding: '10px 12px 12px' }}>
@@ -326,3 +342,65 @@ function Tira({ lista }: { lista: Metricas[] }) {
   );
 }
 
+
+type Espiado = { metricas: Metricas; top: PostRival[] };
+
+/** Resultado da pesquisa: o perfil lido na hora, com os números do último mês e os posts que mais deram certo. */
+function PerfilEspiado({ e, podeEditar, jaAcompanha, tipo, onTipo, ocupado, onAcompanhar }: {
+  e: Espiado; podeEditar: boolean; jaAcompanha: boolean; tipo: 'revenda' | 'marca'; onTipo: (t: 'revenda' | 'marca') => void; ocupado: boolean; onAcompanhar: () => void;
+}) {
+  const m = e.metricas;
+  const num = (rot: string, v: string, sub?: string) => (
+    <span style={{ display: 'grid', gap: 2, padding: '12px 14px', borderRadius: 12, background: SUP2, minWidth: 0 }}>
+      <span style={{ fontSize: 13, color: T2 }}>{rot}</span>
+      <span style={{ fontSize: 24, fontWeight: 600, overflowWrap: 'anywhere' }}>{v}</span>
+      {sub && <span style={{ fontSize: 13, color: T3 }}>{sub}</span>}
+    </span>
+  );
+  return (
+    <div className="np-entra" style={{ display: 'grid', gap: 14, padding: 18, borderRadius: 16, border: `1px solid ${BORDA}`, background: FUNDO }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Avatar m={m} tam={48} />
+        <span style={{ display: 'grid', gap: 2, flex: '1 1 200px', minWidth: 0 }}>
+          <span style={{ fontSize: 17, fontWeight: 600 }}>{m.nome || `@${m.username}`}</span>
+          <a href={`https://www.instagram.com/${m.username}/`} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: T2 }}>@{m.username} · abrir no Instagram</a>
+        </span>
+        {jaAcompanha ? <span style={{ fontSize: 13, padding: '4px 12px', borderRadius: 999, background: 'var(--nt-bom-suave, #E7F4EC)', color: BOM }}>{ic('fa-check')} Já está no radar</span>
+          : podeEditar && (
+            <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ display: 'inline-flex', gap: 2, padding: 3, borderRadius: 999, background: SUP2 }}>
+                {(['revenda', 'marca'] as const).map((t) => (
+                  <button key={t} type="button" onClick={() => onTipo(t)} style={{ font: 'inherit', fontSize: 13, minHeight: 34, padding: '0 12px', borderRadius: 999, border: 'none', cursor: 'pointer',
+                    background: tipo === t ? FUNDO : 'transparent', color: tipo === t ? T1 : T2, fontWeight: tipo === t ? 600 : 400 }}>{t === 'revenda' ? 'Revenda' : 'Marca'}</button>
+                ))}
+              </span>
+              <button type="button" style={bt(MARCA, true)} disabled={ocupado} onClick={onAcompanhar}>{ic('fa-plus')}{ocupado ? 'Guardando…' : 'Acompanhar'}</button>
+            </span>
+          )}
+      </div>
+      <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+        {num('Seguidores', curto(m.seguidores))}
+        {num('Posts no último mês', n(m.posts30), `${m.porSemana.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} por semana`)}
+        {num('Engajamento', m.engajamento == null ? '–' : `${m.engajamento.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`, m.mediaCurtidas == null ? undefined : `${n(Math.round(m.mediaCurtidas))} curtidas por post`)}
+        {num('Melhor momento', m.melhorDia || '–', m.melhorHora || undefined)}
+      </div>
+      {e.top.length > 0 && (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <span style={{ fontSize: 15, fontWeight: 600 }}>O que mais deu certo no último mês</span>
+          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
+            {e.top.map((p) => (
+              <a key={p.id} href={p.link || '#'} target="_blank" rel="noreferrer" style={{ display: 'grid', gap: 4, textDecoration: 'none', color: T1 }}>
+                <span style={{ aspectRatio: '4 / 5', borderRadius: 12, overflow: 'hidden', background: SUP2, display: 'grid', placeItems: 'center', color: T3 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {p.imagem ? <img src={p.imagem} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : ic('fa-image')}
+                </span>
+                <span style={{ fontSize: 13, color: T2 }}>{NOME_TIPO[p.tipo || ''] || 'Post'} · ♥ {n(p.curtidas)} · 💬 {n(p.comentarios)}</span>
+              </a>
+            ))}
+          </div>
+          <span style={{ fontSize: 13, color: T3 }}>Para fazer a nossa versão de um desses, acompanhe o perfil: os posts entram no mural.</span>
+        </div>
+      )}
+    </div>
+  );
+}

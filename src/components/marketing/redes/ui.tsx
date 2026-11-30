@@ -4,10 +4,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 // 25/11/2026: --surface e --border só existiam dentro do Pós-Vendas; aqui ficavam vazios e cartões/janelas saíam
 // transparentes (a janela do "Todas as redes" aparecia por cima da página sem fundo). A tela agora define os dois.
+// 27/11/2026 (docs/design-marketing.md, José: "o estilo parece igual"): a página inteira em creme, com cartões brancos,
+// texto café e números alinhados. Sem cinza. As variáveis --nt-* (claro e escuro) vêm do EstiloNP.
 export const tela = {
-  padding: 'clamp(12px, 2vw, 28px)', display: 'grid', gap: 16,
-  '--surface': 'var(--portal-bg-card, #ffffff)',
-  '--border': 'color-mix(in srgb, var(--portal-text, #0f172a) 12%, transparent)',
+  padding: 'clamp(12px, 2vw, 28px)', display: 'grid', gap: 24, alignContent: 'start', minHeight: '100%',
+  background: 'var(--nt-fundo, #FBF7F2)', color: 'var(--nt-texto, #2B1D17)', fontSize: 15, fontVariantNumeric: 'tabular-nums',
+  '--surface': 'var(--nt-superficie, #FFFFFF)',
+  '--border': 'var(--nt-borda, #E8DCCD)',
 } as React.CSSProperties;
 
 export const cartao: React.CSSProperties = {
@@ -60,9 +63,9 @@ export function Numero({ icone, cor, rotulo, valor, detalhe, ativo, onClick }: {
         <i className={`fa-solid ${icone}`} style={{ fontWeight: 900 }} />
       </span>
       <span style={{ display: 'grid', minWidth: 0 }}>
-        <span style={{ fontSize: 13, color: 'var(--portal-text-muted, #6b7280)' }}>{rotulo}</span>
-        <span style={{ fontSize: 24, fontWeight: 500, fontVariantNumeric: 'tabular-nums', color: 'var(--portal-text)' }}>{valor}</span>
-        {detalhe && <span style={{ fontSize: 12, color: 'var(--portal-text-muted, #6b7280)' }}>{detalhe}</span>}
+        <span style={{ fontSize: 13, color: 'var(--nt-texto-2, #6B5547)' }}>{rotulo}</span>
+        <span style={{ fontSize: 24, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: 'var(--nt-texto, #2B1D17)' }}>{valor}</span>
+        {detalhe && <span style={{ fontSize: 13, color: 'var(--nt-texto-3, #8C7464)' }}>{detalhe}</span>}
       </span>
     </Tag>
   );
@@ -73,21 +76,22 @@ export function grade(min: number): React.CSSProperties {
 }
 
 export function Aviso({ children, tom = 'erro' }: { children: ReactNode; tom?: 'erro' | 'info' }) {
-  const cor = tom === 'erro' ? '#dc2626' : '#0284c7';
+  // par "suave + texto" da mesma cor; erro sempre com ícone de alerta (para não confundir com a marca)
+  const [fundo, texto, icone] = tom === 'erro' ? ['var(--nt-marca-suave, #FDECEC)', 'var(--nt-marca-texto, #A11A1F)', 'fa-triangle-exclamation'] : ['var(--nt-info-suave, #E6F0F8)', 'var(--nt-info, #1F6FA8)', 'fa-circle-info'];
   return (
-    <div style={{ ...cartao, borderColor: `color-mix(in srgb, ${cor} 40%, var(--border))`, background: `color-mix(in srgb, ${cor} 6%, var(--surface))`, fontSize: 14 }}>
-      {children}
+    <div style={{ ...cartao, border: 'none', background: fundo, color: texto, fontSize: 15, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+      <i className={`fa-solid ${icone}`} style={{ fontWeight: 900, marginTop: 3 }} /><span>{children}</span>
     </div>
   );
 }
 
-export const botao = (cor = '#d97706', cheio = true): React.CSSProperties => ({
+export const botao = (cor = 'var(--nt-marca, #D7262C)', cheio = true): React.CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '8px 14px', borderRadius: 10,
-  border: `1px solid ${cheio ? cor : 'var(--border)'}`, background: cheio ? cor : 'var(--surface)',
-  color: cheio ? '#fefefe' : 'var(--portal-text)', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer', textDecoration: 'none',
+  border: `1px solid ${cheio ? cor : 'var(--nt-borda-forte, #D6C4B0)'}`, background: cheio ? cor : 'var(--surface)',
+  color: cheio ? '#FFFFFF' : 'var(--nt-texto, #2B1D17)', font: 'inherit', fontSize: 15, fontWeight: 400, cursor: 'pointer', textDecoration: 'none',
 });
 
 export const campo: React.CSSProperties = {
-  width: '100%', minHeight: 40, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)',
-  background: 'var(--surface)', color: 'var(--portal-text)', font: 'inherit', fontSize: 14, boxSizing: 'border-box',
+  width: '100%', minHeight: 44, padding: '8px 12px', borderRadius: 10, border: '1px solid var(--nt-borda-forte, #D6C4B0)',
+  background: 'var(--surface)', color: 'var(--nt-texto, #2B1D17)', font: 'inherit', fontSize: 15, boxSizing: 'border-box',
 };

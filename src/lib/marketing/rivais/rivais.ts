@@ -45,12 +45,12 @@ async function graph(caminho: string, token: string, q: Record<string, string>) 
 const CAMPOS_POST = 'id,caption,timestamp,media_type,media_product_type,like_count,comments_count,permalink,media_url,thumbnail_url'
 
 /** Lê um perfil. `meses` = até quantos meses para trás buscar posts (paginando de 50 em 50, no máximo 8 páginas). */
-async function lerPerfil(conta: { id: string; token: string }, username: string, meses: number) {
+async function lerPerfil(conta: { id: string; token: string }, username: string, meses: number, maxPaginas = 8) {
   const corte = Date.now() - meses * 31 * 864e5
   let depois = ''
   let perfil: Record<string, any> | null = null
   const posts: PostRival[] = []
-  for (let pag = 0; pag < 8; pag++) {
+  for (let pag = 0; pag < maxPaginas; pag++) {
     const media = `media${depois ? `.after(${depois})` : ''}.limit(50){${CAMPOS_POST}}`
     const j = await graph(conta.id, conta.token, { fields: `business_discovery.username(${username}){username,name,followers_count,media_count,profile_picture_url,${media}}` })
     const b = j.business_discovery
@@ -79,7 +79,8 @@ export async function coletarRivais(so?: string): Promise<{ resumo: string; erro
   } catch { /* segue sem a Nova */ }
 
   let q = sb.from('mkt_rivais').select('*').eq('ativo', true)
-  if (so) q = q.eq('username', so)   // acabou de ser adicionado: lê só ele
+  // acabou de ser adicionado: lê só ele · 'nos' = só a Nova (o calendário pede quando a leitura está velha)
+  if (so) q = so === 'nos' ? q.eq('tipo', 'nos') : q.eq('username', so)
   const { data, error } = await q
   if (error) throw new Error(faltaTabelaRivais(error.message) ? MSG_SQL_RIVAIS : error.message)
   const hoje = diaSP(new Date())
@@ -304,7 +305,68 @@ export async function rodarRadar(): Promise<{ resumo: string }> {
 /** 27/11/2026 (José): botão no mural do radar. Cria uma IDEIA no calendário (sem data) com o post do concorrente
  *  anexado como referência: a imagem é copiada para o nosso armazenamento (o link do Instagram vence em dias) e
  *  vai em midia.referencia; o texto, o link e os números vão nas anotações. Devolve o id do post novo. */
-export async function nossaVersao(postId: string, por: string): Promise<string> {
+// ---------------------------------------------------------------------------- espiar um perfil (sem acompanhar)
+/** 30/11/2026 (José: "adicionar perfis específicos, com uma barra de pesquisa, para eu conseguir verificar os dados"):
+ *  lê um @ na hora (último mês) e devolve as métricas e os posts de maior sucesso, SEM gravar nada. A Meta não tem busca
+ *  por nome: precisa do @ exato (ou do link do perfil). */
+export async function espiarPerfil(username: string): Promise<{ metricas: Metricas; top: PostRival[] }> {
+  const conta = await contaNova()
+  let r: Awaited<ReturnType<typeof lerPerfil>>
+  try { r = await lerPerfil(conta, username, 1, 2) }
+  catch (e) {
+    const m = (e as Error).message
+    throw new Error(/Invalid user id|Cannot find User|does not exist/i.test(m) ? `Não achei @${username}: confira o @ (ou não é conta comercial/criador, perfil pessoal não abre).` : m)
+  }
+  const rival: Rival = { username, nome: r.perfil.name || null, tipo: 'revenda', ativo: false, seguidores: r.perfil.followers_count ?? null, posts_total: r.perfil.media_count ?? null,
+    foto: r.perfil.profile_picture_url || null, erro: null, coletado_em: new Date().toISOString() }
+  const top = [...r.posts].sort((a, b) => (b.curtidas || 0) + (b.comentarios || 0) * 3 - ((a.curtidas || 0) + (a.comentarios || 0) * 3)).slice(0, 6)
+  return { metricas: calcular(rival, r.posts, []), top }
+}
+
+// ---------------------------------------------------------------------------- referências de uma data, 1 ano antes
+/** 30/11/2026 (José: "nas datas comemorativas, nos dias dos mecânicos por exemplo, você vai pegar essas marcas que a gente
+ *  deixou ali para comparar e ver o que eles postaram para essa data 1 ano antes e colocar de referência"). Janela de
+ *  4 dias para cada lado da mesma data do ano anterior. Se o radar ainda não tem posts tão antigos de alguma marca, busca
+ *  na hora (só da primeira vez; depois fica guardado). Os que falam do assunto da data vêm primeiro. */
+export async function referenciasDaData(dia: string, nome: string): Promise<{ ano: number; de: string; ate: string; posts: (PostRival & { nome: string | null; noTema: boolean })[] }> {
+  const alvo = new Date(`${dia}T12:00:00-03:00`); alvo.setUTCFullYear(alvo.getUTCFullYear() - 1)
+  const de = new Date(alvo.getTime() - 4 * 864e5), ate = new Date(alvo.getTime() + 4 * 864e5)
+  const { data: rs, error } = await sb.from('mkt_rivais').select('*').eq('ativo', true).neq('tipo', 'nos')
+  if (error) throw new Error(faltaTabelaRivais(error.message) ? MSG_SQL_RIVAIS : error.message)
+  const rivais = (rs || []) as Rival[]
+
+  // quem ainda não tem história até lá: busca mais para trás (em paralelo, até ~1.000 posts por marca)
+  const faltam: Rival[] = []
+  for (const r of rivais) {
+    const { data: mais } = await sb.from('mkt_rivais_posts').select('quando').eq('username', r.username).order('quando').limit(1)
+    const primeiro = (mais || [])[0] as { quando: string } | undefined
+    if (!primeiro || new Date(primeiro.quando).getTime() > de.getTime()) faltam.push(r)
+  }
+  if (faltam.length) {
+    const conta = await contaNova()
+    const meses = Math.ceil((Date.now() - de.getTime()) / (31 * 864e5)) + 1
+    await Promise.all(faltam.map(async (r) => {
+      try {
+        const { posts } = await lerPerfil(conta, r.username, meses, 20)
+        for (let i = 0; i < posts.length; i += 100) await sb.from('mkt_rivais_posts').upsert(posts.slice(i, i + 100).map((p) => ({ ...p, atualizado_em: new Date().toISOString() })), { onConflict: 'id' })
+      } catch { /* essa marca fica de fora desta vez */ }
+    }))
+  }
+
+  const { data: ps } = await sb.from('mkt_rivais_posts').select('*').in('username', rivais.map((r) => r.username))
+    .gte('quando', de.toISOString()).lte('quando', ate.toISOString()).neq('tipo', 'STORY').limit(300)
+  // palavras do nome da data ("Dia do Mecânico" → "mecânic") para achar quem falou do assunto
+  const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const chaves = sem(nome).replace(/\(.*?\)/g, ' ').split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['dia', 'nacional', 'internacional', 'mundial', 'semana'].includes(w)).map((w) => w.slice(0, Math.max(4, w.length - 1)))
+  const nomeDe = new Map(rivais.map((r) => [r.username, r.nome]))
+  const posts = ((ps || []) as PostRival[]).map((p) => ({ ...p, nome: nomeDe.get(p.username) || null, noTema: chaves.some((k) => sem(p.legenda || '').includes(k)) }))
+    .sort((a, b) => Number(b.noTema) - Number(a.noTema) || ((b.curtidas || 0) + (b.comentarios || 0) * 3) - ((a.curtidas || 0) + (a.comentarios || 0) * 3))
+    .slice(0, 12)
+  return { ano: alvo.getUTCFullYear(), de: diaSP(de), ate: diaSP(ate), posts }
+}
+
+/** `data`: quando vem de uma data comemorativa, o post já nasce marcado para o dia (09:00). */
+export async function nossaVersao(postId: string, por: string, data?: { dia: string; nome: string }): Promise<string> {
   const { data: p, error } = await sb.from('mkt_rivais_posts').select('*').eq('id', postId).maybeSingle()
   if (error) throw new Error(error.message)
   if (!p) throw new Error('Post de referência não encontrado.')
@@ -329,11 +391,12 @@ export async function nossaVersao(postId: string, por: string): Promise<string> 
     `NOSSA VERSÃO de um post de ${nome} (${dia}, ${ref.tipo?.toLowerCase() || 'post'}): ${n(ref.curtidas)} curtidas, ${n(ref.comentarios)} comentários.`,
     ref.link ? `Ver o original: ${ref.link}` : '',
     ref.legenda ? `Texto deles: ${ref.legenda.replace(/\s+/g, ' ').slice(0, 450)}` : '',
+    data ? `Para a data: ${data.nome} (${data.dia.split('-').reverse().join('/')}).` : '',
     'Fazer do jeito da Nova: com trator Mahindra, gente da região e o nosso WhatsApp.',
   ].filter(Boolean).join('\n\n').slice(0, 1000)
-  const titulo = `Nossa versão: ${(ref.legenda || nome).replace(/\s+/g, ' ').replace(/#\S+/g, '').trim().slice(0, 80)}`
+  const titulo = data ? `${data.nome}: nossa versão` : `Nossa versão: ${(ref.legenda || nome).replace(/\s+/g, ' ').replace(/#\S+/g, '').trim().slice(0, 80)}`
   const post = { titulo: titulo.slice(0, 120), legenda: '', redes: ['instagram', 'facebook', 'tiktok', 'youtube'], formato: tipo, midia: imagem ? { referencia: imagem } : {},
-    quando: null, status: 'ideia', resultado: {}, notas, criado_por: por, atualizado_por: por }
+    quando: data ? new Date(`${data.dia}T09:00:00-03:00`).toISOString() : null, status: 'ideia', resultado: {}, notas, criado_por: por, atualizado_por: por }
   let r = await sb.from('site_posts').insert(post).select('id').single()
   // formato 'carrossel' fora da lista do banco: grava como feed
   if (r.error && /formato/.test(r.error.message)) r = await sb.from('site_posts').insert({ ...post, formato: 'feed' }).select('id').single()
@@ -341,3 +404,22 @@ export async function nossaVersao(postId: string, por: string): Promise<string> 
   return String(r.data.id)
 }
 const n = (x: number | null | undefined) => (x == null ? '?' : x.toLocaleString('pt-BR'))
+
+// ---------------------------------------------------------------------------- o que a Nova postou (para o calendário)
+/** 27/11/2026 (José: "liga o calendário com o insta pra ver o que a gente postou"): posts e stories da Nova entre
+ *  duas datas, com curtidas e comentários. Se a última leitura tem mais de 2 h, lê o Instagram da Nova antes. */
+export async function nossosPosts(de: string, ate: string): Promise<{ posts: PostRival[]; seguidores: number | null; lidoEm: string | null }> {
+  const { data: eu } = await sb.from('mkt_rivais').select('username, seguidores, coletado_em').eq('tipo', 'nos').maybeSingle()
+  let nos = eu as { username: string; seguidores: number | null; coletado_em: string | null } | null
+  if (!nos || !nos.coletado_em || Date.now() - new Date(nos.coletado_em).getTime() > 2 * 3600e3) {
+    try {
+      await coletarRivais('nos')
+      const { data } = await sb.from('mkt_rivais').select('username, seguidores, coletado_em').eq('tipo', 'nos').maybeSingle()
+      nos = data as typeof nos
+    } catch { /* mostra o que já tem */ }
+  }
+  if (!nos) return { posts: [], seguidores: null, lidoEm: null }
+  const { data } = await sb.from('mkt_rivais_posts').select('*').eq('username', nos.username)
+    .gte('quando', `${de}T00:00:00-03:00`).lte('quando', `${ate}T23:59:59-03:00`).order('quando')
+  return { posts: (data || []) as PostRival[], seguidores: nos.seguidores, lidoEm: nos.coletado_em }
+}

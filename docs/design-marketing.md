@@ -1,7 +1,9 @@
 # Regras de design — Portal Nova Tratores (módulo Marketing)
 
 > Recebido do José em 27/11/2026. Vale para qualquer tela nova ou mexida no Marketing.
-> **Regra de ouro: nenhuma cor cinza.** Os neutros são tons quentes de creme, areia e café.
+> **30/11/2026 — MUDOU:** o José achou o creme/café feio e escolheu **branco limpo**: fundo #FAFAFA, cartão branco, linhas #EAEAEC, texto #111113 / #52525B / #71717A (valores atuais em `np.tsx`, EstiloNP). A seção 1.1/1.2 abaixo é a proposta original, só como histórico. O resto das regras (1 botão vermelho, cor só com significado, escala de fonte, número primeiro) continua valendo.
+>
+> ~~Regra de ouro: nenhuma cor cinza.~~
 > Tokens em código: `src/components/marketing/redes/nt.ts` (classe `.nt` + variáveis `--nt-*`).
 
 ## 1. Cores

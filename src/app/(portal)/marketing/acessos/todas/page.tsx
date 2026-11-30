@@ -3,7 +3,7 @@
 // 13/11: logos das redes, apresentação melhor e modo exemplo com números inventados (todas as redes misturadas).
 // Dados reais: contador do site (/api/marketing/acessos) + o que o robô grava de cada rede (site_redes_metricas via /api/marketing/redes?rede=todas).
 // Rede sem conta ligada aparece como "falta ligar" — número inventado só no modo exemplo, com aviso.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { fetchAuth } from '@/lib/auth/client';
 import { Aviso, tela } from '@/components/marketing/redes/ui';
@@ -11,7 +11,7 @@ import SubAbas from '@/components/marketing/redes/SubAbas';
 import { ABAS_ACESSOS } from '@/components/marketing/redes/abasAcessos';
 import { LogoRede } from '@/components/marketing/redes/LogoRede';
 import { REDE, type RedeId } from '@/lib/marketing/redes/redes';
-import { T1, T2, T3, bt, cartaoNP, grade, ic } from '@/components/marketing/redes/np';
+import { BOM, BORDA, BORDA_FORTE, FUNDO, MARCA, SUP2, SUP3, T1, T2, T3, bt, cartaoNP, ic } from '@/components/marketing/redes/np';
 
 type Metrica = { rede: RedeId; dia: string; seguidores: number | null; alcance: number | null; visualizacoes: number | null; interacoes: number | null; cliques: number | null };
 type PostR = { id: string; quando: string | null; redes: RedeId[]; resultado: Record<string, { ok?: boolean }> };
@@ -21,11 +21,13 @@ type Dia = Tot & { dia: string };
 type Bloco = { id: RedeId; ligada: boolean; atual: Tot; antes: Tot | null; dias: Dia[]; seguidores: number | null; novosSeg: number | null; posts: number; temInteracao: boolean };
 type TopPost = { titulo: string; rede: RedeId; dia: string; pessoas: number; interacoes: number; contatos: number; formato: string };
 
-const COR = '#d97706';
+// 30/11/2026 (José: "deixa mais dinâmica e bonita, fácil de ler"): cores do kit "branco limpo"; vermelho só no destaque.
+const COR = MARCA;
+const BARRA_NEUTRA = 'color-mix(in srgb, var(--nt-texto, #111113) 22%, transparent)';
 // Ordem fixa das redes.
 const ORDEM: RedeId[] = ['site', 'facebook', 'youtube', 'tiktok', 'instagram'];
-const VERDE = '#15803d';
-const VERMELHO = '#b91c1c';
+const VERDE = BOM;
+const VERMELHO = MARCA;
 
 const fmt = (x: number) => x.toLocaleString('pt-BR');
 const curto = (x: number) => (x >= 10_000 ? `${(x / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : fmt(x));
@@ -231,44 +233,27 @@ export default function AcessosTodas() {
     return <span style={{ color: v > 0 ? VERDE : VERMELHO }}>{v > 0 ? '▲' : '▼'} {Math.abs(v)}% {v > 0 ? 'a mais' : 'a menos'} que nos {diasUsados} dias antes</span>;
   };
   const ranking = [...blocos].sort((a, b) => (b.ligada ? 1 : 0) - (a.ligada ? 1 : 0) || b.atual.pessoas - a.atual.pessoas);
-  const maiorRede = Math.max(1, ...ligados.map((b) => b.atual.pessoas));
   const maisSeg = [...ligados].filter((b) => b.novosSeg).sort((a, b) => (b.novosSeg || 0) - (a.novosSeg || 0));
   const nomeSemana = (w: number) => `${SEMANA[w][0].toUpperCase()}${SEMANA[w].slice(1)}`;
 
   const barra = (pct: number, cor = COR, alto = 12) => (
-    <span style={{ display: 'block', height: alto, background: 'color-mix(in srgb, var(--portal-text, #0f172a) 6%, transparent)', borderRadius: 4, overflow: 'hidden' }}>
-      <span className="np-barra" style={{ display: 'block', height: '100%', width: `${Math.max(1.5, Math.min(100, pct))}%`, background: cor, borderRadius: 4 }} />
+    <span style={{ display: 'block', height: alto, background: SUP2, borderRadius: 999, overflow: 'hidden' }}>
+      <span className="np-barra" style={{ display: 'block', height: '100%', width: `${Math.max(1.5, Math.min(100, pct))}%`, background: cor, borderRadius: 999 }} />
     </span>
   );
 
-  const linhaSimples = (b: Bloco) => {
+  const linhaSimples = (b: Bloco, alto = 90) => {
     const v = b.dias.map((d) => d.pessoas);
     const mx = Math.max(1, ...v);
     const W = 100, H = 40;
     const pts = v.map((y, i) => `${v.length < 2 ? 0 : (i / (v.length - 1)) * W},${H - (y / mx) * (H - 2) - 1}`).join(' ');
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: '100%', height: 90, display: 'block' }} aria-hidden>
-        <polyline points={`0,${H} ${pts} ${W},${H}`} fill="color-mix(in srgb, #d97706 14%, transparent)" stroke="none" />
-        <polyline points={pts} fill="none" stroke={COR} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: '100%', height: alto, display: 'block' }} aria-hidden>
+        <polyline points={`0,${H} ${pts} ${W},${H}`} fill="color-mix(in srgb, var(--nt-texto, #111113) 7%, transparent)" stroke="none" />
+        <polyline points={pts} fill="none" stroke={T1} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
       </svg>
     );
   };
-
-  // cartão de conclusão: título é a conclusão, uma frase embaixo, toque abre o detalhe
-  // 25/11/2026 (José: "isso aqui aparece no topo de uma forma dinâmica"): ficam em cima, entram um depois do outro e sobem no mouse
-  let ordemConclusao = 0;
-  const conclusao = (icone: string, titulo: ReactNode, frase: ReactNode, abrir: Janela, logo?: RedeId) => (
-    <button type="button" onClick={() => setJanela(abrir)} className="np-entra np-sobe"
-      style={{ ...cartaoNP, display: 'grid', gap: 6, alignContent: 'start', textAlign: 'left', font: 'inherit', color: T1, cursor: 'pointer', animationDelay: `${ordemConclusao++ * 90}ms`,
-        background: `linear-gradient(135deg, color-mix(in srgb, ${logo ? 'var(--portal-text, #0f172a)' : COR} 5%, var(--surface)), var(--surface) 60%)` }}>
-      <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: T2 }}>
-        {logo ? <LogoRede id={logo} tam={26} /> : <span style={{ width: 26, height: 26, borderRadius: 8, display: 'grid', placeItems: 'center', color: COR, background: `color-mix(in srgb, ${COR} 14%, transparent)` }}>{ic(icone)}</span>}
-        <span style={{ marginLeft: 'auto', fontSize: 12.5, color: COR }}>ver mais {ic('fa-chevron-right')}</span>
-      </span>
-      <span style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.3 }}>{titulo}</span>
-      <span style={{ fontSize: 13.5, color: T2, lineHeight: 1.4 }}>{frase}</span>
-    </button>
-  );
 
   const quatro = (b: Bloco) => [
     { rot: 'Pessoas que viram', v: b.atual.pessoas, a: b.antes?.pessoas },
@@ -339,7 +324,7 @@ export default function AcessosTodas() {
             {[1, 2, 3, 4, 5, 6, 0].map((w) => (
               <span key={w} style={{ display: 'grid', gridTemplateColumns: '70px 1fr 60px', gap: 10, alignItems: 'center', fontSize: 13.5 }}>
                 <span style={{ color: w === melhorSemana.w ? T1 : T2 }}>{nomeSemana(w)}</span>
-                {barra((semana[w].media / maxSemana) * 100, w === melhorSemana.w ? COR : 'color-mix(in srgb, #d97706 45%, transparent)')}
+                {barra((semana[w].media / maxSemana) * 100, w === melhorSemana.w ? COR : BARRA_NEUTRA)}
                 <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: T2 }}>{curto(semana[w].media)}</span>
               </span>
             ))}
@@ -356,7 +341,7 @@ export default function AcessosTodas() {
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: dias > 30 ? 1 : 3, height: 170, borderBottom: '1px solid var(--border)' }}>
               {porDia.map((d, i) => (
                 <div key={d.dia} onMouseEnter={() => setFoco(i)} onClick={() => setFoco(i)} style={{ flex: 1, height: '100%', display: 'flex', alignItems: 'flex-end', cursor: 'default' }}>
-                  <div style={{ width: '100%', height: `${(d.total / maxDia) * 100}%`, minHeight: d.total ? 2 : 0, background: foco === i || (foco == null && d === melhorDia) ? '#b45309' : COR, opacity: foco == null || foco === i ? 1 : 0.55, borderRadius: '3px 3px 0 0' }} />
+                  <div style={{ width: '100%', height: `${(d.total / maxDia) * 100}%`, minHeight: d.total ? 2 : 0, background: foco === i || (foco == null && d === melhorDia) ? T1 : BARRA_NEUTRA, opacity: foco == null || foco === i ? 1 : 0.55, borderRadius: '3px 3px 0 0' }} />
                 </div>
               ))}
             </div>
@@ -413,105 +398,152 @@ export default function AcessosTodas() {
   };
   const j = conteudoJanela();
 
+  // gráfico dia a dia direto na tela (passa o mouse/dedo → mostra o dia)
+  const [focoG, setFocoG] = useState<number | null>(null);
+  const diaG = focoG != null ? porDia[focoG] : melhorDia;
+  const pilula = (ativo: boolean): CSSProperties => ({ font: 'inherit', fontSize: 15, minHeight: 40, padding: '0 16px', borderRadius: 999, border: 'none', cursor: 'pointer',
+    background: ativo ? FUNDO : 'transparent', color: ativo ? T1 : T2, fontWeight: ativo ? 600 : 400, boxShadow: ativo ? '0 1px 3px rgba(17,17,19,.12)' : 'none' });
+  const campoData: CSSProperties = { font: 'inherit', fontSize: 15, color: T1, background: FUNDO, border: `1px solid ${BORDA}`, borderRadius: 10, padding: '6px 8px', minHeight: 40 };
+  // número grande: legenda em cima, número 40, uma linha de contexto; toque abre o detalhe
+  let ordemKpi = 0;
+  const kpi = (legenda: string, numero: ReactNode, contexto: ReactNode, abrir: Janela, destaque = false) => (
+    <button type="button" onClick={() => setJanela(abrir)} className="np-entra np-sobe"
+      style={{ display: 'grid', gap: 6, alignContent: 'start', textAlign: 'left', font: 'inherit', cursor: 'pointer', padding: '18px 20px', borderRadius: 16, minWidth: 0,
+        border: `1px solid ${destaque ? BORDA_FORTE : 'transparent'}`, background: destaque ? FUNDO : SUP2, color: T1, animationDelay: `${ordemKpi++ * 70}ms` }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: T2 }}>{legenda}<span style={{ marginLeft: 'auto', color: T3 }}>{ic('fa-chevron-right')}</span></span>
+      <span style={{ fontSize: 40, fontWeight: 600, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em', overflowWrap: 'anywhere' }}>{numero}</span>
+      <span style={{ fontSize: 13, color: T2, lineHeight: 1.4 }}>{contexto}</span>
+    </button>
+  );
+
   return (
     <div style={{ ...tela, color: T1 }}>
       <SubAbas abas={ABAS_ACESSOS} />
       {erro && !ex && <Aviso>{erro}</Aviso>}
 
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        {PERIODOS.map(([d, rot]) => <button key={d} style={{ ...bt(COR, !faixa && dias === d), minHeight: 36 }} onClick={() => trocar(d)}>{rot}</button>)}
+      {/* período: pílulas + datas */}
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ display: 'inline-flex', gap: 2, padding: 4, borderRadius: 999, background: SUP2 }}>
+          {PERIODOS.map(([d, rot]) => <button key={d} type="button" style={pilula(!faixa && dias === d)} onClick={() => trocar(d)}>{rot}</button>)}
+        </span>
         {!ex && (
-          <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', padding: '3px 6px 3px 12px', borderRadius: 11,
-            border: `1px solid ${faixa ? COR : 'var(--border)'}`, background: faixa ? `color-mix(in srgb, ${COR} 8%, var(--surface))` : 'var(--surface)', fontSize: 14, color: T1 }}>
-            {ic('fa-calendar-days')} De
-            <input type="date" value={rasc.de} max={rasc.ate || hojeSP()} onChange={(e) => setRasc((r) => ({ ...r, de: e.target.value }))}
-              style={{ font: 'inherit', fontSize: 14, color: T1, background: 'transparent', border: '1px solid var(--border)', borderRadius: 8, padding: '4px 6px' }} />
+          <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 15, color: T2 }}>
+            <input type="date" aria-label="De" value={rasc.de} max={rasc.ate || hojeSP()} onChange={(e) => setRasc((r) => ({ ...r, de: e.target.value }))} style={campoData} />
             até
-            <input type="date" value={rasc.ate} min={rasc.de || undefined} max={hojeSP()} onChange={(e) => setRasc((r) => ({ ...r, ate: e.target.value }))}
-              style={{ font: 'inherit', fontSize: 14, color: T1, background: 'transparent', border: '1px solid var(--border)', borderRadius: 8, padding: '4px 6px' }} />
-            <button type="button" style={{ ...bt(COR, true), minHeight: 32, padding: '3px 12px' }} disabled={!rasc.de || !rasc.ate} onClick={aplicarFaixa}>Ver</button>
+            <input type="date" aria-label="Até" value={rasc.ate} min={rasc.de || undefined} max={hojeSP()} onChange={(e) => setRasc((r) => ({ ...r, ate: e.target.value }))} style={campoData} />
+            <button type="button" style={{ ...bt(T1), minHeight: 40 }} disabled={!rasc.de || !rasc.ate} onClick={aplicarFaixa}>Ver</button>
           </span>
         )}
-        <span style={{ marginLeft: 'auto' }}>
-          {ex
-            ? <button style={{ ...bt('#b45309'), minHeight: 36 }} onClick={() => trocarEx(false)}>{ic('fa-xmark')}Sair do exemplo</button>
-            : <button style={{ ...bt('#b45309'), minHeight: 36 }} onClick={() => trocarEx(true)}>{ic('fa-eye')}Ver exemplo com dados</button>}
-        </span>
+        <button type="button" onClick={() => trocarEx(!ex)}
+          style={{ marginLeft: 'auto', font: 'inherit', fontSize: 13, color: T2, background: 'transparent', border: 'none', cursor: 'pointer', padding: '8px 4px', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          {ex ? 'Sair do exemplo' : 'Ver exemplo com dados'}
+        </button>
       </div>
 
       {ex && (
-        <div style={{ ...cartaoNP, borderColor: '#f59e0b', background: 'color-mix(in srgb, #f59e0b 12%, var(--surface))', fontSize: 14, display: 'flex', gap: 10, alignItems: 'center', padding: '10px 16px' }}>
-          <span style={{ color: '#b45309' }}>{ic('fa-flask')}</span>
-          <span style={{ color: T2 }}>Exemplo com números inventados, só para ver como fica. Nada disto é real.</span>
+        <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, padding: '10px 14px', borderRadius: 10, background: 'var(--nt-atencao-suave, #FDF3E1)', color: 'var(--nt-atencao, #B7791F)' }}>
+          {ic('fa-flask')} Exemplo com números inventados, só para ver como fica. Nada disto é real.
+        </span>
+      )}
+
+      {carregando && (
+        <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))' }}>
+          {[0, 1, 2, 3].map((i) => <span key={i} style={{ height: 132, borderRadius: 16, background: SUP2 }} />)}
         </div>
       )}
 
-      {carregando && <span style={{ color: T3 }}>Carregando…</span>}
-
       {vazio && !ex && (
-        <div style={{ ...cartaoNP, display: 'grid', gap: 10, justifyItems: 'start' }}>
-          <span style={{ fontSize: 16 }}>Ainda não tem número para mostrar.</span>
-          <span style={{ fontSize: 13.5, color: T3 }}>O site novo ainda não está no ar e as redes ainda não foram ligadas.</span>
-          <button style={bt('#b45309', true)} onClick={() => trocarEx(true)}>{ic('fa-eye')}Ver exemplo com dados</button>
+        <div style={{ ...cartaoNP, display: 'grid', gap: 10, justifyItems: 'start', padding: 24 }}>
+          <span style={{ fontSize: 17, fontWeight: 600 }}>Ainda não tem número para mostrar</span>
+          <span style={{ fontSize: 15, color: T2 }}>O site novo ainda não está no ar e as redes ainda não foram ligadas.</span>
+          <button type="button" style={bt(COR, true)} onClick={() => trocarEx(true)}>{ic('fa-eye')}Ver exemplo com dados</button>
         </div>
       )}
 
       {!vazio && !carregando && (
         <>
-          {/* conclusões no topo, uma por cartão (José 25/11/2026: "isso aqui aparece no topo de uma forma dinâmica") */}
-          <div style={grade(240)}>
-            {quemMaisContato && quemMaisContato.atual.contatos > 0 && conclusao('fa-comment-dots',
-              <>{REDE[quemMaisContato.id].nome} é quem mais traz contato</>,
-              <>{fmt(quemMaisContato.atual.contatos)} dos {fmt(tot.contatos)} contatos vieram {quemMaisContato.id === 'site' ? 'do site' : `do ${REDE[quemMaisContato.id].nome}`}.</>,
-              { tipo: 'contato' }, quemMaisContato.id)}
-            {melhorSemana.media > 0 && conclusao('fa-calendar-day',
-              <>{nomeSemana(melhorSemana.w)} é o melhor dia para postar</>,
-              <>Em média {curto(melhorSemana.media)} pessoas nesse dia.</>,
-              { tipo: 'semana' })}
-            {melhorDia && conclusao('fa-chart-column',
-              <>O dia mais forte foi {ddmm(melhorDia.dia)}</>,
-              <>{fmt(melhorDia.total)} pessoas num dia só. Toque para ver dia a dia.</>,
-              { tipo: 'dias' })}
-            {novosSeg > 0 && conclusao('fa-user-plus',
-              <>Ganhou {fmt(novosSeg)} seguidores</>,
-              <>{maisSeg[0] ? `${REDE[maisSeg[0].id].nome} foi a que mais cresceu.` : ''}</>,
-              { tipo: 'seguidores' })}
-            {top.length > 0 && conclusao('fa-trophy',
-              <>Post campeão: {top[0].titulo}</>,
-              <>{fmt(top[0].pessoas)} pessoas viram e {fmt(top[0].contatos)} chamaram.</>,
-              { tipo: 'posts' }, top[0].rede)}
-          </div>
-
-          {/* 1. a frase do período */}
-          <section className="np-entra" style={{ ...cartaoNP, display: 'grid', gap: 8, padding: '20px 22px' }}>
-            <span style={{ fontSize: 14, color: T3 }}>{periodo}</span>
-            <span style={{ fontSize: 'clamp(20px, 3.2vw, 28px)', lineHeight: 1.25 }}>
-              <span style={{ color: COR, fontVariantNumeric: 'tabular-nums' }}>{curto(tot.pessoas)} pessoas</span> viram a Nova Tratores
-              {tot.contatos > 0 && <> e <span style={{ color: COR, fontVariantNumeric: 'tabular-nums' }}>{fmt(tot.contatos)}</span> chamaram</>}
-            </span>
-            {temAntes && <span style={{ fontSize: 14 }}>{comparar(tot.pessoas, totAntes.pessoas)}</span>}
+          {/* 1. os números grandes */}
+          <section style={{ display: 'grid', gap: 10 }}>
+            <span style={{ fontSize: 13, color: T2 }}>{periodo}, somando {ligados.length === 1 ? 'a rede ligada' : `as ${ligados.length} redes ligadas`}</span>
+            <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))' }}>
+              {kpi('Pessoas que viram a Nova', curto(tot.pessoas), temAntes ? comparar(tot.pessoas, totAntes.pessoas) : `${fmt(tot.views)} visualizações`, { tipo: 'dias' }, true)}
+              {kpi('Chamaram', fmt(tot.contatos),
+                tot.contatos > 0 && quemMaisContato ? <>{quemMaisContato.atual.contatos === tot.contatos ? 'Todos' : `${fmt(quemMaisContato.atual.contatos)}`} pelo {REDE[quemMaisContato.id].nome} · ver de onde</> : 'Ninguém clicou para chamar ainda',
+                { tipo: 'contato' })}
+              {kpi('Seguidores novos', novosSeg > 0 ? `+${fmt(novosSeg)}` : '0', maisSeg[0] ? `${REDE[maisSeg[0].id].nome} foi a que mais cresceu` : 'Sem seguidor novo no período', { tipo: 'seguidores' })}
+              {melhorSemana.media > 0 && kpi('Melhor dia para postar', nomeSemana(melhorSemana.w), `Em média ${curto(melhorSemana.media)} pessoas nesse dia`, { tipo: 'semana' })}
+            </div>
           </section>
 
-          {/* 2. redes em ranking */}
-          <section style={{ ...cartaoNP, display: 'grid', gap: 4 }}>
-            <span style={{ fontSize: 16, marginBottom: 6 }}>{lider ? `${REDE[lider.id].nome} é a rede que mais traz gente` : 'Rede por rede'}</span>
-            {ranking.map((b, i) => (
-              <button key={b.id} type="button" onClick={() => setJanela({ tipo: 'rede', id: b.id })}
-                style={{ display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr) 16px', gap: 12, alignItems: 'center', padding: '10px 4px', border: 0, borderTop: i ? '1px solid var(--border)' : 0, background: 'transparent', font: 'inherit', color: T1, textAlign: 'left', cursor: 'pointer', opacity: b.ligada ? 1 : 0.55 }}>
-                <LogoRede id={b.id} tam={40} />
-                <span style={{ display: 'grid', gap: 5, minWidth: 0 }}>
-                  <span style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 15 }}>{REDE[b.id].nome}</span>
-                    <span style={{ fontSize: 13, color: T2 }}>
-                      {b.ligada ? <>{curto(b.atual.pessoas)} pessoas · {fmt(b.atual.contatos)} contatos{tot.pessoas ? ` · ${parte(b)}% do total` : ''}</> : 'conta ainda não ligada'}
-                    </span>
-                  </span>
-                  {b.ligada && barra((b.atual.pessoas / maiorRede) * 100)}
+          {/* 2. dia a dia, direto na tela */}
+          <section className="np-entra" style={{ ...cartaoNP, display: 'grid', gap: 12, padding: 20 }}>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 17, fontWeight: 600 }}>Pessoas por dia</span>
+              {diaG && (
+                <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: T2, marginLeft: 'auto' }}>
+                  <span style={{ color: T1 }}><b style={{ fontWeight: 600 }}>{nomeSemana(semanaDe(diaG.dia))}, {ddmm(diaG.dia)}</b> · {fmt(diaG.total)} pessoas{focoG == null ? ' (o dia mais forte)' : ''}</span>
+                  {[...diaG.partes].filter((p) => p.v > 0).sort((a, b) => b.v - a.v).map((p) => <span key={p.id} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><LogoRede id={p.id} tam={16} />{fmt(p.v)}</span>)}
                 </span>
-                <span style={{ color: T3, fontSize: 12 }}>{ic('fa-chevron-right')}</span>
-              </button>
-            ))}
+              )}
+            </div>
+            <div onMouseLeave={() => setFocoG(null)} style={{ display: 'flex', alignItems: 'flex-end', gap: porDia.length > 40 ? 1 : 4, height: 160, borderBottom: `1px solid ${BORDA}` }}>
+              {porDia.map((d, i) => {
+                const ativo = focoG === i || (focoG == null && d === melhorDia);
+                return (
+                  <div key={d.dia} onMouseEnter={() => setFocoG(i)} onClick={() => setFocoG(i)} title={`${ddmm(d.dia)}: ${fmt(d.total)} pessoas`}
+                    style={{ flex: 1, height: '100%', display: 'flex', alignItems: 'flex-end', cursor: 'default' }}>
+                    <div className="np-coluna" style={{ width: '100%', height: `${(d.total / maxDia) * 100}%`, minHeight: d.total ? 3 : 0, borderRadius: '4px 4px 0 0',
+                      background: ativo ? COR : semanaDe(d.dia) === 0 || semanaDe(d.dia) === 6 ? SUP3 : BARRA_NEUTRA, transition: 'background .15s' }} />
+                  </div>
+                );
+              })}
+            </div>
+            <span style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: T3 }}>
+              <span>{porDia[0] && ddmm(porDia[0].dia)}</span><span>Barra clara = fim de semana · passe o mouse para ver o dia</span><span>{porDia.at(-1) && (porDia.at(-1)!.dia === hojeSP() ? 'hoje' : ddmm(porDia.at(-1)!.dia))}</span>
+            </span>
           </section>
+
+          {/* 3. rede por rede, em cartões */}
+          <section style={{ display: 'grid', gap: 10 }}>
+            <span style={{ fontSize: 17, fontWeight: 600 }}>{lider ? `${REDE[lider.id].nome} é a rede que mais traz gente` : 'Rede por rede'}</span>
+            <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
+              {ranking.map((b, i) => b.ligada ? (
+                <button key={b.id} type="button" onClick={() => setJanela({ tipo: 'rede', id: b.id })} className="np-entra np-sobe"
+                  style={{ ...cartaoNP, display: 'grid', gap: 10, alignContent: 'start', textAlign: 'left', font: 'inherit', color: T1, cursor: 'pointer', padding: 18, animationDelay: `${i * 60}ms` }}>
+                  <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                    <LogoRede id={b.id} tam={32} />
+                    <span style={{ fontSize: 15, fontWeight: 600 }}>{REDE[b.id].nome}</span>
+                    {tot.pessoas > 0 && <span style={{ marginLeft: 'auto', fontSize: 13, padding: '2px 10px', borderRadius: 999, background: b === lider ? 'var(--nt-marca-suave, #FDECEC)' : SUP2, color: b === lider ? 'var(--nt-marca-texto, #A11A1F)' : T2 }}>{parte(b)}%</span>}
+                  </span>
+                  <span style={{ display: 'grid', gap: 2 }}>
+                    <span style={{ fontSize: 24, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{curto(b.atual.pessoas)}</span>
+                    <span style={{ fontSize: 13, color: T2 }}>pessoas viram · {fmt(b.atual.contatos)} {b.atual.contatos === 1 ? 'chamou' : 'chamaram'}</span>
+                  </span>
+                  <span style={{ display: 'block', height: 44 }}>{linhaSimples(b, 44)}</span>
+                  <span style={{ fontSize: 13 }}>{comparar(b.atual.pessoas, b.antes?.pessoas) || <span style={{ color: T3 }}>sem período anterior para comparar</span>}</span>
+                </button>
+              ) : (
+                <Link key={b.id} href="/marketing/conteudo/contas"
+                  style={{ display: 'grid', gap: 8, alignContent: 'center', justifyItems: 'start', padding: 18, borderRadius: 16, border: `1px dashed ${BORDA_FORTE}`, color: T2, textDecoration: 'none', minHeight: 120 }}>
+                  <span style={{ display: 'flex', gap: 10, alignItems: 'center', color: T1 }}><span style={{ opacity: 0.6, display: 'inline-flex' }}><LogoRede id={b.id} tam={32} /></span><span style={{ fontSize: 15 }}>{REDE[b.id].nome}</span></span>
+                  <span style={{ fontSize: 13 }}>Conta ainda não ligada · {ic('fa-link')} ligar</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {top.length > 0 && (
+            <button type="button" onClick={() => setJanela({ tipo: 'posts' })} className="np-sobe"
+              style={{ ...cartaoNP, display: 'flex', gap: 12, alignItems: 'center', textAlign: 'left', font: 'inherit', color: T1, cursor: 'pointer', padding: 18 }}>
+              <LogoRede id={top[0].rede} tam={32} />
+              <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+                <span style={{ fontSize: 13, color: T2 }}>Post campeão</span>
+                <span style={{ fontSize: 15, fontWeight: 600 }}>{top[0].titulo}</span>
+                <span style={{ fontSize: 13, color: T2 }}>{fmt(top[0].pessoas)} pessoas viram · {fmt(top[0].contatos)} chamaram</span>
+              </span>
+              <span style={{ marginLeft: 'auto', color: T3 }}>{ic('fa-chevron-right')}</span>
+            </button>
+          )}
         </>
       )}
 
@@ -522,7 +554,7 @@ export default function AcessosTodas() {
             style={{ width: '100%', maxWidth: 560, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: 20, display: 'grid', gap: 14, color: T1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 18, flex: 1, minWidth: 0 }}>{j.titulo}</span>
-              <button type="button" aria-label="Fechar" onClick={() => { setJanela(null); setFoco(null); }} style={{ ...bt('#64748b'), minHeight: 34, padding: '4px 10px' }}>{ic('fa-xmark')}</button>
+              <button type="button" aria-label="Fechar" onClick={() => { setJanela(null); setFoco(null); }} style={{ ...bt(T2), minHeight: 34, padding: '4px 10px' }}>{ic('fa-xmark')}</button>
             </div>
             {j.corpo}
           </div>
