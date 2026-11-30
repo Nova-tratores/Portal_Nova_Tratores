@@ -35,6 +35,8 @@ const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_
 const diasEntre = (a: string, b: string) => Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 86400000)
 const primeiro = (n: string) => n.split(' ')[0]
 const nf = (h: number) => String(Math.round(h * 10) / 10).replace('.', ',')
+// menos de 1 hora aparece em minutos (José, 30/11/2026): 0,5 h → 30 min
+const hm = (h: number) => (h > 0 && h < 1 ? `${Math.round(h * 60)} min` : `${nf(h)} h`)
 const haQuanto = (iso: string, hoje: string) => { const d = diasEntre(iso, hoje); return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias` }
 const nomeMes = (iso: string) => MESES[Number(iso.slice(5, 7)) - 1]
 
@@ -220,7 +222,7 @@ export default function FilaPrototipo() {
           {/* Sem tempo (ou 0 h) pulsa: a previsão não fecha sem ele (José, 26/11/2026). */}
           <button className={`fp-tempo${i.semEstimativa || !i.horas ? ' falta' : ''}`} disabled={ocupado === i.id}
             onClick={() => setTempoDe(tempoDe === i.id ? null : i.id)} title={i.semEstimativa || !i.horas ? 'Sem tempo: clique e diga quanto leva' : 'Mudar o tempo desta tarefa'}>
-            {i.semEstimativa || !i.horas ? 'definir' : `${nf(i.horas)} h`}
+            {i.semEstimativa || !i.horas ? 'definir' : `${hm(i.horas)}`}
           </button>
         </div>
         <div className="fp-cel" data-rot="Entrega prevista">
@@ -388,7 +390,7 @@ export default function FilaPrototipo() {
                       {i.contestada && <div className="fp-contest">Contestada: {i.contestada.motivo}</div>}
                       <div className="fp-cartao-pe">
                         <span>{i.pedidoPor ? primeiro(i.pedidoPor) : 'Você'}</span>
-                        <span className={`fp-tempo-mini${i.semEstimativa || !i.horas ? ' falta' : ''}`}>{i.semEstimativa || !i.horas ? 'sem tempo' : `${nf(i.horas)} h`}</span>
+                        <span className={`fp-tempo-mini${i.semEstimativa || !i.horas ? ' falta' : ''}`}>{i.semEstimativa || !i.horas ? 'sem tempo' : `${hm(i.horas)}`}</span>
                         <span className={`fp-entrega ${corMes}`}>{i.continuo ? 'sem prazo' : `${diaSemana(i.fim)} ${dm(i.fim)}`}</span>
                       </div>
                     </article>

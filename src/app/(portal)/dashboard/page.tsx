@@ -75,6 +75,19 @@ export default function DashboardPage() {
 
   // bloco do setor aberto na entrada (null = todos fechados)
   const [foco, setFoco] = useState<SetorKey | null>(null)
+  // Abriu o card de um setor e não mexeu em nada por FECHA_SOZINHO_MS → fecha sozinho (José, 30/11/2026).
+  // Só quando abriu por clique: o do "seu setor", que já abre na entrada, fica.
+  const [porClique, setPorClique] = useState(false)
+  const mexeu = useRef(0)
+  const FECHA_SOZINHO_MS = 10_000
+  useEffect(() => {
+    if (!foco || !porClique) return
+    mexeu.current = Date.now()
+    const t = setInterval(() => {
+      if (Date.now() - mexeu.current > FECHA_SOZINHO_MS) { setFoco(null); setPorClique(false) }
+    }, 1000)
+    return () => clearInterval(t)
+  }, [foco, porClique])
 
   const [showSync, setShowSync] = useState(false)
   const [syncRunning, setSyncRunning] = useState(false)
@@ -159,15 +172,46 @@ export default function DashboardPage() {
     if (!userProfile?.id) return
     try { setUso(JSON.parse(localStorage.getItem(`portal-uso-${userProfile.id}`) || '{}')) } catch { /* sem localStorage */ }
   }, [userProfile?.id])
+  // 30/11/2026 (José: "os atalhos não estão acompanhando o que o usuário mais usa"): o peso vem do que a pessoa
+  // ABRIU nos últimos 30 dias (servidor, vale em qualquer computador; últimos 7 dias contam dobrado), somado por
+  // módulo. Favoritos sempre entram. Sem resposta do servidor, usa a contagem antiga do navegador.
+  const [usoServ, setUsoServ] = useState<{ rota: string; peso: number }[] | null>(null)
+  useEffect(() => {
+    if (!userProfile?.id) return
+    let vivo = true
+    ;(async () => {
+      try {
+        const r = await fetch('/api/uso/meus-atalhos', { headers: await authHeaders() })
+        const j = await r.json()
+        if (vivo && Array.isArray(j.rotas)) setUsoServ(j.rotas)
+      } catch { /* fica a contagem do navegador */ }
+    })()
+    return () => { vivo = false }
+  }, [userProfile?.id])
   const atalhos = useMemo(() => {
-    const porHref = new Map(permitidos.map(m => [m.href, m]))
-    const usados = Object.entries(uso).sort((a, b) => b[1] - a[1])
-      .map(([id]) => porHref.get(NAV_HREF_POR_ID[id] || ''))
-      .filter((m): m is ModuloDash => !!m)
-    const lista: ModuloDash[] = []
-    for (const m of [...favs, ...usados]) if (!lista.includes(m)) lista.push(m)
-    return lista.slice(0, 6)
-  }, [favs, uso, permitidos])
+    const peso = new Map<string, number>()
+    const caminho = (h: string) => h.split('?')[0]
+    if (usoServ?.length) {
+      for (const { rota, peso: p } of usoServ) {
+        // rota mais específica vence; empate (ex.: /propostas e /propostas?aba=pedidos) fica com a sem "?"
+        const m = permitidos.filter(x => !x.externo && (rota === caminho(x.href) || rota.startsWith(caminho(x.href) + '/')))
+          .sort((a, b) => caminho(b.href).length - caminho(a.href).length || Number(a.href.includes('?')) - Number(b.href.includes('?')))[0]
+        if (m) peso.set(m.id, (peso.get(m.id) || 0) + p)
+      }
+    } else {
+      for (const [id, n] of Object.entries(uso)) {
+        const m = permitidos.find(x => x.href === NAV_HREF_POR_ID[id])
+        if (m) peso.set(m.id, (peso.get(m.id) || 0) + n)
+      }
+    }
+    const p = (m: ModuloDash) => peso.get(m.id) || 0
+    const lista: ModuloDash[] = [...favs]
+    for (const m of [...permitidos].filter(x => p(x) > 0).sort((a, b) => p(b) - p(a))) {
+      if (lista.length >= Math.max(6, favs.length)) break
+      if (!lista.includes(m)) lista.push(m)
+    }
+    return lista.sort((a, b) => p(b) - p(a))
+  }, [favs, uso, usoServ, permitidos])
 
   const abrir = (m: ModuloDash) => {
     auditLog({ sistema: m.id.replace('sistema-', ''), acao: 'acesso', entidade_label: m.nome })
@@ -309,6 +353,39 @@ export default function DashboardPage() {
     </div>
   ) }
 
+  // Abas de cada módulo no card do setor (30/11/2026): vêm da mesma lista da busca (lib/dashboard/telas.ts). Nos módulos
+  // com lista própria (Marketing, Estoque, Frota, Ajustes) ela lê as guias do próprio módulo: mudou lá, muda aqui.
+  const abasDe = (m: ModuloDash) => {
+    const l = telasPermitidas.filter(t => t.sistema === m.id && !t.oculta)
+    return l.length > 1 ? l.filter(t => !(t.href === m.href && normalizar(t.nome) === normalizar(m.nome))) : []
+  }
+  const [abasTodas, setAbasTodas] = useState<string[]>([])
+  const MAX_ABAS = 7
+  const blocoComAbas = (itens: ModuloDash[]) => (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 150 : 220}px, 1fr))`, gap: 10, alignItems: 'start' }}>
+      {itens.map((m, i) => { const cor = corDoSetor(m.setor); const Ic = m.icon; const abas = abasDe(m); const todas = abasTodas.includes(m.id); const ver = todas ? abas : abas.slice(0, MAX_ABAS); return (
+        <div key={m.id} className="ds-modcard ds-tile ds-entra" style={{ ['--cor' as string]: cor, animationDelay: `${i * 25}ms`, position: 'relative', border: '1px solid var(--portal-border)', borderRadius: 14, background: 'var(--portal-bg-card)', padding: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <button onClick={() => abrir(m)} title={m.frase} className="ds-modcab"
+            style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 30px 4px 4px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', borderRadius: 10 }}>
+            <span style={{ width: 36, height: 36, borderRadius: 11, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `linear-gradient(135deg, ${cor}, ${cor}b0)`, color: '#fff' }}><Ic size={18} /></span>
+            <span className="ds-modnome" style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--portal-text)', lineHeight: 1.25 }}>{m.nome}</span>
+          </button>
+          {estrela(m, 14, { position: 'absolute', top: 12, right: 8 })}
+          {ver.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', paddingLeft: 4 }}>
+              {ver.map(t => <button key={t.href + t.nome} onClick={() => abrirTela(t)} className="ds-aba">{t.nome}</button>)}
+              {abas.length > MAX_ABAS && (
+                <button onClick={() => setAbasTodas(a => todas ? a.filter(x => x !== m.id) : [...a, m.id])} className="ds-aba ds-aba-mais">
+                  {todas ? 'mostrar menos' : `mais ${abas.length - MAX_ABAS}`}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) })}
+    </div>
+  )
+
   /** Módulos de um setor: ícones grandes (lançador de apps). */
   const blocoModulos = (itens: ModuloDash[]) => (
     <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 96 : 128}px, 1fr))`, gap: 4 }}>{itens.map((m, i) => iconeModulo(m, i))}</div>
@@ -355,12 +432,13 @@ export default function DashboardPage() {
   )
   const layoutCentro = () => {
     const aberto = foco && setoresVisiveis.some(s => s.key === foco) ? SETORES.find(s => s.key === foco) ?? null : null
+    const marcar = () => { mexeu.current = Date.now() }
     return (
-    <div>
+    <div onPointerMove={marcar} onPointerDown={marcar} onKeyDown={marcar} onWheel={marcar} onFocus={marcar}>
       {blocoAtalhos()}
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : `repeat(${setoresVisiveis.length}, minmax(0, 1fr))`, gap: isMobile ? 10 : 14, marginBottom: 16 }}>
         {setoresVisiveis.map(s => { const ativo = s.key === aberto?.key; const Ic = s.icon; const prev = doSetor(s.key).slice(0, 3).map(m => m.nome).join(', '); const meu = s.key === meuSetor; return (
-          <button key={s.key} onClick={() => setFoco(ativo ? null : s.key)} aria-expanded={ativo}
+          <button key={s.key} onClick={() => { setFoco(ativo ? null : s.key); setPorClique(!ativo) }} aria-expanded={ativo}
             className={`ds-item-setor ds-setor-grande ds-card ds-card-setor${ativo ? ' ds-ativo' : ''}`}
             style={{ ...(ativo ? { ...vidroDaCor(s.cor), border: `1.5px solid ${s.cor}` } : VIDRO), ['--cor' as string]: s.cor, position: 'relative', display: 'flex', alignItems: 'center', gap: isMobile ? 10 : 14,
               padding: isMobile ? '14px 12px' : '20px 18px', minHeight: isMobile ? 76 : 96, borderRadius: 18, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
@@ -386,7 +464,7 @@ export default function DashboardPage() {
               </button>
             </span>
           </div>
-          {blocoModulos(doSetor(aberto.key))}
+          {blocoComAbas(doSetor(aberto.key))}
         </div>
       )}
     </div>
@@ -448,6 +526,11 @@ export default function DashboardPage() {
         .ds-resultado{transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .18s}.ds-resultado:hover{transform:translateY(-2px);border-color:var(--cor)!important}
         .ds-resultado .ds-ico{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}.ds-resultado:hover .ds-ico{transform:scale(1.06)}
         .ds-fav{transition:background .15s,transform .15s}.ds-fav:hover{background:#F59E0B1f!important;transform:scale(1.1)}
+        .ds-aba{display:block;width:100%;text-align:left;padding:5px 8px;border:none;border-radius:8px;background:transparent;font:inherit;font-size:13.5px;color:var(--portal-text);cursor:pointer;transition:background .15s,color .15s}
+        .ds-aba:hover,.ds-aba:focus-visible{background:color-mix(in srgb,var(--cor) 10%,transparent);color:var(--cor);outline:none}
+        .ds-aba-mais{font-weight:600;color:var(--cor)}
+        .ds-modcard{transition:border-color .18s,box-shadow .18s}.ds-modcard:hover{border-color:color-mix(in srgb,var(--cor) 45%,var(--portal-border))!important;box-shadow:0 8px 20px rgba(16,24,40,.07)}
+        .ds-modcab:hover .ds-modnome{color:var(--cor)!important}
         .ds-chip{transition:transform .15s,border-color .15s}.ds-chip:hover{transform:translateY(-2px);border-color:var(--cor)!important}
         /* tema escuro: o vidro vira grafite translúcido */
         /* claro: fundo um pouco mais escuro que o resto do portal, para o vidro aparecer */

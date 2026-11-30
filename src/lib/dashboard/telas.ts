@@ -7,7 +7,7 @@ import { PAGINAS_ESTOQUE } from '@/app/(portal)/estoque/paginas'
 import { PAGINAS_AJUSTES } from '@/app/(portal)/ajustes/paginas'
 import { CHAVES_ABAS_FINANCEIRO } from '@/components/financeiro/areasFinanceiro'
 import { PAGINAS_FROTA } from '@/app/(portal)/frota/paginas'
-import { PAGINAS_MARKETING } from '@/app/(portal)/marketing/paginas'
+import { PAGINAS_MARKETING, ABAS_MARKETING } from '@/app/(portal)/marketing/paginas'
 
 export interface Tela {
   nome: string
@@ -21,6 +21,8 @@ export interface Tela {
   acao?: string
   /** Outras palavras que levam a esta tela. */
   sinonimos?: string[]
+  /** Só na busca: não aparece como aba do módulo no dashboard (ex.: tela que abre de dentro de outra). */
+  oculta?: boolean
 }
 
 // [nome, href, sinônimos?, ação?] — a ação é a sub-permissão (pode(modulo, acao)).
@@ -108,7 +110,11 @@ export const TELAS: Tela[] = [
   ...t('Comercial', 'vendas-modelo', 'vendas-modelo', [['Vendas por Modelo', '/vendas-modelo']]),
   ...t('Comercial', 'pedidos-maquinas', 'pedidos-maquinas', [['Pedidos de Máquinas', '/propostas?aba=pedidos', ['pedido de venda', 'trator', 'faturar máquina', 'pvm']]]),
   ...t('Comercial', 'lead', 'lead', [['Captura de Leads', '/lead', ['lead']]]),
-  ...PAGINAS_MARKETING.map((p) => ({ nome: p.label === 'Campanhas' ? 'Campanhas de marketing' : p.label, href: p.href, area: 'Marketing', sistema: 'marketing', modulo: 'marketing' })),
+  // Marketing: as GUIAS da faixa do módulo (ABAS_MARKETING), na mesma ordem. Mudou a guia lá = muda aqui sozinho (30/11/2026).
+  // As telas que não são a 1ª de uma guia (Leads, Consórcio, Roleta, Catálogo…) ficam só na busca.
+  ...ABAS_MARKETING.map((a) => ({ nome: a.label, href: PAGINAS_MARKETING.find((p) => p.key === a.telas[0])?.href || '/marketing', area: 'Marketing', sistema: 'marketing', modulo: 'marketing', sinonimos: a.label === 'Campanhas' ? ['campanhas de marketing'] : undefined })),
+  ...PAGINAS_MARKETING.filter((p) => !ABAS_MARKETING.some((a) => a.telas[0] === p.key))
+    .map((p) => ({ nome: p.label, href: p.href, area: 'Marketing', sistema: 'marketing', modulo: 'marketing', oculta: true })),
   // ── Estoque
   ...t('Visual Estoque', 'consulta-estoque', 'consulta-estoque', [
     ['Visual Estoque', '/visual-estoque'],
@@ -120,7 +126,7 @@ export const TELAS: Tela[] = [
   ...t('Estoque', 'remessas', 'remessas', [['Remessas', '/remessas', ['remessa', 'demonstração', 'demonstracao', 'nota de demonstração', 'renovar demonstração', '5.912', 'retorno']]]),
   { nome: 'Consulta de produto', href: '/estoque', area: 'Estoque', sistema: 'consulta-omie', modulo: 'estoque', sinonimos: ['consulta estoque', 'produto', 'saldo'] },
   ...PAGINAS_ESTOQUE.map((p) => ({ nome: p.label, href: p.href, area: 'Estoque', sistema: 'consulta-omie', modulo: 'estoque', acao: p.key })),
-  ...PAGINAS_AJUSTES.map((p) => ({ nome: p.label, href: p.href, area: 'Ajustes', modulo: 'ajustes', acao: p.key.split(':')[1] })),
+  ...PAGINAS_AJUSTES.map((p) => ({ nome: p.label, href: p.href, area: 'Ajustes', sistema: 'ajustes', modulo: 'ajustes', acao: p.key.split(':')[1] })),
   // abas das áreas do Financeiro novo (10/11/2026), cada uma pela sua chave
   ...CHAVES_ABAS_FINANCEIRO.filter((c) => !/^\/financeiro\/(notas|rastreio|contas-cliente|kanban-financeiro)$/.test(c.href))
     .map((c) => ({ nome: `${c.aba} (Financeiro › ${c.area})`, href: c.href, area: 'Financeiro', modulo: 'financeiro', acao: c.chave })),

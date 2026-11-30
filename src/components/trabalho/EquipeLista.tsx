@@ -17,6 +17,8 @@ interface ItemCarga { id: string | null; numero: number; titulo: string; horas: 
 
 const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const nf = (h: number) => String(Math.round(h * 10) / 10).replace('.', ',')
+// menos de 1 hora aparece em minutos (José, 30/11/2026): 0,5 h → 30 min
+const hm = (h: number) => (h > 0 && h < 1 ? `${Math.round(h * 60)} min` : `${nf(h)} h`)
 const iniciais = (n: string) => n.split(' ').filter(Boolean).map((x) => x[0]).slice(0, 2).join('').toUpperCase()
 const semanas = (d: number) => (d <= 0 ? 'livre' : d <= 5 ? `${d} ${d === 1 ? 'dia' : 'dias'} de fila` : `~${Math.round(d / 5)} ${Math.round(d / 5) === 1 ? 'semana' : 'semanas'} de fila`)
 const ESCALA = 20 // 20 dias úteis (4 semanas) = barra cheia
@@ -87,7 +89,7 @@ export default function EquipeLista({ pessoas, eu, onPedir, onAbrir }: {
                           ? <span style={{ color: 'var(--portal-text-muted,#64748b)' }}><Lock size={12} style={{ verticalAlign: -1 }} /> Pedido (só a pessoa vê o título)</span>
                           : <button className="mf-tit" style={{ fontSize: 13.5 }} onClick={() => i.id && onAbrir(i.id)}>#{i.numero} {i.titulo}</button>}
                         <span style={{ display: 'block', fontSize: 12, color: 'var(--portal-text-muted,#64748b)' }}>
-                          {i.continuo ? 'rotina' : `${i.semEstimativa ? '? h' : `${nf(i.horas)} h`} · ${i.inicio === i.fim ? br(i.inicio) : `${br(i.inicio)}–${br(i.fim)}`}`}
+                          {i.continuo ? 'rotina' : `${i.semEstimativa ? '? h' : `${hm(i.horas)}`} · ${i.inicio === i.fim ? br(i.inicio) : `${br(i.inicio)}–${br(i.fim)}`}`}
                           {i.pedidoPor && ` · pedido de ${i.pedidoPor.split(' ')[0]}`}
                         </span>
                       </span>

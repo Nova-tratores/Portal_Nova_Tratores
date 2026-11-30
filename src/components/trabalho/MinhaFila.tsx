@@ -45,6 +45,8 @@ interface Central { pedidos: Pedido[]; usuarios: Record<string, { id: string; no
 
 const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const nf = (h: number) => String(Math.round(h * 10) / 10).replace('.', ',')
+// menos de 1 hora aparece em minutos (José, 30/11/2026): 0,5 h → 30 min
+const hm = (h: number) => (h > 0 && h < 1 ? `${Math.round(h * 60)} min` : `${nf(h)} h`)
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
 const primeiro = (n: string) => n.split(' ')[0]
 const iniciais = (n: string) => n.split(' ').filter(Boolean).map((x) => x[0]).slice(0, 2).join('').toUpperCase()
@@ -255,7 +257,7 @@ export default function MinhaFila({ layout = 'lista', abaFixa }: { layout?: Layo
           {i.continuo ? <span>na rotina</span> : (
             <button className="mf-link" title={i.semEstimativa ? 'Ninguém disse quanto tempo leva. Clique para escolher (o sistema sugere).' : 'Mudar o tempo deste pedido'}
               onClick={() => setEstimando(estimando?.id === i.id ? null : { id: i.id, titulo: i.titulo })}>
-              {i.semEstimativa ? <span style={{ color: COR.atencao }}>~{nf(i.horas)} h</span> : `${nf(i.horas)} h`}
+              {i.semEstimativa ? <span style={{ color: COR.atencao }}>~{hm(i.horas)}</span> : `${hm(i.horas)}`}
             </button>
           )}
           {!i.continuo && <span>{quando}</span>}
@@ -293,7 +295,7 @@ export default function MinhaFila({ layout = 'lista', abaFixa }: { layout?: Layo
     return (
       <section className="mf-card mf-anim">
         <div className="mf-cab"><span className="mf-ic p" style={{ ['--c' as string]: cor }}>{icone}</span><h2>{titulo}</h2>
-          <span>{sub}{lista.length ? ` · ${lista.length} ${lista.length === 1 ? 'item' : 'itens'} · ${nf(lista.reduce((s, x) => s + x.horas, 0))} h` : ''}</span></div>
+          <span>{sub}{lista.length ? ` · ${lista.length} ${lista.length === 1 ? 'item' : 'itens'} · ${hm(lista.reduce((s, x) => s + x.horas, 0))}` : ''}</span></div>
         {lista.length === 0 ? <div className="mf-vazio">{vazio}</div> : lista.map((i) => item(i, quando(i)))}
       </section>
     )

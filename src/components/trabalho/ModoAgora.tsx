@@ -23,6 +23,8 @@ export interface Agora { rodando: { ticket_id: string; inicio: string; antes?: n
 
 const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const nf = (h: number) => String(Math.round(h * 10) / 10).replace('.', ',')
+// menos de 1 hora aparece em minutos (José, 30/11/2026): 0,5 h → 30 min
+const hm = (h: number) => (h > 0 && h < 1 ? `${Math.round(h * 60)} min` : `${nf(h)} h`)
 /** Dias desde o prazo até hoje (mín. 1). */
 const diasAtraso = (prazo: string) => Math.max(1, Math.round((Date.now() - Date.parse(prazo + 'T12:00:00')) / 86400000))
 const relogio = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` }
@@ -130,7 +132,7 @@ export default function ModoAgora({ itens, agora, onMudou, onAbrir, compacto }: 
                 : item.prazo ? <>{br(item.prazo)}</> : <>sem prazo</>}
             </span>
             <span><small>{gasto > 0 ? 'Feito até agora' : 'Quanto leva'}</small>
-              {gasto > 0 ? `${nf(gasto)} h de ${nf(item.horas)} h` : `${nf(item.horas)} h${item.horas > 4.5 ? ` (uns ${Math.ceil(item.horas / 4.5)} dias)` : ''}`}
+              {gasto > 0 ? `${hm(gasto)} de ${hm(item.horas)}` : `${hm(item.horas)}${item.horas > 4.5 ? ` (uns ${Math.ceil(item.horas / 4.5)} dias)` : ''}`}
             </span>
             {item.quadro && <span style={{ ['--c' as string]: item.quadro.cor }}><small>Quadro</small><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><i className="mf-dot" /> {item.quadro.nome}</span></span>}
           </span>
