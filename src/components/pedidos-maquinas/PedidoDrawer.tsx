@@ -773,6 +773,7 @@ Produto que saiu do portal é tirado do pedido na Omie.`) && acao('atualizar', (
                   try {
                     const r = await api('/api/pedidos-maquinas/cancelar', 'POST', { id: p.id, motivo: cancNfe.motivo.trim(), nfe: true });
                     if (r.pendente) throw new Error(r.erro);
+                    if (r.aviso) alert(r.aviso);
                   } catch (e) { falha = (e as Error).message; throw e; }
                 }, 'NF-e cancelada. O pedido voltou para Em montagem: corrija e envie/fature de novo.');
                 if (falha) setCancNfe((c) => (c ? { ...c, erro: falha } : c));

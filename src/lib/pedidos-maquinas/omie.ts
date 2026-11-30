@@ -300,7 +300,14 @@ export async function cancelarNfePedidoMaquina(id: number | string, motivo: stri
   const { acc, ped } = await achar(pedido);
   const nCodPed = Number(ped.cabecalho?.codigo_pedido);
   const cancelado = (d: unknown) => (d as { infoCadastro?: { cancelado?: string } } | null)?.infoCadastro?.cancelado === 'S';
-  let ok = cancelado(ped);
+  // A Omie NÃO cancela pela API pedido faturado ("já foi faturado"): a nota é cancelada na tela da Omie.
+  // Lá o pedido pode não ficar "cancelado" — então vale também a NF-e com data de cancelamento (ide.dCan).
+  const nfCancelada = async () => {
+    const nf = await buscarNFdoPedido(acc, nCodPed, Number(ped.cabecalho?.codigo_cliente) || undefined,
+      (pedido.faturado_omie_em || new Date().toISOString()).slice(0, 10)).catch(() => null);
+    return !!String(((nf?.ide || {}) as { dCan?: string }).dCan || '').trim();
+  };
+  let ok = cancelado(ped) || await nfCancelada();
   let pedidoAgora = false;
   if (!ok) {
     const horas = pedido.faturado_omie_em ? (Date.now() - Date.parse(pedido.faturado_omie_em)) / 3_600_000 : 0;
@@ -309,17 +316,25 @@ export async function cancelarNfePedidoMaquina(id: number | string, motivo: stri
     }
     const r = await omieNaConta<Record<string, unknown>>(acc, '/produtos/pedidovendafat/', 'CancelarPedidoVenda', { nCodPed });
     if (statusOmieErro(r)) {
-      throw new ErroPedido(422, `A Omie não cancelou: ${descricaoOmie(r)}. Se preferir, cancele a NF-e direto na Omie e clique de novo neste botão: o portal só confere e libera o pedido.`);
+      throw new ErroPedido(422, `A Omie não cancela pela API pedido já faturado (${descricaoOmie(r)}). Cancele a NF-e ${pedido.nf_numero || ''} na tela da Omie e clique de novo neste botão: o portal confere que a nota foi cancelada e libera o pedido.`);
     }
     pedidoAgora = true;
     for (const ms of [2000, 5000, 9000]) {
       await new Promise((f) => setTimeout(f, ms));
-      if (cancelado(await consultarPedidoOmie({ codigo_pedido: nCodPed }, acc).catch(() => null))) { ok = true; break; }
+      if (cancelado(await consultarPedidoOmie({ codigo_pedido: nCodPed }, acc).catch(() => null)) || await nfCancelada()) { ok = true; break; }
     }
   }
   if (!ok) {
     await log(pedido.id, 'Pedido de cancelamento da NF-e enviado à Omie, mas ela ainda não mostra cancelado', usuario, { motivo });
     return { pendente: true, erro: 'A Omie recebeu o cancelamento, mas ainda não mostra o pedido cancelado. Confira na Omie em alguns minutos e clique de novo.' };
+  }
+  // Nota cancelada na tela da Omie pode deixar o pedido 7953 aberto ("a faturar"): cancela também,
+  // senão sobraria um pedido antigo que alguém poderia faturar por engano (o reenvio cria outro).
+  let avisoPedido = '';
+  const agora = await consultarPedidoOmie({ codigo_pedido: nCodPed }, acc).catch(() => null);
+  if (agora && !cancelado(agora)) {
+    const r2 = await omieNaConta<Record<string, unknown>>(acc, '/produtos/pedidovendafat/', 'CancelarPedidoVenda', { nCodPed }).catch((e) => ({ cCodStatus: '1', cDescStatus: (e as Error).message }));
+    if (statusOmieErro(r2)) avisoPedido = `A NF-e está cancelada, mas o pedido ${pedido.pedido_omie} continua aberto na Omie (${descricaoOmie(r2)}): cancele-o lá para não faturar por engano.`;
   }
   const nf = pedido.nf_numero;
   const { error } = await supabaseAdmin.from(T.pedidos).update({
@@ -330,6 +345,6 @@ export async function cancelarNfePedidoMaquina(id: number | string, motivo: stri
   await supabaseAdmin.from('notas_fiscais_docs').update({ cancelada: true })
     .eq('conta_omie', /castro/i.test(pedido.empresa || '') ? 'CASTRO' : 'NOVA').eq('tipo', 'saida_produto').eq('pedido_cod', nCodPed);
   await log(pedido.id, `NF-e ${nf || ''} cancelada (pedido Omie ${pedido.pedido_omie} cancelado${pedidoAgora ? ' pelo portal' : ' na Omie'}): ${motivo}`, usuario,
-    { nf, pedido_omie: pedido.pedido_omie, motivo });
-  return { ok: true, nf };
+    { nf, pedido_omie: pedido.pedido_omie, motivo, avisoPedido: avisoPedido || undefined });
+  return { ok: true, nf, aviso: avisoPedido || undefined };
 }
