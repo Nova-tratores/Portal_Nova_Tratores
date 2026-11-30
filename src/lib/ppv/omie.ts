@@ -1238,7 +1238,13 @@ function numeroNfDe(nf: Record<string, unknown> | null): string | undefined {
 // etapa pra "50" (emite a NF-e). Idempotente/anti-duplicidade via etapa atual.
 async function faturarPPVNoOmieSemPausa(
   idPPV: string,
-  opts: { categoria?: string } = {},
+  opts: {
+    categoria?: string;
+    /** pedido que quem chamou ACABOU de ler no Omie (a OS grava as parcelas e fatura em seguida) — não procura de novo */
+    jaLido?: { acc: OmieAccount; pedido: OmiePedidoConsulta };
+    /** parcelas que quem chamou acabou de gravar: o acerto do CST regrava as parcelas e o `jaLido` é de antes delas */
+    parcelas?: { codigo_parcela: string; qtde_parcelas: number; lista_parcelas?: unknown };
+  } = {},
 ): Promise<ResultadoFaturamentoPPV> {
   const cab = await lerCabecalhoPPV(idPPV);
   if (!cab) return { sucesso: false, erro: "PPV não encontrado." };
@@ -1254,7 +1260,7 @@ async function faturarPPVNoOmieSemPausa(
     if (marcadas.length) return { sucesso: false, erro: avisoSemCobranca(idPPV, marcadas.length) };
   }
 
-  const achado = await resolverContaDoPedido(idPPV, cab.omie_empresa as string | null, { porNumero: true });
+  const achado = opts.jaLido || await resolverContaDoPedido(idPPV, cab.omie_empresa as string | null, { porNumero: true });
   if (!achado) return { sucesso: false, erro: "Pedido não encontrado no Omie (ConsultarPedido)." };
   const { acc, pedido } = achado;
   const codInt = String(pedido.cabecalho?.codigo_pedido_integracao || "");
@@ -1283,7 +1289,7 @@ async function faturarPPVNoOmieSemPausa(
 
   try {
     // 0) peças no CST 60 com consumo final (o Omie troca para 51 sozinho)
-    const cst = await garantirCst60(acc, chavePedido, undefined, pedido);
+    const cst = await garantirCst60(acc, chavePedido, opts.parcelas, pedido);
     if (cst.erro) return { sucesso: false, empresa: acc.name, erro: `Não consegui deixar as peças no CST 60 antes de faturar: ${cst.erro}` };
 
     // 1) Troca a categoria (regra fiscal) se veio uma diferente da atual.

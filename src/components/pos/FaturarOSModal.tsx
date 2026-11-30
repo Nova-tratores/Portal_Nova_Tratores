@@ -8,7 +8,7 @@
 // certeza?". A OS só vai para Concluída quando a OS e os pedidos estão faturados.
 import EditarClienteOmie from "@/components/clientes/EditarClienteOmie";
 import { alertaCepGeral } from "@/lib/clientes/novo-cliente";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { authHeaders } from "@/lib/auth/client";
 import ConferenciaOmie from "@/components/comum/ConferenciaOmie";
 import CronometroEstimado, { useSegundos, pctPeloTempo } from "@/components/comum/CronometroEstimado";
@@ -43,7 +43,7 @@ interface Previa {
 }
 interface Resultado {
   success?: boolean; tipo?: string; mensagem?: string; error?: string; nfseNumero?: string | null; concluida?: boolean;
-  pecas?: Array<{ id: string; pedidoOmie?: string; ok: boolean; erro?: string | null; nf?: string | null }>;
+  pecas?: Array<{ id: string; pedidoOmie?: string; ok: boolean; erro?: string | null; nf?: string | null; emAndamento?: boolean }>;
 }
 type Escopo = "ambos" | "os" | "pedido";
 type Etapa = "escolher" | "previa" | "confirmar";
@@ -265,7 +265,8 @@ export default function FaturarOSModal({ open, osId, onClose, onFaturado }: {
 
           {/* ---------- depois de faturar: aguardando as notas ---------- */}
           {resultado && aguardando && (
-            <AguardandoNotas osId={osId} comOS={resultado.tipo === "faturada"} ppvIds={(resultado.pecas || []).filter((p) => p.ok).map((p) => p.id)}
+            <AguardandoNotas osId={osId} comOS={resultado.tipo === "faturada"} ppvIds={(resultado.pecas || []).filter((p) => p.ok || p.emAndamento).map((p) => p.id)}
+              pecasEmAndamento={(resultado.pecas || []).filter((p) => p.emAndamento).map((p) => p.id)}
               numeroOS={previa?.os?.numeroOmie || ""} concluida={!!resultado.concluida} onFechar={onClose} />
           )}
 
@@ -598,16 +599,21 @@ function ResumoNotas({ comOS, numeroOS, totalServico, pecas, forma, totalGeral }
 }
 
 /** Depois de faturar: espera a prefeitura (NFS-e) e a SEFAZ (NF-e) gerarem as notas e traz para o portal. */
-export function AguardandoNotas({ osId, comOS, ppvIds, numeroOS, concluida, onFechar, rodape }: {
+export function AguardandoNotas({ osId, comOS, ppvIds, numeroOS, concluida, onFechar, rodape, pecasEmAndamento = [] }: {
   osId: string; comOS: boolean; ppvIds: string[]; numeroOS: string; concluida: boolean; onFechar: () => void;
   /** texto do rodapé no lugar do da OS (o faturar do PPV usa esta tela também) */
   rodape?: React.ReactNode;
+  /** pedidos de peças que o servidor está faturando DEPOIS de responder (30/11/2026) */
+  pecasEmAndamento?: string[];
 }) {
   type Situacao = { estado: "aguardando" | "ok" | "erro"; numero?: string; msg?: string };
   const [nfse, setNfse] = useState<Situacao>({ estado: comOS ? "aguardando" : "ok" });
   const [nfes, setNfes] = useState<Record<string, Situacao>>(() => Object.fromEntries(ppvIds.map((id) => [id, { estado: "aguardando" } as Situacao])));
+  // ainda faturando no servidor: não adianta perguntar a nota à SEFAZ, só ver no banco quando terminar
+  const [faturandoPecas, setFaturandoPecas] = useState<Set<string>>(() => new Set(pecasEmAndamento));
   const [segundos, setSegundos] = useState(0);
   const [rodada, setRodada] = useState(0);
+  const ultimaOmie = useRef(0);
   const tudo = nfse.estado !== "aguardando" && Object.values(nfes).every((s) => s.estado !== "aguardando");
 
   useEffect(() => {
@@ -615,29 +621,47 @@ export function AguardandoNotas({ osId, comOS, ppvIds, numeroOS, concluida, onFe
     const t = setInterval(() => setSegundos((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [tudo]);
-  // confere a cada 20 s (a 1ª depois de 8 s): NFS-e pela OS, NF-e por pedido
+  // A cada 15 s: peças ainda faturando → só o banco (sem Omie). Notas no Omie/prefeitura/SEFAZ: a 1ª depois
+  // de 8 s e as seguintes a cada 45 s (antes 20 s — cada volta é uma chamada ao Omie por nota; 30/11/2026).
   useEffect(() => {
     if (tudo) return;
     let vivo = true;
     const t = setTimeout(async () => {
       try {
         const h = await authHeaders();
-        if (comOS && nfse.estado === "aguardando") {
-          const r = await fetch(`/api/pos/ordens/${encodeURIComponent(osId)}/faturar?reconciliar=1&forcar=1`, { headers: h });
-          const j = await r.json().catch(() => ({}));
-          if (vivo && j?.status === "nfse_autorizada") setNfse({ estado: "ok", numero: j.nfseNumero || "" });
-          else if (vivo && j?.status === "nfse_rejeitada") setNfse({ estado: "erro", msg: j.erro || "rejeitada pela prefeitura" });
+        const vezOmie = rodada === 0 || Date.now() - ultimaOmie.current >= 45_000;
+        if (vezOmie) ultimaOmie.current = Date.now();
+        const nfseAguardando = comOS && nfse.estado === "aguardando";
+        let estadoOS: { status?: string; nfseNumero?: string; erro?: string; pecas?: Array<{ id: string; ok: boolean; erro?: string | null; emAndamento?: boolean }> } | null = null;
+        if ((nfseAguardando && vezOmie) || faturandoPecas.size) {
+          const q = nfseAguardando && vezOmie ? "?reconciliar=1&forcar=1" : "";
+          const r = await fetch(`/api/pos/ordens/${encodeURIComponent(osId)}/faturar${q}`, { headers: h });
+          estadoOS = await r.json().catch(() => null);
         }
-        for (const id of Object.keys(nfes)) {
-          if (nfes[id].estado !== "aguardando") continue;
-          const r = await fetch(`/api/ppv/nf-sefaz?id=${encodeURIComponent(id)}`, { headers: h });
-          const j = await r.json().catch(() => ({}));
-          if (vivo && j?.faturado && j?.numero && !j?.canceladaEm) setNfes((x) => ({ ...x, [id]: { estado: "ok", numero: String(j.numero).replace(/^0+/, "") } }));
-          else if (vivo && j?.denegada) setNfes((x) => ({ ...x, [id]: { estado: "erro", msg: "denegada pela SEFAZ" } }));
+        if (vivo && estadoOS && nfseAguardando) {
+          if (estadoOS.status === "nfse_autorizada") setNfse({ estado: "ok", numero: estadoOS.nfseNumero || "" });
+          else if (estadoOS.status === "nfse_rejeitada") setNfse({ estado: "erro", msg: estadoOS.erro || "rejeitada pela prefeitura" });
+        }
+        // peça terminou no servidor: deu certo → passa a esperar a NF-e; falhou → mostra o motivo
+        const aindaFaturando = new Set(faturandoPecas);
+        for (const p of estadoOS?.pecas || []) {
+          if (!aindaFaturando.has(p.id) || p.emAndamento) continue;
+          aindaFaturando.delete(p.id);
+          if (vivo && !p.ok) setNfes((x) => ({ ...x, [p.id]: { estado: "erro", msg: p.erro || "o pedido não foi faturado" } }));
+        }
+        if (vivo && aindaFaturando.size !== faturandoPecas.size) setFaturandoPecas(aindaFaturando);
+        if (vezOmie) {
+          for (const id of Object.keys(nfes)) {
+            if (nfes[id].estado !== "aguardando" || aindaFaturando.has(id)) continue;
+            const r = await fetch(`/api/ppv/nf-sefaz?id=${encodeURIComponent(id)}`, { headers: h });
+            const j = await r.json().catch(() => ({}));
+            if (vivo && j?.faturado && j?.numero && !j?.canceladaEm) setNfes((x) => ({ ...x, [id]: { estado: "ok", numero: String(j.numero).replace(/^0+/, "") } }));
+            else if (vivo && j?.denegada) setNfes((x) => ({ ...x, [id]: { estado: "erro", msg: "denegada pela SEFAZ" } }));
+          }
         }
       } catch { /* tenta na próxima */ }
       if (vivo) setRodada((n) => n + 1);
-    }, rodada === 0 ? 8000 : 20000);
+    }, rodada === 0 ? 8000 : 15000);
     return () => { vivo = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rodada, tudo]);
@@ -673,7 +697,7 @@ export function AguardandoNotas({ osId, comOS, ppvIds, numeroOS, concluida, onFe
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {comOS && linha("fa-screwdriver-wrench", `NFS-e · serviço (OS nº ${numeroOS})`, "a prefeitura (sistema nacional)", nfse)}
-        {ppvIds.map((id) => linha("fa-boxes-stacked", `NF-e · peças (${id})`, "a SEFAZ", nfes[id]))}
+        {ppvIds.map((id) => linha("fa-boxes-stacked", `NF-e · peças (${id})`, faturandoPecas.has(id) ? "o Omie faturar o pedido e a SEFAZ" : "a SEFAZ", nfes[id]))}
       </div>
       <div style={{ fontSize: 12.5, color: "#475569", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: "10px 12px", marginTop: 14, lineHeight: 1.5 }}>
         {rodape ?? (concluida ? <><i className="fas fa-check" style={{ color: "#15803d" }} /> A OS foi para <b>Concluída</b>.</> : <><i className="fas fa-circle-info" /> A OS vai para Concluída quando todas as notas estiverem emitidas.</>)}

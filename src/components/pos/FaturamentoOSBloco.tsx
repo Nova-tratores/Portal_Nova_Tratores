@@ -23,7 +23,7 @@ interface Estado {
   nfseNumero: string | null; nfseLink: string | null;
   /** OS interna: fatura com recibo (sem NFS-e) */
   interna?: boolean; reciboNumero?: string | null;
-  pecas: Array<{ id: string; pedidoOmie?: string; ok: boolean; erro?: string | null; nf?: string | null }>;
+  pecas: Array<{ id: string; pedidoOmie?: string; ok: boolean; erro?: string | null; nf?: string | null; emAndamento?: boolean }>;
   pedidos?: Array<{ id: string; pedidoOmie: string; faturado: boolean; nf?: string | null; ncCancelada?: { nf: string | null; pedido: string; motivo: string } | null }>;
 }
 
@@ -93,12 +93,21 @@ export default function FaturamentoOSBloco({ osId, ordemOmie, onFaturado, onAtua
 
   // faturamento sem confirmação (o Omie pode levar minutos depois do "sucesso"): confere sozinho a cada 40 s
   // enquanto a OS estiver aberta na tela. Só no "desconhecido" — o "faturando" ainda tem o pedido em andamento.
+  // Com a janela de faturar aberta, quem confere é ela (antes as duas perguntavam ao Omie juntas — 30/11/2026).
   const statusAtual = estado?.status;
   useEffect(() => {
-    if (statusAtual !== "desconhecido") return;
+    if (statusAtual !== "desconhecido" || aberto) return;
     const t = setInterval(() => { void carregar({ reconciliar: true, forcar: true }); }, 40_000);
     return () => clearInterval(t);
-  }, [statusAtual, carregar]);
+  }, [statusAtual, carregar, aberto]);
+
+  // pedido de peças sendo faturado depois da resposta da OS: relê só o banco (sem Omie) até terminar
+  const pecasFaturando = (estado?.pecas || []).some((p) => p.emAndamento);
+  useEffect(() => {
+    if (!pecasFaturando || aberto) return;
+    const t = setInterval(() => { void carregar(); }, 15_000);
+    return () => clearInterval(t);
+  }, [pecasFaturando, carregar, aberto]);
 
   // 1ª leitura ao abrir a OS (confere no Omie); as demais vêm de carregar()
   useEffect(() => {
@@ -135,8 +144,10 @@ export default function FaturamentoOSBloco({ osId, ordemOmie, onFaturado, onAtua
   const rot = rotuloStatus(estado.status);
   const pedidosFaltando = (estado.pedidos || []).filter((p) => !p.faturado);
   const pecasPendentes = estado.faturadoEm
-    ? [...estado.pecas.filter((p) => !p.ok && !(estado.pedidos || []).some((x) => x.id === p.id && x.faturado)), ...pedidosFaltando.filter((p) => !estado.pecas.some((x) => x.id === p.id)).map((p) => ({ id: p.id, pedidoOmie: p.pedidoOmie, ok: false, erro: "ainda não faturado" }))]
+    ? [...estado.pecas.filter((p) => !p.ok && !p.emAndamento && !(estado.pedidos || []).some((x) => x.id === p.id && x.faturado)), ...pedidosFaltando.filter((p) => !estado.pecas.some((x) => x.id === p.id)).map((p) => ({ id: p.id, pedidoOmie: p.pedidoOmie, ok: false, erro: "ainda não faturado" }))]
     : [];
+  // faturando agora (depois da resposta da OS): sem botão "Faturar o pedido" — evita começar outro por cima
+  const pecasEmAndamento = estado.pecas.filter((p) => p.emAndamento && !(estado.pedidos || []).some((x) => x.id === p.id && x.faturado));
   const pedidosJaFaturados = (estado.pedidos || []).filter((p) => p.faturado);
 
   const numOS = ordemOmie.replace(/^0+(?=\d)/, "");
@@ -267,6 +278,13 @@ export default function FaturamentoOSBloco({ osId, ordemOmie, onFaturado, onAtua
             </div>
           )}
         </div>
+        {pecasEmAndamento.length > 0 && (
+          <div style={{ marginTop: 8, padding: "8px 9px", borderRadius: 8, background: COR.cinza.bg, border: `1px solid ${COR.cinza.bd}`, color: COR.cinza.tx, fontSize: 11.5 }}>
+            <i className="fas fa-spinner fa-spin" /> <b>Faturando o pedido de peças no Omie</b>
+            {pecasEmAndamento.map((p) => <div key={p.id} style={{ marginTop: 2 }}>Pedido {p.pedidoOmie ? p.pedidoOmie.replace(/^0+(?=\d)/, "") : p.id}</div>)}
+            <div style={{ fontSize: 10.5, marginTop: 2 }}>Pode fechar: se der problema, o aviso chega no sino.</div>
+          </div>
+        )}
         {pecasPendentes.length > 0 && (
           <div style={{ marginTop: 8, padding: "8px 9px", borderRadius: 8, background: COR.ambar.bg, border: `1px solid ${COR.ambar.bd}`, color: COR.ambar.tx }}>
             <div style={{ fontWeight: 800, fontSize: 12 }}><i className="fas fa-hourglass-half" /> Falta o pedido de peças</div>

@@ -15,9 +15,9 @@ export interface AjusteOS { previsaoFaturamento?: string; projeto?: string }
 const ICONE: Record<ChaveTrava, string> = { previsao: "fa-calendar-day", projeto: "fa-tractor", localizacao: "fa-location-dot", cep: "fa-envelope-open-text" };
 const hojeSP = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 
-async function lerTravas(osId: string): Promise<{ travas: Trava[]; ok: boolean; erro: string }> {
+async function lerTravas(osId: string, clienteFresco = false): Promise<{ travas: Trava[]; ok: boolean; erro: string }> {
   try {
-    const r = await fetch(`/api/pos/ordens/${encodeURIComponent(osId)}/faturar/travas`, { headers: await authHeaders(), cache: "no-store" });
+    const r = await fetch(`/api/pos/ordens/${encodeURIComponent(osId)}/faturar/travas${clienteFresco ? "?cliente=fresco" : ""}`, { headers: await authHeaders(), cache: "no-store" });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return { travas: [], ok: false, erro: j.error || `Erro ${r.status}` };
     return { travas: j.travas || [], ok: !!j.ok, erro: "" };
@@ -46,7 +46,7 @@ export default function TravasFaturar({ osId, documento, onOk, onCancelar, ajust
     setTravas(r.travas);
     if (r.ok) okRef.current();
   }, []);
-  const carregar = useCallback(async () => aplicar(await lerTravas(osId)), [osId, aplicar]);
+  const carregar = useCallback(async (clienteFresco = false) => aplicar(await lerTravas(osId, clienteFresco)), [osId, aplicar]);
 
   useEffect(() => {
     let vivo = true;
@@ -118,7 +118,7 @@ export default function TravasFaturar({ osId, documento, onOk, onCancelar, ajust
                 <button type="button" className="tvf-btn" onClick={() => setVerMapa(true)}>Ver no mapa</button>
               )}
               {!t.ok && t.chave === "cep" && t.nCodCli ? (
-                <EditarClienteOmie cod={t.nCodCli} empresa="Nova Tratores" rotulo="Corrigir CEP" zIndex={100200} onSalvo={() => void carregar()} />
+                <EditarClienteOmie cod={t.nCodCli} empresa="Nova Tratores" rotulo="Corrigir CEP" zIndex={100200} onSalvo={() => void carregar(true)} />
               ) : null}
             </div>
           ))}
@@ -126,7 +126,7 @@ export default function TravasFaturar({ osId, documento, onOk, onCancelar, ajust
         <div className="tvf-rodape">
           <span className="tvf-nota">Os ajustes são gravados na OS.</span>
           <button type="button" className="tvf-btn-sec" onClick={onCancelar}>Fechar</button>
-          <button type="button" className="tvf-btn-sec" onClick={() => void carregar()}><i className="fas fa-rotate" /> Conferir de novo</button>
+          <button type="button" className="tvf-btn-sec" onClick={() => void carregar(true)}><i className="fas fa-rotate" /> Conferir de novo</button>
         </div>
       </div>
       {verMapa && <LocalizacaoClienteModal osId={osId} onClose={() => setVerMapa(false)} onConfirmada={() => void carregar()} />}

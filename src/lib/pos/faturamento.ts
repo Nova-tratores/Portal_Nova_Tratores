@@ -14,7 +14,7 @@ import { supabase } from './supabase';
 import { avisarTI } from '@/lib/faturamento/alerta-ti';
 import { TBL_OS, TBL_PEDIDOS, TBL_LOGS_PPO } from './constants';
 import { contaOmie } from '@/lib/omie/contas';
-import { omie as omiePorta, OmieBloqueioError, comRobosPausados } from '@/lib/omie/porta';
+import { omie as omiePorta, OmieBloqueioError, comRobosPausados, medirOmie, textoMedida } from '@/lib/omie/porta';
 import { aplicarMudancaFase } from './fase';
 import { logAndNotify } from '@/lib/server/audit-notify';
 import { filtrarDestinatarios } from '@/lib/notif/prefs';
@@ -125,7 +125,11 @@ const COLS = 'Id_Ordem, Os_Cliente, Cnpj_Cliente, Status, Ordem_Omie, Servico_In
   + 'forma_pagamento, omie_ncodos, omie_ccodint, faturando_desde, faturamento_status, faturamento_erro, faturamento_pecas, '
   + 'faturado_omie_em, faturado_por, nfse_numero, nfse_link, Previsao_Faturamento, Projeto, Servico_Oficina';
 
-export interface PecaFaturada { id: string; pedidoOmie?: string; ok: boolean; erro?: string | null; nf?: string | null }
+export interface PecaFaturada {
+  id: string; pedidoOmie?: string; ok: boolean; erro?: string | null; nf?: string | null;
+  /** sendo faturado agora, depois da resposta da OS (30/11/2026) — `desde` = quando começou */
+  emAndamento?: boolean; desde?: string;
+}
 
 interface LinhaOS {
   Id_Ordem: string; Os_Cliente: string | null; Cnpj_Cliente: string | null; Status: string | null; Ordem_Omie: string | null;
@@ -147,19 +151,20 @@ async function lerOS(id: string): Promise<LinhaOS | null> {
   return (data?.[0] as unknown as LinhaOS) || null;
 }
 
-/** Travas antes de faturar (previsão = hoje, projeto, localização do cliente confirmada) — lib/pos/travas-faturar.ts */
-export async function travasDaOS(id: string): Promise<{ travas: Trava[]; semTabelaLocalizacao: boolean } | null> {
+/** Travas antes de faturar (previsão = hoje, projeto, localização do cliente confirmada) — lib/pos/travas-faturar.ts
+ *  `clienteFresco`: relê o cadastro do cliente (a tela acabou de corrigir o CEP). */
+export async function travasDaOS(id: string, opts: { clienteFresco?: boolean } = {}): Promise<{ travas: Trava[]; semTabelaLocalizacao: boolean } | null> {
   const os = await lerOS(id);
-  return os ? travasDe(os) : null;
+  return os ? travasDe(os, opts) : null;
 }
 
-async function travasDe(os: LinhaOS): Promise<{ travas: Trava[]; semTabelaLocalizacao: boolean }> {
+async function travasDe(os: LinhaOS, opts: { clienteFresco?: boolean } = {}): Promise<{ travas: Trava[]; semTabelaLocalizacao: boolean }> {
   // OS-0871 (13/11/2026): a conferência do CEP esperava a Omie ("consumo redundante") e o clique em
   // Faturar ficava ~25 s sem resposta. Agora em paralelo, leitura rápida e teto de 12 s (passou = não trava).
   const tetoCep = new Promise<{ ok: boolean; detalhe: string }>((r) => setTimeout(() => r({ ok: true, detalhe: 'a Omie demorou para responder — confira o CEP do cliente antes de faturar' }), 12_000));
   const [{ lista, semTabela }, cep] = await Promise.all([
     localizacoesDoDocumento(String(os.Cnpj_Cliente || '')),
-    os.Servico_Interno ? Promise.resolve(null) : Promise.race([cepParaTravas(os), tetoCep]),
+    os.Servico_Interno ? Promise.resolve(null) : Promise.race([cepParaTravas(os, opts.clienteFresco), tetoCep]),
   ]);
   const travas = avaliarTravas({
     hoje: hojeSaoPaulo(), previsaoFaturamento: os.Previsao_Faturamento, projeto: os.Projeto,
@@ -176,14 +181,15 @@ async function travasDe(os: LinhaOS): Promise<{ travas: Trava[]; semTabelaLocali
  * CEP do cliente DESTA OS no Omie (o que vai na NFS-e), conferido nos Correios.
  * Não deu para ler o cadastro ou os Correios fora do ar = não trava (avisa no texto).
  */
-async function cepParaTravas(os: LinhaOS): Promise<{ ok: boolean; detalhe: string; nCodCli?: number } | null> {
+async function cepParaTravas(os: LinhaOS, clienteFresco = false): Promise<{ ok: boolean; detalhe: string; nCodCli?: number } | null> {
   if (!os.Ordem_Omie) return null; // ainda não foi ao Omie: a trava de envio cuida
   let nCodCli = 0;
-  let cli: { cep?: string; cidade?: string; estado?: string } = {};
+  let cli: ClienteOmie = {};
   try {
-    const r = await resolverOSNoOmie(os, { rapido: true });
+    // só leitura de conferência: vale a dos últimos 60 s (abrir a OS / prévia já leram)
+    const r = await resolverOSNoOmie(os, { rapido: true, cache: true });
     nCodCli = Number((r.dados.Cabecalho as { nCodCli?: number } | undefined)?.nCodCli || 0);
-    if (nCodCli) cli = await omie<{ cep?: string; cidade?: string; estado?: string }>('/geral/clientes/', 'ConsultarCliente', { codigo_cliente_omie: nCodCli }, { rapido: true });
+    if (nCodCli) cli = await lerCliente(nCodCli, { rapido: true, fresco: clienteFresco });
   } catch {
     return { ok: true, detalhe: 'não deu para ler o cadastro do cliente no Omie agora — confira o CEP antes de faturar' };
   }
@@ -234,17 +240,69 @@ interface OSConsultada extends OSNoOmie {
   ServicosPrestados?: Array<ItemServicoOmie & { nQtde?: number; nValUnit?: number }>;
 }
 
-/** Acha a OS no Omie e confere que é ESTA. Grava omie_ncodos/omie_ccodint se faltarem. */
-async function resolverOSNoOmie(os: LinhaOS, opts: { rapido?: boolean } = {}): Promise<{ nCodOS: number; dados: OSConsultada; chave: Param }> {
-  const tentativas: Param[] = [];
-  if (os.omie_ncodos) tentativas.push({ nCodOS: Number(os.omie_ncodos) });
-  if (os.omie_ccodint) tentativas.push({ cCodIntOS: os.omie_ccodint });
-  tentativas.push({ cCodIntOS: os.Id_Ordem });
+// ---------------------------------------------------------------- leituras recentes (30/11/2026)
+// Um faturamento perguntava ao Omie a MESMA coisa várias vezes em segundos: ConsultarOS 5× (abrir a OS,
+// travas, prévia, travas de novo, achar a OS) e ConsultarCliente 3×. A Omie recusa a pergunta repetida
+// ("consumo redundante — aguarde N s") e a porta ficava parada até 65 s em cada uma.
+//  - as telas de CONFERÊNCIA (travas, prévia) reaproveitam a leitura dos últimos 60 s;
+//  - o faturamento em si lê de novo (é a base do valor antes de emitir), mas pela chave que NÃO foi
+//    usada há pouco (nCodOS → código de integração → nº da OS), para não cair no "redundante".
+const LEITURA_MS = 60_000;
+type OSResolvida = { nCodOS: number; dados: OSConsultada; chave: Param };
+const osLida = new Map<string, { em: number; r: OSResolvida }>();
+const chaveUsadaEm = new Map<string, number>();
+interface ClienteOmie { cep?: string; cidade?: string; estado?: string }
+const clienteLido = new Map<number, { em: number; c: ClienteOmie }>();
 
+/** a memória não cresce para sempre: passou de 300, joga fora o que tem mais de 5 min */
+function podar<K, V>(m: Map<K, V>) {
+  if (m.size < 300) return;
+  const limite = Date.now() - 5 * 60_000;
+  for (const [k, v] of m) if ((typeof v === 'number' ? v : (v as { em: number }).em) < limite) m.delete(k);
+}
+function marcarChave(id: string, p: Param) { podar(chaveUsadaEm); chaveUsadaEm.set(`${id}|${JSON.stringify(p)}`, Date.now()); }
+function usadaEm(id: string, p: Param): number { return chaveUsadaEm.get(`${id}|${JSON.stringify(p)}`) || 0; }
+/** Depois de uma escrita na OS (impostos, parcelas, faturar) a leitura guardada não vale mais. */
+function esquecerLeituraOS(id: string) { osLida.delete(id); }
+
+/** Chaves que acham ESTA OS no Omie, da usada há mais tempo para a mais recente. */
+function chavesDaOS(os: LinhaOS): Param[] {
+  const boas: Param[] = [];
+  if (os.omie_ncodos) boas.push({ nCodOS: Number(os.omie_ncodos) });
+  if (os.omie_ccodint) boas.push({ cCodIntOS: os.omie_ccodint });
+  // nº da OS só junto de uma chave gravada (a identidade é conferida em toda resposta)
+  const num = chaveNum(os.Ordem_Omie);
+  if (num && boas.length) boas.push({ cNumOS: num });
+  const ordenadas = boas.map((p, i) => ({ p, i, em: usadaEm(os.Id_Ordem, p) }))
+    .sort((a, b) => a.em - b.em || a.i - b.i).map((x) => x.p);
+  if (os.omie_ccodint !== os.Id_Ordem) ordenadas.push({ cCodIntOS: os.Id_Ordem }); // OS antiga, sem chave gravada
+  return ordenadas;
+}
+
+/** ConsultarCliente com a leitura dos últimos 60 s (`fresco`: depois de corrigir o cadastro). */
+async function lerCliente(nCodCli: number, opts: { rapido?: boolean; fresco?: boolean } = {}): Promise<ClienteOmie> {
+  const c = clienteLido.get(nCodCli);
+  if (!opts.fresco && c && Date.now() - c.em < LEITURA_MS) return c.c;
+  const r = await omie<ClienteOmie>('/geral/clientes/', 'ConsultarCliente', { codigo_cliente_omie: nCodCli }, { rapido: opts.rapido });
+  podar(clienteLido);
+  clienteLido.set(nCodCli, { em: Date.now(), c: r });
+  return r;
+}
+
+/**
+ * Acha a OS no Omie e confere que é ESTA. Grava omie_ncodos/omie_ccodint se faltarem.
+ * `cache`: aceita a leitura dos últimos 60 s (só para conferências/prévias — nunca antes de escrever).
+ */
+async function resolverOSNoOmie(os: LinhaOS, opts: { rapido?: boolean; cache?: boolean } = {}): Promise<OSResolvida> {
+  if (opts.cache) {
+    const c = osLida.get(os.Id_Ordem);
+    if (c && Date.now() - c.em < LEITURA_MS) return c.r;
+  }
   let ultimoErro = 'OS não encontrada no Omie.';
-  for (const p of tentativas) {
+  for (const p of chavesDaOS(os)) {
     let dados: OSConsultada;
-    try { dados = await omie<OSConsultada>('/servicos/os/', 'ConsultarOS', p, opts); }
+    marcarChave(os.Id_Ordem, p);
+    try { dados = await omie<OSConsultada>('/servicos/os/', 'ConsultarOS', p, { rapido: opts.rapido }); }
     catch (e) { ultimoErro = e instanceof Error ? e.message : String(e); continue; }
     const dif = conferirIdentidade({ idOrdem: os.Id_Ordem, ordemOmie: String(os.Ordem_Omie || ''), ccodintGravado: os.omie_ccodint }, dados.Cabecalho);
     if (dif) { ultimoErro = dif; continue; }
@@ -252,9 +310,21 @@ async function resolverOSNoOmie(os: LinhaOS, opts: { rapido?: boolean } = {}): P
     if (!os.omie_ncodos || !os.omie_ccodint) {
       await gravarOS(os.Id_Ordem, { omie_ncodos: nCodOS, omie_ccodint: os.omie_ccodint || dados.Cabecalho?.cCodIntOS || null }).catch(() => {});
     }
-    return { nCodOS, dados, chave: p };
+    const r = { nCodOS, dados, chave: p };
+    osLida.set(os.Id_Ordem, { em: Date.now(), r });
+    return r;
   }
   throw new ErroOmie(ultimoErro);
+}
+
+/** Relê a OS já achada (depois de uma escrita) pela chave usada há mais tempo; confere que é a mesma OS. */
+async function relerOS(os: LinhaOS, nCodOS: number): Promise<OSNoOmie> {
+  const p = chavesDaOS({ ...os, omie_ncodos: os.omie_ncodos || nCodOS })[0];
+  marcarChave(os.Id_Ordem, p);
+  const d = await omie<OSNoOmie>('/servicos/os/', 'ConsultarOS', p);
+  const veio = Number(d?.Cabecalho?.nCodOS || 0);
+  if (veio && veio !== nCodOS) throw new ErroOmie(`O Omie devolveu outra OS (código ${veio}) ao conferir — nada foi feito.`);
+  return d;
 }
 
 // ---------------------------------------------------------------- PPVs da OS
@@ -392,7 +462,7 @@ export async function estadoFaturamento(id: string, auth: Autenticado): Promise<
     faturadoEm: os.faturado_omie_em, faturadoPor: os.faturado_por, formaPagamento: os.forma_pagamento,
     nfseNumero: os.nfse_numero, nfseLink: os.nfse_link,
     interna: !!os.Servico_Interno, reciboNumero,
-    pecas: Array.isArray(os.faturamento_pecas) ? os.faturamento_pecas : [],
+    pecas: semPecaParada(Array.isArray(os.faturamento_pecas) ? os.faturamento_pecas : []),
     valor: Number(String(os.Valor_Total ?? 0).replace(',', '.')) || 0,
     anteriores: await (async () => {
       const { data } = await supabase.from(TBL_OS).select('faturamento_anterior').eq('Id_Ordem', id).limit(1);
@@ -482,7 +552,8 @@ export async function simularFaturamentoOS(id: string, auth: Autenticado): Promi
   if (os.Servico_Interno) return { ok: false, erro: 'OS interna fatura com recibo (sem NFS-e).' };
 
   let r: { nCodOS: number; dados: OSConsultada };
-  try { r = await resolverOSNoOmie(os); } catch (e) { return { ok: false, erro: e instanceof Error ? e.message : String(e) }; }
+  // prévia: vale a leitura das travas de segundos antes (o faturar relê antes de emitir e confere o valor)
+  try { r = await resolverOSNoOmie(os, { cache: true }); } catch (e) { return { ok: false, erro: e instanceof Error ? e.message : String(e) }; }
   const est = estadoNoOmie(r.dados.Cabecalho, r.dados.InfoCadastro);
   if (est !== 'aberta') {
     // já faturada/cancelada direto no Omie: a reconciliação carimba
@@ -547,7 +618,7 @@ export async function simularFaturamentoOS(id: string, auth: Autenticado): Promi
 async function cepDoCliente(nCodCli: number): Promise<SimulacaoFaturamentoOS['cliente']> {
   if (!nCodCli) return undefined;
   try {
-    const c = await omie<{ cep?: string; cidade?: string }>('/geral/clientes/', 'ConsultarCliente', { codigo_cliente_omie: nCodCli });
+    const c = await lerCliente(nCodCli);
     return { nCodCli, cep: String(c.cep || ''), cidade: String(c.cidade || ''), alertaCep: alertaCepGeral(c.cep) };
   } catch { return undefined; }
 }
@@ -591,7 +662,7 @@ export async function previaRecibo(id: string): Promise<{ ok: boolean; erro?: st
   const bloq = bloqueioFaturar(paraRegras(os, await ehGarantia(os)));
   if (bloq) return { ok: false, erro: bloq };
   let r: { nCodOS: number; dados: OSConsultada };
-  try { r = await resolverOSNoOmie(os); } catch (e) { return { ok: false, erro: e instanceof Error ? e.message : String(e) }; }
+  try { r = await resolverOSNoOmie(os, { cache: true }); } catch (e) { return { ok: false, erro: e instanceof Error ? e.message : String(e) }; }
   const est = estadoNoOmie(r.dados.Cabecalho, r.dados.InfoCadastro);
   if (est !== 'aberta') { void reconciliarFaturamentoOS(id).catch(() => {}); return { ok: false, erro: est === 'cancelada' ? 'A OS está cancelada no Omie.' : 'A OS já está faturada no Omie. O portal vai atualizar a situação sozinho.' }; }
   const ppvs = await ppvsDaOS(os).catch(() => [] as PPVDaOS[]);
@@ -642,12 +713,13 @@ async function faturarOSComReciboSemPausa(id: string, entrada: { totalConfirmado
     return { ok: false, status: 400, tipo: 'erro' as const, mensagem: m };
   };
 
+  // 1) acha a OS (leitura nova, não a guardada) — e usa ESSA leitura para estado e valor: antes consultava
+  //    de novo pelo mesmo nCodOS na sequência e levava "consumo redundante" (30/11/2026)
   let nCodOS: number;
-  try { nCodOS = (await resolverOSNoOmie(os)).nCodOS; } catch (e) { return falhar(e instanceof Error ? e.message : String(e), 'identidade'); }
-
-  // 1) estado e valor
   let os1: OSNoOmie;
-  try { os1 = await omie<OSNoOmie>('/servicos/os/', 'ConsultarOS', { nCodOS }); } catch (e) { return falhar(`Não consegui consultar a OS no Omie: ${e instanceof Error ? e.message : e}`, 'consultar'); }
+  esquecerLeituraOS(id);
+  try { const a = await resolverOSNoOmie(os); nCodOS = a.nCodOS; os1 = a.dados as unknown as OSNoOmie; }
+  catch (e) { return falhar(e instanceof Error ? e.message : String(e), 'identidade'); }
   const est = estadoNoOmie(os1.Cabecalho, os1.InfoCadastro);
   if (est !== 'aberta') {
     await gravarOS(id, { faturando_desde: null, faturamento_status: null }).catch(() => {});
@@ -669,8 +741,9 @@ async function faturarOSComReciboSemPausa(id: string, entrada: { totalConfirmado
         ServicosPrestados: marcar.map((i) => ({ ...(i.nSeqItem ? { nSeqItem: i.nSeqItem } : {}), nIdItem: i.nIdItem, cAcaoItem: 'A', cNaoGerarFinanceiro: 'S' })),
       }, { escrita: true });
     } catch (e) { return falhar(`O Omie recusou marcar os serviços como "não gerar conta a receber": ${e instanceof Error ? e.message : e}`, 'marcar'); }
+    esquecerLeituraOS(id);
     let os2: OSNoOmie;
-    try { os2 = await omie<OSNoOmie>('/servicos/os/', 'ConsultarOS', { nCodOS }); } catch (e) { return falhar(`Não consegui conferir os serviços no Omie: ${e instanceof Error ? e.message : e}`, 'conferir'); }
+    try { os2 = await relerOS(os, nCodOS); } catch (e) { return falhar(`Não consegui conferir os serviços no Omie: ${e instanceof Error ? e.message : e}`, 'conferir'); }
     const ainda = ((os2.ServicosPrestados || []) as Array<{ cNaoGerarFinanceiro?: string }>).filter((i) => i.cNaoGerarFinanceiro !== 'S').length;
     if (ainda) return falhar(`${ainda} serviço(s) continuam gerando conta a receber no Omie — sairia NFS-e em vez de recibo. Nada foi faturado.`, 'conferir');
     if (valorMudou(Number(os2.Cabecalho?.nValorTotal || 0), total)) return falhar('O valor da OS mudou ao marcar os serviços. Nada foi faturado; confira no Omie.', 'conferir');
@@ -728,13 +801,17 @@ async function faturarOSComReciboSemPausa(id: string, entrada: { totalConfirmado
     return { ok: false, status: 202, tipo: 'desconhecido', mensagem: m };
   }
 
+  esquecerLeituraOS(id);
   // 4) recibo (o nº aparece no StatusOS; se por algum motivo saiu NFS-e, segue o caminho da nota)
+  //    A mesma pergunta a cada 3 s levava "consumo redundante" e a porta parava até 65 s em cada volta:
+  //    agora alterna a forma da pergunta e não espera (a volta seguinte tenta de novo).
   let recibo: string | null = null;
   let virouNfse = false;
+  const formasStatus: Param[] = [{ nCodOS }, { nCodOS, lMsg: true }, ...(os.omie_ccodint ? [{ cCodIntOS: os.omie_ccodint }] : [])];
   for (let i = 0; i < 4 && !recibo && !virouNfse; i++) {
     await new Promise((r) => setTimeout(r, i ? 3000 : 1500));
     try {
-      const st = await omie<{ cNumRecibo?: string; cFaturada?: string; ListaRpsNfse?: unknown[] }>('/servicos/os/', 'StatusOS', { nCodOS });
+      const st = await omie<{ cNumRecibo?: string; cFaturada?: string; ListaRpsNfse?: unknown[] }>('/servicos/os/', 'StatusOS', formasStatus[i % formasStatus.length], { rapido: true });
       if (Number(st.cNumRecibo || 0) > 0) recibo = String(Number(st.cNumRecibo));
       else if ((st.ListaRpsNfse || []).length) virouNfse = true;
     } catch { /* tenta de novo */ }
@@ -884,6 +961,8 @@ async function faturarOSNoOmieSemPausa(
 
   let nCodOS: number;
   let achada: Awaited<ReturnType<typeof resolverOSNoOmie>>;
+  // leitura NOVA (é a base do valor antes de emitir) — pela chave que as travas/prévia não usaram há pouco
+  esquecerLeituraOS(id);
   try { achada = await resolverOSNoOmie(os); nCodOS = achada.nCodOS; }
   catch (e) {
     const m = e instanceof Error ? e.message : String(e);
@@ -900,15 +979,17 @@ async function faturarOSNoOmieSemPausa(
   if (ccod) chaves.push({ cCodIntOS: ccod });
   if (chaveNum(os.Ordem_Omie)) chaves.push({ cNumOS: chaveNum(os.Ordem_Omie) });
   const usada = Math.max(0, chaves.findIndex((c) => JSON.stringify(c) === JSON.stringify(achada.chave)));
-  const consultar = leitorDaOS(nCodOS, chaves, (p) => omie<OSNoOmie>('/servicos/os/', 'ConsultarOS', p), achada.dados as unknown as OSNoOmie, usada);
+  const consultar = leitorDaOS(nCodOS, chaves, (p) => { marcarChave(id, p); return omie<OSNoOmie>('/servicos/os/', 'ConsultarOS', p); }, achada.dados as unknown as OSNoOmie, usada);
   const r = await executarFaturamento({
     consultar,
     alterarImpostos: async (itens, campos) => {
       const servicos = itens.map((i) => montarItemAlteracao(i, campos)).filter(Boolean);
       if (!servicos.length) throw new ErroOmie('A OS não tem itens de serviço para aplicar os impostos.');
+      esquecerLeituraOS(id);
       await omie('/servicos/os/', 'AlterarOS', { Cabecalho: { nCodOS }, ServicosPrestados: servicos }, { escrita: true });
     },
     alterarParcelas: async (plano) => {
+      esquecerLeituraOS(id);
       await omie('/servicos/os/', 'AlterarOS', {
         Cabecalho: { nCodOS, cCodParc: plano.cCodParc, nQtdeParc: plano.nQtdeParc },
         Parcelas: plano.parcelas,
@@ -916,12 +997,14 @@ async function faturarOSNoOmieSemPausa(
     },
     validar: async () => { await omie('/servicos/osp/', 'ValidarOS', { nCodOS }); cacheValidar.delete(nCodOS); },
     faturar: async () => {
+      esquecerLeituraOS(id);
       const resp = await omie<{ cCodStatus?: string; cDescStatus?: string }>('/servicos/osp/', 'FaturarOS', { nCodOS }, { escrita: true, timeoutMs: 90_000 });
       respostaCrua = JSON.stringify(resp).slice(0, 500);
       return resp;
     },
     esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)),
   }, { forma, aplicarParcelas: true, hojeISO: hojeSaoPaulo(), totalConfirmado: Number(entrada.totalConfirmado) || 0, impostos: camposImpostos });
+  esquecerLeituraOS(id);
 
   // "usar sempre para este cliente": vale mesmo se o faturamento falhar depois (é uma escolha do cadastro)
   if (entrada.impostos?.salvarParaCliente && entrada.impostos.modeloId && os.Cnpj_Cliente) {
@@ -955,7 +1038,7 @@ async function faturarOSNoOmieSemPausa(
     userName, userId: auth.userId, nCodOS,
     forma: r.tipo === 'faturada' ? forma : null,
     ppvIds: r.tipo === 'faturada' ? pedidos : [],
-    respostaCrua, porFora: r.tipo === 'ja_faturada',
+    respostaCrua, porFora: r.tipo === 'ja_faturada', pecasDepois: true,
     dataFaturamentoOmie: r.tipo === 'ja_faturada'
       ? await consultar().then((x) => x.InfoCadastro?.dDtFat || null, () => null)
       : null,
@@ -989,6 +1072,8 @@ async function auditar(id: string, userName: string, userId: string, acao: strin
 async function posFaturamento(id: string, ctx: {
   userName: string; userId: string; nCodOS: number; forma: string | null; ppvIds: string[]; respostaCrua: string; porFora: boolean;
   dataFaturamentoOmie?: string | null; // dd/mm/aaaa do InfoCadastro.dDtFat (faturada direto no Omie)
+  /** quem clicou em Faturar: responde já e fatura as peças em seguida (as conferências seguem no ritmo delas) */
+  pecasDepois?: boolean;
 }): Promise<{ pecas: PecaFaturada[]; concluida: boolean }> {
   const os = await lerOS(id);
   const statusAntes = String(os?.Status || '');
@@ -1018,33 +1103,45 @@ async function posFaturamento(id: string, ctx: {
     : `Faturada pelo portal (FaturarOS) — ${ctx.forma}${ctx.respostaCrua ? ` · Omie: ${ctx.respostaCrua}` : ''}`, ctx.userName, statusAntes);
 
   // 1) peças marcadas — uma de cada vez; falha numa NÃO desfaz a OS
-  const pecas: PecaFaturada[] = [];
-  if (ctx.ppvIds.length) {
-    const { faturarPPVNoOmie } = await import('@/lib/ppv/omie');
-    for (const pid of ctx.ppvIds) {
-      try {
-        const falhaParc = await aplicarFormaNoPedido(pid, ctx.forma);
-        if (falhaParc) { pecas.push({ id: pid, ok: false, erro: `forma de pagamento: ${falhaParc} — o pedido não foi faturado` }); continue; }
-        const r = await faturarPPVNoOmie(pid);
-        // "já faturado" = o pedido JÁ tem NF-e: é sucesso (igual ao faturarPecasPendentes). Antes contava como falha e
-        // a OS não ia para Concluída, com "Falta o pedido de peças" na tela (OS-0830/PPV-0517, 21/10/2026)
-        pecas.push({ id: pid, pedidoOmie: r.numeroPedido, ok: !!r.sucesso || !!r.jaFaturado, erro: r.sucesso || r.jaFaturado ? null : (r.erro || 'falhou'), nf: r.nfNumero || null });
-      } catch (e) {
-        pecas.push({ id: pid, ok: false, erro: e instanceof Error ? e.message : String(e) });
-      }
-    }
-    await gravarOS(id, { faturamento_pecas: pecas }).catch(() => {});
-  } else {
-    await gravarOS(id, { faturamento_pecas: null }).catch(() => {});
-  }
-
   // 2) conclui pelo caminho normal (log, métricas, PPV, notificações) + alimentação → financeiro,
   //    MAS só quando a OS e TODOS os pedidos de peças estão faturados (regra 13/10/2026)
+  const pecasEConcluir = async (): Promise<{ pecas: PecaFaturada[]; concluida: boolean }> => {
+    const pecas: PecaFaturada[] = [];
+    for (const pid of ctx.ppvIds) pecas.push(await faturarUmPedido(pid, ctx.forma));
+    await gravarOS(id, { faturamento_pecas: pecas.length ? pecas : null }).catch(() => {});
+    let concluida = false;
+    if (!ctx.porFora) {
+      concluida = await concluirSeTudoFaturado(id, ctx.userName, 'OS e pedidos de peças faturados');
+      if (!concluida) await logOS(id, 'OS faturada — vai para Concluída quando o pedido de peças também for faturado.', ctx.userName, statusAntes);
+      await auditar(id, ctx.userName, ctx.userId, 'faturar', { nCodOS: ctx.nCodOS, forma: ctx.forma, pecas, omie: ctx.respostaCrua, concluida });
+    }
+    return { pecas, concluida };
+  };
+
+  let pecas: PecaFaturada[] = [];
   let concluida = false;
-  if (!ctx.porFora) {
-    concluida = await concluirSeTudoFaturado(id, ctx.userName, 'OS e pedidos de peças faturados');
-    if (!concluida) await logOS(id, 'OS faturada — vai para Concluída quando o pedido de peças também for faturado.', ctx.userName, statusAntes);
-    await auditar(id, ctx.userName, ctx.userId, 'faturar', { nCodOS: ctx.nCodOS, forma: ctx.forma, pecas, omie: ctx.respostaCrua, concluida });
+  if (ctx.pecasDepois && ctx.ppvIds.length) {
+    // Peças DEPOIS da resposta (30/11/2026): cada pedido leva ~10 a 30 s no Omie (forma, CST, validar, faturar,
+    // conferir) e a pessoa ficava esperando tudo numa resposta só — passava do tempo e parecia erro.
+    // O servidor (Railway) continua rodando depois de responder; a tela acompanha pela marca "emAndamento".
+    // Ninguém fatura o mesmo pedido em dobro: a trava por pedido (comTravaPPV) e o faturarPecasPendentes recusam.
+    const desde = new Date().toISOString();
+    pecas = ctx.ppvIds.map((pid) => ({ id: pid, ok: false, erro: null, emAndamento: true, desde }));
+    await gravarOS(id, { faturamento_pecas: pecas }).catch(() => {});
+    void medirOmie(pecasEConcluir)
+      .then(async ({ resultado, medida }) => {
+        await logOS(id, `Omie — pedido(s) de peças da OS (depois da resposta): ${textoMedida(medida)}`, ctx.userName, statusAntes).catch(() => {});
+        for (const p of resultado.pecas.filter((x) => !x.ok)) {
+          await notificarQuemFaturou(ctx.userName, `NF-e das peças ${p.pedidoOmie || p.id} NÃO saiu`, `${p.erro || 'Falhou no Omie.'} A OS ${id} foi faturada; fature o pedido pelo bloco da OS.`, `/pos?id=${id}`);
+        }
+      })
+      .catch(async (e) => {
+        const erro = `o faturamento do pedido parou no meio (${e instanceof Error ? e.message : e}) — confira no Omie e fature de novo`;
+        await gravarOS(id, { faturamento_pecas: ctx.ppvIds.map((pid) => ({ id: pid, ok: false, erro })) }).catch(() => {});
+        await notificarQuemFaturou(ctx.userName, `OS ${id}: pedido de peças NÃO faturado`, erro, `/pos?id=${id}`);
+      });
+  } else {
+    ({ pecas, concluida } = await pecasEConcluir());
   }
 
   // 3) NFS-e (uma tentativa rápida; a reconciliação completa depois)
@@ -1187,7 +1284,7 @@ export async function reconciliarFaturamentoOS(id: string, opts: { forcar?: bool
   if (est === 'faturada') {
     if (tentouPeloPortal) {
       // o FaturarOS do portal passou (resposta perdida): conclui como faturamento do portal
-      const pend = (Array.isArray(os.faturamento_pecas) ? os.faturamento_pecas : []).filter((p) => !p.ok).map((p) => p.id);
+      const pend = (Array.isArray(os.faturamento_pecas) ? os.faturamento_pecas : []).filter((p) => !p.ok && !pecaFaturandoAgora(p)).map((p) => p.id);
       await posFaturamento(id, {
         userName: os.faturado_por || 'Sistema', userId: '', nCodOS: r.nCodOS,
         forma: normalizarPagamento(os.forma_pagamento), ppvIds: pend, respostaCrua: 'confirmado pela reconciliação', porFora: false,
@@ -1259,46 +1356,79 @@ async function desfazerFaturamentoNaoFeito(os: LinhaOS): Promise<string> {
  */
 /** A forma de pagamento escolhida vale para a OS E para o pedido de peças (José, 14/10/2026):
  *  grava no pedido do Omie as parcelas da mesma forma, sobre o total do pedido. */
-async function aplicarFormaNoPedido(pid: string, forma: string | null): Promise<string | null> {
-  if (!forma) return null;
+type PedidoLido = NonNullable<Awaited<ReturnType<typeof import('@/lib/ppv/omie').resolverContaDoPedido>>>;
+type ParcelasPedido = { codigo_parcela: string; qtde_parcelas: number; lista_parcelas?: unknown };
+
+/**
+ * Devolve `falha` (texto) ou, quando deu certo, o pedido que leu e as parcelas gravadas — o faturar do
+ * pedido usa os dois em vez de procurar o pedido no Omie de novo (30/11/2026). As parcelas vão junto
+ * porque o acerto do CST regrava as parcelas do pedido lido (que é de ANTES desta troca).
+ */
+async function aplicarFormaNoPedido(pid: string, forma: string | null): Promise<{ falha: string | null; jaLido?: PedidoLido; parcelas?: ParcelasPedido }> {
+  if (!forma) return { falha: null };
   const { resolverContaDoPedido, omieNaConta } = await import('@/lib/ppv/omie');
   const achado = await resolverContaDoPedido(pid).catch(() => null);
-  if (!achado) return 'pedido não encontrado no Omie';
+  if (!achado) return { falha: 'pedido não encontrado no Omie' };
   const ped = achado.pedido as { cabecalho?: { codigo_pedido?: number }; total_pedido?: { valor_total_pedido?: number } };
   const total = Number(ped.total_pedido?.valor_total_pedido || 0);
   const plano = parcelasDoPagamento(forma, total, hojeSaoPaulo());
-  if (!plano || !ped.cabecalho?.codigo_pedido) return null;
+  if (!plano || !ped.cabecalho?.codigo_pedido) return { falha: null, jaLido: achado };
   const aVista = plano.parcelas.length === 1 && plano.parcelas[0].nDias === 0;
+  const parcelas: ParcelasPedido = {
+    codigo_parcela: aVista ? '000' : '999', qtde_parcelas: plano.parcelas.length,
+    ...(aVista ? {} : { lista_parcelas: { parcela: plano.parcelas.map((p) => ({ numero_parcela: p.nParcela, data_vencimento: p.dDtVenc, quantidade_dias: p.nDias, percentual: p.nPercentual, valor: p.nValor })) } }),
+  };
   try {
     await omieNaConta(achado.acc, '/produtos/pedido/', 'AlterarPedidoVenda', {
-      cabecalho: { codigo_pedido: ped.cabecalho.codigo_pedido, codigo_parcela: aVista ? '000' : '999', qtde_parcelas: plano.parcelas.length },
-      ...(aVista ? {} : { lista_parcelas: { parcela: plano.parcelas.map((p) => ({ numero_parcela: p.nParcela, data_vencimento: p.dDtVenc, quantidade_dias: p.nDias, percentual: p.nPercentual, valor: p.nValor })) } }),
+      cabecalho: { codigo_pedido: ped.cabecalho.codigo_pedido, codigo_parcela: parcelas.codigo_parcela, qtde_parcelas: parcelas.qtde_parcelas },
+      ...(parcelas.lista_parcelas ? { lista_parcelas: parcelas.lista_parcelas } : {}),
     });
-    return null;
-  } catch (e) { return `não gravou as parcelas (${e instanceof Error ? e.message : e})`; }
+    return { falha: null, jaLido: achado, parcelas };
+  } catch (e) { return { falha: `não gravou as parcelas (${e instanceof Error ? e.message : e})` }; }
+}
+
+/** Uma peça (pedido) da OS: grava a forma e fatura, lendo o pedido no Omie uma vez só. */
+async function faturarUmPedido(pid: string, forma: string | null): Promise<PecaFaturada> {
+  const { faturarPPVNoOmie } = await import('@/lib/ppv/omie');
+  try {
+    const f = await aplicarFormaNoPedido(pid, forma);
+    if (f.falha) return { id: pid, ok: false, erro: `forma de pagamento: ${f.falha} — o pedido não foi faturado` };
+    const r = await faturarPPVNoOmie(pid, { jaLido: f.jaLido, parcelas: f.parcelas });
+    // "já faturado" = o pedido JÁ tem NF-e: é sucesso. Antes contava como falha e a OS não ia para
+    // Concluída, com "Falta o pedido de peças" na tela (OS-0830/PPV-0517, 21/10/2026)
+    return { id: pid, pedidoOmie: r.numeroPedido, ok: !!r.sucesso || !!r.jaFaturado, erro: r.sucesso || r.jaFaturado ? null : (r.erro || 'falhou'), nf: r.nfNumero || null };
+  } catch (e) {
+    return { id: pid, ok: false, erro: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Peça marcada "faturando em segundo plano" há mais de 10 min = o servidor caiu no meio: vira falha. */
+const PECA_PARADA_MS = 10 * 60_000;
+function pecaFaturandoAgora(p: PecaFaturada): boolean {
+  return !!p.emAndamento && Date.now() - new Date(p.desde || 0).getTime() < PECA_PARADA_MS;
+}
+function semPecaParada(lista: PecaFaturada[]): PecaFaturada[] {
+  return lista.map((p) => (p.emAndamento && !pecaFaturandoAgora(p)
+    ? { id: p.id, pedidoOmie: p.pedidoOmie, ok: false, erro: 'o faturamento do pedido não terminou (o servidor reiniciou no meio?) — confira no Omie e fature de novo' }
+    : p));
 }
 
 async function faturarPecasPendentesSemPausa(id: string, ppvIds: string[], auth: Autenticado, forma: string | null = null): Promise<{ ok: boolean; mensagem?: string; pecas?: PecaFaturada[]; concluida?: boolean }> {
   if (!podeFaturarPPV(auth)) return { ok: false, mensagem: 'Você não tem permissão para faturar pedidos de peças (PPV).' };
   const os = await lerOS(id);
   if (!os) return { ok: false, mensagem: 'OS não encontrada.' };
-  const atuais: PecaFaturada[] = Array.isArray(os.faturamento_pecas) ? os.faturamento_pecas : [];
-  const { faturarPPVNoOmie } = await import('@/lib/ppv/omie');
+  const atuais: PecaFaturada[] = semPecaParada(Array.isArray(os.faturamento_pecas) ? os.faturamento_pecas : []);
   const todos = await ppvsDaOS(os);
   for (const pid of ppvIds) {
     const p = todos.find((x) => x.id === pid);
     if (!p) return { ok: false, mensagem: `O pedido ${pid} não é desta OS.` };
     const fora = motivoPPVFora(p);
     if (fora && fora !== 'já faturado') return { ok: false, mensagem: `O pedido ${pid} não pode ser faturado (${fora}).` };
+    // ainda faturando depois da OS (segundo plano): não começa outro por cima
+    if (atuais.some((x) => x.id === pid && pecaFaturandoAgora(x))) return { ok: false, mensagem: `O pedido ${pid} ainda está sendo faturado no Omie. Espere um pouco e atualize a tela.` };
   }
   for (const pid of ppvIds) {
-    let res: PecaFaturada;
-    try {
-      const falhaParc = await aplicarFormaNoPedido(pid, normalizarPagamento(forma));
-      if (falhaParc) throw new Error(`forma de pagamento: ${falhaParc} — o pedido não foi faturado`);
-      const r = await faturarPPVNoOmie(pid);
-      res = { id: pid, pedidoOmie: r.numeroPedido, ok: !!r.sucesso || !!r.jaFaturado, erro: r.sucesso || r.jaFaturado ? null : (r.erro || 'falhou'), nf: r.nfNumero || null };
-    } catch (e) { res = { id: pid, ok: false, erro: e instanceof Error ? e.message : String(e) }; }
+    const res = await faturarUmPedido(pid, normalizarPagamento(forma));
     const i = atuais.findIndex((p) => p.id === pid);
     if (i >= 0) atuais[i] = res; else atuais.push(res);
   }
@@ -1365,10 +1495,24 @@ async function vigiado<T>(doc: string, oque: string, link: string, rodar: () => 
 // "erro" com a resposta "A NFS-e foi faturada com sucesso"); se não faturar mesmo, a reconciliação avisa
 const erroOS = (r: { ok: boolean; tipo?: string; mensagem?: string }) =>
   (!r.ok && !['em_andamento', 'desconhecido', 'pendente_omie'].includes(String(r.tipo)) ? r.mensagem || r.tipo || 'erro' : null);
+/**
+ * Conta as chamadas ao Omie de UMA tentativa e grava no histórico da OS (30/11/2026), ex.:
+ * "Omie — faturar OS: 17 chamadas ao Omie (ConsultarOS 5, AlterarOS 2…) · 0 repetidas recusadas · 3 s esperando · 24 s no total".
+ * As peças faturadas depois da resposta têm a linha delas ("depois da resposta").
+ */
+async function medido<T>(id: string, oque: string, usuario: string, rodar: () => Promise<T>): Promise<T> {
+  const { resultado, medida } = await medirOmie(rodar);
+  const texto = textoMedida(medida);
+  console.info(`[pos/faturar] ${id} ${oque}: ${texto}`);
+  if (!medida.chamadas) return resultado; // recusado antes de ir ao Omie: nada a registrar
+  const os = await lerOS(id).catch(() => null);
+  await logOS(id, `Omie — ${oque}: ${texto}`, usuario || 'Sistema', String(os?.Status || '')).catch(() => {});
+  return resultado;
+}
 export const faturarOSComRecibo: typeof faturarOSComReciboSemPausa = (...a) => vigiado(a[0], 'a OS (recibo)', `/pos?id=${a[0]}`,
-  () => comRobosPausados('faturar OS (recibo)', () => faturarOSComReciboSemPausa(...a)), erroOS);
+  () => medido(a[0], 'faturar OS com recibo', a[2].email || "Sistema", () => comRobosPausados('faturar OS (recibo)', () => faturarOSComReciboSemPausa(...a))), erroOS);
 export const faturarOSNoOmie: typeof faturarOSNoOmieSemPausa = (...a) => vigiado(a[0], 'a OS (NFS-e)', `/pos?id=${a[0]}`,
-  () => comRobosPausados('faturar OS', () => faturarOSNoOmieSemPausa(...a)), erroOS);
+  () => medido(a[0], 'faturar OS', a[2].email || "Sistema", () => comRobosPausados('faturar OS', () => faturarOSNoOmieSemPausa(...a))), erroOS);
 export const faturarPecasPendentes: typeof faturarPecasPendentesSemPausa = (...a) => vigiado(a[0], 'as peças da OS', `/pos?id=${a[0]}`,
-  () => comRobosPausados('faturar peças da OS', () => faturarPecasPendentesSemPausa(...a)),
+  () => medido(a[0], 'faturar pedido(s) de peças da OS', a[2].email || "Sistema", () => comRobosPausados('faturar peças da OS', () => faturarPecasPendentesSemPausa(...a))),
   (r) => (!r.ok ? r.mensagem || 'erro' : null)); // erro de cada pedido já avisa pelo faturarPPVNoOmie

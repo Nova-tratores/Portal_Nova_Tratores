@@ -187,6 +187,42 @@ export function prioridadeAtual(): Prioridade {
   return contexto.getStore()?.prioridade ?? 'pessoa';
 }
 
+// ── Medidor (quantas chamadas um faturamento faz) ──────────────────────────────
+// 30/11/2026: "estamos fazendo muitas chamadas ao Omie?" — a porta não contava nada por operação.
+// `medirOmie` conta TODA chamada feita dentro de `fn` (inclusive as que ela dispara em segundo plano
+// antes de terminar): quantas foram ao Omie, por método, quantas voltaram "consumo redundante" e
+// quanto tempo se perdeu esperando (fila da porta + esperas pedidas pela Omie).
+
+export interface MedidaOmie {
+  chamadas: number;
+  porMetodo: Record<string, number>;
+  /** respostas "consumo redundante" / "aguarde N segundos" (a mesma pergunta repetida cedo demais) */
+  redundantes: number;
+  /** ms parados: na fila da porta + dormindo antes de repetir */
+  esperaMs: number;
+  /** ms totais da operação */
+  duracaoMs: number;
+}
+
+const medidor = new AsyncLocalStorage<MedidaOmie & { inicio: number }>();
+
+export async function medirOmie<T>(fn: () => Promise<T>): Promise<{ resultado: T; medida: MedidaOmie }> {
+  const m = { chamadas: 0, porMetodo: {} as Record<string, number>, redundantes: 0, esperaMs: 0, duracaoMs: 0, inicio: Date.now() };
+  const resultado = await medidor.run(m, fn);
+  const { inicio, ...medida } = m;
+  medida.duracaoMs = Date.now() - inicio;
+  return { resultado, medida };
+}
+
+/** "23 chamadas (ConsultarOS 6, AlterarOS 2…) · 2 repetidas recusadas · 41 s esperando · 1m12s no total" */
+export function textoMedida(m: MedidaOmie): string {
+  const metodos = Object.entries(m.porMetodo).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ');
+  const seg = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)}m${String(Math.round((ms % 60_000) / 1000)).padStart(2, '0')}s` : `${Math.round(ms / 1000)} s`);
+  return `${m.chamadas} chamada${m.chamadas === 1 ? '' : 's'} ao Omie${metodos ? ` (${metodos})` : ''}`
+    + ` · ${m.redundantes} repetida${m.redundantes === 1 ? '' : 's'} recusada${m.redundantes === 1 ? '' : 's'}`
+    + ` · ${seg(m.esperaMs)} esperando · ${seg(m.duracaoMs)} no total`;
+}
+
 /**
  * Prioridade de uma chamada sem contexto: requisição que chegou com a senha dos robôs
  * (Bearer CRON_SECRET / x-cron-secret — GitHub Actions e o agendador) é robô = 'pesado',
@@ -661,10 +697,13 @@ export async function omie<T = OmieResposta>(
 
     // Gravação: primeiro a vaga entre processos (banco), depois a vaga local. Nessa
     // ordem só quem tem a vaga do banco ocupa a vaga local — ninguém espera em cruz.
+    const med = medidor.getStore();
+    const tFila = Date.now();
     const soltarGlobal = gravacao ? await vagaGravacaoGlobal(chave, call, prioridade, timeoutMs) : () => {};
     const devolverLocal = await pedirVaga(chave, call, prioridade, gravacao);
     const devolver = () => { devolverLocal(); soltarGlobal(); };
     const t0 = Date.now();
+    if (med) { med.chamadas++; med.porMetodo[call] = (med.porMetodo[call] || 0) + 1; med.esperaMs += t0 - tFila; }
     let data: OmieResposta;
     try {
       const ctrl = new AbortController();
@@ -694,7 +733,12 @@ export async function omie<T = OmieResposta>(
         throw new OmieIncertoError(`Gravação na Omie sem resposta clara ${onde}: ${oQue}. Pode ter sido feita — confira antes de refazer.`, rotulo, call);
       }
       contar(rotulo, call, prioridade, 'erro', ms);
-      if (tentativa < tentativas) { await dormir(Math.min((recusou ? 15000 : 3000) * (tentativa + 1), maxEspera)); continue; }
+      if (tentativa < tentativas) {
+        const espera = Math.min((recusou ? 15000 : 3000) * (tentativa + 1), maxEspera);
+        if (med) med.esperaMs += espera;
+        await dormir(espera);
+        continue;
+      }
       throw e;
     }
     devolver();
@@ -728,11 +772,14 @@ export async function omie<T = OmieResposta>(
       e.faultstring = fault;
       throw e;
     }
+    if (med && ehConcorrencia(fault)) med.redundantes++;
     const repetivel = ehLimiteVelocidade(fault) || (!gravacao && (ehConcorrencia(fault) || ehEngasgo(fault)));
     if (repetivel && tentativa < tentativas) {
       contar(rotulo, call, prioridade, 'erro', ms);
       // Se a Omie disse quanto esperar ("Aguarde N segundos"), espera isso + 1 s.
-      await dormir(Math.min(Math.max(5000 * (tentativa + 1), (segundosParaAguardar(fault) + 1) * 1000), maxEspera));
+      const espera = Math.min(Math.max(5000 * (tentativa + 1), (segundosParaAguardar(fault) + 1) * 1000), maxEspera);
+      if (med) med.esperaMs += espera;
+      await dormir(espera);
       continue;
     }
     if (gravacao && (ehConcorrencia(fault) || ehEngasgo(fault))) {

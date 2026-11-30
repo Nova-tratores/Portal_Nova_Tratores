@@ -3,7 +3,7 @@ import {
   omie, comPrioridade, comRobosPausados, robosPausados, estadoPorta, bloqueioRestanteMs, LIMITES, _reiniciarPorta,
   OmieBloqueioError, OmieChaveRecusadaError, OmieIncertoError, OmieFaultError,
   ehGravacao, ehChaveRecusada, rotuloCanonico, segundosDoBloqueio, segundosParaAguardar, corpoAscii,
-  _definirCoordenacao, limitePadrao,
+  _definirCoordenacao, limitePadrao, medirOmie, textoMedida,
 } from '../porta';
 import type { FonteCoordenacao, BloqueioExterno } from '../coordenacao';
 
@@ -424,3 +424,29 @@ describe('coordenação entre web e worker pelo banco (22/10/2026)', () => {
     }
   })
 })
+
+describe('medidor (quantas chamadas uma operação faz)', () => {
+  it('conta chamadas por método, a repetida recusada e só o que roda dentro dele', async () => {
+    await omie(NOVA, '/x/', 'ConsultarOS', {}, RAPIDO); // fora: não conta
+    respostas = [{ faultstring: 'ERROR: Consumo redundante detectado. Aguarde 0 segundos (REDUNDANT).' }, { ok: 1 }, { ok: 1 }];
+    const { resultado, medida } = await medirOmie(async () => {
+      await omie(NOVA, '/x/', 'ConsultarOS', {}, RAPIDO);
+      await omie(NOVA, '/x/', 'AlterarOS', {}, RAPIDO);
+      return 'feito';
+    });
+    expect(resultado).toBe('feito');
+    expect(medida.chamadas).toBe(3);
+    expect(medida.porMetodo).toEqual({ ConsultarOS: 2, AlterarOS: 1 });
+    expect(medida.redundantes).toBe(1);
+    expect(textoMedida(medida)).toMatch(/^3 chamadas ao Omie \(ConsultarOS 2, AlterarOS 1\) · 1 repetida recusada/);
+  });
+  it('um medidor dentro de outro conta separado (peças faturadas depois da resposta)', async () => {
+    let interna = 0;
+    const { medida } = await medirOmie(async () => {
+      await omie(NOVA, '/x/', 'ConsultarOS', {}, RAPIDO);
+      interna = (await medirOmie(() => omie(NOVA, '/x/', 'FaturarPedidoVenda', {}, RAPIDO))).medida.chamadas;
+    });
+    expect(medida.chamadas).toBe(1);
+    expect(interna).toBe(1);
+  });
+});

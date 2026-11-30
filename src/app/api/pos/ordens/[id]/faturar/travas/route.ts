@@ -15,7 +15,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!temModuloPOS(auth)) return NextResponse.json({ error: "Sem permissão" }, { status: 403 });
   const { id } = await params;
   try {
-    const r = await travasDaOS(id);
+    // ?cliente=fresco: a tela acabou de corrigir o cadastro (CEP) — não vale a leitura guardada de 60 s
+    const r = await travasDaOS(id, { clienteFresco: req.nextUrl.searchParams.get("cliente") === "fresco" });
     if (!r) return NextResponse.json({ error: "OS não encontrada." }, { status: 404 });
     return NextResponse.json({ ...r, ok: r.travas.every((t) => t.ok) });
   } catch (e) { return erroRota(e, "travas"); }
