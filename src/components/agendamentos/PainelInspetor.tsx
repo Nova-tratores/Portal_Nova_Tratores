@@ -5,9 +5,12 @@
 // Ler a tela: os 4 números (bugs, fluxos, visual, ideias) → a jornada da empresa (quantos achados em cada etapa)
 // → a lista. Tocar num achado abre o porquê e a sugestão; "Vou fazer", "Feito" e "Descartar" organizam a fila.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Bug, Workflow, Palette, Lightbulb, ChevronDown, ChevronRight, Loader2, Check, X, RotateCcw, Hammer, Search, type LucideIcon } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Bug, Workflow, Palette, Lightbulb, ChevronRight, Loader2, Check, X, RotateCcw, Search, Printer, ClipboardPlus, type LucideIcon } from 'lucide-react'
 import { authHeaders } from '@/lib/auth/client'
 import { tempoRelativo, duracao } from './tipos'
+import FormTicket from '@/components/tickets/FormTicket'
+import TicketModal from '@/components/tickets/TicketModal'
 
 interface Achado {
   id: number; etapa: string; tipo: 'bug' | 'fluxo' | 'design' | 'ideia'; gravidade: 'alta' | 'media' | 'baixa'; esforco: string | null
@@ -35,7 +38,7 @@ const GRAV: Record<Achado['gravidade'], { nome: string; cor: string }> = {
   alta: { nome: 'grave', cor: VERM }, media: { nome: 'atrapalha', cor: AMB }, baixa: { nome: 'acabamento', cor: 'transparent' },
 }
 const SITUACOES: { id: Achado['status']; nome: string }[] = [
-  { id: 'aberto', nome: 'Novos' }, { id: 'aceito', nome: 'Vou fazer' }, { id: 'feito', nome: 'Feitos' }, { id: 'descartado', nome: 'Descartados' },
+  { id: 'aberto', nome: 'Novos' }, { id: 'aceito', nome: 'Viraram tarefa' }, { id: 'feito', nome: 'Feitos' }, { id: 'descartado', nome: 'Descartados' },
 ]
 const ESFORCO: Record<string, string> = { pequeno: 'trabalho pequeno', medio: 'trabalho médio', grande: 'trabalho grande' }
 const ordemGrav = (g: string) => (g === 'alta' ? 0 : g === 'media' ? 1 : 2)
@@ -81,7 +84,24 @@ export default function PainelInspetor() {
   const [tipo, setTipo] = useState<Achado['tipo'] | null>(null)
   const [etapa, setEtapa] = useState<string | null>(null)
   const [situacao, setSituacao] = useState<Achado['status']>('aberto')
-  const [aberto, setAberto] = useState<number | null>(null)
+  const [modal, setModal] = useState<number | null>(null)
+  const [criandoTarefa, setCriandoTarefa] = useState<Achado | null>(null)
+  const [aviso, setAviso] = useState('')
+
+  // Gerar tarefa: o FormTicket da Central devolve o id → o achado vira 'aceito' e sai dos novos
+  // (José, 30/11/2026: "um botão para gerar tarefa, aí some daí, pois pode assumir que será resolvida").
+  async function tarefaCriada(ticketId: string) {
+    const a = criandoTarefa
+    setCriandoTarefa(null)
+    if (!a) return
+    try {
+      const r = await fetch('/api/inspetor', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify({ id: a.id, acao: 'tarefa', ticket_id: ticketId }) })
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Erro ${r.status}`)
+      setAviso(`Tarefa criada na Central de Trabalho: "${a.titulo}". Ela está em "Viraram tarefa".`)
+    } catch (e) { setAviso(`A tarefa foi criada, mas não consegui marcar o achado: ${(e as Error).message}`) }
+    window.dispatchEvent(new Event('central-trabalho-mudou'))
+    carregar()
+  }
 
   const achados = useMemo(() => dados?.achados || [], [dados])
   const etapas = useMemo(() => dados?.etapas || [], [dados])
@@ -121,6 +141,8 @@ export default function PainelInspetor() {
         })}
       </div>
 
+      {achados.length > 0 && <Graficos achados={achados} etapas={etapas} etapa={etapa} tipo={tipo} escolher={(id) => setEtapa(etapa === id ? null : id)} />}
+
       {/* jornada da empresa */}
       <div>
         <h5 className="ip-sub">A jornada da empresa <span>{etapa ? <button className="cm-link" onClick={() => setEtapa(null)}>ver todas</button> : 'toque numa etapa'}</span></h5>
@@ -158,7 +180,7 @@ export default function PainelInspetor() {
       {/* situação */}
       <div className="ip-seg" role="tablist" aria-label="Situação">
         {SITUACOES.map((s) => (
-          <button key={s.id} role="tab" aria-selected={situacao === s.id} className={situacao === s.id ? 'on' : ''} onClick={() => { setSituacao(s.id); setAberto(null) }}>
+          <button key={s.id} role="tab" aria-selected={situacao === s.id} className={situacao === s.id ? 'on' : ''} onClick={() => setSituacao(s.id)}>
             {s.nome} <span>{achados.filter((a) => a.status === s.id).length}</span>
           </button>
         ))}
@@ -173,8 +195,22 @@ export default function PainelInspetor() {
         </p>
       ) : (
         <div className="cm-lista">
-          {lista.map((a) => <ItemAchado key={a.id} a={a} etapa={nomeEtapa(a.etapa)} aberto={aberto === a.id} alternar={() => setAberto(aberto === a.id ? null : a.id)} aoMudar={carregar} />)}
+          {lista.map((a) => <ItemAchado key={a.id} a={a} etapa={nomeEtapa(a.etapa)} abrir={() => { setAviso(''); setModal(a.id) }} />)}
         </div>
+      )}
+      {aviso && <p className="cm-ok">{aviso}</p>}
+
+      {(() => {
+        const a = modal != null ? achados.find((x) => x.id === modal) : null
+        return a ? <ModalAchado a={a} etapa={nomeEtapa(a.etapa)} fechar={() => setModal(null)} aoMudar={carregar}
+          gerarTarefa={() => { setModal(null); setCriandoTarefa(a) }} /> : null
+      })()}
+      {criandoTarefa && (
+        <FormTicket
+          tituloInicial={criandoTarefa.titulo}
+          descricaoInicial={textoTarefa(criandoTarefa, nomeEtapa(criandoTarefa.etapa))}
+          onFechar={() => setCriandoTarefa(null)}
+          onCriado={tarefaCriada} />
       )}
 
       {/* rodadas */}
@@ -201,36 +237,190 @@ export default function PainelInspetor() {
   )
 }
 
-function ItemAchado({ a, etapa, aberto, alternar, aoMudar }: { a: Achado; etapa: string; aberto: boolean; alternar: () => void; aoMudar: () => void }) {
+// ---------------------------------------------------------------- gráficos (José, 30/11/2026: "coloca algum gráfico para facilitar")
+// 1) Onde estão os problemas: uma barra por etapa, dividida por gravidade (só os novos), maior primeiro. Toque filtra.
+// 2) Andamento: uma barra só com novos → viraram tarefa → feitos → descartados (a fila está andando?).
+// Cor = sinal (vermelho grave, âmbar atrapalha, neutro acabamento); legenda escrita sempre, número ao lado.
+const NEUTRO = 'color-mix(in srgb, var(--tx) 28%, var(--card))'
+const SEG_GRAV: { id: Achado['gravidade']; nome: string; cor: string }[] = [
+  { id: 'alta', nome: 'Grave', cor: VERM }, { id: 'media', nome: 'Atrapalha', cor: AMB }, { id: 'baixa', nome: 'Acabamento', cor: NEUTRO },
+]
+const SEG_SIT: { id: Achado['status']; nome: string; cor: string }[] = [
+  { id: 'aberto', nome: 'Novos', cor: AMB }, { id: 'aceito', nome: 'Viraram tarefa', cor: 'var(--tx)' },
+  { id: 'feito', nome: 'Feitos', cor: VERDE }, { id: 'descartado', nome: 'Descartados', cor: NEUTRO },
+]
+
+function Graficos({ achados, etapas, etapa, tipo, escolher }: { achados: Achado[]; etapas: Etapa[]; etapa: string | null; tipo: Achado['tipo'] | null; escolher: (id: string) => void }) {
+  const [dica, setDica] = useState<{ x: number; y: number; texto: string } | null>(null)
+  const novos = achados.filter((a) => a.status === 'aberto' && (!tipo || a.tipo === tipo))
+  const linhas = etapas
+    .map((e) => ({ e, por: SEG_GRAV.map((g) => ({ ...g, n: novos.filter((a) => a.etapa === e.id && a.gravidade === g.id).length })) }))
+    .map((l) => ({ ...l, total: l.por.reduce((s, x) => s + x.n, 0) }))
+    .filter((l) => l.total > 0)
+    .sort((a, b) => b.total - a.total || b.por[0].n - a.por[0].n)
+  const max = Math.max(1, ...linhas.map((l) => l.total))
+  const sit = SEG_SIT.map((s) => ({ ...s, n: achados.filter((a) => a.status === s.id && (!tipo || a.tipo === tipo)).length }))
+  const totalSit = sit.reduce((s, x) => s + x.n, 0)
+  const resolvidos = sit.filter((s) => s.id !== 'aberto').reduce((s, x) => s + x.n, 0)
+  const mostrar = (ev: React.MouseEvent, texto: string) => {
+    const caixa = (ev.currentTarget.closest('.ip-graficos') as HTMLElement).getBoundingClientRect()
+    setDica({ x: ev.clientX - caixa.left, y: ev.clientY - caixa.top, texto })
+  }
+
+  return (
+    <div className="ip-graficos" onMouseLeave={() => setDica(null)}>
+      <div className="ip-g-bloco">
+        <h5 className="ip-sub">Onde estão os problemas <span>novos, por etapa{tipo ? ` · só ${TIPO[tipo].plural.toLowerCase()}` : ''}</span></h5>
+        <div className="ip-legenda">{SEG_GRAV.map((g) => <span key={g.id}><i style={{ background: g.cor }} />{g.nome}</span>)}</div>
+        {linhas.length === 0 ? <p className="cm-texto">Nenhum achado novo{tipo ? ' deste tipo' : ''}.</p> : (
+          <div className="ip-barras" role="list">
+            {linhas.map(({ e, por, total }) => (
+              <button key={e.id} role="listitem" className={`ip-barra-linha${etapa === e.id ? ' on' : ''}${etapa && etapa !== e.id ? ' apaga' : ''}`} onClick={() => escolher(e.id)}
+                aria-label={`${e.nome}: ${total} novos (${por.map((p) => `${p.n} ${p.nome.toLowerCase()}`).join(', ')})`}>
+                <span className="ip-barra-nome">{e.nome}</span>
+                <span className="ip-barra-trilho">
+                  {por.filter((p) => p.n).map((p) => (
+                    <i key={p.id} style={{ width: `${(p.n / max) * 100}%`, background: p.cor }}
+                      onMouseMove={(ev) => mostrar(ev, `${e.nome}: ${p.n} ${p.nome.toLowerCase()}`)} />
+                  ))}
+                </span>
+                <b className="ip-barra-n">{total}</b>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="ip-g-bloco">
+        <h5 className="ip-sub">Andamento <span>{totalSit ? `${Math.round((resolvidos / totalSit) * 100)}% já tem destino` : ''}</span></h5>
+        <div className="ip-legenda">{sit.map((s) => <span key={s.id}><i style={{ background: s.cor }} />{s.nome} <b>{s.n}</b></span>)}</div>
+        <div className="ip-andamento" role="img" aria-label={sit.map((s) => `${s.nome}: ${s.n}`).join(', ')}>
+          {sit.filter((s) => s.n).map((s) => (
+            <i key={s.id} style={{ flexGrow: s.n, background: s.cor }} onMouseMove={(ev) => mostrar(ev, `${s.nome}: ${s.n}`)} />
+          ))}
+        </div>
+        <p className="cm-texto ip-g-nota"><b>Tem destino</b> = virou tarefa, foi feito ou foi descartado. A meta é a barra ficar sem âmbar.</p>
+      </div>
+
+      {dica && <span className="ip-dica" style={{ left: dica.x, top: dica.y }}>{dica.texto}</span>}
+    </div>
+  )
+}
+
+function ItemAchado({ a, etapa, abrir }: { a: Achado; etapa: string; abrir: () => void }) {
+  const g = GRAV[a.gravidade]
+  const { Ic } = TIPO[a.tipo]
+  return (
+    <div className="ip-item">
+      <button className="cm-item" onClick={abrir}>
+        <i className="cm-ponto" style={{ background: g.cor, boxShadow: a.gravidade === 'baixa' ? 'inset 0 0 0 1.5px var(--tx)' : undefined }} title={g.nome} />
+        <span className="cm-item-tx">
+          <span className="cm-item-nome">{a.titulo}</span>
+          <span className="cm-item-det ip-det"><Ic size={13} /><span>{TIPO[a.tipo].nome} · {etapa} · {g.nome}{a.vezes_visto > 1 ? ` · visto ${a.vezes_visto}×` : ''} · {tempoRelativo(a.ultima_vez)}</span></span>
+        </span>
+        <ChevronRight size={18} className="cm-seta" />
+      </button>
+    </div>
+  )
+}
+
+const esc = (s: string | null | undefined) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+
+/** Texto do achado para a tarefa da Central (descrição do ticket). */
+function textoTarefa(a: Achado, etapa: string) {
+  return [
+    `Achado do Inspetor do Portal (#${a.id}) · ${TIPO[a.tipo].nome} · ${etapa} · ${GRAV[a.gravidade].nome}`,
+    a.onde && `Onde: ${a.onde}`,
+    a.o_que_acontece && `O que acontece: ${a.o_que_acontece}`,
+    a.por_que_importa && `Por que importa: ${a.por_que_importa}`,
+    a.sugestao && `O que fazer${a.esforco ? ` (${ESFORCO[a.esforco] || a.esforco})` : ''}: ${a.sugestao}`,
+    a.evidencia && `De onde ele tirou isso: ${a.evidencia}`,
+  ].filter(Boolean).join('\n\n')
+}
+
+/** Abre uma janela só com o achado e chama a impressão (o navegador oferece "Salvar como PDF"). */
+function imprimir(a: Achado, etapa: string) {
+  const w = window.open('', '_blank', 'width=900,height=1000')
+  if (!w) { alert('O navegador bloqueou a janela de impressão. Libere pop-ups para o portal.'); return }
+  const bloco = (t: string, v: string | null) => (v ? `<section><h3>${t}</h3><p>${esc(v)}</p></section>` : '')
+  const esf = a.esforco ? ` (${ESFORCO[a.esforco] || a.esforco})` : ''
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Inspetor #${a.id} - ${esc(a.titulo)}</title>
+<style>
+  @page { margin: 16mm }
+  body { font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif; color: #111113; margin: 0; font-size: 13.5px; line-height: 1.55 }
+  header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #111113; padding-bottom: 10px; margin-bottom: 18px }
+  header img { height: 38px } header span { font-size: 12px; text-align: right }
+  .etq { display: inline-block; padding: 2px 10px; border: 1px solid #111113; border-radius: 999px; font-size: 12px; margin-right: 6px }
+  .grave { border-color: #dc2626; color: #dc2626; font-weight: 600 }
+  h1 { font-size: 22px; margin: 10px 0 6px; line-height: 1.25 } .onde { margin: 0 0 16px; font-size: 13px }
+  section { border: 1px solid #e4e4e7; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; break-inside: avoid }
+  section.sug { border-color: #111113 }
+  h3 { margin: 0 0 4px; font-size: 13px } p { margin: 0; white-space: pre-wrap }
+  footer { margin-top: 20px; font-size: 11.5px }
+</style></head><body>
+<header><img src="${location.origin}/Logo_Nova.png" alt="Nova Tratores"><span>Inspetor do Portal<br>${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</span></header>
+<span class="etq${a.gravidade === 'alta' ? ' grave' : ''}">${GRAV[a.gravidade].nome}</span><span class="etq">${TIPO[a.tipo].nome}</span><span class="etq">${esc(etapa)}</span>
+<h1>${esc(a.titulo)}</h1>
+${a.onde ? `<p class="onde"><b>Onde:</b> ${esc(a.onde)}</p>` : ''}
+${bloco('O que acontece', a.o_que_acontece)}${bloco('Por que importa', a.por_que_importa)}
+${a.sugestao ? `<section class="sug"><h3>O que fazer${esf}</h3><p>${esc(a.sugestao)}</p></section>` : ''}
+${bloco('De onde ele tirou isso', a.evidencia)}
+<footer>Achado #${a.id} · visto ${a.vezes_visto}× · primeira vez ${new Date(a.primeira_vez).toLocaleDateString('pt-BR')}</footer>
+</body></html>`)
+  w.document.close()
+  // espera o logo carregar antes de abrir a impressão
+  const img = w.document.querySelector('img')
+  const ir = () => { w.focus(); w.print() }
+  if (img && !img.complete) { img.onload = ir; img.onerror = ir } else setTimeout(ir, 200)
+}
+
+function ModalAchado({ a, etapa, fechar, aoMudar, gerarTarefa }: { a: Achado; etapa: string; fechar: () => void; aoMudar: () => void; gerarTarefa: () => void }) {
   const [ocupado, setOcupado] = useState(false)
   const [descartando, setDescartando] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState('')
+  const [verTicket, setVerTicket] = useState(false)
   const g = GRAV[a.gravidade]
   const { Ic } = TIPO[a.tipo]
+  const ticketId = (a.status_motivo || '').match(/ticket ([0-9a-f-]{8,})/i)?.[1] || null
 
-  async function mudar(acao: 'aceitar' | 'feito' | 'descartar' | 'reabrir') {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !verTicket) fechar() }
+    window.addEventListener('keydown', tecla)
+    const antes = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', tecla); document.body.style.overflow = antes }
+  }, [fechar, verTicket])
+
+  async function mudar(acao: 'feito' | 'descartar' | 'reabrir') {
     setOcupado(true); setErro('')
     try {
       const r = await fetch('/api/inspetor', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify({ id: a.id, acao, motivo }) })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.error || `Erro ${r.status}`)
-      setDescartando(false); aoMudar()
+      aoMudar(); fechar()
     } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
   }
 
-  return (
-    <div className={`ip-item${aberto ? ' aberto' : ''}`}>
-      <button className="cm-item" onClick={alternar} aria-expanded={aberto}>
-        <i className="cm-ponto" style={{ background: g.cor, boxShadow: a.gravidade === 'baixa' ? 'inset 0 0 0 1.5px var(--tx)' : undefined }} title={g.nome} />
-        <span className="cm-item-tx">
-          <span className="cm-item-nome">{a.titulo}</span>
-          <span className="cm-item-det"><Ic size={13} className="ip-ic-in" /> {TIPO[a.tipo].nome} · {etapa} · {g.nome}{a.vezes_visto > 1 ? ` · visto ${a.vezes_visto}×` : ''} · {tempoRelativo(a.ultima_vez)}</span>
-        </span>
-        <ChevronDown size={18} className="cm-seta ip-gira" />
-      </button>
-      {aberto && (
-        <div className="ip-corpo">
+  // portal no body: o painel tem animação (transform), que prenderia um modal fixo dentro do cartão
+  return createPortal(
+    <div className="ip-fundo" onClick={(e) => { if (e.target === e.currentTarget) fechar() }}>
+      <div className="ip-modal" role="dialog" aria-modal="true" aria-labelledby={`ip-m-${a.id}`}>
+        <header className="ip-m-topo">
+          <span className="cm-ic"><Ic size={18} /></span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <span className="ip-m-etqs">
+              <span className="ip-m-etq" style={a.gravidade === 'alta' ? { color: VERM, borderColor: VERM } : undefined}><i className="cm-ponto" style={{ background: g.cor, boxShadow: a.gravidade === 'baixa' ? 'inset 0 0 0 1.5px var(--tx)' : undefined }} />{g.nome}</span>
+              <span className="ip-m-etq">{TIPO[a.tipo].nome}</span>
+              <span className="ip-m-etq">{etapa}</span>
+            </span>
+            <h3 id={`ip-m-${a.id}`}>{a.titulo}</h3>
+            <span className="ip-m-meta">Achado #{a.id} · visto {a.vezes_visto}× · {tempoRelativo(a.ultima_vez)}</span>
+          </div>
+          <button className="ip-m-x" onClick={fechar} aria-label="Fechar"><X size={20} /></button>
+        </header>
+
+        <div className="ip-m-corpo">
           {a.onde && <p className="ip-onde"><b>Onde:</b> {a.onde}</p>}
           <dl className="ip-partes">
             {a.o_que_acontece && <div><dt>O que acontece</dt><dd>{a.o_que_acontece}</dd></div>}
@@ -238,27 +428,39 @@ function ItemAchado({ a, etapa, aberto, alternar, aoMudar }: { a: Achado; etapa:
             {a.sugestao && <div className="ip-sug"><dt>O que fazer{a.esforco ? ` (${ESFORCO[a.esforco] || a.esforco})` : ''}</dt><dd>{a.sugestao}</dd></div>}
             {a.evidencia && <div><dt>De onde ele tirou isso</dt><dd>{a.evidencia}</dd></div>}
           </dl>
-          {a.status !== 'aberto' && <p className="cm-texto">{a.status === 'descartado' ? 'Descartado' : a.status === 'feito' ? 'Feito' : 'Na fila de fazer'}{a.status_por ? ` por ${a.status_por}` : ''}{a.status_em ? ` ${tempoRelativo(a.status_em)}` : ''}{a.status_motivo ? `: ${a.status_motivo}` : ''}</p>}
-          {descartando ? (
+          {a.status !== 'aberto' && (
+            <p className="cm-texto">{a.status === 'descartado' ? 'Descartado' : a.status === 'feito' ? 'Feito' : 'Virou tarefa'}{a.status_por ? ` por ${a.status_por}` : ''}{a.status_em ? ` ${tempoRelativo(a.status_em)}` : ''}{a.status_motivo && !ticketId ? `: ${a.status_motivo}` : ''}</p>
+          )}
+          {descartando && (
             <div className="ip-descartar">
               <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Por que não vale? (o Inspetor aprende e não sugere de novo)" maxLength={500} autoFocus />
-              <div className="cm-botoes">
-                <button className="cm-bt" disabled={ocupado} onClick={() => mudar('descartar')}>{ocupado ? <Loader2 size={16} className="cm-gira" /> : <X size={16} />}<span>Descartar</span></button>
-                <button className="cm-bt" disabled={ocupado} onClick={() => setDescartando(false)}><span>Voltar</span></button>
-              </div>
-            </div>
-          ) : (
-            <div className="cm-botoes">
-              {a.status === 'aberto' && <button className="cm-bt" disabled={ocupado} onClick={() => mudar('aceitar')}><Hammer size={16} /><span>Vou fazer</span></button>}
-              {(a.status === 'aberto' || a.status === 'aceito') && <button className="cm-bt" disabled={ocupado} onClick={() => mudar('feito')}><Check size={16} /><span>Já está feito</span></button>}
-              {(a.status === 'aberto' || a.status === 'aceito') && <button className="cm-bt" disabled={ocupado} onClick={() => setDescartando(true)}><X size={16} /><span>Descartar</span></button>}
-              {a.status !== 'aberto' && <button className="cm-bt" disabled={ocupado} onClick={() => mudar('reabrir')}><RotateCcw size={16} /><span>Voltar para novos</span></button>}
             </div>
           )}
           {erro && <p className="cm-perigo">{erro}</p>}
         </div>
-      )}
-    </div>
+
+        <footer className="ip-m-rodape">
+          {descartando ? (
+            <>
+              <button className="cm-bt" disabled={ocupado} onClick={() => mudar('descartar')}>{ocupado ? <Loader2 size={16} className="cm-gira" /> : <X size={16} />}<span>Confirmar descarte</span></button>
+              <button className="cm-bt" disabled={ocupado} onClick={() => setDescartando(false)}><span>Voltar</span></button>
+            </>
+          ) : (
+            <>
+              {a.status === 'aberto' && <button className="cm-bt principal" disabled={ocupado} onClick={gerarTarefa}><ClipboardPlus size={16} /><span>Gerar tarefa</span></button>}
+              {ticketId && <button className="cm-bt" onClick={() => setVerTicket(true)}><ClipboardPlus size={16} /><span>Abrir a tarefa</span></button>}
+              <button className="cm-bt" onClick={() => imprimir(a, etapa)}><Printer size={16} /><span>Imprimir / PDF</span></button>
+              {(a.status === 'aberto' || a.status === 'aceito') && <button className="cm-bt" disabled={ocupado} onClick={() => mudar('feito')}><Check size={16} /><span>Já está feito</span></button>}
+              {a.status === 'aberto' && <button className="cm-bt" disabled={ocupado} onClick={() => setDescartando(true)}><X size={16} /><span>Descartar</span></button>}
+              {a.status !== 'aberto' && <button className="cm-bt" disabled={ocupado} onClick={() => mudar('reabrir')}><RotateCcw size={16} /><span>Voltar para novos</span></button>}
+            </>
+          )}
+        </footer>
+      </div>
+      {verTicket && ticketId && <TicketModal id={ticketId} onFechar={() => setVerTicket(false)} onMudou={() => {}} />}
+      <style>{CSS}</style>
+    </div>,
+    document.body,
   )
 }
 
@@ -337,7 +539,71 @@ const CSS = `
 .ip-faixa-tx > b { font-size: 15px; font-weight: 600 }
 .ip-faixa-tx b b { font-weight: 600 }
 
+/* gráficos */
+.ip-graficos { position: relative; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px }
+.ip-g-bloco { border: 1px solid var(--linha); border-radius: 14px; padding: 14px 16px; display: grid; gap: 10px; align-content: start; min-width: 0 }
+.ip-g-bloco .ip-sub { margin: 0 }
+.ip-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px }
+.ip-legenda span { display: inline-flex; align-items: center; gap: 6px }
+.ip-legenda i { width: 10px; height: 10px; border-radius: 3px; flex: none }
+.ip-legenda b { font-weight: 600; font-variant-numeric: tabular-nums }
+.ip-barras { display: grid; gap: 4px }
+.ip-barra-linha { display: grid; grid-template-columns: minmax(90px, 190px) 1fr 32px; align-items: center; gap: 10px; padding: 6px 8px; min-height: 40px; border: 0; border-radius: 10px;
+  background: none; cursor: pointer; text-align: left; transition: background .15s, opacity .2s }
+.ip-barra-linha:hover, .ip-barra-linha.on { background: var(--suave) }
+.ip-barra-linha.apaga { opacity: .4 }
+.ip-barra-nome { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ip-barra-trilho { display: flex; gap: 2px; height: 14px; align-items: stretch }
+.ip-barra-trilho i { display: block; height: 100%; min-width: 6px; transform-origin: left; animation: ip-cresce .6s cubic-bezier(.2,.7,.2,1) both }
+.ip-barra-trilho i:first-child { border-radius: 4px 0 0 4px } .ip-barra-trilho i:last-child { border-radius: 0 4px 4px 0 } .ip-barra-trilho i:only-child { border-radius: 4px }
+.ip-barra-n { font-size: 15px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums }
+.ip-andamento { display: flex; gap: 2px; height: 22px; border-radius: 6px; overflow: hidden; background: var(--suave) }
+.ip-andamento i { display: block; min-width: 6px; transform-origin: left; animation: ip-cresce .7s cubic-bezier(.2,.7,.2,1) both }
+.ip-g-nota { font-size: 12.5px }
+@keyframes ip-cresce { from { transform: scaleX(0) } }
+.ip-dica { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 12px)); pointer-events: none; white-space: nowrap; padding: 6px 10px; border-radius: 8px;
+  background: var(--tx); color: var(--card); font-size: 12.5px; font-weight: 600; box-shadow: 0 8px 20px -10px rgba(17,17,19,.6) }
+@media (max-width: 860px) { .ip-graficos { grid-template-columns: 1fr } }
+@media (max-width: 480px) { .ip-barra-linha { grid-template-columns: minmax(80px, 34%) 1fr 26px; gap: 8px } }
+
+/* linha da lista: ícone na mesma linha do texto (o reset global deixava o svg em bloco) */
+.ip-det { display: flex; align-items: center; gap: 6px; flex-wrap: wrap }
+.ip-det svg { display: inline-block; flex: none }
+.ip-jornada { scrollbar-width: thin; scrollbar-color: var(--linha) transparent }
+.ip-jornada::-webkit-scrollbar { height: 6px } .ip-jornada::-webkit-scrollbar-thumb { background: var(--linha); border-radius: 999px }
+
+/* modal do achado (abaixo do FormTicket da Central, que é z-index 1000) */
+.ip-fundo { position: fixed; inset: 0; z-index: 950; background: rgba(17,17,19,.45); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto;
+  animation: ip-aparece .18s ease-out both }
+.ip-modal { --card: var(--portal-surface, #fefefe); --linha: var(--portal-border, #eaeaec); --tx: var(--portal-text, #111113); --suave: color-mix(in srgb, var(--tx) 4%, var(--card));
+  width: min(780px, 100%); background: var(--card); color: var(--tx); border-radius: 18px; border: 1px solid var(--linha); box-shadow: 0 30px 70px -30px rgba(17,17,19,.55);
+  display: grid; animation: ip-sobe .25s cubic-bezier(.2,.7,.2,1) both }
+@keyframes ip-aparece { from { opacity: 0 } } @keyframes ip-sobe { from { opacity: 0; transform: translateY(14px) } }
+.ip-m-topo { display: flex; gap: 14px; align-items: flex-start; padding: 20px 20px 14px; border-bottom: 1px solid var(--linha) }
+.ip-m-topo h3 { margin: 8px 0 4px; font-size: clamp(18px, 2.6vw, 22px); font-weight: 600; line-height: 1.25; letter-spacing: -.01em }
+.ip-m-etqs { display: flex; flex-wrap: wrap; gap: 6px }
+.ip-m-etq { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--linha); font-size: 12.5px }
+.ip-m-meta { font-size: 13px }
+.ip-m-x { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--linha); background: var(--card); color: var(--tx); cursor: pointer; display: grid; place-items: center }
+.ip-m-x:hover { border-color: var(--tx) }
+.ip-m-corpo { padding: 16px 20px; display: grid; gap: 12px }
+.ip-m-corpo .ip-partes div { background: var(--suave) }
+.ip-m-corpo .ip-partes .ip-sug { background: var(--card) }
+.ip-m-rodape { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 20px 18px; border-top: 1px solid var(--linha) }
+.ip-m-rodape .cm-bt { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; min-height: 44px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600;
+  background: var(--card); color: var(--tx); border: 1px solid var(--linha) }
+.ip-m-rodape .cm-bt:hover:not(:disabled) { border-color: var(--tx) }
+.ip-m-rodape .cm-bt.principal { background: #dc2626; border-color: #dc2626; color: #fefefe }
+.ip-m-rodape .cm-bt.principal:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c }
+.ip-m-rodape .cm-bt:disabled { opacity: .45; cursor: not-allowed }
+
 @media (max-width: 640px) {
+  .ip-fundo { padding: 0 }
+  .ip-modal { min-height: 100%; border-radius: 0; border: 0; grid-template-rows: auto 1fr auto }
+  .ip-m-topo, .ip-m-corpo, .ip-m-rodape { padding-left: 16px; padding-right: 16px }
+  .ip-m-rodape { position: sticky; bottom: 0; background: var(--card) }
+  .ip-m-rodape .cm-bt { flex: 1 1 calc(50% - 5px); justify-content: center }
+  .ip-m-rodape .cm-bt.principal { flex-basis: 100% }
   .ip-corpo { padding: 4px 12px 14px }
   .ip-seg { display: grid; grid-template-columns: 1fr 1fr; width: 100% }
 }

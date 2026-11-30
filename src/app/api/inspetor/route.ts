@@ -13,7 +13,7 @@ import { pastasDoPortal, planejarCodigo } from '@/lib/inspetor/coletar-server'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const STATUS: Record<string, string> = { aceitar: 'aceito', feito: 'feito', descartar: 'descartado', reabrir: 'aberto' }
+const STATUS: Record<string, string> = { tarefa: 'aceito', aceitar: 'aceito', feito: 'feito', descartar: 'descartado', reabrir: 'aberto' }
 
 export async function GET(req: NextRequest) {
   const auth = await autenticar(req)
@@ -57,12 +57,15 @@ export async function POST(req: NextRequest) {
   const auth = await autenticar(req)
   if (!auth) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
   if (!auth.isAdmin && !auth.isDev) return NextResponse.json({ error: 'Só admin mexe no Inspetor.' }, { status: 403 })
-  const body = await req.json().catch(() => ({})) as { id?: unknown; acao?: unknown; motivo?: unknown }
+  const body = await req.json().catch(() => ({})) as { id?: unknown; acao?: unknown; motivo?: unknown; ticket_id?: unknown }
   const id = Number(body.id)
   const status = STATUS[String(body.acao || '')]
   if (!id || !status) return NextResponse.json({ error: 'Informe o achado e a ação.' }, { status: 400 })
   const quem = await nomeDoUsuario(auth)
-  const motivo = String(body.motivo || '').trim().slice(0, 500) || null
+  // 'tarefa': virou ticket na Central de Trabalho (a tela abre o FormTicket e manda o id do ticket criado)
+  const ticket = String(body.ticket_id || '').replace(/[^0-9a-f-]/gi, '').slice(0, 64)
+  if (body.acao === 'tarefa' && !ticket) return NextResponse.json({ error: 'Faltou o ticket criado.' }, { status: 400 })
+  const motivo = body.acao === 'tarefa' ? `Virou tarefa na Central de Trabalho (ticket ${ticket})` : String(body.motivo || '').trim().slice(0, 500) || null
   const { data, error } = await sb.from('portal_inspetor_achados')
     .update({ status, status_motivo: status === 'aberto' ? null : motivo, status_por: quem, status_em: new Date().toISOString() })
     .eq('id', id).select('titulo').single()
