@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { authHeaders, fetchAuth } from "@/lib/auth/client";
+import { portalBase } from "@/lib/portal-url";
 
 interface Carrinho { id: string; nome: string; cliente: string; modelo: string; modelo_slug: string; servico: string; status: string; criado_por?: string; criado_em: string; atualizado_em: string; expira_em: string; total_itens?: number; marca?: string | null }
 
@@ -318,7 +319,7 @@ export default function CarrinhosPanel({ userName, onEditarPecas, onClose }: { u
     const r = await fetch(`/api/carrinhos/${sel.carrinho.id}/share`, { method: "POST", headers: await authHeaders() });
     const j = await r.json();
     // Link sempre no domínio de produção (pra poder enviar pra quem não tem acesso ao portal).
-    const base = process.env.NEXT_PUBLIC_SITE_URL || "https://portal.novatratores.com";
+    const base = portalBase();
     if (r.ok && j.token) setShareLink(`${base}/carrinho/${j.token}`);
   };
   const copiarLink = () => { navigator.clipboard?.writeText(shareLink).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1500); }).catch(() => {}); };

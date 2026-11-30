@@ -178,6 +178,21 @@ export const TAREFAS: Record<string, Tarefa> = {
     return feitos.length ? { resumo: feitos.join(' | ') } : { pular: rs.map((r) => r.pulado).join(' · ') };
   },
 
+  // Marketing (26/11/2026): robô de posts — preenche o calendário 30 dias à frente (lib/marketing/robo/robo.ts).
+  'marketing-robo-posts': async () => {
+    if (desligada('MARKETING_ROBO_POSTS')) return { pular: 'desligado (MARKETING_ROBO_POSTS=off)' };
+    const { rodarRobo } = await import('@/lib/marketing/robo/robo');
+    const r = await rodarRobo();
+    return r.pulado ? { pular: r.pulado } : { resumo: r.resumo };
+  },
+
+  // Marketing (27/11/2026): radar dos concorrentes no Instagram — coleta todo dia; análise da IA uma vez por semana.
+  'marketing-rivais': async () => {
+    if (desligada('MARKETING_RIVAIS')) return { pular: 'desligado (MARKETING_RIVAIS=off)' };
+    const { rodarRadar } = await import('@/lib/marketing/rivais/rivais');
+    return { resumo: (await rodarRadar()).resumo };
+  },
+
   // Marketing (Fase 4.3, 23/11/2026): conversa que começou com o código de um post conta como contato dele.
   'marketing-contatos-posts': async () => {
     if (desligada('MARKETING_CONTATOS_POSTS')) return { pular: 'desligado (MARKETING_CONTATOS_POSTS=off)' };
@@ -648,6 +663,27 @@ export const TAREFAS: Record<string, Tarefa> = {
   },
 
   // Requisição parada: vai sozinha ao financeiro com comprovante; lembretes 3/7/15 dias (Henri, 10/11/2026)
+  // App de vendas (26/11/2026): aviso no celular do vendedor com o app fechado.
+  // parametros.momento = 'manha' (retornos do dia) | 'tarde' (visitas de hoje sem próximo contato).
+  'vendas-push-avisos': async (parametros) => {
+    if (desligada('VENDAS_PUSH')) return { pular: 'desligado (VENDAS_PUSH=off)' };
+    const momento = parametros?.momento === 'tarde' ? 'tarde' : 'manha';
+    const { rodarAvisosVendas } = await import('@/lib/vendas-app/push-server');
+    return rodarAvisosVendas(momento);
+  },
+
+  'recebimentos-esquecidos': async () => {
+    if (desligada('RECEB_ESQUECIDOS')) return { pular: 'desligado (RECEB_ESQUECIDOS=off)' };
+    const { vigiarRecebimentosEsquecidos } = await import('@/lib/estoque/recebimentos-esquecidos-server');
+    return vigiarRecebimentosEsquecidos();
+  },
+
+  'fretes-custo-varredura': async () => {
+    if (desligada('FRETES_CUSTO')) return { pular: 'desligado (FRETES_CUSTO=off)' };
+    const { varrerFretesForaDoCusto } = await import('@/lib/estoque/fretes-custo-server');
+    return varrerFretesForaDoCusto();
+  },
+
   'requisicoes-lembretes': async () => {
     if (desligada('REQ_LEMBRETES')) return { pular: 'desligado (REQ_LEMBRETES=off)' };
     const { vigiarRequisicoes } = await import('@/lib/requisicoes/lembretes-server');

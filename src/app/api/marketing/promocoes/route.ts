@@ -1,10 +1,24 @@
 // Promoções da página inicial do site (portal, módulo Site → Promoções). José, 12/11/2026: "coloca a foto da
 // promoção, ou seleciona uma máquina do site, para aparecer como nos outros sites"; só aparece quando houver promoção.
 // GET lista · POST cria · PATCH muda (ou { ordem: [ids] } reordena) · DELETE ?id= apaga. Aparece no site depois do Publicar.
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { guardarSite, sb } from '@/lib/marketing/redes/server'
 import { ehRede } from '@/lib/marketing/redes/redes'
 import { postDaPromocao, type PostDaPromo } from '@/lib/marketing/redes/promo-post'
+import { limparMaquinas, type MaquinaEstoque } from '@/lib/marketing/redes/promo-arte'
+
+/** 30/11/2026: promoção com máquinas do estoque → a arte e o post saem sozinhos, depois da resposta (leva 1 a 2 min). */
+function gerarArte(promo: unknown, maquinas: MaquinaEstoque[], por: string): { gerando: true } | { erro: string } {
+  if (!process.env.OPENAI_API_KEY) return { erro: 'a IA de imagem não está ligada (OPENAI_API_KEY)' }
+  after(async () => {
+    try {
+      const { arteDaPromocao } = await import('@/lib/marketing/redes/promo-arte')
+      const r = await arteDaPromocao(promo as Parameters<typeof arteDaPromocao>[0], maquinas, por)
+      console.log('[promocoes] arte do estoque pronta, post', r.postId)
+    } catch (e) { console.warn('[promocoes] arte do estoque:', (e as Error).message) }
+  })
+  return { gerando: true }
+}
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -55,7 +69,8 @@ export async function POST(req: Request) {
   const b = ((await req.json().catch(() => null)) || {}) as Linha
   const l = limpar({ titulo: '', ...b })
   if (!l.ok) return NextResponse.json({ ok: false, erro: l.erro }, { status: 400 })
-  if (!l.v.imagem && !l.v.produto_slug && !l.v.arte_feed && !l.v.arte_vertical && !l.v.video) return NextResponse.json({ ok: false, erro: 'Envie a foto da promoção ou escolha uma máquina do site' }, { status: 400 })
+  const maquinas = limparMaquinas(b.maquinas_estoque)
+  if (!maquinas.length && !l.v.imagem && !l.v.produto_slug && !l.v.arte_feed && !l.v.arte_vertical && !l.v.video) return NextResponse.json({ ok: false, erro: 'Envie a foto da promoção ou escolha uma máquina do site' }, { status: 400 })
   // Fase 2 do plano do Marketing (23/11/2026): promoção sem fim ficava no ar para sempre
   if (!l.v.fim) return NextResponse.json({ ok: false, erro: 'Informe até quando vale a promoção (data de fim)' }, { status: 400 })
   const { data: ult } = await sb.from('site_promocoes').select('ordem').order('ordem', { ascending: false }).limit(1).maybeSingle()
@@ -63,7 +78,8 @@ export async function POST(req: Request) {
     ...l.v, ordem: ((ult as { ordem?: number } | null)?.ordem ?? -1) + 1, atualizado_por: g.user.nome || g.user.email || 'Portal',
   }).select('*').single()
   if (error) return NextResponse.json({ ok: false, erro: falta(error.message) ? MSG_SQL : error.message }, { status: 500 })
-  return NextResponse.json({ ok: true, promocao: data, post: await postSemQuebrar(data, g.user.nome || g.user.email || 'Portal') })
+  const por = g.user.nome || g.user.email || 'Portal'
+  return NextResponse.json({ ok: true, promocao: data, post: maquinas.length ? gerarArte(data, maquinas, por) : await postSemQuebrar(data, por) })
 }
 
 /** 25/11/2026: gravar a promoção já cria/atualiza o post dela no calendário. Erro aqui não desfaz a promoção. */
@@ -98,7 +114,8 @@ export async function PATCH(req: Request) {
   if (error) return NextResponse.json({ ok: false, erro: /check/i.test(error.message) ? 'A promoção precisa de foto ou de uma máquina' : falta(error.message) ? MSG_SQL : error.message }, { status: 400 })
   // só liga/desliga ou reordena não mexe no post; edição de verdade (artes, texto, redes) atualiza
   const mexeuNoPost = ['titulo', 'texto', 'legenda', 'arte_feed', 'arte_vertical', 'video', 'redes', 'inicio'].some((k) => k in l.v)
-  return NextResponse.json({ ok: true, promocao: data, post: mexeuNoPost ? await postSemQuebrar(data, por) : undefined })
+  const maquinas = b.gerar_arte === true ? limparMaquinas(b.maquinas_estoque) : []
+  return NextResponse.json({ ok: true, promocao: data, post: maquinas.length ? gerarArte(data, maquinas, por) : mexeuNoPost ? await postSemQuebrar(data, por) : undefined })
 }
 
 export async function DELETE(req: Request) {

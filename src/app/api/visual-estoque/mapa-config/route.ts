@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { registrarAtividade } from "@/lib/atividades/registrar";
 import { carregarMapaConfig, salvarMapaConfig, type ZonasConfig } from "@/lib/visual-estoque/mapa-config";
 import { protegerRota } from "@/lib/ajustes/permissao-server";
 
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest) {
     const id = normalizarId(req.nextUrl.searchParams.get("id"));
     const zonas = (await req.json()) as ZonasConfig;
     await salvarMapaConfig(id, zonas);
+    await registrarAtividade({ userId: g.user.id, userNome: g.user.nome, email: g.user.email, sistema: "consulta-estoque", acao: "salvar_zonas", entidade: "mapa", entidadeId: id, entidadeLabel: id === "frota" ? "Mapa do pátio da frota" : "Mapa do pátio" });
     return NextResponse.json({ sucesso: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

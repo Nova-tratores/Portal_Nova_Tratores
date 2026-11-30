@@ -13,10 +13,12 @@ import { supabase } from './supabase';
 import * as cache from './cache';
 import { getConfig } from './config';
 import { analisarRecebimentosPendentes } from './analise';
-import { alterarRecebimentoItens, alterarRecebimentoCabec, concluirRecebimento, obterPosicaoEstoqueProduto, listarRecebimentos, formatarCfopEntrada, consultarObservacaoReceb } from './omie';
+import { alterarRecebimentoItens, alterarRecebimentoCabec, concluirRecebimento, obterPosicaoEstoqueProduto, listarRecebimentos, formatarCfopEntrada, consultarObservacaoReceb, omieRequest, consultarRecebimentoFinanceiro } from './omie';
+import { payloadProdutoProprio, validarLista, normalizarCodigo, codigoIntegracao, type ProdutoProprio } from './produto-proprio-recebimento';
 import type { AlterarCabecArgs } from './omie';
 import { hoje, addDias, fmtBR, parseAnyDate } from './dates';
-import { agruparCorrecoes } from './recebimento-regras';
+import { agruparCorrecoes, ehCte } from './recebimento-regras';
+import { notaDaCargaPorFrete, conferirFrete } from './frete-vinculo-server';
 import { aplicarPrecosVenda, type PrecoPedido, type PrecoResultado } from '@/lib/estoque/preco-venda-entrada-server';
 
 // Janela "grande" fixa: pendentes desde 01/11/2022 ate hoje (pedido do usuario).
@@ -223,10 +225,40 @@ export async function enriquecerResponsaveis(conta: Conta, recebimentos: any[]):
       r.responsavelNome = m.nome;
       r.responsavelAutomatico = false;
     } else {
-      const padrao = (r.tipo && mapaTipo[r.tipo]) || null;
+      // Frete sem responsável próprio cadastrado continua com quem recebe Peças (como antes do tipo existir)
+      const padrao = (r.tipo && mapaTipo[r.tipo]) || (r.tipo === 'frete' ? mapaTipo.pecas : null) || null;
       r.responsavelUserId = padrao ? padrao.userId : null;
       r.responsavelNome = padrao ? padrao.nome : null;
       r.responsavelAutomatico = !!(padrao && padrao.userId);
+    }
+  }
+
+  // Frete (CT-e) sem responsável escolhido à mão herda o da NOTA DE PRODUTO da carga
+  // (decisão 27/11/2026): a ligada na aba Frete, senão a única candidata do remetente.
+  const fretes = recebimentos.filter((r) => ehCte(r.chaveNFe) && !manual[Number(r.idReceb)]?.userId);
+  if (fretes.length) {
+    const nfDe = await notaDaCargaPorFrete(low, fretes.map((r) => ({
+      idReceb: Number(r.idReceb), remetenteCnpj: r.remetenteCnpj ?? null, chave: r.chaveNFe ?? null,
+      emissao: r.dataEmissao ?? r.emissao ?? null,
+    })));
+    const nfIds = [...new Set(nfDe.values())];
+    if (nfIds.length) {
+      const { data } = await supabase.from('recebimento_meta').select('id_receb,tipo,responsavel_user_id,responsavel')
+        .eq('conta_omie', low).in('id_receb', nfIds);
+      const meta = new Map(((data || []) as any[]).map((m) => [Number(m.id_receb), m]));
+      for (const r of fretes) {
+        const nf = nfDe.get(Number(r.idReceb));
+        if (!nf) continue;
+        const m = meta.get(nf);
+        const resp = m?.responsavel_user_id
+          ? { userId: m.responsavel_user_id, nome: m.responsavel || null }
+          : mapaTipo[m?.tipo || 'pecas'] || mapaTipo.pecas || null;
+        if (!resp?.userId) continue;
+        r.responsavelUserId = resp.userId;
+        r.responsavelNome = resp.nome;
+        r.responsavelAutomatico = true;
+        r.notaDaCarga = nf;
+      }
     }
   }
 }
@@ -591,6 +623,9 @@ export interface DarEntradaArgs {
     qtde?: number | null;
     precoUnit?: number | null;
     descricaoProduto?: string | null;
+    /** "Criar com meu código": o portal cria o produto (sem lote) e associa a linha a ele. */
+    criarProduto?: ProdutoProprio | null;
+    unidade?: string | null;
   }>;
   naoGerarFinanceiro?: boolean;
   naoGerarMovEstoque?: boolean;
@@ -607,7 +642,16 @@ export interface DarEntradaArgs {
   /** preço de venda escolhido na janela (máquina ×1,20, peça ×2); grava só se subir */
   precosVenda?: PrecoPedido[] | null;
   numeroNFe?: string | null;
+  /** CT-e: CFOP de entrada do cabeçalho (padrão CFOP_CTE_PADRAO). */
+  cfopCte?: string | null;
+  /** CT-e: notas de produto da carga (idReceb) escolhidas na janela; sem elas vale o que está salvo. */
+  freteNfes?: number[] | null;
+  /** CT-e sem nota de produto no portal: o motivo (mín. 5 letras). */
+  freteSemNota?: string | null;
 }
+
+/** CFOP de entrada que a equipe usa nos CT-e (frete) recebidos. */
+export const CFOP_CTE_PADRAO = '1.350';
 
 /**
  * Passe 1 do "dar entrada": liga itens que viriam como PRODUTO NOVO a produtos ja
@@ -668,6 +712,66 @@ async function associarProdutosExistentes(
   return { resposta, associados };
 }
 
+export interface ProdutoCriadoInfo { nSequencia: number | string; idProduto: number; codigo: string; descricao: string; codigoFamilia: number | null; qtde: number | null; reaproveitado: boolean }
+
+const msgOmie = (e: any) => String(e?.faultstring || e?.message || e);
+
+/**
+ * Passe 0 do "dar entrada": itens com `criarProduto` ganham o produto criado PELO PORTAL
+ * (código e descrição escolhidos, sem controle de lote) e viram associação (passe 1).
+ * Reexecutar acha o mesmo produto pelo código de integração RCB-<idReceb>-<seq>.
+ * Se a entrada falhar depois, o produto fica cadastrado (a próxima tentativa o reaproveita).
+ */
+async function criarProdutosProprios(
+  conta: Conta,
+  idReceb: number | string | null,
+  itens: NonNullable<DarEntradaArgs['itens']>,
+): Promise<ProdutoCriadoInfo[]> {
+  const erros = validarLista(itens.map((it) => ({ ...(it.criarProduto as ProdutoProprio), rotulo: `Item ${it.nSequencia}` })));
+  if (erros.length) throw new Error(erros.join(' '));
+  if (idReceb == null) throw new Error('criar produto com meu código exige o id do recebimento');
+  const criados: ProdutoCriadoInfo[] = [];
+  for (const it of itens) {
+    const cp = it.criarProduto as ProdutoProprio;
+    const codigo = normalizarCodigo(cp.codigo);
+    const integ = codigoIntegracao(idReceb, it.nSequencia);
+    // o código já existe? só serve se for o produto desta mesma linha (reexecução)
+    let existente: any = null;
+    try { existente = await omieRequest('/geral/produtos/', 'ConsultarProduto', { codigo }, conta); }
+    catch (e) { if (!/n[aã]o (cadastrad|encontrad)|n[aã]o existe/i.test(msgOmie(e))) throw e; }
+    let id = 0;
+    let reaproveitado = false;
+    if (existente && Number(existente.codigo_produto) > 0) {
+      if (String(existente.codigo_produto_integracao || '') !== integ) {
+        throw new Error(`Já existe na Omie um produto com o código ${codigo} (${existente.descricao || ''}). Use outro código ou "Associar a um existente".`);
+      }
+      id = Number(existente.codigo_produto);
+      reaproveitado = true;
+    } else {
+      const payload = payloadProdutoProprio({ ...cp, idReceb, nSequencia: it.nSequencia, unidade: it.unidade, ncm: it.ncm });
+      try {
+        const r = await omieRequest('/geral/produtos/', 'IncluirProduto', payload, conta);
+        id = Number(r?.codigo_produto) || 0;
+      } catch (e) {
+        if (!/j[aá] (cadastrad|existe)|duplicad/i.test(msgOmie(e))) throw new Error(`A Omie recusou criar o produto ${codigo}: ${msgOmie(e)}`);
+      }
+      if (!id) {
+        const r = await omieRequest('/geral/produtos/', 'ConsultarProduto', { codigo_produto_integracao: integ }, conta);
+        id = Number(r?.codigo_produto) || 0;
+        reaproveitado = true;
+      }
+      if (!id) throw new Error(`o produto ${codigo} não foi criado na Omie`);
+    }
+    it.associarIdProduto = id;
+    it.descricaoProduto = `${codigo} — ${cp.descricao}`;
+    criados.push({
+      nSequencia: it.nSequencia, idProduto: id, codigo, descricao: String(cp.descricao).trim(),
+      codigoFamilia: Number(cp.codigoFamilia) > 0 ? Number(cp.codigoFamilia) : null, qtde: Number(it.qtde) || null, reaproveitado,
+    });
+  }
+  return criados;
+}
+
 /**
  * Dá entrada (conclui) um recebimento de NF-e. SEMPRE chama AlterarRecebimento
  * quando há itens (para forçar nosso set de "custo de estoque"), depois ConcluirRecebimento.
@@ -685,6 +789,10 @@ export async function darEntradaRecebimento(b: DarEntradaArgs): Promise<any> {
   const custoEstoque = montarCustoEstoque();
   const codCategoria = b.codCategoria != null ? String(b.codCategoria) : null;
   const codDepartamento = b.codDepartamento != null ? String(b.codDepartamento) : null;
+
+  // passe 0: "criar com meu código" -> cria o produto (sem lote) e vira associação
+  const aCriar = itensIn.filter((it) => it.criarProduto && String(it.cAcao || '').toUpperCase() !== 'IGNORAR');
+  const produtosCriados = aCriar.length ? await criarProdutosProprios(conta, idReceb, aCriar) : [];
 
   // passe 1: associacoes (item "produto novo" -> produto ja cadastrado)
   const aAssociar = itensIn.filter((it) => Number(it.associarIdProduto) > 0);
@@ -733,12 +841,45 @@ export async function darEntradaRecebimento(b: DarEntradaArgs): Promise<any> {
   // passe 3: campos de CABECALHO (categoria/conta/data, observacoes, parcelas) numa
   // chamada SEPARADA (validado: AlterarRecebimento aceita infoAdicionais/observacoes/
   // parcelasEditar sem itensRecebimentoEditar). infoAdicionais e' all-or-nothing.
+  // CT-e (frete, chave modelo 57): não tem itens; a Omie exige o CFOP de entrada no
+  // cabeçalho. 1.350 é o que a equipe usa (45 de 48 CT-e recebidos à mão, NOVA e CASTRO,
+  // de SP e de fora — lido em 26/11/2026). Falhar aqui = parar: sem ele o concluir é recusado.
+  const cfopCte = ehCte(chaveNFe) ? (b.cfopCte || CFOP_CTE_PADRAO) : null;
+  // CT-e só entra DEPOIS da nota de produto da carga, e com data de registro ≥ a dela
+  // (a Omie soma o frete no custo pela data de registro; antes da NF, com estoque zerado, some).
+  let infoAdicionaisFinal = b.infoAdicionais ?? null;
+  let freteTrava: any = null;
+  if (cfopCte) {
+    if (idReceb == null) throw new Error('CT-e: informe o idReceb');
+    freteTrava = await conferirFrete(conta, Number(idReceb), {
+      nfes: b.freteNfes ?? null, semNotaMotivo: b.freteSemNota ?? null,
+      dRegistroCte: b.infoAdicionais?.dRegistro || null,
+      autor: { nome: b.userNome ?? b.criadoPor ?? null, id: b.userId ?? null },
+    });
+    if (!freteTrava.ok) throw new Error(freteTrava.erro);
+    if (freteTrava.ajustada) {
+      // infoAdicionais é tudo-ou-nada: categoria + conta + data. Sem elas na janela, usa as do CT-e.
+      let base = infoAdicionaisFinal;
+      if (!base?.cCategCompra || !base?.nIdConta) {
+        const fin = await consultarRecebimentoFinanceiro(conta, idReceb);
+        base = { ...(base || {}), cCategCompra: base?.cCategCompra || fin.categoria || '', nIdConta: base?.nIdConta || fin.nIdConta || 0, dRegistro: '' } as any;
+      }
+      if (!base?.cCategCompra || !base?.nIdConta) {
+        throw new Error(`A data de registro do frete precisa ser ${freteTrava.dRegistro} (a da nota da carga), e a Omie só aceita trocar a data junto com categoria e conta corrente: preencha as duas em "Financeiro / Classificação".`);
+      }
+      infoAdicionaisFinal = { ...(base as any), dRegistro: freteTrava.dRegistro };
+    }
+  }
+  if (cfopCte) {
+    await alterarRecebimentoCabec(conta, { idReceb, chaveNFe, cteCfopEntrada: cfopCte });
+  }
+
   let cabecAlterado: any = null;
-  if (b.infoAdicionais || observacoesFinal != null || b.parcelas) {
+  if (infoAdicionaisFinal || observacoesFinal != null || b.parcelas) {
     try {
       cabecAlterado = await alterarRecebimentoCabec(conta, {
         idReceb, chaveNFe,
-        infoAdicionais: b.infoAdicionais ?? null,
+        infoAdicionais: infoAdicionaisFinal,
         observacoes: observacoesFinal ?? null,
         parcelasEditar: b.parcelas ?? null,
       });
@@ -746,6 +887,10 @@ export async function darEntradaRecebimento(b: DarEntradaArgs): Promise<any> {
       // nao aborta a entrada por causa dos campos financeiros; propaga aviso no retorno
       cabecAlterado = { ok: false, erro: e?.message || String(e) };
     }
+  }
+  // frete: a data de registro ajustada é a trava — sem ela, não conclui
+  if (freteTrava?.ajustada && cabecAlterado?.ok === false) {
+    throw new Error(`Não deu para mudar a data de registro do frete para ${freteTrava.dRegistro} (a da nota da carga): ${cabecAlterado.erro}`);
   }
 
   const r = await concluirRecebimento(conta, { idReceb, chaveNFe });
@@ -773,6 +918,7 @@ export async function darEntradaRecebimento(b: DarEntradaArgs): Promise<any> {
         naoGerarMovEstoque: b.naoGerarMovEstoque,
         cfops: itensIn.map((i) => ({ s: i.nSequencia, c: i.cfopEntrada })),
         associacoes: aAssociar.map((i) => ({ s: i.nSequencia, idProduto: i.associarIdProduto })),
+        produtosCriados,
         respAssociar,
         respAlterar: alterado,
         respConcluir: r.rawResponse,
@@ -810,9 +956,10 @@ export async function darEntradaRecebimento(b: DarEntradaArgs): Promise<any> {
       })),
       precosVenda: precos.length ? precos : undefined,
       precosErro: precosErro || undefined,
+      produtosCriados: produtosCriados.length ? produtosCriados : undefined,
     },
     resultado: { idReceb: r.idReceb, descStatus: r.descStatus, ajustado: !!alterado, associados: associados.length, cabec: cabecAlterado },
   });
 
-  return { ok: true, idReceb: r.idReceb, descStatus: r.descStatus, ajustado: !!alterado, associados, cabec: cabecAlterado, precos, precosErro };
+  return { ok: true, idReceb: r.idReceb, descStatus: r.descStatus, ajustado: !!alterado, associados, cabec: cabecAlterado, precos, precosErro, produtosCriados, frete: freteTrava ? { dRegistro: freteTrava.dRegistro, ajustada: freteTrava.ajustada, notas: freteTrava.ligadas.map((n: any) => n.numero || n.idReceb) } : null };
 }

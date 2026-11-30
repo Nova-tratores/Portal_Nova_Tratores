@@ -46,7 +46,7 @@ export const CONTA_PADRAO = '1969919786';
 export const CATEGORIA_TRATOR = '1.01.97';     // Venda de Tratores
 export const CATEGORIA_IMPLEMENTO = '1.01.98'; // Venda de Implementos
 /** Categorias que aparecem no pedido de máquina. */
-export const CATEGORIAS_MAQUINA = [CATEGORIA_TRATOR, CATEGORIA_IMPLEMENTO, '1.01.89', '1.01.90'];
+export const CATEGORIAS_MAQUINA = [CATEGORIA_TRATOR, CATEGORIA_IMPLEMENTO];
 
 /** Categoria pela família do produto: trator (novo/seminovo) e autopropelido = Venda de Tratores; o resto = Venda de Implementos. */
 export function categoriaDaFamilia(familia: string | null | undefined): string {
@@ -260,4 +260,88 @@ export function parcelasParaOmie(parcelas: ParcelaPedidoMaquina[], total: number
 /** Texto "PVM-0003 · proposta #123" para as observações da NF/pedido. */
 export function referenciaPedido(idPedido: string, propostaId?: number | null): string {
   return propostaId ? `${idPedido} · Proposta #${propostaId}` : idPedido;
+}
+
+// ---------------------------------------------------------------------------
+// Busca de máquinas: palavra por palavra ("SEMBRA 400" acha "SEMBRA-400-II")
+// ---------------------------------------------------------------------------
+export function palavrasDaBusca(q: string, max = 6): string[] {
+  const vistas = new Set<string>();
+  for (const p of String(q || '').split(/[\s\-\/.,()*%\_]+/)) {
+    const w = p.trim().slice(0, 40);
+    if (w && !vistas.has(w.toLowerCase())) vistas.add(w.toLowerCase());
+  }
+  return [...vistas].slice(0, max);
+}
+
+// ---------------------------------------------------------------------------
+// "Atualizar na Omie": pedido já enviado e alterado no portal (ex.: trocar o produto
+// por outro sem controle de lote). O AlterarPedidoVenda MANTÉM item que não vai no
+// det, então o que saiu do portal vai com acao_item "E". Casamento pelo codigo_produto.
+export interface DetPortal { ide?: Record<string, unknown>; produto: { codigo_produto: number; quantidade: number; [k: string]: unknown }; [k: string]: unknown }
+export interface DetOmie { ide?: { codigo_item?: number; codigo_item_integracao?: string }; produto?: { codigo_produto?: number; quantidade?: number; valor_unitario?: number; cfop?: string }; imposto?: Record<string, Record<string, unknown>> }
+
+/** Impostos dos pedidos de máquina que a Omie calculou e faturou no cenário de venda (pedidos 7472 e 7498,
+ *  27/11/2026): ICMS CST 60, IPI CST 53 enq. 999, ST 60, PIS/COFINS 04. Item que entra pela ALTERAÇÃO do pedido
+ *  fica com esses blocos vazios e a NF-e não sai ("campos obrigatórios não preenchidos"). */
+export const IMPOSTO_MAQUINA_PADRAO: Record<string, Record<string, unknown>> = {
+  icms: { cod_sit_trib_icms: '60', origem_icms: '0', modalidade_icms: '3', aliq_icms: 0, base_icms: 0, perc_red_base_icms: 0, valor_icms: 0 },
+  ipi: { cod_sit_trib_ipi: '53', enquadramento_ipi: '999', aliq_ipi: 0, base_ipi: 0, valor_ipi: 0 },
+  icms_st: { cod_sit_trib_icms_st: '60', aliq_icms_st: 0, base_icms_st: 0, margem_icms_st: 0, valor_icms_st: 0 },
+  pis_padrao: { cod_sit_trib_pis: '04', aliq_pis: 0, base_pis: 0, valor_pis: 0 },
+  cofins_padrao: { cod_sit_trib_cofins: '04', aliq_cofins: 0, base_cofins: 0, valor_cofins: 0 },
+};
+const BLOCOS_IMPOSTO = ['icms', 'ipi', 'icms_st', 'pis_padrao', 'cofins_padrao'] as const;
+const temIcms = (o?: DetOmie) => !!String(o?.imposto?.icms?.cod_sit_trib_icms ?? '').trim();
+/** Impostos de um item que a Omie calculou (só os blocos que a NF-e exige). */
+function impostoDe(o: DetOmie): Record<string, Record<string, unknown>> {
+  const r: Record<string, Record<string, unknown>> = {};
+  for (const b of BLOCOS_IMPOSTO) if (o.imposto?.[b] && Object.keys(o.imposto[b]).length) r[b] = { ...o.imposto[b] };
+  return r;
+}
+
+/** CFOP de venda pela UF do cliente (o que a Omie põe nos pedidos de máquina: 5.102 em SP, 6.102 fora). */
+export function cfopVenda(ufCliente: unknown, ufEmpresa = 'SP'): string {
+  const uf = String(ufCliente ?? '').trim().toUpperCase();
+  return !uf || uf === ufEmpresa ? '5.102' : '6.102';
+}
+
+/** Item que entra pela ALTERAÇÃO do pedido fica sem CFOP (a Omie só calcula na inclusão):
+ *  vai o CFOP do próprio item na Omie, senão o de um item que sai, senão `cfopPadrao`. */
+export function planoItensOmie(portal: DetPortal[], omie: DetOmie[], idPedido: string, sufixo: string, cfopPadrao = ''): Record<string, unknown>[] {
+  const usados = new Set<number>();
+  const cfopDaOmie = omie.map((o) => String(o.produto?.cfop || '').trim()).find(Boolean) || '';
+  const comCfop = (x: DetPortal, cfop: string) => {
+    const c = cfop || cfopDaOmie || cfopPadrao;
+    return c ? { ...x.produto, cfop: c } : x.produto;
+  };
+  // impostos para item sem ICMS: os de um item que a Omie calculou (inclusive o que sai), senão o padrão de máquina
+  const modelo = omie.find(temIcms);
+  const impostoNovo = () => (modelo ? impostoDe(modelo) : JSON.parse(JSON.stringify(IMPOSTO_MAQUINA_PADRAO)));
+  const det: Record<string, unknown>[] = portal.map((x, i) => {
+    const k = omie.findIndex((o, j) => !usados.has(j) && Number(o.produto?.codigo_produto) === Number(x.produto.codigo_produto) && o.ide?.codigo_item);
+    if (k >= 0) {
+      usados.add(k);
+      const o = omie[k];
+      return { ...x, produto: comCfop(x, String(o.produto?.cfop || '').trim()), ...(temIcms(o) ? {} : { imposto: impostoNovo() }), ide: { codigo_item: o.ide!.codigo_item, ...(o.ide!.codigo_item_integracao ? { codigo_item_integracao: o.ide!.codigo_item_integracao } : {}) } };
+    }
+    return { ...x, produto: comCfop(x, ''), imposto: impostoNovo(), ide: { codigo_item_integracao: `${idPedido}-${sufixo}-${i + 1}` } };
+  });
+  omie.forEach((o, j) => {
+    if (usados.has(j) || !o.ide?.codigo_item) return;
+    det.push({
+      ide: { codigo_item: o.ide.codigo_item, ...(o.ide.codigo_item_integracao ? { codigo_item_integracao: o.ide.codigo_item_integracao } : {}), acao_item: 'E' },
+      produto: { codigo_produto: Number(o.produto?.codigo_produto), quantidade: Number(o.produto?.quantidade) || 0, valor_unitario: Number(o.produto?.valor_unitario) || 0 },
+    });
+  });
+  return det;
+}
+
+/** Produtos/quantidades diferentes entre o portal e a Omie (vazio = iguais). */
+export function divergenciaItens(portal: { codigo_produto: number | null; qtde: number; descricao?: string }[], omie: DetOmie[]): string[] {
+  const chave = (c: unknown, q: unknown) => `${Number(c) || 0}x${Number(q) || 0}`;
+  const a = portal.map((i) => chave(i.codigo_produto, i.qtde)).sort();
+  const b = omie.map((o) => chave(o.produto?.codigo_produto, o.produto?.quantidade)).sort();
+  if (a.join() === b.join()) return [];
+  return [`No portal: ${a.join(', ') || 'nenhum'} · na Omie: ${b.join(', ') || 'nenhum'} (código do produto × quantidade).`];
 }

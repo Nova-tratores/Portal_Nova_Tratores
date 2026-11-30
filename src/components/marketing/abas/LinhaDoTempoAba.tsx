@@ -6,16 +6,16 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BadgePercent, CalendarDays, CircleCheck, HandCoins, Users, Wallet, Dices, type LucideIcon } from 'lucide-react';
 import type { EventoLinha, TipoEvento } from '@/lib/marketing/linhaDoTempo';
-import { apiGet, Vazio, Erro } from '../ui';
+import { apiGet, Erro } from '../ui';
 
 const VISUAL: Record<TipoEvento, { cor: string; Icone: LucideIcon; nome: string }> = {
-  campanha: { cor: '#db2777', Icone: BadgePercent, nome: 'Campanha' },
-  reuniao: { cor: '#2563eb', Icone: CalendarDays, nome: 'Reunião' },
-  tarefa: { cor: '#059669', Icone: CircleCheck, nome: 'Tarefa' },
-  apoio: { cor: '#16a34a', Icone: HandCoins, nome: 'Apoio' },
-  custo: { cor: '#d97706', Icone: Wallet, nome: 'Custo' },
-  lead: { cor: '#7c3aed', Icone: Users, nome: 'Leads' },
-  roleta: { cor: '#e11d48', Icone: Dices, nome: 'Roleta' },
+  campanha: { cor: 'var(--nt-texto, #111113)', Icone: BadgePercent, nome: 'Campanha' },
+  reuniao: { cor: 'var(--nt-info, #1F6FA8)', Icone: CalendarDays, nome: 'Reunião' },
+  tarefa: { cor: 'var(--nt-bom, #2E7D4F)', Icone: CircleCheck, nome: 'Tarefa' },
+  apoio: { cor: 'var(--nt-bom, #2E7D4F)', Icone: HandCoins, nome: 'Apoio' },
+  custo: { cor: 'var(--nt-atencao, #B7791F)', Icone: Wallet, nome: 'Custo' },
+  lead: { cor: 'var(--nt-info, #1F6FA8)', Icone: Users, nome: 'Leads' },
+  roleta: { cor: 'var(--nt-marca, #D7262C)', Icone: Dices, nome: 'Roleta' },
 };
 
 const diaBR = (d: string) => {
@@ -40,7 +40,7 @@ export default function LinhaDoTempoAba({ acaoId, limite }: { acaoId: string; li
   }, [acaoId]);
 
   if (erro) return <Erro>{erro}</Erro>;
-  if (!eventos) return <Vazio>Carregando…</Vazio>;
+  if (!eventos) return <div style={{ display: 'grid', gap: 10 }}>{[0, 1, 2].map((i) => <span key={i} style={{ height: 56, borderRadius: 12, background: 'var(--nt-superficie-2, #F4F4F5)' }} />)}</div>;
 
   // agrupa por dia, mantendo a ordem (já vem do mais antigo para o mais novo)
   const dias: { dia: string; itens: EventoLinha[] }[] = [];
@@ -54,12 +54,12 @@ export default function LinhaDoTempoAba({ acaoId, limite }: { acaoId: string; li
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       {cortado && (
-        <button onClick={() => setTudo(true)} style={{ justifySelf: 'start', border: 'none', background: 'none', color: '#2563eb', cursor: 'pointer', padding: 0, font: 'inherit', fontSize: 13 }}>
+        <button onClick={() => setTudo(true)} style={{ justifySelf: 'start', border: 'none', background: 'none', color: 'var(--nt-texto-2, #52525B)', textDecoration: 'underline', cursor: 'pointer', padding: 0, font: 'inherit', fontSize: 13 }}>
           Ver tudo ({todosEventos!.length} eventos)
         </button>
       )}
       {!temReuniao && !limite && (
-        <div style={{ fontSize: 13.5, padding: '10px 14px', borderRadius: 12, background: 'color-mix(in srgb, #2563eb 7%, var(--portal-bg-card))', border: '1px solid color-mix(in srgb, #2563eb 20%, transparent)', color: 'var(--portal-text)' }}>
+        <div style={{ fontSize: 13.5, padding: '10px 14px', borderRadius: 12, background: 'var(--nt-superficie-2, #F4F4F5)', border: 'none', color: 'var(--nt-texto, #111113)' }}>
           Nenhuma reunião ligada ainda. Na pauta da reunião, em cada assunto, toque em <b style={{ fontWeight: 500 }}>📣 campanha?</b> e escolha esta campanha: o assunto e o que foi decidido aparecem aqui.
         </div>
       )}

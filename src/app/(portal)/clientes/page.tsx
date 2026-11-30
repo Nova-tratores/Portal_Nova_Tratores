@@ -57,6 +57,7 @@ interface PedidoVenda {
   pv_pdf?: string | null; ppv_id?: string | null; ppv_real?: boolean; financeiro?: FinanceiroDoc | null
   nf_substituicoes?: SubstituicaoNF[]
   nf_status?: string | null; nf_motivo?: string | null   // NF rejeitada/denegada na SEFAZ
+  pvm?: string | null   // venda de máquina (Pedido de Máquinas), não é peça
 }
 
 // Nº de nota pra mostrar: sem os zeros à esquerda do Omie (0000000000065 → 65)
@@ -1157,8 +1158,10 @@ function ClientesPageInner() {
             {(() => {
               // valores sem os cancelados (OS/PV cancelado não é dinheiro do cliente)
               const valorServ = ordens.filter(o => !o.cancelada).reduce((s, o) => s + (o.valor_total || 0), 0)
-              const valorPecas = pedidos.filter(p => !p.cancelado).reduce((s, p) => s + (p.valor_total || 0), 0)
-              const pvsValidos = pedidos.filter(p => !p.cancelado).length
+              const valorPecas = pedidos.filter(p => !p.cancelado && !p.pvm).reduce((s, p) => s + (p.valor_total || 0), 0)
+              const pvsValidos = pedidos.filter(p => !p.cancelado && !p.pvm).length
+              const maquinasValidas = pedidos.filter(p => !p.cancelado && p.pvm)
+              const valorMaquinas = maquinasValidas.reduce((s, p) => s + (p.valor_total || 0), 0)
               const totalOS = ordens.length || 1
               const segs = [
                 { n: totalFaturadas, cor: '#10B981', rot: 'faturadas' },
@@ -1206,11 +1209,21 @@ function ClientesPageInner() {
                     <div style={{ fontSize: 11.5, color: '#64748B', marginTop: 8 }}>{pvsValidos} {pvsValidos === 1 ? 'pedido de venda' : 'pedidos de venda'}</div>
                   </div>
 
+                  {/* Máquinas (Pedidos de Máquinas) */}
+                  {maquinasValidas.length > 0 && (
+                    <div style={TILE}>
+                      {icone(<Tractor size={16} />, '#047857', '#ECFDF5')}
+                      <div style={LBLK}>Máquinas</div>
+                      <div style={{ ...VAL, color: '#047857' }}>{formatCurrency(valorMaquinas)}</div>
+                      <div style={{ fontSize: 11.5, color: '#64748B', marginTop: 8 }}>{maquinasValidas.map(p => p.pvm).join(' · ')}</div>
+                    </div>
+                  )}
+
                   {/* Total */}
                   <div style={{ ...TILE, background: 'linear-gradient(135deg, #b91c1c 0%, #dc2626 100%)', border: 'none' }}>
                     <div style={{ ...LBLK, color: '#FECACA' }}>Total com o cliente</div>
-                    <div style={{ ...VAL, color: '#fefefe', fontSize: 24 }}>{formatCurrency(valorServ + valorPecas)}</div>
-                    <div style={{ fontSize: 11.5, color: '#FECACA', marginTop: 8 }}>Serviços + peças, sem os cancelados</div>
+                    <div style={{ ...VAL, color: '#fefefe', fontSize: 24 }}>{formatCurrency(valorServ + valorPecas + valorMaquinas)}</div>
+                    <div style={{ fontSize: 11.5, color: '#FECACA', marginTop: 8 }}>Serviços + peças{maquinasValidas.length ? ' + máquinas' : ''}, sem os cancelados</div>
                   </div>
                 </div>
               )
@@ -1543,7 +1556,7 @@ function ClientesPageInner() {
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, gap: 10, flexWrap: 'wrap' }}>
                     <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--portal-text)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Package size={18} color="#C2410C" /> Peças de balcão ({pvsBalcao.length})
+                      <Package size={18} color="#C2410C" /> Balcão: peças e máquinas ({pvsBalcao.length})
                       <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--portal-text-muted)' }}>pedidos sem OS ligada</span>
                     </div>
                     <button onClick={() => abrirAnexar('pv')}
@@ -1588,11 +1601,16 @@ function ClientesPageInner() {
                             <div style={{ padding: '14px 16px 12px 20px' }}>
                               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                                  <span style={{ width: 36, height: 36, borderRadius: 10, background: '#FFF7ED', color: '#C2410C', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Package size={17} /></span>
+                                  <span style={{ width: 36, height: 36, borderRadius: 10, background: pv.pvm ? '#ECFDF5' : '#FFF7ED', color: pv.pvm ? '#047857' : '#C2410C', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{pv.pvm ? <Tractor size={17} /> : <Package size={17} />}</span>
                                   <div style={{ minWidth: 0 }}>
                                     <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--portal-text)', whiteSpace: 'nowrap' }}>
+                                      {pv.pvm && (
+                                        <a href={`/propostas?aba=pedidos&pvm=${encodeURIComponent(pv.pvm)}`} onClick={(e) => e.stopPropagation()} target="_blank" rel="noreferrer"
+                                          title="Abrir o Pedido de Máquinas" style={{ color: '#047857', textDecoration: 'underline', marginRight: 6 }}>{pv.pvm}</a>
+                                      )}
                                       PV {pv.num_pedido}{/castro/i.test(pv.empresa) && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: '#1D4ED8' }}>CASTRO</span>}
                                     </div>
+                                    {pv.pvm && <div style={{ fontSize: 11, fontWeight: 700, color: '#047857', textTransform: 'uppercase', letterSpacing: 0.4 }}>Venda de máquina</div>}
                                     <div style={{ fontSize: 12, color: 'var(--portal-text-muted)', marginTop: 1 }}>{formatDate(pv.data_previsao || pv.data_inclusao)} · {qtdItens} {qtdItens === 1 ? 'item' : 'itens'}</div>
                                   </div>
                                 </div>
@@ -1609,7 +1627,7 @@ function ClientesPageInner() {
                                 : temNF ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: '#047857' }}><Check size={12} strokeWidth={3} /> NF-e {nf || 'anexada'}</span>
                                 : pv.nf_motivo ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: '#B91C1C' }}><X size={12} strokeWidth={3} /> NF recusada</span>
                                 : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: '#B45309' }}><Clock size={12} /> {pv.faturado ? 'sem NF na pasta' : 'aguardando faturar'}</span>}
-                              <span style={{ fontSize: 16, fontWeight: 800, color: '#C2410C', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(pv.valor_total || 0)}</span>
+                              <span style={{ fontSize: 16, fontWeight: 800, color: pv.pvm ? '#047857' : '#C2410C', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(pv.valor_total || 0)}</span>
                             </div>
                           </div>
                         )
@@ -2323,6 +2341,7 @@ function ClientesPageInner() {
                 const donosList: any[] = d.donos || []
                 const servicosList: any[] = d.servicos || []
                 const pecasList: any[] = d.pecas || []
+                const maquinasVendidas: any[] = d.maquinas_vendidas || []
                 const reqList: any[] = d.requisicoes || []
                 const revList: any[] = d.revisoes || []
                 const emailsList = d.emails_por_chassis || {}
@@ -2370,6 +2389,7 @@ function ClientesPageInner() {
                   { id: 'resumo', label: 'Resumo', icon: ClipboardList, count: null },
                   { id: 'donos', label: 'Donos', icon: Users, count: donosList.length },
                   { id: 'servicos', label: 'Serviços', icon: Wrench, count: servicosList.length },
+                  ...(maquinasVendidas.length ? [{ id: 'venda', label: 'Venda da máquina', icon: Tractor, count: maquinasVendidas.length }] : []),
                   { id: 'pecas', label: 'Peças Avulsas', icon: Package, count: pecasAgrupadas.reduce((s, g) => s + g.itens.length, 0) },
                   { id: 'requisicoes', label: 'Requisições', icon: ClipboardList, count: reqList.length },
                   { id: 'revisoes', label: 'Revisões', icon: CheckCircle, count: revList.length },
@@ -2649,6 +2669,23 @@ function ClientesPageInner() {
                       )}
 
                       {/* ─── PECAS (avulsas — não vinculadas a OS) ─── */}
+                      {projetoTab === 'venda' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                          {maquinasVendidas.map((m: any) => (
+                            <div key={m.num_pv} style={{ border: '1px solid #A7F3D0', borderRadius: 12, padding: '12px 16px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', background: 'var(--portal-bg-card)' }}>
+                              <Tractor size={18} color="#047857" />
+                              <a href={`/propostas?aba=pedidos&pvm=${encodeURIComponent(m.pvm)}`} target="_blank" rel="noreferrer" style={{ fontWeight: 800, color: '#047857' }}>{m.pvm}</a>
+                              <span style={{ color: 'var(--portal-text-secondary)', fontSize: 13 }}>PV {m.num_pv} · {formatDate(m.data)}</span>
+                              {m.numero_nf && (m.link_nf
+                                ? <a href={m.link_nf} target="_blank" rel="noreferrer" style={{ fontSize: 13, fontWeight: 700, color: '#047857' }}>NF-e {m.numero_nf} ↗</a>
+                                : <span style={{ fontSize: 13, fontWeight: 700 }}>NF-e {m.numero_nf}</span>)}
+                              <span style={{ marginLeft: 'auto', fontWeight: 800, color: '#047857' }}>{formatCurrency(m.valor || 0)}</span>
+                              {m.desc && <div style={{ flexBasis: '100%', fontSize: 12.5, color: 'var(--portal-text-secondary)' }}>{m.desc}</div>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       {projetoTab === 'pecas' && (
                         <div>
                           {pecasAgrupadas.length === 0 ? (

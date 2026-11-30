@@ -10,10 +10,11 @@ import PadroesAba from '@/components/atividades/PadroesAba'
 import AlertasAba from '@/components/atividades/AlertasAba'
 import { podeVerAlertas } from '@/lib/vigia-atividade/regras'
 import ProcessosAba from '@/components/atividades/ProcessosAba'
+import { gruposDoFiltro, grafiasDoSistema, infoDoSistema } from '@/lib/atividades/sistemas'
 import s from './atividades.module.css'
 import {
   Activity, Search, Filter, ChevronDown, ChevronLeft, ChevronRight,
-  Clock, User, Settings, ClipboardList, Wrench, DollarSign, Shield, FileText, Tags, BarChart3, Puzzle, Package, Workflow, ShieldAlert
+  Clock, User, BarChart3, Puzzle, Workflow, ShieldAlert
 } from 'lucide-react'
 
 interface AuditEntry {
@@ -29,30 +30,9 @@ interface AuditEntry {
   created_at: string
 }
 
-const SISTEMAS = [
-  { value: '', label: 'Todos os sistemas' },
-  { value: 'revisoes', label: 'Controle de Revisões' },
-  { value: 'requisicoes', label: 'Requisições' },
-  { value: 'pos', label: 'Pós-Vendas (OS)' },
-  { value: 'ppv', label: 'Peças (Pedido de Venda)' },
-  { value: 'financeiro', label: 'Financeiro' },
-  { value: 'propostas', label: 'Proposta Comercial' },
-  { value: 'vendas-modelo', label: 'Vendas por Modelo' },
-  { value: 'ajustes', label: 'Ajustes (estoque)' },
-  { value: 'recebimentos', label: 'Recebimentos (NF de entrada)' },
-]
-
-const SISTEMA_ICONS: Record<string, React.ReactNode> = {
-  'vendas-modelo': <Tags size={16} />,
-  ajustes: <Package size={16} />,
-  recebimentos: <Package size={16} />,
-  revisoes: <Wrench size={16} />,
-  requisicoes: <ClipboardList size={16} />,
-  pos: <Settings size={16} />,
-  ppv: <Shield size={16} />,
-  financeiro: <DollarSign size={16} />,
-  propostas: <FileText size={16} />,
-}
+// Nomes e grupos dos sistemas: lib/atividades/sistemas.ts (junta as grafias
+// do mesmo módulo e usa o nome do dashboard).
+const GRUPOS_FILTRO = gruposDoFiltro()
 
 const ACAO_COLORS: Record<string, { bg: string; text: string }> = {
   criar: { bg: 'bg-emerald-50', text: 'text-emerald-700' },
@@ -177,7 +157,7 @@ function AtividadesPageInner() {
       .order('created_at', { ascending: false })
       .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
 
-    if (filtroSistema) query = query.eq('sistema', filtroSistema)
+    if (filtroSistema) query = query.in('sistema', grafiasDoSistema(filtroSistema))
     if (filtroUsuario) query = query.eq('user_id', filtroUsuario)
     if (filtroDe) query = query.gte('created_at', filtroDe + 'T00:00:00-03:00')
     if (filtroAte) query = query.lte('created_at', filtroAte + 'T23:59:59-03:00')
@@ -243,13 +223,44 @@ function AtividadesPageInner() {
       'corrigir-estoque-negativo': 'Corrigiu estoque negativo',
       reverter_recebimento: 'Reverteu recebimento (reabriu a NF)',
       reverter_recebimento_recusado: 'Tentou reverter recebimento (Omie recusou)',
+      // Tickets, Reuniões e SC (eventos do ticket)
+      criacao: 'Criou', comentario: 'Comentou', status: 'Mudou o status', transferencia: 'Transferiu',
+      participante_adicionado: 'Incluiu participante', participante_removido: 'Tirou participante',
+      pedido_atualizacao: 'Pediu atualização', edicao: 'Editou', anexo: 'Anexou arquivo',
+      sc_criada: 'Criou a SC', qtd_alterada: 'Mudou a quantidade', parecer_financeiro: 'Deu parecer financeiro',
+      pc_emitido: 'Emitiu o pedido de compra', vinculo_adicionado: 'Ligou a uma requisição', vinculo_removido: 'Desligou da requisição',
+      wr_acao_criada: 'Criou ação (War Room)', wr_decisao_vinculada: 'Ligou decisão (War Room)',
+      reuniao_etapa: 'Mudou a etapa da reunião', item_resultado: 'Registrou resultado da pauta', acao_criada: 'Criou ação da reunião',
+      pendencia_tratada: 'Tratou pendência', ata_publicada: 'Publicou a ata', ata_adendo: 'Fez adendo na ata',
+      // POPs
+      criar_pop: 'Criou POP', criar_modelo: 'Criou modelo de POP', editar_pop: 'Editou POP', arquivar_pop: 'Arquivou POP',
+      desarquivar_pop: 'Desarquivou POP', duplicar_pop: 'Duplicou POP', promover_modelo: 'Mudou modelo', nova_versao: 'Abriu nova versão',
+      salvar_rascunho: 'Salvou rascunho', enviar_para_aprovacao: 'Enviou para aprovação', descartar_rascunho: 'Descartou rascunho',
+      excluir_pop: 'Excluiu POP', confirmar_revisao: 'Confirmou que o POP continua valendo', exigir_ciencia: 'Exigiu ciência',
+      aprovar_versao: 'Aprovou e publicou', reprovar_versao: 'Reprovou versão', dar_ciencia: 'Deu ciência',
+      iniciar_execucao: 'Iniciou execução', concluir_execucao: 'Concluiu execução',
+      criar_agendamento: 'Agendou execução', editar_agendamento: 'Mudou agendamento', ativar_agendamento: 'Ativou agendamento',
+      pausar_agendamento: 'Pausou agendamento', excluir_agendamento: 'Excluiu agendamento',
+      criar_gatilho_os: 'Criou regra da OS', editar_gatilho_os: 'Mudou regra da OS', ativar_gatilho_os: 'Ativou regra da OS',
+      pausar_gatilho_os: 'Pausou regra da OS', excluir_gatilho_os: 'Excluiu regra da OS',
+      criar_roteiro: 'Criou roteiro', editar_roteiro: 'Editou roteiro', ativar_roteiro: 'Ativou roteiro', desativar_roteiro: 'Desativou roteiro',
+      criar_area: 'Criou área', renomear_area: 'Renomeou área', ativar_area: 'Ativou área', desativar_area: 'Desativou área',
+      dar_papel_area: 'Deu papel na área', tirar_papel_area: 'Tirou papel na área',
+      mapa_editar: 'Editou o mapa de processos', mapa_vincular: 'Ligou POP ao processo', mapa_criar_pop: 'Criou POP do processo',
+      // Visual Estoque
+      definir_imagem: 'Trocou a imagem', mover_maquina: 'Moveu no pátio', mover_no_patio: 'Moveu no pátio',
+      arquivar_maquina: 'Arquivou máquina', desarquivar_maquina: 'Desarquivou máquina', salvar_zonas: 'Salvou as zonas do mapa',
+      imagens_do_catalogo: 'Puxou imagens do catálogo', buscar_imagens: 'Buscou imagens na internet', editar_dados: 'Editou dados',
+      remessas_sync: 'Sincronizou remessas', remessas_devolucoes: 'Cruzou devoluções', remessas_suspeitas: 'Verificou suspeitas',
+      'remessas_encerrar-demos': 'Encerrou demonstrações devolvidas',
     }
-    return map[acao] || acao
+    if (map[acao]) return map[acao]
+    // Sem rótulo: "mover_status" → "Mover status"
+    const t = String(acao || '').replace(/[_-]+/g, ' ').trim()
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : '—'
   }
 
-  const sistemaLabel = (key: string) => {
-    return SISTEMAS.find(s => s.value === key)?.label || key
-  }
+  const sistemaLabel = (key: string) => infoDoSistema(key).nome
 
   return (
     <div className={s.root}>
@@ -293,8 +304,11 @@ function AtividadesPageInner() {
           </div>
 
           <select value={filtroSistema} onChange={(e) => setFiltroSistema(e.target.value)} className={`${s.campo} ${s.select}`}>
-            {SISTEMAS.map(si => (
-              <option key={si.value} value={si.value}>{si.label}</option>
+            <option value="">Todos os sistemas</option>
+            {GRUPOS_FILTRO.map(g => (
+              <optgroup key={g.setor} label={g.setor}>
+                {g.opcoes.map(o => <option key={o.chave} value={o.chave}>{o.nome}</option>)}
+              </optgroup>
             ))}
           </select>
 
@@ -376,7 +390,7 @@ function AtividadesPageInner() {
 
               {/* Sistema */}
               <div className={s.sistema}>
-                <span className={s.sistemaIcone}>{SISTEMA_ICONS[entry.sistema] || <Activity size={16} />}</span>
+                <span className={s.sistemaIcone}>{(() => { const Icone = infoDoSistema(entry.sistema).icon; return <Icone size={16} /> })()}</span>
                 <span className={s.sistemaNome}>{sistemaLabel(entry.sistema)}</span>
               </div>
 

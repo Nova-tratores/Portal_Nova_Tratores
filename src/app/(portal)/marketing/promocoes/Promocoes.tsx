@@ -14,7 +14,8 @@ import EnviarFoto from '@/components/marketing/redes/EnviarFoto';
 import { Escala, FontesSite, PreviaPromocao, PromoSlide, type PromoPrevia } from '@/components/marketing/redes/Previa';
 import { ArtesDasRedes, EscolherRedes, IconeRede, LegendaRedes } from '@/components/marketing/redes/Artes';
 import { REDE, faltas, type RedeId } from '@/lib/marketing/redes/redes';
-import { AZUL, Campo, Quadradinho, Secao, T1, T2, T3, Voltar, bt, campoNP, cartaoNP, grade, ic } from '@/components/marketing/redes/np';
+import { AZUL, BORDA, Campo, FUNDO, MARCA, Quadradinho, SUP2, Secao, T1, T2, T3, Voltar, bt, campoNP, cartaoNP, grade, ic } from '@/components/marketing/redes/np';
+import SubAbas, { ABAS_PEDIDOS_CATALOGO } from '@/components/marketing/redes/SubAbas';
 
 type Promo = {
   id: string; titulo: string; texto: string | null; imagem: string | null; imagem_celular?: string | null; produto_slug: string | null; link: string | null
@@ -23,6 +24,9 @@ type Promo = {
   post_id?: string | null   // 25/11/2026: o post desta promoção no calendário (criado sozinho ao gravar)
 };
 type Maquina = { slug: string; titulo: string; marca: string; foto: string | null; categoria: string };
+/** 30/11/2026: máquina do estoque (produtos) escolhida para a promoção — a arte das redes sai dela sozinha. */
+type DoEstoque = { chassi: string; modelo: string; foto: string | null; valor: number | null; noEstoque?: boolean; tipo?: string };
+const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 type Rascunho = Omit<Promo, 'id' | 'ordem' | 'atualizado_por'> & { id?: string };
 export type Visual = 'atual' | 'vitrine' | 'tempo' | 'cartoes';
 
@@ -98,8 +102,12 @@ export default function Promocoes({ teste = false }: { teste?: boolean }) {
   const [podeEditar, setPodeEditar] = useState(false);
   const [erro, setErro] = useState('');
   const [r, setR] = useState<(Rascunho & { chave: string }) | null>(null);
-  const [modo, setModo] = useState<'foto' | 'maquina'>('foto');
+  const [modo, setModo] = useState<'estoque' | 'foto' | 'maquina'>('estoque');
   const [buscaMaq, setBuscaMaq] = useState('');
+  // máquinas do estoque: busca (vazia = tratores novos em estoque) e as escolhidas
+  const [buscaEst, setBuscaEst] = useState('');
+  const [doEstoque, setDoEstoque] = useState<DoEstoque[] | null>(null);
+  const [escolhidas, setEscolhidas] = useState<DoEstoque[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [feito, setFeito] = useState<{ txt: string; post?: string } | null>(null);   // aviso depois de gravar
   const [erroForm, setErroForm] = useState('');
@@ -157,9 +165,9 @@ export default function Promocoes({ teste = false }: { teste?: boolean }) {
     if (chaveRota !== 'nova' && !p) { setR(null); return; }
     setR((x) => {
       if (x?.chave === chaveRota) return x;
-      setErroForm(''); setBuscaMaq('');
-      if (p) { setModo(p.imagem ? 'foto' : 'maquina'); return { ...p, texto: p.texto || '', link: p.link || '', botao: p.botao || '', chave: chaveRota }; }
-      setModo('foto');
+      setErroForm(''); setBuscaMaq(''); setEscolhidas([]);
+      if (p) { setModo(!p.imagem && p.produto_slug ? 'maquina' : 'foto'); /* já gravada: abre mostrando as artes que tem */ return { ...p, texto: p.texto || '', link: p.link || '', botao: p.botao || '', chave: chaveRota }; }
+      setModo('estoque');
       return { ...VAZIA, chave: 'nova' };
     });
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -172,6 +180,20 @@ export default function Promocoes({ teste = false }: { teste?: boolean }) {
     const q = buscaMaq.trim().toLowerCase();
     return maquinas.filter((m) => !q || `${m.titulo} ${m.marca}`.toLowerCase().includes(q)).slice(0, 40);
   }, [maquinas, buscaMaq]);
+
+  // busca no estoque (espera parar de digitar); sem texto = tratores novos em estoque
+  const precisaEstoque = !!r && modo === 'estoque';
+  useEffect(() => {
+    if (!precisaEstoque) return;
+    let vivo = true;
+    const t = setTimeout(async () => {
+      const res = await fetchAuth(`/api/marketing/itens/estoque?q=${encodeURIComponent(buscaEst.trim())}`);
+      const j = await res.json().catch(() => ({}));
+      if (vivo) setDoEstoque(res.ok ? (j.maquinas || []) : []);
+    }, buscaEst ? 350 : 0);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [precisaEstoque, buscaEst]);
+  const marcar = (m: DoEstoque) => setEscolhidas((l) => (l.some((x) => x.chassi === m.chassi) ? l.filter((x) => x.chassi !== m.chassi) : l.length >= 6 ? l : [...l, m]));
 
   const midiaDe = (p: Promo) => ({ site: p.imagem, feed: p.arte_feed, vertical: p.arte_vertical, video: p.video });
   const previaDe = useCallback((p: Promo): PromoPrevia => {
@@ -206,19 +228,26 @@ export default function Promocoes({ teste = false }: { teste?: boolean }) {
   async function salvar() {
     if (!r) return;
     const { chave: _chave, ...resto } = r; void _chave;
-    const corpo = { ...resto, imagem: modo === 'foto' ? r.imagem : null, imagem_celular: modo === 'foto' ? r.imagem_celular ?? null : null };
+    const estoque = modo === 'estoque';
+    const corpo = { ...resto, imagem: modo === 'foto' ? r.imagem : null, imagem_celular: modo === 'foto' ? r.imagem_celular ?? null : null,
+      ...(estoque && escolhidas.length ? { maquinas_estoque: escolhidas, gerar_arte: true } : {}) };
     const noSite = !r.redes?.length || r.redes.includes('site');
     if (!r.redes?.length) { setErroForm('Escolha pelo menos uma rede (ou o site).'); return; }
+    if (estoque && !escolhidas.length && !r.arte_feed) { setErroForm('Escolha pelo menos uma máquina do estoque.'); return; }
+    if (estoque && noSite && !corpo.produto_slug) { setErroForm('Para aparecer no site, escolha a máquina do site (logo abaixo das máquinas do estoque) ou desmarque o Site em "Em quais redes vai sair".'); return; }
     if (noSite && modo === 'foto' && !corpo.imagem) { setErroForm('Envie a arte do computador (é a do site).'); return; }
-    if (!noSite && !corpo.arte_feed && !corpo.arte_vertical && !corpo.video) { setErroForm('Envie pelo menos uma arte para as redes.'); return; }
+    if (!estoque && !noSite && !corpo.arte_feed && !corpo.arte_vertical && !corpo.video) { setErroForm('Envie pelo menos uma arte para as redes.'); return; }
     if (noSite && modo === 'maquina' && !corpo.produto_slug) { setErroForm('Escolha a máquina.'); return; }
     if (!corpo.titulo.trim()) { setErroForm('Escreva o título.'); return; }
+    if (estoque && !corpo.fim) { setErroForm('Coloque até quando vale a promoção (Termina em).'); return; }
     const j = await chamar(r.id ? 'PATCH' : 'POST', corpo);
     if (j) {
       // 1 clique gera tudo: o servidor já criou (ou atualizou) o post da promoção no calendário
-      const ps = j.post as { id?: string; criado?: boolean; pulado?: string; erro?: string } | undefined;
+      const ps = j.post as { id?: string; criado?: boolean; pulado?: string; erro?: string; gerando?: boolean } | undefined;
       const redesTxt = (corpo.redes || []).filter((x: RedeId) => x !== 'site').map((x: RedeId) => REDE[x].nome).join(', ');
-      setFeito(ps?.id
+      setFeito(ps?.gerando
+        ? { txt: `Promoção gravada. A arte está sendo feita agora (leva 1 a 2 minutos) e o post aparece sozinho em Conteúdo e publicar, no dia em que a promoção começa, para ${redesTxt || 'as redes'}.` }
+        : ps?.id
         ? { txt: `Promoção gravada${noSite ? ' e pronta para o site (falta só Publicar)' : ''}. ${ps.criado ? 'O post foi criado' : 'O post foi atualizado'} no calendário para ${redesTxt || 'as redes'}: abra para conferir o dia e postar.`, post: ps.id }
         : { txt: `Promoção gravada.${ps?.pulado ? ` Post nas redes: ${ps.pulado}.` : ''}${ps?.erro ? ` Não consegui criar o post nas redes (${ps.erro}).` : ''}` });
       fecharEditor(); mudou();
@@ -504,26 +533,73 @@ export default function Promocoes({ teste = false }: { teste?: boolean }) {
     return (
       <div style={{ display: 'grid', gap: 14 }}>
         <Voltar para="Promoções" atual={r.id ? r.titulo || 'Promoção' : 'Nova promoção'} onClick={fecharEditor} />
-        <Secao icone="fa-shapes" titulo="O que vai aparecer no quadro" sub="Escolha um dos dois">
-          <div style={grade(260)}>
+        <Secao icone="fa-shapes" titulo="Como fazer a promoção" sub="Escolha um dos três">
+          <div style={grade(240)}>
             {([
-              ['foto', 'fa-image', 'Arte da promoção', 'Uma imagem pronta, feita no Canva ou pelo designer.'],
+              ['estoque', 'fa-wand-magic-sparkles', 'Máquinas do estoque', 'Escolha as máquinas e a data. O portal faz a arte e o post sai em Conteúdo e publicar.'],
+              ['foto', 'fa-image', 'Arte pronta', 'Uma imagem feita no Canva ou pelo designer.'],
               ['maquina', 'fa-tractor', 'Máquina do site', 'Usa a foto da máquina que já está no site. O botão leva para a página dela.'],
             ] as const).map(([id, icone, t, d]) => (
-              <button key={id} type="button" onClick={() => setModo(id)}
-                style={{ ...cartaoNP, padding: 14, display: 'flex', gap: 12, alignItems: 'flex-start', textAlign: 'left', cursor: 'pointer', font: 'inherit', color: T1,
-                  borderColor: modo === id ? '#d97706' : 'var(--border)', background: modo === id ? 'color-mix(in srgb, #d97706 6%, var(--surface))' : 'var(--surface)' }}>
-                <Quadradinho icone={icone} cor={modo === id ? '#d97706' : CINZA} />
+              <button key={id} type="button" onClick={() => setModo(id)} className="np-sobe"
+                style={{ ...cartaoNP, padding: 16, display: 'flex', gap: 12, alignItems: 'flex-start', textAlign: 'left', cursor: 'pointer', font: 'inherit', color: T1,
+                  borderColor: modo === id ? T1 : BORDA, boxShadow: modo === id ? `0 0 0 1px ${T1}` : 'none' }}>
+                <Quadradinho icone={icone} cor={modo === id ? T1 : T3} />
                 <span style={{ display: 'grid', gap: 2 }}>
-                  <span style={{ fontSize: 15, fontWeight: 500 }}>{t}</span>
-                  <span style={{ fontSize: 13, color: T3, lineHeight: 1.45 }}>{d}</span>
+                  <span style={{ fontSize: 15, fontWeight: 600 }}>{t}</span>
+                  <span style={{ fontSize: 13, color: T2, lineHeight: 1.45 }}>{d}</span>
                 </span>
               </button>
             ))}
           </div>
         </Secao>
 
-        {modo === 'foto' ? (
+        {modo === 'estoque' ? (
+          <Secao icone="fa-warehouse" titulo={`Máquinas do estoque${escolhidas.length ? ` · ${escolhidas.length} escolhida${escolhidas.length > 1 ? 's' : ''}` : ''}`}
+            sub={r.id && r.arte_feed && !escolhidas.length ? 'Esta promoção já tem arte. Escolha máquinas só se quiser fazer uma arte nova.' : 'Toque para escolher (até 6). A foto da primeira vira a arte.'}>
+            {escolhidas.length > 0 && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {escolhidas.map((m, i) => (
+                  <button key={m.chassi} type="button" onClick={() => marcar(m)} title="Tirar"
+                    style={{ display: 'inline-flex', gap: 8, alignItems: 'center', font: 'inherit', fontSize: 13, padding: '4px 10px 4px 4px', borderRadius: 999, border: 'none', cursor: 'pointer', background: SUP2, color: T1 }}>
+                    <span style={{ width: 28, height: 28, borderRadius: 999, overflow: 'hidden', background: FUNDO, display: 'grid', placeItems: 'center' }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {m.foto ? <img src={m.foto} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : ic('fa-tractor')}
+                    </span>
+                    {i === 0 && <span style={{ fontWeight: 600 }}>Foto da arte ·</span>}{m.modelo} {ic('fa-xmark')}
+                  </button>
+                ))}
+              </div>
+            )}
+            <input style={{ ...campoNP, maxWidth: 420 }} placeholder="Buscar por modelo, marca ou chassi (vazio = tratores novos em estoque)" value={buscaEst} onChange={(e) => setBuscaEst(e.target.value)} />
+            <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(min(170px, 100%), 1fr))', maxHeight: 420, overflowY: 'auto', padding: 2 }}>
+              {doEstoque === null && [0, 1, 2, 3].map((i) => <span key={i} style={{ height: 190, borderRadius: 16, background: SUP2 }} />)}
+              {doEstoque?.length === 0 && <span style={{ fontSize: 15, color: T2 }}>Nada no estoque com esse nome.</span>}
+              {doEstoque?.map((m) => {
+                const on = escolhidas.some((x) => x.chassi === m.chassi);
+                return (
+                  <button key={m.chassi} type="button" onClick={() => marcar(m)}
+                    style={{ ...cartaoNP, padding: 8, display: 'grid', gap: 6, cursor: 'pointer', font: 'inherit', color: T1, textAlign: 'left', position: 'relative',
+                      borderColor: on ? T1 : BORDA, boxShadow: on ? `0 0 0 1px ${T1}` : 'none' }}>
+                    <span style={{ aspectRatio: '4 / 3', borderRadius: 10, background: SUP2, display: 'grid', placeItems: 'center', overflow: 'hidden', color: T3 }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {m.foto ? <img src={m.foto} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} loading="lazy" /> : ic('fa-tractor')}
+                    </span>
+                    {on && <span style={{ position: 'absolute', top: 12, right: 12, width: 26, height: 26, borderRadius: 999, display: 'grid', placeItems: 'center', background: T1, color: FUNDO, fontSize: 13 }}>{ic('fa-check')}</span>}
+                    <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.3 }}>{m.modelo}</span>
+                    <span style={{ fontSize: 13, color: T2 }}>{m.valor ? real(m.valor) : 'sem preço'}{m.noEstoque === false ? ' · já saiu do estoque' : ''}</span>
+                    <span style={{ fontSize: 13, color: T3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>chassi {m.chassi}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <Campo rotulo="Máquina do site (só se for aparecer no site)" ajuda="O quadro do site mostra a foto dessa máquina e o botão leva para a página dela.">
+              <select style={campoNP} value={r.produto_slug || ''} onChange={(e) => setR({ ...r, produto_slug: e.target.value || null })}>
+                <option value="">Nenhuma (desmarque o Site lá embaixo)</option>
+                {maquinas.map((m) => <option key={m.slug} value={m.slug}>{m.titulo}</option>)}
+              </select>
+            </Campo>
+          </Secao>
+        ) : modo === 'foto' ? (
           <Secao icone="fa-ruler-combined" cor="#7c3aed" titulo="Artes e tamanhos" sub="Computador 1920 × 640 px (deitada) · celular 1080 × 1080 px (quadrada)">
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-start' }}>
               <div style={{ display: 'grid', gap: 8, flex: '3 1 320px', minWidth: 0 }}>
@@ -595,10 +671,16 @@ export default function Promocoes({ teste = false }: { teste?: boolean }) {
           <EscolherRedes valor={r.redes?.length ? r.redes : ['site']} onChange={(v) => setR({ ...r, redes: v })} />
           {(r.redes || []).some((x) => x !== 'site') && (
             <>
+              {modo === 'estoque' ? (
+                <span style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, padding: '10px 14px', borderRadius: 10, background: 'var(--nt-info-suave, #E6F0F8)', color: 'var(--nt-info, #1F6FA8)' }}>
+                  {ic('fa-wand-magic-sparkles')} A arte de cada rede (quadrada, em pé e vídeo) é feita sozinha ao gravar. Depois dá para trocar texto, cor e posição no post, em Conteúdo e publicar.
+                </span>
+              ) : (
               <ArtesDasRedes semSite redes={(r.redes || []).filter((x) => x !== 'site')} pasta="promocoes"
                 midia={{ feed: r.arte_feed, vertical: r.arte_vertical, video: r.video }}
                 onTroca={(a, u) => setR({ ...r, ...(a === 'feed' ? { arte_feed: u } : a === 'vertical' ? { arte_vertical: u } : a === 'video' ? { video: u } : {}) })} />
-              <Campo rotulo="Texto do post nas redes" ajuda="Vai junto da arte no Instagram, Facebook e TikTok. No Shorts, as primeiras 100 letras viram o título.">
+              )}
+              <Campo rotulo="Texto do post nas redes" ajuda={modo === 'estoque' ? 'Opcional: vazio, o portal escreve com o título, as máquinas, a data e o WhatsApp.' : 'Vai junto da arte no Instagram, Facebook e TikTok. No Shorts, as primeiras 100 letras viram o título.'}>
                 <LegendaRedes valor={r.legenda || ''} onChange={(v) => setR({ ...r, legenda: v })} redes={r.redes || []} />
               </Campo>
             </>
@@ -622,7 +704,7 @@ export default function Promocoes({ teste = false }: { teste?: boolean }) {
 
         <section style={{ ...cartaoNP, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {erroForm && <span style={{ flexBasis: '100%', color: '#dc2626', fontSize: 13 }}>{ic('fa-circle-exclamation')} {erroForm}</span>}
-          <button style={bt('#d97706', true)} disabled={salvando} onClick={salvar}>{ic('fa-floppy-disk')}{salvando ? 'Gravando…' : r.id ? 'Gravar mudanças' : 'Criar promoção'}</button>
+          <button style={bt(MARCA, true)} disabled={salvando} onClick={salvar}>{ic('fa-floppy-disk')}{salvando ? 'Gravando…' : r.id ? 'Gravar mudanças' : 'Criar promoção'}</button>
           <button style={bt(CINZA)} onClick={fecharEditor}>Voltar sem gravar</button>
           <span style={{ fontSize: 12, color: T3, marginLeft: 'auto' }}>Depois de gravar, toque em Publicar site (no alto).</span>
         </section>
@@ -639,6 +721,7 @@ export default function Promocoes({ teste = false }: { teste?: boolean }) {
   ];
   return (
     <div style={{ ...tela, color: T1 }}>
+      {!teste && <SubAbas abas={ABAS_PEDIDOS_CATALOGO} />}
       <FontesSite />
       {erro && <Aviso>{erro}</Aviso>}
       {feito && !r && (
@@ -668,7 +751,7 @@ export default function Promocoes({ teste = false }: { teste?: boolean }) {
       <PublicarBarra versao={versao} />
       {r ? editor() : (
         <>
-          {podeEditar && <button style={{ ...bt('#d97706', true), justifySelf: 'end', width: 'fit-content', marginLeft: 'auto' }} onClick={() => abrir()}>{ic('fa-plus')}Nova promoção</button>}
+          {podeEditar && <button style={{ ...bt(MARCA, true), justifySelf: 'end', width: 'fit-content', marginLeft: 'auto' }} onClick={() => abrir()}>{ic('fa-plus')}Nova promoção</button>}
           {promos === null ? <p>Carregando…</p> : !lista.length ? <p style={{ color: T3 }}>Nenhuma promoção criada ainda.</p>
             : visual === 'vitrine' ? vitrine() : visual === 'tempo' ? tempo() : visual === 'cartoes' ? cartoes() : atualHoje()}
         </>

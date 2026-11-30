@@ -10,6 +10,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { decrypt } from "@/lib/cripto";
 import { imapOpcoes } from "@/lib/financeiro/email-conta";
+import { portalBase } from "@/lib/portal-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Notifica o setor no sininho (uma notificação por resposta nova)
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://portalnovatratores-production.up.railway.app").replace(/\/$/, "");
+  const base = portalBase();
   for (const r of novasRespostas) {
     try {
       const { data: card } = await supabase.from("Chamado_NF").select("nom_cliente").eq("id", r.chamado_id).maybeSingle();

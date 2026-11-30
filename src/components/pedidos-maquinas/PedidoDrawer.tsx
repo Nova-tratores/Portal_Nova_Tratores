@@ -1,7 +1,7 @@
 'use client';
 // Janela do Pedido de Máquinas: proposta · cliente/vendedor · máquinas · pagamento · Omie · histórico.
 // Grava campo a campo (ao sair do campo). Depois de enviado à Omie, só observação e previsão mudam.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   X, FileText, Unlink, Search, Plus, Trash2, Wand2, Send, Receipt, Ban, History, ExternalLink, Save, Eye,
 } from 'lucide-react';
@@ -14,6 +14,7 @@ import {
 } from '@/lib/pedidos-maquinas/regras';
 import { gerarParcelas, numeroBR, somarDiasISO, MEIOS } from '@/lib/propostas/pagamento';
 import { brl } from '@/lib/pedidos-maquinas/lista';
+import { SC_ETAPA_INFO, type ScEtapa } from '@/lib/tickets/compras';
 import ModalImportarProposta from './ModalImportarProposta';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -25,6 +26,100 @@ interface Dados {
   logs: { id: number; acao: string; usuario: string | null; criado_em: string }[];
   vendedor: { id: number; nome: string } | null;
   proposta: Record<string, any> | null;
+  solicitacoes?: { id: string; numero: number; sc_etapa: string; pc: string | null }[];
+  clienteCadastro?: CadastroCli | null;
+  notasCanceladas?: { nf: string; pedido_omie: string | null; motivo: string | null; em: string; por: string | null }[];
+}
+interface CadastroCli {
+  razao_social: string | null; nome_fantasia: string | null; cnpj_cpf: string | null; inscricao_estadual: string | null;
+  endereco: string | null; bairro: string | null; cidade: string | null; estado: string | null; cep: string | null;
+  telefone: string | null; email: string | null; cod_cli: number | null; empresa: string | null;
+}
+
+/** Dados do cadastro do cliente na Omie (espelho), só leitura. */
+function DadosCliente({ c }: { c: CadastroCli }) {
+  const cep = String(c.cep || '').replace(/\D/g, '');
+  const linhas: [string, string | null][] = [
+    ['Razão social', c.razao_social],
+    ['CPF/CNPJ', c.cnpj_cpf],
+    ['Inscrição estadual', c.inscricao_estadual],
+    ['Endereço', [c.endereco, c.bairro].filter(Boolean).join(' · ') || null],
+    ['Cidade', [c.cidade, cep.length === 8 ? `CEP ${cep.slice(0, 5)}-${cep.slice(5)}` : null].filter(Boolean).join(' · ') || null],
+    ['Telefone', c.telefone],
+    ['E-mail', c.email],
+  ];
+  const tel = String(c.telefone || '').replace(/\D/g, '');
+  return (
+    <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))', gap: '6px 16px', fontSize: 13.5 }}>
+        {linhas.map(([rot, v]) => (
+          <div key={rot} style={{ minWidth: 0 }}>
+            <div className="pm-lbl">{rot}</div>
+            <div style={{ overflowWrap: 'anywhere', color: v ? 'var(--text)' : 'var(--text-light)' }}>{v || '—'}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {c.cod_cli && c.cnpj_cpf && (
+          <a className="pm-btn" href={`/clientes?cod=${c.cod_cli}&doc=${encodeURIComponent(String(c.cnpj_cpf).replace(/\D/g, ''))}`} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Pasta do cliente</a>
+        )}
+        {tel.length >= 10 && (
+          <a className="pm-btn" href={`https://wa.me/55${tel}`} target="_blank" rel="noreferrer"><ExternalLink size={15} /> WhatsApp</a>
+        )}
+      </div>
+      <div style={{ fontSize: 11.5, color: 'var(--text-light)' }}>Do cadastro da Omie{c.empresa ? ` (${c.empresa})` : ''}. Para mudar, altere o cliente na Omie.</div>
+    </div>
+  );
+}
+
+/** Cor da linha do histórico pelo tipo do registro. */
+function corDoLog(acao: string): React.CSSProperties {
+  const a = String(acao || '');
+  if (/cancelad/i.test(a)) return { background: 'var(--portal-red-bg, #fee2e2)', color: 'var(--portal-red-fg, #991b1b)', fontWeight: 600 };
+  if (/^faturado/i.test(a)) return { background: 'var(--portal-green-bg, #dcfce7)', color: 'var(--portal-green-fg, #166534)', fontWeight: 600 };
+  if (/enviado à omie|atualizado na omie/i.test(a)) return { background: 'var(--portal-blue-bg, #e0f2fe)', color: 'var(--portal-blue-fg, #075985)' };
+  if (/erro|recus|não deixa|ainda não/i.test(a)) return { background: 'var(--portal-amber-bg, #fef3c7)', color: 'var(--portal-amber-fg, #92400e)' };
+  if (/retirado/i.test(a)) return { borderLeft: '3px solid #f87171' };
+  if (/incluído/i.test(a)) return { borderLeft: '3px solid #4ade80' };
+  return {};
+}
+
+/** PDF oficial do pedido de venda na Omie (abre numa aba). */
+async function abrirPdfPedidoOmie(p: Pedido) {
+  if (!p.omie_codigo_pedido) throw new Error('Pedido ainda sem código na Omie.');
+  const aba = window.open('', '_blank');
+  try {
+    const r = await fetchAuth(`/api/clientes/print?tipo=pv&cod=${p.omie_codigo_pedido}&empresa=${encodeURIComponent(p.empresa || 'Nova Tratores')}&embed=1`);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `Erro ${r.status}`); }
+    const tipo = r.headers.get('Content-Type') || '';
+    const blob = tipo.includes('pdf') ? await r.blob() : new Blob([await r.text()], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    if (aba) aba.location.href = url; else window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) { aba?.close(); throw e; }
+}
+
+/** Baixa a NF-e do pedido (PDF abre numa aba, XML baixa). */
+async function baixarNota(pedidoId: number, tipo: 'pdf' | 'xml', nf?: string) {
+  const aba = tipo === 'pdf' ? window.open('', '_blank') : null;
+  try {
+    const r = await fetchAuth(`/api/pedidos-maquinas/nota?id=${pedidoId}&tipo=${tipo}${nf ? `&nf=${encodeURIComponent(nf)}` : ''}`);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      throw new Error(j.error || `Erro ${r.status}`);
+    }
+    const nome = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '')?.[1] || `nota.${tipo}`;
+    const url = URL.createObjectURL(await r.blob());
+    if (aba) aba.location.href = url;
+    else {
+      const a = document.createElement('a');
+      a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    aba?.close();
+    throw e;
+  }
 }
 interface Listas {
   categorias: { codigo: string; descricao: string }[];
@@ -70,14 +165,28 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
   const p = d?.pedido;
   const enviado = !!p?.pedido_omie;
   const encerrado = p?.status === 'faturado' || p?.status === 'cancelado';
-  const podeEditar = pode(M, 'editar') && !enviado && !encerrado;
+  const podeEditar = pode(M, 'editar') && !encerrado && !ocupado; // trava enquanto grava; já na Omie: muda aqui e clica em "Atualizar na Omie"
 
+  // Uma ação por vez: clique repetido enquanto grava é ignorado (o log mostrava a mesma
+  // alteração 3 vezes — a pessoa não via reação e clicava de novo). O cabeçalho mostra "Salvando…".
+  const emAndamento = useRef(false);
+  const [salvoEm, setSalvoEm] = useState(0);
   const acao = async (rotulo: string, fn: () => Promise<unknown>, ok?: string) => {
+    if (emAndamento.current) return;
+    emAndamento.current = true;
     setOcupado(rotulo); setErro(''); setMsg('');
-    try { await fn(); if (ok) setMsg(ok); await carregar(); onMudou(); }
+    try { await fn(); if (ok) setMsg(ok); await carregar(); onMudou(); setSalvoEm(Date.now()); }
     catch (e) { setErro((e as Error).message); }
-    finally { setOcupado(''); }
+    finally { setOcupado(''); emAndamento.current = false; }
   };
+  const [agora, setAgora] = useState(0);
+  useEffect(() => {
+    if (!salvoEm) return;
+    setAgora(Date.now());
+    const t = setTimeout(() => setAgora(Date.now()), 2500);
+    return () => clearTimeout(t);
+  }, [salvoEm]);
+  const mostrarSalvo = !!salvoEm && agora - salvoEm < 2500;
 
   const salvarCampo = (campo: string, valor: unknown) => {
     if (!p || JSON.stringify(p[campo] ?? null) === JSON.stringify(valor ?? null)) return;
@@ -102,8 +211,20 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface)', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 18, fontWeight: 800 }}>{p.id_pedido}</span>
           <span className="pm-selo" style={{ background: `${fase.cor}22`, color: fase.cor }}>{fase.rotulo}</span>
-          {enviado && <span className="pm-selo" style={{ background: '#e0f2fe', color: '#075985' }}>Omie nº {p.pedido_omie}</span>}
-          {p.nf_numero && <span className="pm-selo" style={{ background: '#dcfce7', color: '#166534' }}>NF-e {p.nf_numero}</span>}
+          {enviado && (
+            <button className="pm-selo" title="Abrir o PDF do pedido de venda (Omie)" style={{ background: '#e0f2fe', color: '#075985', border: 'none', cursor: 'pointer', minHeight: 28 }}
+              onClick={() => { setErro(''); abrirPdfPedidoOmie(p).catch((e) => setErro((e as Error).message)); }}>
+              Omie nº {p.pedido_omie} ↗
+            </button>
+          )}
+          {p.nf_numero && (
+            <button className="pm-selo" title="Abrir a NF-e (DANFE)" style={{ background: '#dcfce7', color: '#166534', border: 'none', cursor: 'pointer', minHeight: 28 }}
+              onClick={() => { setErro(''); baixarNota(p.id, 'pdf').catch((e) => setErro((e as Error).message)); }}>
+              NF-e {p.nf_numero} ↗
+            </button>
+          )}
+          {ocupado && <span className="pm-selo" style={{ background: '#fef3c7', color: '#92400e' }}>Salvando…</span>}
+          {!ocupado && mostrarSalvo && <span className="pm-selo" style={{ background: '#dcfce7', color: '#166534' }}>Salvo ✓</span>}
           <span style={{ marginLeft: 'auto', fontSize: 18, fontWeight: 800, color: '#dc2626' }}>{brl(total)}</span>
           <button className="pm-btn" onClick={onFechar} aria-label="Fechar"><X size={18} /></button>
         </div>
@@ -161,12 +282,31 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
             )}
           </section>
 
+          {/* Compra da máquina: Solicitação de Compras ligada a este pedido */}
+          {(d.solicitacoes?.length ?? 0) > 0 && (
+            <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="pm-sec-tit">Compra da máquina</div>
+              {d.solicitacoes!.map((sc) => {
+                const etapa = SC_ETAPA_INFO[sc.sc_etapa as ScEtapa];
+                return (
+                  <div key={sc.id} className="pm-card" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <b style={{ color: '#dc2626' }}>SC #{sc.numero}</b>
+                    <span className="pm-selo" style={{ background: '#f1f5f9', color: '#475569' }}>{etapa?.label || sc.sc_etapa}</span>
+                    {sc.pc && <span style={{ fontSize: 13.5 }}>PC nº {sc.pc}</span>}
+                    <a className="pm-btn" style={{ marginLeft: 'auto' }} href={`/tickets/${sc.id}`} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Abrir</a>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
           {/* 2. Cliente e vendedor */}
           <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="pm-sec-tit">Cliente e vendedor</div>
             <div className="pm-card pm-grade">
               <BuscaCliente disabled={!podeEditar} nome={p.cliente} doc={p.cliente_documento}
                 onEscolher={(nome, doc) => acao('cli', () => api('/api/pedidos-maquinas', 'PATCH', { id: p.id, cliente: nome, cliente_documento: doc }))} />
+              {d.clienteCadastro && <DadosCliente c={d.clienteCadastro} />}
               <div className="pm-campo">
                 <span className="pm-lbl">Vendedor</span>
                 <select className="pm-input" disabled={!podeEditar} value={p.vendedor_id ?? ''} onChange={(e) => salvarCampo('vendedor_id', e.target.value ? Number(e.target.value) : null)}>
@@ -176,7 +316,7 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
               </div>
               <div className="pm-campo">
                 <span className="pm-lbl">Empresa</span>
-                <select className="pm-input" disabled={!podeEditar || d.itens.length > 0} title={d.itens.length ? 'Tire os itens para trocar a empresa' : ''} value={p.empresa} onChange={(e) => salvarCampo('empresa', e.target.value)}>
+                <select className="pm-input" disabled={!podeEditar || enviado || d.itens.length > 0} title={enviado ? 'O pedido já está na Omie desta empresa' : d.itens.length ? 'Tire os itens para trocar a empresa' : ''} value={p.empresa} onChange={(e) => salvarCampo('empresa', e.target.value)}>
                   <option>Nova Tratores</option>
                   <option>Castro Peças</option>
                 </select>
@@ -229,6 +369,8 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
                 <input type="checkbox" disabled={!podeEditar} checked={!!p.consumo_final} onChange={(e) => salvarCampo('consumo_final', e.target.checked)} style={{ width: 18, height: 18 }} />
                 <span style={{ fontSize: 14 }}>Consumidor final</span>
               </label>
+              <CampoProdutorRural pedidoId={p.id} chave={`${p.empresa}|${p.cliente_documento || ''}|${p.cliente_cod_omie || ''}`}
+                temCliente={!!(p.cliente_documento || p.cliente_cod_omie)} disabled={!podeEditar} />
               <div className="pm-campo" style={{ gridColumn: '1 / -1' }}>
                 <span className="pm-lbl">Dados adicionais da NF</span>
                 <textarea className="pm-input" rows={2} disabled={!podeEditar} defaultValue={p.dados_nf || ''} key={`nf-${p.dados_nf}`} onBlur={(e) => salvarCampo('dados_nf', e.target.value.trim() || null)} />
@@ -239,6 +381,23 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
               </div>
             </div>
             <AcoesOmie p={p} pode={pode} ocupado={ocupado} acao={acao} setErro={setErro} />
+            {!!d.notasCanceladas?.length && (
+              <div className="pm-card" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderColor: '#fecaca' }}>
+                <b style={{ color: 'var(--portal-red-fg, #991b1b)' }}>Notas canceladas</b>
+                {d.notasCanceladas.map((n) => (
+                  <div key={n.nf} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13.5 }}>
+                    <span style={{ textDecoration: 'line-through', fontWeight: 700 }}>NF-e {n.nf}</span>
+                    {n.pedido_omie && <span style={{ color: 'var(--text-light)' }}>pedido Omie {n.pedido_omie}</span>}
+                    <span style={{ color: 'var(--text-light)' }}>cancelada em {new Date(n.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}{n.por ? ` · ${n.por}` : ''}</span>
+                    {n.motivo && <span style={{ flexBasis: '100%', color: 'var(--text-light)' }}>Motivo: {n.motivo}</span>}
+                    <span style={{ flex: 1 }} />
+                    <button className="pm-btn" onClick={() => { setErro(''); baixarNota(p.id, 'pdf', n.nf).catch((e) => setErro((e as Error).message)); }}><FileText size={15} /> PDF</button>
+                    <button className="pm-btn" onClick={() => { setErro(''); baixarNota(p.id, 'xml', n.nf).catch((e) => setErro((e as Error).message)); }}><FileText size={15} /> XML</button>
+                  </div>
+                ))}
+                <div style={{ fontSize: 11.5, color: 'var(--text-light)' }}>O PDF é a cópia guardada antes do cancelamento (sem a tarja de cancelada). O comprovante do cancelamento fica na Omie.</div>
+              </div>
+            )}
           </section>
 
           {/* 6. Histórico */}
@@ -246,7 +405,7 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
             <div className="pm-sec-tit"><History size={15} /> Histórico</div>
             <div className="pm-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
               {d.logs.map((l) => (
-                <div key={l.id} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <div key={l.id} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '4px 8px', borderRadius: 6, ...corDoLog(l.acao) }}>
                   <span style={{ color: 'var(--text-light)', whiteSpace: 'nowrap' }}>{new Date(l.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
                   <span style={{ fontWeight: 600 }}>{l.usuario || '—'}</span>
                   <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{l.acao}</span>
@@ -306,6 +465,78 @@ function BuscaCliente({ nome, doc, disabled, onEscolher }: { nome: string | null
 }
 
 // ---------------------------------------------------------------------------
+// "É produtor rural?" — vem do cadastro do cliente NA OMIE e é gravado lá (muda os impostos da nota).
+function CampoProdutorRural({ pedidoId, chave, temCliente, disabled }: { pedidoId: number; chave: string; temCliente: boolean; disabled: boolean }) {
+  const [valor, setValor] = useState<boolean | null>(null);
+  const [info, setInfo] = useState<{ cliente: string; empresa: string } | null>(null);
+  const [erro, setErro] = useState('');
+  const [confirmar, setConfirmar] = useState<boolean | null>(null);
+  const [gravando, setGravando] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    setValor(null); setErro(''); setInfo(null);
+    if (!temCliente) return;
+    fetchAuth(`/api/pedidos-maquinas/produtor-rural?id=${pedidoId}`)
+      .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Erro ao ler da Omie'); return j; })
+      .then((j) => { if (vivo) { setValor(!!j.produtorRural); setInfo({ cliente: j.cliente, empresa: j.empresa }); } })
+      .catch((e) => { if (vivo) setErro(e instanceof Error ? e.message : String(e)); });
+    return () => { vivo = false; };
+  }, [pedidoId, chave, temCliente]);
+
+  async function gravar(novo: boolean) {
+    setGravando(true); setErro('');
+    try {
+      const r = await fetchAuth('/api/pedidos-maquinas/produtor-rural', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: pedidoId, produtor_rural: novo }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'A Omie recusou a alteração');
+      setValor(!!j.produtorRural);
+      setConfirmar(null);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e));
+      setConfirmar(null);
+    } finally {
+      setGravando(false);
+    }
+  }
+
+  const titulo = !temCliente ? 'Escolha o cliente primeiro' : valor === null && !erro ? 'Lendo da Omie…' : 'Vem do cadastro do cliente na Omie';
+  return (
+    <>
+      <div className="pm-campo" style={{ justifyContent: 'center', minHeight: 40 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: disabled || valor === null ? 'default' : 'pointer' }} title={titulo}>
+          <input type="checkbox" disabled={disabled || valor === null || gravando} checked={!!valor}
+            onChange={(e) => setConfirmar(e.target.checked)} style={{ width: 18, height: 18 }} />
+          <span style={{ fontSize: 14 }}>É produtor rural?</span>
+          {temCliente && valor === null && !erro && <span style={{ fontSize: 12, color: 'var(--text-light)' }}>lendo da Omie…</span>}
+        </label>
+        {erro && <span style={{ fontSize: 12, color: 'var(--portal-red-fg, #b91c1c)' }}>{erro}</span>}
+      </div>
+      {confirmar !== null && (
+        <div className="pm-modal-fundo" onClick={(e) => { if (e.target === e.currentTarget && !gravando) setConfirmar(null); }}>
+          <div className="pm-modal" role="dialog" aria-label="Alterar produtor rural na Omie">
+            <div style={{ fontSize: 17, fontWeight: 700 }}>
+              {confirmar ? 'Marcar o cliente como produtor rural?' : 'Tirar a marca de produtor rural?'}
+            </div>
+            <div style={{ fontSize: 14 }}>
+              Isto será <b>alterado no cadastro do cliente na Omie</b>{info ? <> ({info.cliente} · {info.empresa})</> : null}, não só neste pedido.
+              Vale para as próximas notas desse cliente e muda as regras de imposto.
+            </div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button className="pm-btn" disabled={gravando} onClick={() => setConfirmar(null)}>Voltar</button>
+              <button className="pm-btn ok" disabled={gravando} onClick={() => gravar(confirmar)}>
+                {gravando ? 'Alterando na Omie…' : 'Confirmar e alterar na Omie'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function CampoProjeto({ valor, empresa, disabled, sugestao, onEscolher }: { valor: string | null; empresa: string; disabled: boolean; sugestao: string; onEscolher: (nome: string | null) => void }) {
   const [q, setQ] = useState('');
   const [aberto, setAberto] = useState(false);
@@ -513,6 +744,8 @@ function Pagamento({ d, total, podeEditar, acao }: { d: Dados; total: number; po
 function AcoesOmie({ p, pode, ocupado, acao, setErro }: { p: Pedido; pode: (m: string, a?: string) => boolean; ocupado: string; acao: Acao; setErro: (s: string) => void }) {
   const [previa, setPrevia] = useState<any>(null);
   const [fat, setFat] = useState<any>(null);
+  const [notaOcup, setNotaOcup] = useState('');
+  const [cancNfe, setCancNfe] = useState<{ motivo: string; erro: string } | null>(null);
   const enviado = !!p.pedido_omie;
 
   const verPrevia = async () => {
@@ -526,6 +759,22 @@ function AcoesOmie({ p, pode, ocupado, acao, setErro }: { p: Pedido; pode: (m: s
 
   return (
     <>
+      {(p.nf_numero || p.faturado_omie_em) && (
+        <div className="pm-card" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Receipt size={16} /> <b>NF-e {p.nf_numero || '(em autorização)'}</b>
+          <span style={{ flex: 1 }} />
+          <button className="pm-btn" disabled={!!notaOcup} onClick={() => { setErro(''); setNotaOcup('nota-pdf'); baixarNota(p.id, 'pdf').catch((e) => setErro((e as Error).message)).finally(() => setNotaOcup('')); }}>
+            <FileText size={15} /> {notaOcup === 'nota-pdf' ? 'Buscando…' : 'PDF (DANFE)'}
+          </button>
+          <button className="pm-btn" disabled={!!notaOcup} onClick={() => { setErro(''); setNotaOcup('nota-xml'); baixarNota(p.id, 'xml').catch((e) => setErro((e as Error).message)).finally(() => setNotaOcup('')); }}>
+            <FileText size={15} /> {notaOcup === 'nota-xml' ? 'Buscando…' : 'XML'}
+          </button>
+          {pode(M, 'faturar') && p.status !== 'cancelado' && (
+            <button className="pm-btn perigo" disabled={!!ocupado} title="A SEFAZ deixa cancelar até 24 h depois da emissão. Depois, o pedido volta para Em montagem para corrigir e faturar de novo."
+              onClick={() => { setErro(''); setCancNfe({ motivo: '', erro: '' }); }}><Ban size={15} /> {ocupado === 'cancelar-nfe' ? 'Cancelando…' : 'Cancelar NF-e'}</button>
+          )}
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {!enviado && p.status !== 'cancelado' && pode(M, 'enviar_omie') && (
           <>
@@ -534,6 +783,14 @@ function AcoesOmie({ p, pode, ocupado, acao, setErro }: { p: Pedido; pode: (m: s
               <Send size={15} /> {ocupado === 'enviar' ? 'Enviando…' : 'Enviar para a Omie'}
             </button>
           </>
+        )}
+        {enviado && !p.faturado_omie_em && p.status !== 'cancelado' && pode(M, 'enviar_omie') && (
+          <button className="pm-btn azul" disabled={!!ocupado} title="Mudou algo depois de enviar (produto, quantidade, preço, parcelas, cliente…)? Isto deixa o pedido da Omie igual ao portal."
+            onClick={() => confirm(`Deixar o pedido ${p.pedido_omie} da Omie igual ao portal?
+
+Produto que saiu do portal é tirado do pedido na Omie.`) && acao('atualizar', () => api('/api/pedidos-maquinas/omie', 'POST', { id: p.id, acao: 'atualizar' }), 'Pedido atualizado na Omie.')}>
+            <Send size={15} /> {ocupado === 'atualizar' ? 'Atualizando…' : 'Atualizar na Omie'}
+          </button>
         )}
         {enviado && !p.faturado_omie_em && p.status !== 'cancelado' && pode(M, 'faturar') && (
           <button className="pm-btn ok" onClick={verFaturar}><Receipt size={15} /> Faturar (NF-e)</button>
@@ -546,12 +803,55 @@ function AcoesOmie({ p, pode, ocupado, acao, setErro }: { p: Pedido; pode: (m: s
         )}
       </div>
 
+      {enviado && !p.faturado_omie_em && p.status !== 'cancelado' && (
+        <div style={{ fontSize: 12.5, color: 'var(--text-light)' }}>
+          O pedido já está na Omie. Se mudar algo aqui (ex.: trocar a máquina), clique em <b>Atualizar na Omie</b> antes de faturar.
+        </div>
+      )}
+
       {previa && (
         <div className="pm-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <b>O que vai para a Omie ({previa.empresa})</b>
           {(previa.avisos || []).map((a: string, i: number) => <div key={i} className="pm-aviso">{a}</div>)}
           <pre style={{ fontSize: 11.5, maxHeight: 260, overflow: 'auto', background: 'var(--bg)', padding: 10, borderRadius: 6, margin: 0 }}>{JSON.stringify(previa.payload, null, 2)}</pre>
           <button className="pm-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setPrevia(null)}>Fechar</button>
+        </div>
+      )}
+
+      {cancNfe && (
+        <div className="pm-modal-fundo" onClick={(e) => { if (e.target === e.currentTarget && ocupado !== 'cancelar-nfe') setCancNfe(null); }}>
+          <div className="pm-modal">
+            <div style={{ fontSize: 17, fontWeight: 700 }}>Cancelar a NF-e {p.nf_numero || ''}?</div>
+            <div style={{ fontSize: 14 }}>
+              A SEFAZ só deixa cancelar até <b>24 horas</b> depois da emissão. O pedido volta para <b>Em montagem</b> para corrigir
+              e faturar de novo (um pedido novo é criado na Omie).
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-light)' }}>
+              Já cancelou a nota direto na Omie? Confirme também: o portal só confere e libera o pedido.
+            </div>
+            <label className="pm-campo">
+              <span className="pm-lbl">Motivo do cancelamento *</span>
+              <textarea className="pm-input" rows={3} autoFocus value={cancNfe.motivo}
+                placeholder="Ex.: saiu sem consumidor final"
+                onChange={(e) => setCancNfe({ ...cancNfe, motivo: e.target.value })} />
+            </label>
+            {cancNfe.erro && <div className="pm-erro">{cancNfe.erro}</div>}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button className="pm-btn" disabled={ocupado === 'cancelar-nfe'} onClick={() => setCancNfe(null)}>Voltar</button>
+              <button className="pm-btn perigo" disabled={!cancNfe.motivo.trim() || ocupado === 'cancelar-nfe'} onClick={async () => {
+                let falha = '';
+                await acao('cancelar-nfe', async () => {
+                  try {
+                    const r = await api('/api/pedidos-maquinas/cancelar', 'POST', { id: p.id, motivo: cancNfe.motivo.trim(), nfe: true });
+                    if (r.pendente) throw new Error(r.erro);
+                    if (r.aviso) alert(r.aviso);
+                  } catch (e) { falha = (e as Error).message; throw e; }
+                }, 'NF-e cancelada. O pedido voltou para Em montagem: corrija e envie/fature de novo.');
+                if (falha) setCancNfe((c) => (c ? { ...c, erro: falha } : c));
+                else setCancNfe(null);
+              }}><Ban size={15} /> {ocupado === 'cancelar-nfe' ? 'Cancelando na Omie…' : 'Cancelar a NF-e'}</button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -573,11 +873,16 @@ function AcoesOmie({ p, pode, ocupado, acao, setErro }: { p: Pedido; pode: (m: s
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button className="pm-btn" onClick={() => setFat(null)}>Voltar</button>
               <button className="pm-btn ok" disabled={!!fat.bloqueio || !!ocupado} onClick={async () => {
+                // erro fica DENTRO da janela (antes aparecia atrás dela e parecia "carregando sem fim")
+                let falha = '';
                 await acao('faturar', async () => {
-                  const r = await api('/api/pedidos-maquinas/faturar', 'POST', { id: p.id });
-                  if (r.pendente) throw new Error(r.erro);
+                  try {
+                    const r = await api('/api/pedidos-maquinas/faturar', 'POST', { id: p.id });
+                    if (r.pendente) throw new Error(r.erro);
+                  } catch (e) { falha = (e as Error).message; throw e; }
                 }, 'Faturamento enviado. A NF-e aparece quando a SEFAZ autorizar.');
-                setFat(null);
+                if (falha) setFat((f: any) => (f ? { ...f, bloqueio: falha } : f)); // eslint-disable-line @typescript-eslint/no-explicit-any
+                else setFat(null);
               }}><Receipt size={15} /> {ocupado === 'faturar' ? 'Faturando…' : 'Confirmar e faturar'}</button>
             </div>
           </div>

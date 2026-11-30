@@ -10,6 +10,7 @@ import {
 } from '@/lib/pedidos-maquinas/server';
 import { podeMoverPara, faseInfo, CONTA_PADRAO } from '@/lib/pedidos-maquinas/regras';
 import { importarPropostaNoPedido } from '@/lib/pedidos-maquinas/importar-server';
+import { conferirCancelamentoNaOmie, completarNfPendente } from '@/lib/pedidos-maquinas/omie';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,17 @@ export async function GET(req: Request) {
   if (g.resposta) return g.resposta;
   try {
     const id = new URL(req.url).searchParams.get('id');
-    if (id) return Response.json(await lerCompleto(id));
+    if (id) {
+      // pedido faturado cuja NF-e foi cancelada direto na Omie: libera sozinho (no máx. 8 s esperando a Omie)
+      const p = await lerPedido(id).catch(() => null);
+      if (p && p.status === 'faturado') {
+        await Promise.race([
+          (async () => { await completarNfPendente(p); await conferirCancelamentoNaOmie(p); })(),
+          new Promise((r) => setTimeout(r, 8000)),
+        ]);
+      }
+      return Response.json(await lerCompleto(id));
+    }
 
     const { data, error } = await supabaseAdmin.from(T.pedidos)
       .select('id, id_pedido, status, status_desde, empresa, cliente, cliente_documento, vendedor_id, proposta_id, valor_total, previsao_faturamento, pedido_omie, nf_numero, faturado_omie_em, criado_em, criado_por')
@@ -100,6 +111,7 @@ export async function PATCH(req: Request) {
     const soInterno = ['observacao', 'previsao_faturamento'];
     const campos = CAMPOS_EDITAVEIS.filter((k) => b[k] !== undefined);
     if (campos.some((k) => !soInterno.includes(k))) exigirEditavel(p);
+    if (p.pedido_omie && campos.includes('empresa')) throw new ErroPedido(409, 'O pedido já está na Omie desta empresa: não dá para trocar a empresa.');
     else if (p.status === 'cancelado') throw new ErroPedido(409, 'Pedido cancelado.');
 
     const patch: Record<string, unknown> = {};

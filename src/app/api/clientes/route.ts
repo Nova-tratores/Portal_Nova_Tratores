@@ -225,6 +225,20 @@ export async function GET(req: NextRequest) {
           pos_real: !!idOrdem,
         };
       });
+      // PV que é a venda de uma MÁQUINA (Pedido de Máquinas): pelo nº do pedido Omie
+      // ou pela observação ("PVM-0003 · Proposta #181") — o pedido cancelado já não está no PVM.
+      const pvmPorPedido = new Map<string, string>();
+      try {
+        const pad = (n: string) => String(n).padStart(15, "0");
+        const nums = todosPVs.map((p: any) => String(p.num_pedido || "")).filter(Boolean);
+        if (nums.length) {
+          const { data: pvms } = await supabase.from("pedidos_maquinas").select("id_pedido, pedido_omie")
+            .in("pedido_omie", [...nums.map(pad), ...nums]);
+          for (const m of pvms || []) pvmPorPedido.set(String(m.pedido_omie).replace(/^0+/, ""), m.id_pedido);
+        }
+      } catch { /* sem a tabela de pedidos de máquinas */ }
+      const pvmDoPV = (p: any) => pvmPorPedido.get(String(p.num_pedido || "").replace(/^0+/, ""))
+        || (String(p.observacoes || "").match(/\bPVM-\d{4,}\b/) || [])[0] || null;
       const pvsEnr = todosPVs.map((p: any) => {
         const idPedido = ppvPorPV.get(String(p.num_pedido)) || null;
         // 1º pela OS que referencia o PV (card nasce da OS, vale p/ PV da Castro);
@@ -241,6 +255,7 @@ export async function GET(req: NextRequest) {
           ppv_id: idPedido,
           pv_pdf: idPedido ? `/api/ppv/pdf?id=${idPedido}` : reconstrPV(p),
           ppv_real: !!idPedido,
+          pvm: pvmDoPV(p),
         };
       });
 

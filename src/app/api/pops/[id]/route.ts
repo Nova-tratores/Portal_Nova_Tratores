@@ -3,6 +3,7 @@
 //       (padrão: a publicada; sem publicada, a mais recente visível) + papéis do usuário.
 // PATCH /api/pops/:id  { titulo?, dono_id?, periodicidade_revisao_dias?, arquivado?, etiquetas? }
 import { NextRequest, NextResponse } from 'next/server'
+import { auditarPop } from '@/lib/pops/auditoria'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import {
@@ -115,6 +116,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return erro('Etiquetas ainda não estão ligadas no banco (falta a migration sql/pops-04-gatilhos-os-etiquetas.sql).', 503, { migracaoFaltando: true })
     }
     if (error) return erroBanco(error)
+    const campos = Object.keys(patch)
+    await auditarPop(auth, 'arquivado' in patch ? (patch.arquivado ? 'arquivar_pop' : 'desarquivar_pop') : 'editar_pop', pop,
+      { campos: campos.join(', '), ...('titulo' in patch && patch.titulo !== pop.titulo ? { de: pop.titulo, para: patch.titulo } : {}) })
     return NextResponse.json({ pop: data })
   } catch (e) {
     return erroBanco(e)

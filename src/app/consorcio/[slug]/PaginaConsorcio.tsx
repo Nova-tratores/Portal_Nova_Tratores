@@ -11,6 +11,7 @@
 // Cliente:  topo (contagem/local) → faixa → carta → condições → cartas maiores → como recebe → como nos encontrar → sorteio.
 // Vendedor: barra → FICHA → o mesmo conteúdo (para mostrar ao cliente no tablet).
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { authHeaders } from '@/lib/auth/client';
 import {
   lerConfig, parcela, porDia, creditoComEmbutido, totalPago, totalComTaxas, reais, numeroSorte, modelosUnicos, parcelaComDesconto, modeloDestaque, lanceDoBolso, whatsappDoAtendimento, faseDoEvento, linkDoMapa,
   mapaEmbutido, datasVivas, diasAte, grupoDaUrgencia, periodoCurto, type ConfigConsorcio,
@@ -535,14 +536,36 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   const [pLance, setPLance] = useState('');
   const [pContemp, setPContemp] = useState('');
   const [pObs, setPObs] = useState('');
-  const [editandoVendedor, setEditandoVendedor] = useState(false);
+  const [verLeads, setVerLeads] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [resultado, setResultado] = useState<{ numero: number | null; ja: boolean; offline?: boolean } | null>(null);
+  // 26/11 (José): número da sorte EM ESPERA na ficha do vendedor — no lugar dele, a proposta em PDF vai para o WhatsApp do cliente
+  const [resultado, setResultado] = useState<{ ja: boolean; offline?: boolean; pdf?: { enviado: boolean; motivo?: string; base64?: string } } | null>(null);
   const topo = useRef<HTMLDivElement>(null);
 
   // o aparelho do vendedor lembra o nome dele (conveniência do aparelho, não dado do negócio)
-  useEffect(() => { try { const v = localStorage.getItem('cs-vendedor'); if (v) setVendedor(v); } catch { /* sem armazenamento */ } }, []);
+  // 26/11 (José): "melhor o vendedor entrar com o perfil do portal, pra gente pegar certinho por vendedor".
+  // Com internet, o servidor diz quem é; sem internet, vale o último perfil que entrou neste aparelho.
+  const [perfil, setPerfil] = useState<'verificando' | 'fora' | 'dentro'>('verificando');
+  useEffect(() => {
+    let guardado = '';
+    try { guardado = localStorage.getItem('cs-vendedor-perfil') || ''; } catch { /* sem armazenamento */ }
+    (async () => {
+      try {
+        const r = await fetch(`/api/consorcio/${encodeURIComponent(slug)}/eu`, { headers: await authHeaders(), cache: 'no-store' });
+        if (r.ok) {
+          const j = await r.json();
+          setVendedor(j.nome); setPerfil('dentro');
+          try { localStorage.setItem('cs-vendedor-perfil', j.nome); } catch { /* ok */ }
+          return;
+        }
+        if (r.status === 401) { try { localStorage.removeItem('cs-vendedor-perfil'); } catch { /* ok */ } setPerfil('fora'); return; }
+        throw new Error('servidor');
+      } catch {
+        if (guardado) { setVendedor(guardado); setPerfil('dentro'); } else setPerfil('fora');
+      }
+    })();
+  }, [slug]);
 
   // 26/11 (José: "a ficha do vendedor tem que funcionar offline"): sem internet, a ficha fica na FILA DO APARELHO
   // e vai sozinha quando a internet voltar — uma por vez, porque o servidor aceita 1 cadastro a cada 2 s por aparelho.
@@ -550,7 +573,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   const FILA = `cs-fila-${slug}`, RECUSADAS = `cs-fila-recusadas-${slug}`;
   const [pendentes, setPendentes] = useState(0);
   const [recusadas, setRecusadas] = useState(0);
-  const [enviadas, setEnviadas] = useState<{ nome: string; numero: number }[]>([]);
+  const [enviadas, setEnviadas] = useState<{ nome: string; pdf: boolean }[]>([]);
   const sincronizando = useRef(false);
   const lerLista = (k: string): { id: number; corpo: any }[] => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
   const gravarLista = (k: string, l: { id: number; corpo: any }[]) => { try { localStorage.setItem(k, JSON.stringify(l)); } catch { /* sem armazenamento */ } };
@@ -564,11 +587,11 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
         const item = fila[0];
         let r: Response;
         try {
-          r = await fetch(`/api/consorcio/${encodeURIComponent(slug)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.corpo) });
+          r = await fetch(`/api/consorcio/${encodeURIComponent(slug)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify(item.corpo) });
         } catch { break; }                                    // caiu a internet de novo: tenta depois
         if (r.status === 429 || r.status >= 500) break;       // servidor ocupado: tenta depois
         const j = await r.json().catch(() => ({}));
-        if (r.ok) setEnviadas((v) => [...v, { nome: String(item.corpo.nome || ''), numero: j.numero }]);
+        if (r.ok) setEnviadas((v) => [...v, { nome: String(item.corpo.nome || ''), pdf: !!j.pdf?.enviado }]);
         else { gravarLista(RECUSADAS, [...lerLista(RECUSADAS), { ...item, corpo: { ...item.corpo, _erro: j.error || r.status } }]); setRecusadas((n) => n + 1); }
         fila = lerLista(FILA).filter((x) => x.id !== item.id);
         gravarLista(FILA, fila); setPendentes(fila.length);
@@ -585,9 +608,9 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const avisoFila = (pendentes > 0 || recusadas > 0 || enviadas.length > 0) && (
     <div className="cs-f-fila" role="status">
-      {pendentes > 0 && <p><b>{pendentes} ficha(s) salva(s) neste aparelho</b>, esperando internet. Vão sozinhas quando ela voltar; não feche o navegador.</p>}
+      {pendentes > 0 && <p><b>{pendentes} ficha(s) salva(s) neste aparelho</b>, esperando internet. Vão sozinhas quando ela voltar (e a proposta segue para o WhatsApp do cliente); não feche o navegador.</p>}
       {enviadas.length > 0 && (
-        <p className="cs-f-fila-ok">Enviadas: {enviadas.map((e) => `${e.nome.split(/\s+/)[0]} nº ${numeroSorte(e.numero)}`).join(' · ')}
+        <p className="cs-f-fila-ok">Enviadas: {enviadas.map((e) => `${e.nome.split(/\s+/)[0]} (${e.pdf ? 'proposta no WhatsApp' : 'salva, sem PDF'})`).join(' · ')}
           <button type="button" onClick={() => setEnviadas([])}>ok</button></p>
       )}
       {recusadas > 0 && <p className="cs-f-fila-erro">{recusadas} ficha(s) não foram aceitas pelo sistema (dado faltando ou evento fechado). Ficaram guardadas neste aparelho: chame o Marketing.</p>}
@@ -610,7 +633,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
-    if (!vendedor.trim()) { setErro('Escreva o seu nome (vendedor) no topo.'); setEditandoVendedor(true); return; }
+    if (perfil !== 'dentro' || !vendedor.trim()) { setErro('Entre com o seu usuário do portal (botão no topo).'); return; }
     if (!temperatura) { setErro('Toque em Quente, Morno ou Frio (passo 3).'); return; }
     if (!aceite) { setErro('Marque que o cliente autorizou o contato (LGPD).'); return; }
     // conferido aqui também: sem internet, o servidor só vê a ficha depois (e aí não dá para corrigir com o cliente)
@@ -633,22 +656,23 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
             embutido_pct: numBR(pEmbutido) ?? padrao.embutido, lance_proprio: numBR(pLance) ?? padrao.lance,
           } : {}),
           prazo_contemplacao: pContemp, proposta_obs: pObs,
+          enviar_pdf: true,
       };
       let r: Response | null = null;
       if (navigator.onLine !== false) {
-        try { r = await fetch(`/api/consorcio/${encodeURIComponent(slug)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); } catch { r = null; }
+        try { r = await fetch(`/api/consorcio/${encodeURIComponent(slug)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify(corpo) }); } catch { r = null; }
       }
       if (!r) {
         // sem internet: guarda no aparelho e segue atendendo
         const fila = [...lerLista(FILA), { id: Date.now(), corpo }];
         gravarLista(FILA, fila); setPendentes(fila.length);
-        setResultado({ numero: null, ja: false, offline: true });
+        setResultado({ ja: false, offline: true });
         requestAnimationFrame(() => topo.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
         return;
       }
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Não deu para salvar. Tente de novo.');
-      setResultado({ numero: j.numero, ja: j.ja_inscrito });
+      setResultado({ ja: j.ja_inscrito, pdf: j.pdf });
       requestAnimationFrame(() => topo.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } catch (e: any) {
       setErro(e.message);
@@ -665,7 +689,6 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   }
 
   if (resultado) {
-    const num = resultado.numero != null ? numeroSorte(resultado.numero) : null;
     const modelo = modelos.find((m) => m.nome === interesse);
     const lb = credito ? lanceDoBolso(credito, cfg) : null;
     const sa = cfg.super_assembleia;
@@ -677,15 +700,14 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
       'Segue o resumo do seu consórcio Mahindra:',
       '',
       ...(credito ? [
-        `🚜 ${modelo?.nome || 'Carta'}: crédito de ${reais(credito, 0)}`,
-        `💰 Parcela de ${reais(parcela(credito, cfg))} por mês (${reais(porDia(credito, cfg))} por dia), em ${cfg.prazo_meses} meses, sem juros`,
-        cfg.desconto_parcela ? `🎁 ${cfg.desconto_parcela.numero}ª parcela com ${cfg.desconto_parcela.pct}% de desconto: ${reais(parcelaComDesconto(credito, cfg)!)}` : null,
-        semEntrada ? '✅ Sem entrada: você começa pagando só a 1ª parcela' : null,
-        lb ? `📈 Lance fixo de ${lb.fixoPct}%: ${reais(lb.valor, 0)} do seu bolso (os outros ${cfg.lance_embutido_pct}% saem da própria carta)` : null,
+        `${modelo?.nome || 'Carta'}: crédito de ${reais(credito, 0)}`,
+        `Parcela de ${reais(parcela(credito, cfg))} por mês (${reais(porDia(credito, cfg))} por dia), em ${cfg.prazo_meses} meses, sem juros`,
+        cfg.desconto_parcela ? `${cfg.desconto_parcela.numero}ª parcela com ${cfg.desconto_parcela.pct}% de desconto: ${reais(parcelaComDesconto(credito, cfg)!)}` : null,
+        semEntrada ? 'Sem entrada: você começa pagando só a 1ª parcela' : null,
+        lb ? `Lance fixo de ${lb.fixoPct}%: ${reais(lb.valor, 0)} do seu bolso (os outros ${cfg.lance_embutido_pct}% saem da própria carta)` : null,
       ] : []),
-      assembleia?.proxima_assembleia ? `🗓 Grupo ${assembleia.grupo}: vencimento ${dataCurta(assembleia.vencimento)}, assembleia ${dataCurta(assembleia.proxima_assembleia)}` : null,
-      sa && modelo?.grupos.includes(sa.grupo || '') ? `🏆 Super Assembleia de ${sa.quando}: ${sa.cartas} contemplações` : null,
-      num ? `🍀 Seu número da sorte: ${num}${ev.sorteio_em ? ` (sorteio ${dataHora(ev.sorteio_em)})` : ''}` : null,
+      assembleia?.proxima_assembleia ? `Grupo ${assembleia.grupo}: vencimento ${dataCurta(assembleia.vencimento)}, assembleia ${dataCurta(assembleia.proxima_assembleia)}` : null,
+      sa && modelo?.grupos.includes(sa.grupo || '') ? `Super Assembleia de ${sa.quando}: ${sa.cartas} contemplações` : null,
       passo ? `\nPróximo passo: ${passo}${passoData ? ` em ${dataCurta(passoData)}` : ''}.` : null,
       '',
       `Qualquer dúvida, é só responder aqui. ${vendedor.trim()} · Nova Tratores`,
@@ -694,16 +716,25 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
 
     return (
       <div ref={topo} className="cs-sorte">
+        {verLeads && <PainelLeads slug={slug} pendentes={pendentes} onFechar={() => setVerLeads(false)} />}
         {avisoFila}
         {resultado.offline ? (
-          <p><b>Sem internet: a ficha de {primeiroNome} ficou salva neste aparelho.</b> Ela vai sozinha quando a internet voltar, e o número da sorte aparece no topo da ficha.</p>
-        ) : (<>
-          <p>{resultado.ja ? `${primeiroNome} já estava cadastrado (ficha atualizada). O número da sorte é` : `Salvo! O número da sorte de ${primeiroNome} é`}</p>
-          <div className="cs-sorte-num">{num}</div>
-        </>)}
+          <p><b>Sem internet: a ficha de {primeiroNome} ficou salva neste aparelho.</b> Quando a internet voltar, ela vai sozinha e a proposta em PDF segue para o WhatsApp do cliente.</p>
+        ) : resultado.pdf?.enviado ? (
+          <p><b>Salvo!</b> A proposta em PDF foi enviada para o WhatsApp de {primeiroNome} ({tel}).</p>
+        ) : (
+          <p><b>Ficha salva{resultado.ja ? ' (o cliente já estava cadastrado; a ficha foi atualizada)' : ''}.</b> O PDF não foi pelo WhatsApp{resultado.pdf?.motivo ? `: ${resultado.pdf.motivo}` : ''}. Baixe o PDF abaixo e mande você mesmo.</p>
+        )}
         <div className="cs-sorte-acoes">
-          <a className="cs-btn cs-btn-zap" href={linkCliente} target="_blank" rel="noopener noreferrer">Mandar resumo no WhatsApp</a>
+          {resultado.pdf?.base64 && (
+            <a className="cs-btn cs-btn-claro" href={`data:application/pdf;base64,${resultado.pdf.base64}`} download={`Proposta Consorcio Mahindra - ${primeiroNome}.pdf`}>Baixar o PDF</a>
+          )}
+          {!resultado.pdf?.enviado && !resultado.offline && (
+            <a className="cs-btn cs-btn-zap" href={linkCliente} target="_blank" rel="noopener noreferrer">Mandar resumo em texto</a>
+          )}
+          <button className="cs-btn cs-btn-claro" onClick={() => { setResultado(null); requestAnimationFrame(() => topo.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>Editar cliente</button>
           <button className="cs-btn cs-btn-claro" onClick={proximo}>+ Próximo cliente</button>
+          <button className="cs-btn cs-btn-claro" onClick={() => setVerLeads(true)}>Ver leads</button>
         </div>
         <details className="cs-f-resumo"><summary>Ver o resumo que vai para o cliente</summary><pre className="cs-resumo">{texto}</pre></details>
       </div>
@@ -715,21 +746,23 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   // temperatura em 3 botões grandes; o resto em "Mais detalhes (opcional)"; botão de salvar sempre à vista.
   return (
     <div ref={topo} className="cs-ficha cs-ficha-rapida">
+      {verLeads && <PainelLeads slug={slug} pendentes={pendentes} onFechar={() => setVerLeads(false)} />}
+      {perfil === 'verificando' ? (
+        <div className="cs-vazio">Carregando...</div>
+      ) : perfil === 'fora' ? (
+        <div className="cs-f-perfil">
+          <b>Entre com o seu usuário do portal</b>
+          <p>A ficha fica no seu nome e os leads são contados por vendedor. Entre uma vez com internet; depois funciona até sem sinal.</p>
+          <a className="cs-btn" href={`/login?redirect_to=${encodeURIComponent(typeof location !== 'undefined' ? location.pathname : '/')}`}>Entrar no portal</a>
+        </div>
+      ) : (<>
+      <button type="button" className="cs-f-leads" onClick={() => setVerLeads(true)}>Ver leads</button>
       {!ev.ativo ? (
         <div className="cs-vazio">As inscrições deste evento estão encerradas.</div>
       ) : (
         <form onSubmit={enviar} className="cs-form">
           {avisoFila}
-          {editandoVendedor || !vendedor.trim() ? (
-            <label className="cs-f-vendedor">Seu nome (vendedor)
-              <input value={vendedor} onChange={(e) => setVendedor(e.target.value)} placeholder="Ex.: João"
-                onBlur={() => { if (vendedor.trim()) { setEditandoVendedor(false); try { localStorage.setItem('cs-vendedor', vendedor.trim()); } catch { /* ok */ } } }} />
-            </label>
-          ) : (
-            <div className="cs-f-vend-chip">Vendedor: <b>{vendedor}</b>
-              <button type="button" onClick={() => setEditandoVendedor(true)}>trocar</button>
-            </div>
-          )}
+          <div className="cs-f-vend-chip">Vendedor: <b>{vendedor}</b> <span>(perfil do portal)</span></div>
 
           <div className="cs-f-bloco">
             <span className="cs-f-titulo"><i>1</i>Cliente</span>
@@ -777,9 +810,9 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
           <div className="cs-f-bloco">
             <span className="cs-f-titulo"><i>3</i>Como o cliente está?</span>
             <div className="cs-f-temp">
-              {([['quente', '🔥', 'Quente', 'quer fechar'], ['morno', '🙂', 'Morno', 'interessado'], ['frio', '❄️', 'Frio', 'só olhando']] as const).map(([v, ic, rot, dica]) => (
+              {([['quente', 'Quente', 'quer fechar'], ['morno', 'Morno', 'interessado'], ['frio', 'Frio', 'só olhando']] as const).map(([v, rot, dica]) => (
                 <button key={v} type="button" className={`cs-f-t cs-f-t-${v}`} aria-pressed={temperatura === v} onClick={() => setTemperatura(v)}>
-                  <span aria-hidden="true">{ic}</span><b>{rot}</b><small>{dica}</small>
+                  <b>{rot}</b><small>{dica}</small>
                 </button>
               ))}
             </div>
@@ -840,10 +873,224 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
           </label>
           {erro && <div className="cs-erro" role="alert">{erro}</div>}
           <div className="cs-f-salvar">
-            <button className="cs-btn" type="submit" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar e gerar número da sorte'}</button>
+            <button className="cs-btn" type="submit" disabled={enviando}>{enviando ? 'Salvando e enviando…' : 'Salvar e enviar a proposta'}</button>
           </div>
         </form>
       )}
+      </>)}
+    </div>
+  );
+}
+
+// 26/11 (José): "um modal onde vemos o total de leads, separado por vendedor, e a gente vê tudo".
+// Só com login do portal (a rota recusa sem): a ficha é aberta, a lista de clientes não.
+const TEMP_TXT: Record<string, string> = { quente: 'Quente', morno: 'Morno', frio: 'Frio' };
+const iniciais = (n: string) => n.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
+const corDoNome = (n: string) => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 45% 42%)`; };
+
+// 26/11 (José): "um modal onde vemos o total de leads, separado por vendedor, e a gente vê tudo" + "deixa mais bonito"
+// + "barra de pesquisa e por vendedor também, e vários filtros". Só com login do portal (a rota recusa sem).
+function PainelLeads({ slug, pendentes, onFechar }: { slug: string; pendentes: number; onFechar: () => void }) {
+  const [estado, setEstado] = useState<'carregando' | 'login' | 'erro' | 'ok'>('carregando');
+  const [erroTxt, setErroTxt] = useState('');
+  const [leads, setLeads] = useState<any[]>([]);
+  const [aberto, setAberto] = useState<string | null>(null);
+  const [verFiltros, setVerFiltros] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [fVend, setFVend] = useState('');
+  const [fTemp, setFTemp] = useState('');
+  const [fTrator, setFTrator] = useState('');
+  const [fCidade, setFCidade] = useState('');
+  const [fChegou, setFChegou] = useState('');
+  const [fSituacao, setFSituacao] = useState('');
+  const [fDia, setFDia] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await fetch(`/api/consorcio/${encodeURIComponent(slug)}/leads`, { headers: await authHeaders(), cache: 'no-store' });
+        if (r.status === 401) { setEstado('login'); return; }
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'Não deu para carregar.');
+        setLeads(j.leads || []); setEstado('ok');
+      } catch (e: any) { setErroTxt(navigator.onLine === false ? 'Sem internet agora. O painel precisa de internet.' : e.message); setEstado('erro'); }
+    })();
+  }, [slug]);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onFechar]);
+  useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o; }; }, []);
+
+  const quemDe = (l: any) => (l.vendedor || '').trim() || 'Página (QR code)';
+  const hojeTxt = hojeISO();
+  const diaDe = (l: any) => { try { const d = new Date(l.criado_em); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; } catch { return ''; } };
+  const dt = (iso?: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}` : ''; };
+  const hora = (iso: string) => { try { return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+  const opcoes = (k: (l: any) => string) => [...new Set(leads.map(k).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const sem = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const situacao = (l: any) => l.fechamento_data ? 'fechou'
+    : l.proximo_passo_data && l.proximo_passo_data < hojeTxt ? 'atrasado'
+    : l.proximo_passo || l.proximo_passo_data ? 'retorno' : 'sem';
+
+  // todos os filtros menos o de vendedor (os cartões de vendedor mostram quanto cada um tem dentro dos outros filtros)
+  const termo = sem(busca.trim()), digBusca = busca.replace(/\D/g, '');
+  const passa = (l: any) => {
+    if (fTemp && (l.temperatura || 'sem') !== fTemp) return false;
+    if (fTrator && (l.interesse || '') !== fTrator) return false;
+    if (fCidade && (l.cidade || '') !== fCidade) return false;
+    if (fChegou && (l.vinda_de || '') !== fChegou) return false;
+    if (fSituacao && situacao(l) !== fSituacao) return false;
+    if (fDia && diaDe(l) !== fDia) return false;
+    if (termo) {
+      const alvo = sem([l.nome, l.cidade, l.endereco, l.interesse, quemDe(l), l.observacao, l.proposta_obs, l.vinda_de].filter(Boolean).join(' '));
+      const telOk = digBusca.length >= 3 && String(l.telefone || '').replace(/\D/g, '').includes(digBusca);
+      if (!alvo.includes(termo) && !telOk) return false;
+    }
+    return true;
+  };
+  const base = leads.filter(passa);
+  const lista = fVend ? base.filter((l) => quemDe(l) === fVend) : base;
+  const porVendedor = (() => {
+    const m = new Map<string, any[]>();
+    for (const l of leads) m.set(quemDe(l), []);
+    for (const l of base) m.get(quemDe(l))!.push(l);
+    return [...m.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'pt-BR'));
+  })();
+  const conta = (f: (l: any) => boolean) => lista.filter(f).length;
+  const nFiltros = [fTemp, fTrator, fCidade, fChegou, fSituacao, fDia].filter(Boolean).length;
+  const temFiltro = !!(nFiltros || fVend || busca);
+  const limpar = () => { setFVend(''); setFTemp(''); setFTrator(''); setFCidade(''); setFChegou(''); setFSituacao(''); setFDia(''); setBusca(''); };
+
+  const X = <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>;
+  const LUPA = <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>;
+  const SETA = <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>;
+
+  return (
+    <div className="cs-modal" role="dialog" aria-modal="true" aria-label="Leads do evento" onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
+      <div className="cs-pl">
+        <header className="cs-pl-cab">
+          <div className="cs-pl-cab-l">
+            <small>Leads do evento</small>
+            <b>{estado === 'ok' ? lista.length : '...'}</b>
+            {estado === 'ok' && temFiltro && <span>de {leads.length} no total</span>}
+          </div>
+          <button type="button" className="cs-pl-x" onClick={onFechar} aria-label="Fechar">{X}</button>
+          {estado === 'ok' && (
+            <div className="cs-pl-kpis">
+              <div><b>{conta((l) => l.temperatura === 'quente')}</b><span>quentes</span></div>
+              <div><b>{conta((l) => l.temperatura === 'morno')}</b><span>mornos</span></div>
+              <div><b>{conta((l) => l.temperatura === 'frio')}</b><span>frios</span></div>
+              <div><b>{conta((l) => !!l.fechamento_data)}</b><span>fecharam</span></div>
+            </div>
+          )}
+        </header>
+
+        <div className="cs-pl-corpo">
+          {pendentes > 0 && <p className="cs-pl-aviso">{pendentes} ficha(s) deste aparelho ainda esperando internet. Entram aqui quando forem enviadas.</p>}
+          {estado === 'carregando' && <p className="cs-pl-msg">Carregando...</p>}
+          {estado === 'erro' && <p className="cs-pl-msg">{erroTxt}</p>}
+          {estado === 'login' && (
+            <div className="cs-pl-msg">
+              <p>Para ver os leads, entre com o seu usuário do portal.</p>
+              <a className="cs-btn" href={`/login?redirect_to=${encodeURIComponent(typeof location !== 'undefined' ? location.pathname : '/')}`}>Entrar no portal</a>
+            </div>
+          )}
+          {estado === 'ok' && (<>
+            <div className="cs-pl-busca">
+              {LUPA}
+              <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome, telefone, cidade, trator..." aria-label="Pesquisar leads" />
+            </div>
+            <div className="cs-pl-acoes">
+              <button type="button" className="cs-pl-fbtn" aria-expanded={verFiltros} onClick={() => setVerFiltros(!verFiltros)}>
+                Filtros{nFiltros ? <i>{nFiltros}</i> : null}{SETA}
+              </button>
+              {temFiltro && <button type="button" className="cs-pl-limpar" onClick={limpar}>Limpar</button>}
+            </div>
+            {verFiltros && (
+              <div className="cs-pl-filtros">
+                <label>Temperatura<select value={fTemp} onChange={(e) => setFTemp(e.target.value)}>
+                  <option value="">Todas</option><option value="quente">Quente</option><option value="morno">Morno</option><option value="frio">Frio</option><option value="sem">Sem temperatura</option>
+                </select></label>
+                <label>Situação<select value={fSituacao} onChange={(e) => setFSituacao(e.target.value)}>
+                  <option value="">Todas</option><option value="fechou">Fechou</option><option value="retorno">Retorno marcado</option><option value="atrasado">Retorno atrasado</option><option value="sem">Sem retorno</option>
+                </select></label>
+                <label>Trator<select value={fTrator} onChange={(e) => setFTrator(e.target.value)}>
+                  <option value="">Todos</option>{opcoes((l) => l.interesse || '').map((x) => <option key={x} value={x}>{x}</option>)}
+                </select></label>
+                <label>Cidade<select value={fCidade} onChange={(e) => setFCidade(e.target.value)}>
+                  <option value="">Todas</option>{opcoes((l) => l.cidade || '').map((x) => <option key={x} value={x}>{x}</option>)}
+                </select></label>
+                <label>Como chegou<select value={fChegou} onChange={(e) => setFChegou(e.target.value)}>
+                  <option value="">Todos</option>{opcoes((l) => l.vinda_de || '').map((x) => <option key={x} value={x}>{x}</option>)}
+                </select></label>
+                <label>Dia<select value={fDia} onChange={(e) => setFDia(e.target.value)}>
+                  <option value="">Todos</option>{opcoes(diaDe).reverse().map((x) => <option key={x} value={x}>{dt(x)}{x === hojeTxt ? ' (hoje)' : ''}</option>)}
+                </select></label>
+              </div>
+            )}
+
+            <h4 className="cs-pl-h">Por vendedor</h4>
+            <div className="cs-pl-vends">
+              <button type="button" className="cs-pl-vend" aria-pressed={!fVend} onClick={() => setFVend('')}>
+                <span className="cs-pl-av" style={{ background: 'var(--grafite)' }}>T</span>
+                <span className="cs-pl-vn">Todos</span><b>{base.length}</b>
+              </button>
+              {porVendedor.map(([v, ls]) => {
+                const q = ls.filter((l) => l.temperatura === 'quente').length, m = ls.filter((l) => l.temperatura === 'morno').length, f = ls.filter((l) => l.temperatura === 'frio').length;
+                const tot = Math.max(1, ls.length);
+                return (
+                  <button key={v} type="button" className="cs-pl-vend" aria-pressed={fVend === v} onClick={() => setFVend(fVend === v ? '' : v)}>
+                    <span className="cs-pl-av" style={{ background: corDoNome(v) }}>{iniciais(v)}</span>
+                    <span className="cs-pl-vn">{v}</span><b>{ls.length}</b>
+                    <span className="cs-pl-barra"><i style={{ width: `${(q / tot) * 100}%`, background: 'var(--vermelho)' }} /><i style={{ width: `${(m / tot) * 100}%`, background: 'var(--dourado)' }} /><i style={{ width: `${(f / tot) * 100}%`, background: '#5B8DB8' }} /></span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <h4 className="cs-pl-h">{lista.length} {lista.length === 1 ? 'cliente' : 'clientes'}{fVend ? ` de ${fVend}` : ''}</h4>
+            {!lista.length && <p className="cs-pl-msg">{temFiltro ? 'Nenhum cliente com esses filtros.' : 'Nenhum lead ainda.'}</p>}
+            <div className="cs-pl-lista">
+              {lista.map((l) => {
+                const ab = aberto === l.id;
+                const det: [string, string][] = ([
+                  ['Cidade', l.cidade], ['Endereço', l.endereco], ['Como chegou', l.vinda_de], ['Trator', l.interesse],
+                  ['Crédito', l.credito ? reais(Number(l.credito), 0) : ''], ['Parcela', l.parcela ? reais(Number(l.parcela)) : ''],
+                  ['Prazo', l.prazo_meses ? `${l.prazo_meses} meses` : ''], ['Embutido', l.embutido_pct ? `${l.embutido_pct}%` : ''],
+                  ['Lance próprio', l.lance_proprio ? reais(Number(l.lance_proprio), 0) : ''], ['Contemplação', l.prazo_contemplacao],
+                  ['Retorno', l.proximo_passo ? `${l.proximo_passo}${l.proximo_passo_data ? ` em ${dt(l.proximo_passo_data)}` : ''}` : ''],
+                  ['Fechou em', dt(l.fechamento_data)], ['Já tem trator', l.tem_trator == null ? '' : l.tem_trator ? 'Sim' : 'Não'],
+                  ['Usado para lance', l.usado_para_lance ? `Sim${l.usado_descricao ? ` (${l.usado_descricao})` : ''}` : l.usado_para_lance === false ? 'Não' : ''],
+                  ['Obs. da proposta', l.proposta_obs], ['Observação', l.observacao],
+                ] as [string, string][]).filter(([, v]) => v);
+                const sit = situacao(l);
+                return (
+                  <article key={l.id} className={`cs-pl-lead cs-pl-t-${l.temperatura || 'x'}`}>
+                    <button type="button" className="cs-pl-lcab" aria-expanded={ab} onClick={() => setAberto(ab ? null : l.id)}>
+                      <span className="cs-pl-av">{iniciais(l.nome)}</span>
+                      <span className="cs-pl-ln">
+                        <b>{l.nome}</b>
+                        <small>{[l.interesse, l.cidade].filter(Boolean).join(' · ') || l.telefone}</small>
+                        <em>{quemDe(l)} · {hora(l.criado_em)}</em>
+                      </span>
+                      <span className="cs-pl-lr">
+                        <span className="cs-pl-tag">{TEMP_TXT[l.temperatura] || 'Sem temp.'}</span>
+                        {sit === 'fechou' && <span className="cs-pl-sit ok">Fechou</span>}
+                        {sit === 'atrasado' && <span className="cs-pl-sit atr">Retorno atrasado</span>}
+                        <span className="cs-pl-seta">{SETA}</span>
+                      </span>
+                    </button>
+                    {ab && (
+                      <div className="cs-pl-det">
+                        <a className="cs-pl-zap" href={`https://wa.me/55${String(l.telefone || '').replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer">Chamar no WhatsApp · {l.telefone}</a>
+                        <dl>{det.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </>)}
+        </div>
+      </div>
     </div>
   );
 }
@@ -917,7 +1164,6 @@ const CSS = `
 .cs-estreito{max-width:680px}
 .cs-h2{margin:0 0 8px;font-family:var(--titulo);font-weight:700;text-transform:uppercase;color:var(--preto);font-size:clamp(1.5rem,1.1rem + 1.6vw,2.4rem);line-height:1.1}
 .cs-escuro .cs-h2{color:#fff}
-.cs-lead{margin:0 0 20px}
 
 /* contagem regressiva e local (topo da divulgação) */
 .cs-contagem{display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:rgba(35,31,32,.72);border-left:6px solid var(--vermelho);border-radius:0 14px 14px 0;padding:12px 16px}
@@ -1251,7 +1497,7 @@ a.cs-btn-contorno{display:flex;align-items:center;justify-content:center;text-de
 /* carta: prazo vira faixa fina (o preço volta a ser o que mais pesa) */
 .cs .cs-prazo{background:rgba(227,24,55,.1);border-left:4px solid var(--vermelho);border-radius:0 10px 10px 0;padding:8px 14px;gap:8px;flex-wrap:wrap;color:var(--claro)}
 .cs .cs-prazo b{color:#fff;font-size:1rem}
-.cs .cs-prazo b::before{content:'⏱ ';}
+.cs .cs-prazo b::before{content:'';}
 .cs .cs-prazo span{font-size:.92rem}
 .cs .cs-prazo span::before{content:'· ';color:var(--vermelho)}
 /* foto no meio da coluna (no desktop continua presa ao rolar) */
@@ -1646,6 +1892,67 @@ a.cs-btn-contorno{display:flex;align-items:center;justify-content:center;text-de
 .cs-f-fila button{margin-left:8px;border:0;background:var(--grafite);color:#fff;border-radius:8px;padding:2px 10px;font-weight:700;cursor:pointer}
 .cs-f-fila-ok{color:#1d6b35}
 .cs-f-fila-erro{color:var(--vermelho-esc)}
+.cs-f-leads{display:block;margin:0 0 10px auto;border:1.5px solid var(--borda);background:#fff;color:var(--preto);font-family:var(--fonte);font-weight:700;font-size:.9rem;border-radius:999px;padding:8px 16px;cursor:pointer}
+.cs-modal{position:fixed;inset:0;z-index:60;background:rgba(30,27,28,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center}
+.cs-pl{width:100%;max-width:760px;height:94vh;display:flex;flex-direction:column;background:#F6F5F3;border-radius:24px 24px 0 0;overflow:hidden;font-family:var(--fonte);color:var(--preto);box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+@media (min-width:760px){.cs-modal{align-items:center}.cs-pl{height:88vh;border-radius:24px}}
+.cs-pl-cab{position:relative;flex:none;background:linear-gradient(135deg,#E31837 0%,#B5122B 100%);color:#fff;padding:20px 18px 16px}
+.cs-pl-cab-l small{display:block;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.cs-pl-cab-l b{display:inline-block;font-family:var(--titulo);font-size:3rem;line-height:1;margin-top:6px}
+.cs-pl-cab-l span{margin-left:10px;font-size:.9rem;opacity:.85}
+.cs-pl-x{position:absolute;top:16px;right:16px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center;cursor:pointer}
+.cs-pl-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.cs-pl-kpis div{background:rgba(255,255,255,.14);border-radius:12px;padding:8px 6px;text-align:center}
+.cs-pl-kpis b{display:block;font-family:var(--titulo);font-size:1.4rem;line-height:1.1}
+.cs-pl-kpis span{font-size:.72rem;opacity:.9}
+.cs-pl-corpo{flex:1;overflow:auto;padding:14px 14px 28px;-webkit-overflow-scrolling:touch}
+.cs-pl-aviso{background:#FFF7E0;border:1.5px solid var(--dourado);border-radius:12px;padding:8px 12px;font-size:.86rem;margin:0 0 12px}
+.cs-pl-msg{text-align:center;color:var(--aco);padding:28px 8px}
+.cs-pl-msg .cs-btn{margin-top:14px}
+.cs-pl-busca{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:0 14px;box-shadow:0 2px 10px rgba(35,31,32,.07);color:#8a8486}
+.cs-pl-busca input{flex:1;min-width:0;border:0;outline:0;min-height:52px;font-family:var(--fonte);font-size:16px;background:none;color:var(--preto)}
+.cs-pl-acoes{display:flex;gap:8px;margin:10px 0 4px}
+.cs-pl-fbtn,.cs-pl-limpar{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:9px 14px;font-family:var(--fonte);font-weight:700;font-size:.9rem;cursor:pointer}
+.cs-pl-fbtn{background:#fff;color:var(--preto);box-shadow:0 1px 4px rgba(35,31,32,.08)}
+.cs-pl-fbtn i{font-style:normal;background:var(--vermelho);color:#fff;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center;font-size:.75rem}
+.cs-pl-fbtn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.cs-pl-limpar{background:none;color:var(--vermelho)}
+.cs-pl-filtros{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#fff;border-radius:16px;padding:12px;margin:6px 0 4px;box-shadow:0 2px 10px rgba(35,31,32,.07)}
+@media (min-width:760px){.cs-pl-filtros{grid-template-columns:repeat(3,1fr)}}
+.cs-pl-filtros label{display:flex;flex-direction:column;gap:4px;font-size:.74rem;font-weight:700;color:var(--aco);text-transform:uppercase;letter-spacing:.06em;min-width:0}
+.cs-pl-filtros select{min-height:42px;border:1.5px solid var(--claro);border-radius:10px;background:#F6F5F3;font-family:var(--fonte);font-size:15px;padding:0 8px;color:var(--preto);text-transform:none;letter-spacing:0;min-width:0}
+.cs-pl-h{margin:18px 2px 8px;font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--aco)}
+.cs-pl-vends{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}
+.cs-pl-vend{flex:none;width:138px;scroll-snap-align:start;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;text-align:left;border:2px solid transparent;background:#fff;border-radius:16px;padding:12px;cursor:pointer;font-family:var(--fonte);color:var(--preto);box-shadow:0 2px 10px rgba(35,31,32,.07)}
+.cs-pl-vend[aria-pressed="true"]{border-color:var(--vermelho)}
+.cs-pl-vend .cs-pl-av{grid-row:1;grid-column:1}
+.cs-pl-vend .cs-pl-vn{grid-row:2;grid-column:1/-1;margin-top:8px;font-weight:700;font-size:.84rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cs-pl-vend b{grid-row:1;grid-column:2;justify-self:end;font-family:var(--titulo);font-size:1.6rem;line-height:1}
+.cs-pl-barra{grid-row:3;grid-column:1/-1;display:flex;height:5px;border-radius:999px;overflow:hidden;background:var(--claro);margin-top:10px}
+.cs-pl-av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:.9rem;flex:none}
+.cs-pl-lista{display:grid;gap:10px}
+.cs-pl-lead{background:#fff;border-radius:18px;box-shadow:0 2px 10px rgba(35,31,32,.07);overflow:hidden;border-left:5px solid #b9b5b6}
+.cs-pl-t-quente{border-left-color:var(--vermelho)}.cs-pl-t-morno{border-left-color:var(--dourado)}.cs-pl-t-frio{border-left-color:#5B8DB8}
+.cs-pl-t-quente .cs-pl-av{background:var(--vermelho)}.cs-pl-t-morno .cs-pl-av{background:#C9971F}.cs-pl-t-frio .cs-pl-av{background:#5B8DB8}.cs-pl-t-x .cs-pl-av{background:#9a9597}
+.cs-pl-lcab{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:14px;text-align:left;font-family:var(--fonte);cursor:pointer;color:var(--preto)}
+.cs-pl-ln{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cs-pl-ln b{font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-pl-ln small{font-size:.84rem;color:var(--aco);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-pl-ln em{font-style:normal;font-size:.76rem;color:#8a8486;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-pl-lr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.cs-pl-tag{font-size:.72rem;font-weight:800;border-radius:999px;padding:4px 9px;background:#F1EFEC;color:var(--preto)}
+.cs-pl-t-quente .cs-pl-tag{background:#FDE7EB;color:#B5122B}.cs-pl-t-morno .cs-pl-tag{background:#FBF1D9;color:#8A6410}.cs-pl-t-frio .cs-pl-tag{background:#E5EEF6;color:#3B6A93}
+.cs-pl-sit{font-size:.7rem;font-weight:800;border-radius:999px;padding:3px 8px}
+.cs-pl-sit.ok{background:#E3F4E8;color:#1d6b35}.cs-pl-sit.atr{background:#FDE7EB;color:#B5122B}
+.cs-pl-seta{color:#b9b5b6;transition:transform .2s}
+.cs-pl-lcab[aria-expanded="true"] .cs-pl-seta{transform:rotate(180deg)}
+.cs-pl-det{padding:0 14px 16px}
+.cs-pl-zap{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;background:#1FA855;color:#fff;font-weight:700;text-decoration:none;margin-bottom:12px}
+.cs-pl-det dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;background:#F6F5F3;border-radius:12px;padding:12px 14px;font-size:.9rem}
+.cs-pl-det dt{color:var(--aco)}.cs-pl-det dd{margin:0;font-weight:700;word-break:break-word}
+.cs-f-perfil{background:#fff;border-radius:18px;padding:22px 18px;text-align:center;box-shadow:0 2px 10px rgba(35,31,32,.07)}
+.cs-f-perfil b{display:block;font-size:1.15rem;margin-bottom:6px}
+.cs-f-perfil p{color:var(--aco);margin:0 0 14px}
 .cs-f-dica{margin:0 0 10px;font-size:13px;color:var(--aco)}
 .cs-f-mais[open]{padding-bottom:16px}
 .cs-f-mais > *:not(summary){margin-top:12px}

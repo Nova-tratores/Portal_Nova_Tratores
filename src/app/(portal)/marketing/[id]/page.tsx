@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, Pencil, UserX } from 'lucide-react';
+import { ArrowLeft, Pencil, UserX, CalendarDays, MapPin, UserRound, Tag, Layers } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import { gateBtn, estiloSemPermissao } from '@/lib/permissoes/ui';
@@ -33,20 +33,58 @@ import ListaSimples, { SPEC_EQUIPE, SPEC_ITENS, SPEC_REALIZADAS, SPEC_CONCORRENT
 import AvaliacaoAba from '@/components/marketing/abas/AvaliacaoAba';
 import QuestionarioAba from '@/components/marketing/abas/QuestionarioAba';
 import RelatorioAba from '@/components/marketing/abas/RelatorioAba';
+import ConsorcioEvento from '@/components/marketing/consorcio/ConsorcioEvento';
 import {
-  apiGet, apiEnviar, periodoBR, Selo, Vazio, AvisoMigracao, Erro, ROSA, IconeTipoAcao, estiloBotaoContorno,
+  apiGet, apiEnviar, periodoBR, diasAte, Vazio, AvisoMigracao, Erro, IconeTipoAcao, estiloBotaoContorno,
 } from '@/components/marketing/ui';
+import { ATENCAO, BOM, BORDA, EstiloNP, FUNDO, INFO, MARCA, SUP2, SUP3, T1, T2, T3, bt } from '@/components/marketing/redes/np';
+
+// 30/11/2026 (José: "dentro das campanhas também, mais dinâmico e moderno"): kit "branco limpo" igual à lista.
+const SUAVE = {
+  marca: 'var(--nt-marca-suave, #FDECEC)', marcaTxt: 'var(--nt-marca-texto, #A11A1F)',
+  atencao: 'var(--nt-atencao-suave, #FDF3E1)', bom: 'var(--nt-bom-suave, #E7F4EC)', info: 'var(--nt-info-suave, #E6F0F8)',
+};
+
+/** "em 4 dias" / "acontecendo agora" / "há 3 dias" — mesma etiqueta da lista de campanhas. */
+function quandoFoi(a: any): { txt: string; cor: string; fundo: string } | null {
+  const ini = diasAte(a.data_inicio), fim = diasAte(a.data_fim || a.data_inicio);
+  if (ini === null || a.status === 'cancelada') return null;
+  if (ini > 0) return { txt: ini === 1 ? 'amanhã' : `em ${ini} dias`, cor: ini <= 7 ? ATENCAO : T2, fundo: ini <= 7 ? SUAVE.atencao : SUP2 };
+  if (fim !== null && fim >= 0) return { txt: ini === 0 ? 'começa hoje' : fim === 0 ? 'último dia' : 'acontecendo agora', cor: BOM, fundo: SUAVE.bom };
+  return fim !== null ? { txt: `terminou há ${Math.abs(fim)} dia${Math.abs(fim) === 1 ? '' : 's'}`, cor: T3, fundo: SUP2 } : null;
+}
+
+/** Chip neutro do cabeçalho (tipo, período, cidade, responsável). */
+function Chip({ icone, children }: { icone: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, padding: '4px 10px', borderRadius: 999, background: SUP2, color: T2, minWidth: 0, overflowWrap: 'anywhere' }}>
+      {icone}{children}
+    </span>
+  );
+}
+
+/** Esqueleto: barras SUP2 no lugar do "Carregando…". */
+function Esqueleto({ linhas = 3, altura = 18 }: { linhas?: number; altura?: number }) {
+  return (
+    <div style={{ display: 'grid', gap: 10 }} aria-busy="true" aria-label="Carregando">
+      {Array.from({ length: linhas }, (_, i) => (
+        <div key={i} className="np-entra" style={{ height: altura, borderRadius: 10, background: SUP2, width: `${100 - (i % 3) * 18}%`, animationDelay: `${i * 60}ms` }} />
+      ))}
+    </div>
+  );
+}
 
 // Revisão da tela de campanha (23/11/2026): eram 14 abas em duas linhas, quase todas vazias.
 // Viraram 5; dentro de cada uma, blocos que aparecem conforme o tipo da campanha.
-const ABAS = ['Resumo', 'Dinheiro', 'Vendas', 'Execução', 'Fechamento'] as const;
+// 30/11/2026: + Consórcio (só na campanha que tem página de consórcio ligada; saiu da faixa do Marketing).
+const ABAS = ['Resumo', 'Dinheiro', 'Vendas', 'Consórcio', 'Execução', 'Fechamento'] as const;
 type Aba = (typeof ABAS)[number];
 
 /** Um bloco dentro de uma aba (ex.: "Investimento" e "Apoio de fábrica" dentro de Dinheiro). */
 function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 500, color: 'var(--portal-text)' }}>{titulo}</h2>
+    <section className="np-entra" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: T1 }}>{titulo}</h2>
       {children}
     </section>
   );
@@ -56,7 +94,10 @@ function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode
  * "Páginas conectadas" (24/11/2026, José: "sempre deixar páginas conectadas"): tudo que está ligado à campanha
  * fora da ficha — página do consórcio (QR code), roleta e grupo de requisições — com o botão que abre cada um.
  */
-function PaginasConectadas({ acaoId, roleta, grupo }: { acaoId: string; roleta: any; grupo: { id: number; nome: string; status: string } | null | undefined }) {
+function PaginasConectadas({ acaoId, roleta, grupo, acaoNome, podeEditar, onCriouConsorcio }: {
+  acaoId: string; roleta: any; grupo: { id: number; nome: string; status: string } | null | undefined
+  acaoNome?: string; podeEditar?: boolean; onCriouConsorcio?: () => void
+}) {
   const [consorcio, setConsorcio] = useState<any[] | null>(null);
   useEffect(() => {
     apiGet<any>(`/api/marketing/acoes/${acaoId}/paginas`).then((r) => setConsorcio(r.consorcio ?? []), () => setConsorcio([]));
@@ -89,19 +130,30 @@ function PaginasConectadas({ acaoId, roleta, grupo }: { acaoId: string; roleta: 
     });
   }
 
-  if (consorcio === null) return <Vazio>Carregando…</Vazio>;
+  if (consorcio === null) return <Esqueleto linhas={2} altura={64} />;
   if (!itens.length) {
-    return <Vazio>Nenhuma página conectada. Para ligar a página do consórcio: Marketing → Consórcio → Configurar → Campanha do Marketing.</Vazio>;
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
+        <Vazio>Nenhuma página conectada.</Vazio>
+        {/* 30/11/2026: o consórcio nasce de dentro da campanha (a guia Consórcio saiu da faixa). */}
+        {podeEditar && <button style={estiloBotaoContorno} onClick={async () => {
+          const nome = window.prompt('Nome da página do consórcio:', acaoNome || '');
+          if (!nome) return;
+          try { await apiEnviar<any>('/api/marketing/consorcio', 'POST', { nome, acao_id: acaoId }); onCriouConsorcio?.(); }
+          catch (e: any) { alert(e.message); }
+        }}>Criar página de consórcio desta campanha</button>}
+      </div>
+    );
   }
   return (
     <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
       {itens.map((it) => (
-        <div key={it.titulo} style={{ background: 'var(--portal-bg-card)', border: '1px solid var(--portal-border)', borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div key={it.titulo} className="np-sobe" style={{ background: FUNDO, border: `1px solid ${BORDA}`, borderRadius: 16, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 34, height: 34, borderRadius: 10, display: 'grid', placeItems: 'center', background: 'color-mix(in srgb, #DB2777 12%, transparent)', color: '#DB2777' }}><i className={it.icone} /></span>
+            <span style={{ flex: 'none', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', background: SUP2, color: T2 }}><i className={it.icone} /></span>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--portal-text)' }}>{it.titulo}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--portal-text-muted, #64748b)' }}>{it.detalhe}</div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: T1, overflowWrap: 'anywhere' }}>{it.titulo}</div>
+              <div style={{ fontSize: 13, color: T2 }}>{it.detalhe}</div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -118,6 +170,14 @@ function PaginasConectadas({ acaoId, roleta, grupo }: { acaoId: string; roleta: 
 export default function FichaAcaoPage() {
   const params = useParams();
   const id = String(params?.id ?? '');
+  // Páginas de consórcio ligadas a esta campanha (decidem se a aba Consórcio aparece).
+  const [consorcios, setConsorcios] = useState<any[] | null>(null);
+  const [consorcioSel, setConsorcioSel] = useState('');
+  const carregarConsorcios = useCallback(() => {
+    if (!id) return;
+    apiGet<any>(`/api/marketing/acoes/${id}/paginas`).then((r) => setConsorcios(r.consorcio ?? []), () => setConsorcios([]));
+  }, [id]);
+  useEffect(() => { carregarConsorcios(); }, [carregarConsorcios]);
   const { userProfile } = useAuth();
   const { pode } = usePermissoes(userProfile?.id);
   const podeEditar = pode('marketing', 'acoes:editar');
@@ -191,7 +251,18 @@ export default function FichaAcaoPage() {
   };
 
   if (migracao) return <AvisoMigracao />;
-  if (carregando) return <Vazio>Carregando…</Vazio>;
+  if (carregando) {
+    return (
+      <div style={{ padding: 16, maxWidth: 1400, margin: '0 auto', display: 'grid', gap: 14 }}>
+        <EstiloNP />
+        <div style={{ height: 96, borderRadius: 16, background: SUP2 }} />
+        <Esqueleto linhas={3} altura={22} />
+        <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 1fr))' }}>
+          {Array.from({ length: 4 }, (_, i) => <div key={i} style={{ height: 92, borderRadius: 16, background: SUP2 }} />)}
+        </div>
+      </div>
+    );
+  }
   if (erro) return <Erro>{erro}</Erro>;
   if (!ficha) return <Vazio>Ação não encontrada.</Vazio>;
 
@@ -218,7 +289,7 @@ export default function FichaAcaoPage() {
   const terminou = !!acao.data_fim && String(acao.data_fim).slice(0, 10) < new Date().toISOString().slice(0, 10);
   // aba sem nenhum bloco some (Resumo, Dinheiro e Fechamento existem sempre)
   // Execução existe sempre: o bloco "Páginas conectadas" (24/11/2026) vale para todo tipo de campanha
-  const abasVisiveis = ABAS.filter((a) => a === 'Vendas' ? vis.funil : true);
+  const abasVisiveis = ABAS.filter((a) => a === 'Vendas' ? vis.funil : a === 'Consórcio' ? (consorcios?.length ?? 0) > 0 : true);
   const abaAtual: Aba = abasVisiveis.includes(aba) ? aba : 'Resumo';   // trocou o tipo com uma aba escondida aberta
 
   // Contador por aba: o número que faz a pessoa saber onde falta preencher.
@@ -227,6 +298,7 @@ export default function FichaAcaoPage() {
     Vendas: ficha.leads.length + ficha.propostas.length,
     Execução: (vis.realizadas ? ficha.realizadas.length : 0) + (vis.midia ? ficha.midias.length : 0) + (vis.equipe ? ficha.equipe.length : 0) + (vis.itens ? ficha.itens.length : 0) + (vis.concorrentes ? ficha.concorrentes.length : 0),
     Fechamento: ficha.avaliacoes.length,
+    Consórcio: (consorcios ?? []).reduce((s, c) => s + (c.inscritos || 0), 0),
   };
 
   // "O que falta" no topo do Resumo: cada pendência com o botão que resolve
@@ -249,175 +321,188 @@ export default function FichaAcaoPage() {
     if (terminou && ficha.avaliacoes.length === 0) pendencias.push({ texto: 'A campanha terminou e ainda não foi avaliada.', botao: 'Avaliar', acao: () => setAba('Fechamento') });
   }
 
+  const tempo = quandoFoi(acao);
+  const corStatus = cor(STATUS_ACAO, acao.status);
+  // pílula de aba: fundo SUP2 no trilho, a escolhida em FUNDO com sombra leve (igual ao filtro da lista)
+  const pilulaAba = (ativa: boolean): React.CSSProperties => ({
+    display: 'inline-flex', alignItems: 'center', gap: 8, flex: 'none',
+    minHeight: 40, padding: '0 16px', borderRadius: 999, border: 'none', cursor: 'pointer',
+    font: 'inherit', fontSize: 15, fontWeight: ativa ? 600 : 400, whiteSpace: 'nowrap',
+    background: ativa ? FUNDO : 'transparent', color: ativa ? T1 : T2,
+    boxShadow: ativa ? '0 1px 3px rgba(17,17,19,.12)' : 'none', transition: 'background .15s ease, color .15s ease',
+  });
+
   return (
-    <div style={{ padding: 16, maxWidth: 1400, margin: '0 auto' }}>
+    <div style={{ padding: 16, maxWidth: 1400, margin: '0 auto', color: T1 }}>
+      <EstiloNP />
       <Link
         href="/marketing"
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13, color: '#2563eb', textDecoration: 'none', marginBottom: 10 }}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: T2, textDecoration: 'none', marginBottom: 12 }}
       >
         <ArrowLeft size={15} /> Todas as campanhas
       </Link>
 
       {/* Cabeçalho */}
       <div
-        style={{
-          background: 'var(--portal-bg-card)',
-          border: '1px solid var(--portal-border)',
-          borderRadius: 16, marginBottom: 14, overflow: 'hidden',
-        }}
+        className="np-entra"
+        style={{ background: FUNDO, border: `1px solid ${BORDA}`, borderRadius: 16, marginBottom: 16, overflow: 'hidden' }}
       >
-        {/* capa em faixa baixa (revisão 23/11/2026): antes ocupava meia tela e empurrava os números para baixo */}
-        <div style={{ maxHeight: 120, overflow: 'hidden', position: 'relative' }}>
+        {/* capa em faixa baixa (revisão 23/11/2026; 30/11 mais baixa ainda): os números ficam logo na primeira dobra */}
+        <div style={{ maxHeight: 96, overflow: 'hidden', position: 'relative' }}>
           <CapaCampanha acao={acao} roleta={ficha.roleta} proporcao="16 / 3" />
-          {/* Sem foto: o quadro lilás sozinho não dizia que dá pra pôr uma capa */}
+          {tempo && (
+            <span style={{ position: 'absolute', left: 12, top: 12, fontSize: 13, fontWeight: 600, padding: '4px 10px', borderRadius: 999, background: tempo.fundo, color: tempo.cor, boxShadow: '0 1px 3px rgba(17,17,19,.15)' }}>
+              {tempo.txt}
+            </span>
+          )}
+          {/* Sem foto: o quadro sozinho não dizia que dá pra pôr uma capa */}
           {!acao.capa_url && !ficha.roleta?.capa && podeEditar && (
             <button
               onClick={() => { setErroForm(null); setEditando(true); }}
-              style={{ ...estiloBotaoContorno, position: 'absolute', top: 12, right: 12 }}
+              style={{ position: 'absolute', top: 10, right: 10, display: 'inline-flex', alignItems: 'center', gap: 6, font: 'inherit', fontSize: 13, minHeight: 32, padding: '0 12px', borderRadius: 999, border: 'none', cursor: 'pointer', background: 'rgba(255,255,255,.92)', color: '#111113', boxShadow: '0 1px 3px rgba(17,17,19,.2)' }}
             >
               <i className="fa-solid fa-image" /> Colocar capa
             </button>
           )}
         </div>
-        <div style={{ padding: '16px 18px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', minWidth: 0, flex: '1 1 300px' }}>
-          <IconeTipoAcao tipo={acao.tipo} cor={cor(STATUS_ACAO, acao.status)} tamanho={48} />
-          <div style={{ minWidth: 0 }}>
-            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 500, letterSpacing: '-.01em', color: 'var(--portal-text)' }}>{acao.nome}</h1>
-            <div style={{ fontSize: 13, color: 'var(--portal-text-muted, #64748b)', marginTop: 3 }}>
-              {rotulo(TIPOS_ACAO, acao.tipo)} · {periodoBR(acao.data_inicio, acao.data_fim)}
-              {(() => {
-                if (!acao.data_fim || acao.status === 'cancelada' || acao.status === 'realizada') return null;
-                const dias = Math.round((Date.parse(String(acao.data_fim).slice(0, 10)) - Date.parse(new Date().toISOString().slice(0, 10))) / 86_400_000);
-                if (dias < 0) return <b style={{ fontWeight: 500, color: '#dc2626' }}> · terminou há {-dias} dia(s)</b>;
-                return <b style={{ fontWeight: 500, color: dias <= 3 ? '#d97706' : '#16a34a' }}> · {dias === 0 ? 'último dia' : `faltam ${dias} dia(s)`}</b>;
-              })()}
-              {acao.cidade ? ` · ${acao.cidade}${acao.uf ? `/${acao.uf}` : ''}` : ''}
-              {acao.local_nome ? ` · ${acao.local_nome}` : ''}
-            </div>
-            <div style={{ fontSize: 13, color: 'var(--portal-text-muted, #64748b)', marginTop: 2 }}>
-              Responsável: {acao.responsavel_nome || 'não definido'} · {acao.empresa}
-              {acao.projeto_nome ? ` · Projeto Omie: ${acao.projeto_nome}` : ''}
-            </div>
-            {grupo !== undefined && (
-              <div style={{ fontSize: 13, color: 'var(--portal-text-muted, #64748b)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                {grupo ? (
-                  <>Grupo de requisições:{' '}
-                    <a href={`/requisicoes?grupo=${grupo.id}`} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', textDecoration: 'none', fontWeight: 500 }}>
-                      {grupo.nome}{grupo.status !== 'aberto' ? ` (${grupo.status})` : ''} ↗
-                    </a>
-                  </>
-                ) : (
-                  <>Sem grupo de requisições.
-                    {podeEditar && (
-                      <button onClick={criarGrupo} disabled={criandoGrupo} style={{ ...estiloBotaoContorno, padding: '4px 10px', fontSize: 12 }}>
-                        {criandoGrupo ? 'Criando…' : 'Criar grupo de requisições'}
-                      </button>
+        <div style={{ padding: '16px 18px 18px', display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', minWidth: 0, flex: '1 1 300px' }}>
+              <IconeTipoAcao tipo={acao.tipo} cor={corStatus} tamanho={48} />
+              <div style={{ minWidth: 0, display: 'grid', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, lineHeight: 1.2, letterSpacing: '-.01em', color: T1, overflowWrap: 'anywhere' }}>{acao.nome}</h1>
+                  {/* situação em pílula com ponto (igual à lista) */}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, padding: '2px 10px', borderRadius: 999, background: `color-mix(in srgb, ${corStatus} 12%, transparent)`, color: corStatus, fontWeight: 600 }}>
+                    <span style={{ width: 6, height: 6, borderRadius: 999, background: corStatus }} />{rotulo(STATUS_ACAO, acao.status)}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <Chip icone={<Tag size={14} />}>{rotulo(TIPOS_ACAO, acao.tipo)}</Chip>
+                  <Chip icone={<CalendarDays size={14} />}>{periodoBR(acao.data_inicio, acao.data_fim)}</Chip>
+                  {(acao.cidade || acao.local_nome) && (
+                    <Chip icone={<MapPin size={14} />}>
+                      {[acao.cidade ? `${acao.cidade}${acao.uf ? `/${acao.uf}` : ''}` : '', acao.local_nome || ''].filter(Boolean).join(' · ')}
+                    </Chip>
+                  )}
+                  <Chip icone={<UserRound size={14} />}>{acao.responsavel_nome || 'Sem responsável'} · {acao.empresa}</Chip>
+                  {acao.projeto_nome && <Chip icone={<i className="fa-solid fa-diagram-project" style={{ fontSize: 12 }} />}>Projeto Omie: {acao.projeto_nome}</Chip>}
+                </div>
+                {grupo !== undefined && (
+                  <div style={{ fontSize: 13, color: T2, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <Layers size={14} />
+                    {grupo ? (
+                      <>Grupo de requisições:{' '}
+                        <a href={`/requisicoes?grupo=${grupo.id}`} target="_blank" rel="noopener noreferrer" style={{ color: INFO, textDecoration: 'none', fontWeight: 600 }}>
+                          {grupo.nome}{grupo.status !== 'aberto' ? ` (${grupo.status})` : ''} ↗
+                        </a>
+                      </>
+                    ) : (
+                      <>Sem grupo de requisições.
+                        {podeEditar && (
+                          <button onClick={criarGrupo} disabled={criandoGrupo} style={{ ...bt(T2), minHeight: 32, padding: '0 12px', fontSize: 13 }}>
+                            {criandoGrupo ? 'Criando…' : 'Criar grupo de requisições'}
+                          </button>
+                        )}
+                      </>
                     )}
-                  </>
+                  </div>
                 )}
               </div>
-            )}
-          </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Selo texto={rotulo(STATUS_ACAO, acao.status)} cor={cor(STATUS_ACAO, acao.status)} />
-            {/* A roleta do site é uma ferramenta DENTRO da campanha (campanhas.acao_id) */}
-            {ficha.roleta && (
-              <Link
-                href={`/marketing/campanhas?campanha=${encodeURIComponent(ficha.roleta.slug)}`}
-                style={{ ...estiloBotaoContorno, textDecoration: 'none' }}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {/* A roleta do site é uma ferramenta DENTRO da campanha (campanhas.acao_id) */}
+              {ficha.roleta && (
+                <Link href={`/marketing/campanhas?campanha=${encodeURIComponent(ficha.roleta.slug)}`} style={bt(T2)}>
+                  <i className="fa-solid fa-dharmachakra" /> Abrir a roleta
+                </Link>
+              )}
+              {ficha.apoios.length > 0 && (
+                <button onClick={() => setRelatorioAberto(true)} style={bt(T2)}>
+                  <i className="fa-solid fa-file-lines" /> Relatório para a fábrica
+                </button>
+              )}
+              <button
+                onClick={() => { setErroForm(null); setEditando(true); }}
+                {...gateBtn(podeEditar)}
+                style={{ ...bt(T2), ...estiloSemPermissao(podeEditar) }}
               >
-                <i className="fa-solid fa-dharmachakra" /> Abrir a roleta
-              </Link>
-            )}
-            {ficha.apoios.length > 0 && (
-              <button onClick={() => setRelatorioAberto(true)} style={estiloBotaoContorno}>
-                <i className="fa-solid fa-file-lines" /> Relatório para a fábrica
+                <Pencil size={15} /> Editar
               </button>
-            )}
-            <button
-              onClick={() => { setErroForm(null); setEditando(true); }}
-              {...gateBtn(podeEditar)}
-              style={{ ...estiloBotaoContorno, ...estiloSemPermissao(podeEditar) }}
-            >
-              <Pencil size={14} /> Editar
-            </button>
+            </div>
           </div>
-        </div>
 
-        {semDono && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 12, padding: 10, borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', fontSize: 13, fontWeight: 500, color: '#111111' }}>
-            <UserX size={16} color="#dc2626" />
-            O responsável desta campanha não está mais ativo no portal. Reatribua antes que o histórico fique sem dono.
-          </div>
-        )}
+          {semDono && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 10, background: SUAVE.marca, fontSize: 13, color: SUAVE.marcaTxt }}>
+              <UserX size={16} color={MARCA} />
+              O responsável desta campanha não está mais ativo no portal. Reatribua antes que o histórico fique sem dono.
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Abas */}
-      {/* Abas no jeito das do POS: escolhida com fundo clarinho e sublinhado cheio,
-          contador em pílula na cor do módulo. */}
-      <div className="mkt-abas" style={{ display: 'flex', flexWrap: 'wrap', gap: 2, borderBottom: '1px solid var(--portal-border)', marginBottom: 14 }}>
-        {abasVisiveis.map((a) => {
-          const ativa = abaAtual === a;
-          const n = contagem[a];
-          return (
-            <button
-              key={a}
-              onClick={() => setAba(a)}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '9px 13px', fontSize: 13.5, fontWeight: 500,
-                border: 'none', borderRadius: '10px 10px 0 0', cursor: 'pointer',
-                borderBottom: `3px solid ${ativa ? ROSA : 'transparent'}`,
-                marginBottom: -1,
-                background: ativa ? `color-mix(in srgb, ${ROSA} 9%, var(--portal-bg-card))` : 'transparent',
-                color: 'var(--portal-text)',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {a}
-              {n !== undefined && n > 0 && (
-                <span
-                  style={{
-                    fontSize: 11.5, padding: '1px 7px', borderRadius: 999, fontVariantNumeric: 'tabular-nums',
-                    color: ativa ? '#fefefe' : ROSA,
-                    background: ativa ? ROSA : `color-mix(in srgb, ${ROSA} 12%, var(--portal-bg-card))`,
-                  }}
-                >
-                  {n}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      {/* Abas em pílula (30/11/2026): trilho SUP2, escolhida em branco com sombra; rola na horizontal no celular */}
+      <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', marginBottom: 16, scrollbarWidth: 'none' }}>
+        <div className="mkt-abas" role="tablist" style={{ display: 'inline-flex', gap: 2, padding: 4, borderRadius: 999, background: SUP2 }}>
+          {abasVisiveis.map((a) => {
+            const ativa = abaAtual === a;
+            const n = contagem[a];
+            return (
+              <button key={a} role="tab" aria-selected={ativa} onClick={() => setAba(a)} style={pilulaAba(ativa)}>
+                {a}
+                {n !== undefined && n > 0 && (
+                  <span style={{ fontSize: 13, minWidth: 22, height: 22, padding: '0 7px', borderRadius: 999, display: 'inline-grid', placeItems: 'center', fontVariantNumeric: 'tabular-nums', fontWeight: 400, color: T2, background: ativa ? SUP2 : SUP3 }}>
+                    {n}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Revisão da tela (23/11/2026): 14 abas viraram 5; o tipo da campanha decide o que aparece em cada uma */}
       {abaAtual === 'Resumo' && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, flex: '3 1 560px', minWidth: 0 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, flex: '3 1 560px', minWidth: 0 }}>
             {pendencias.length > 0 && (
-              <div style={{ border: '1px solid #fcd34d', background: 'color-mix(in srgb, #f59e0b 8%, var(--portal-bg-card))', borderRadius: 14, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--portal-text)' }}>O que falta</div>
-                {avisoRoleta && <div style={{ fontSize: 13, color: 'var(--portal-text-muted, #64748b)' }}>{avisoRoleta}</div>}
-                {pendencias.map((p) => (
-                  <div key={p.texto} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13.5, color: 'var(--portal-text)' }}>
-                    <i className="fa-solid fa-triangle-exclamation" style={{ color: '#d97706' }} />
-                    <span style={{ flex: '1 1 240px' }}>{p.texto}</span>
-                    {p.botao && <button onClick={p.acao} disabled={!podeEditar && p.precisaEditar} style={{ ...estiloBotaoContorno, padding: '6px 11px' }}>{p.botao}</button>}
-                  </div>
-                ))}
-              </div>
+              // "O que falta" como lista de tarefas (30/11/2026): cada linha com ícone e o botão que resolve
+              <section className="np-entra" style={{ background: FUNDO, border: `1px solid ${BORDA}`, borderRadius: 16, padding: '14px 16px', display: 'grid', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 17, fontWeight: 600, color: T1 }}>O que falta</span>
+                  <span style={{ fontSize: 13, minWidth: 22, height: 22, padding: '0 7px', borderRadius: 999, display: 'inline-grid', placeItems: 'center', fontVariantNumeric: 'tabular-nums', background: SUAVE.atencao, color: ATENCAO, fontWeight: 600 }}>{pendencias.length}</span>
+                </div>
+                {avisoRoleta && <div style={{ fontSize: 13, color: T2 }}>{avisoRoleta}</div>}
+                <div style={{ display: 'grid', gap: 6 }}>
+                  {pendencias.map((p, i) => {
+                    const icone = ({
+                      Definir: 'fa-user-plus', 'Lançar custo': 'fa-wallet', 'Converter em leads': 'fa-users', Vincular: 'fa-link',
+                      'Gerar relatório': 'fa-file-lines', 'Ver apoio': 'fa-hand-holding-dollar', 'Ver custos': 'fa-wallet', Avaliar: 'fa-star',
+                    } as Record<string, string>)[p.botao || ''] || 'fa-circle-exclamation';
+                    return (
+                      <div key={p.texto} className="np-entra" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '10px 12px', borderRadius: 10, background: SUAVE.atencao, animationDelay: `${i * 50}ms` }}>
+                        <span style={{ flex: 'none', width: 32, height: 32, borderRadius: 10, display: 'grid', placeItems: 'center', background: FUNDO, color: ATENCAO }}>
+                          <i className={`fa-solid ${icone}`} style={{ fontSize: 13 }} />
+                        </span>
+                        <span style={{ flex: '1 1 220px', minWidth: 0, fontSize: 15, color: T1, overflowWrap: 'anywhere' }}>{p.texto}</span>
+                        {p.botao && (
+                          <button onClick={p.acao} disabled={!podeEditar && p.precisaEditar}
+                            style={{ ...bt(ATENCAO), minHeight: 36, padding: '0 14px', fontSize: 13, opacity: !podeEditar && p.precisaEditar ? 0.5 : 1 }}>
+                            {p.botao} <i className="fa-solid fa-arrow-right" style={{ fontSize: 11 }} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
             )}
             <ResumoAba ficha={ficha} roi={roi} onVerFechamento={() => setAba('Fechamento')} />
           </div>
-          <div style={{ flex: '1 1 300px', minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--portal-text)', marginBottom: 8 }}>Linha do tempo</div>
+          <section className="np-entra" style={{ flex: '1 1 300px', minWidth: 0, background: FUNDO, border: `1px solid ${BORDA}`, borderRadius: 16, padding: '14px 16px', display: 'grid', gap: 12, animationDelay: '120ms' }}>
+            <span style={{ fontSize: 17, fontWeight: 600, color: T1 }}>Linha do tempo</span>
             <LinhaDoTempoAba acaoId={id} limite={5} />
-          </div>
+          </section>
         </div>
       )}
       {abaAtual === 'Dinheiro' && (
@@ -432,11 +517,11 @@ export default function FichaAcaoPage() {
       {abaAtual === 'Vendas' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           {/* revisão geral (23/11/2026): no IRRIGASHOW os leads ficaram no papel — a tela de captura existe, faltava o caminho */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', borderRadius: 12, background: 'color-mix(in srgb, #2563eb 7%, var(--portal-bg-card))', border: '1px solid color-mix(in srgb, #2563eb 20%, transparent)', fontSize: 13.5, color: 'var(--portal-text)' }}>
-            <i className="fa-solid fa-mobile-screen" style={{ color: '#2563eb' }} />
+          <div className="np-entra" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 14px', borderRadius: 16, background: SUAVE.info, fontSize: 15, color: T1 }}>
+            <span style={{ flex: 'none', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', background: FUNDO, color: INFO }}><i className="fa-solid fa-mobile-screen" /></span>
             <span style={{ flex: '1 1 260px' }}>No estande, cadastre cada contato pelo celular (nome, telefone, interesse). Funciona sem internet e já entra nesta campanha.</span>
-            <Link href={`/lead?acao=${id}`} style={{ ...estiloBotaoContorno, textDecoration: 'none' }}>Abrir captura no celular</Link>
-            <button onClick={() => navigator.clipboard.writeText(`${window.location.origin}/lead?acao=${id}`).catch(() => {})} style={estiloBotaoContorno}>Copiar link</button>
+            <Link href={`/lead?acao=${id}`} style={bt(INFO)}>Abrir captura no celular</Link>
+            <button onClick={() => navigator.clipboard.writeText(`${window.location.origin}/lead?acao=${id}`).catch(() => {})} style={bt(T2)}>Copiar link</button>
           </div>
           <Bloco titulo="Leads"><LeadsAba acaoId={id} leads={ficha.leads} onMudou={carregar} /></Bloco>
           <Bloco titulo="Propostas"><PropostasAba acaoId={id} propostas={ficha.propostas} onMudou={carregar} /></Bloco>
@@ -444,7 +529,7 @@ export default function FichaAcaoPage() {
       )}
       {abaAtual === 'Execução' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <Bloco titulo="Páginas conectadas"><PaginasConectadas acaoId={id} roleta={ficha.roleta} grupo={grupo} /></Bloco>
+          <Bloco titulo="Páginas conectadas"><PaginasConectadas acaoId={id} roleta={ficha.roleta} grupo={grupo} acaoNome={acao.nome} podeEditar={podeEditar} onCriouConsorcio={() => { carregarConsorcios(); setAba('Consórcio'); }} /></Bloco>
           {vis.realizadas && <Bloco titulo="Ações realizadas"><ListaSimples spec={SPEC_REALIZADAS} acaoId={id} itens={ficha.realizadas} apoios={ficha.apoios} onMudou={carregar} /></Bloco>}
           {vis.midia && <Bloco titulo="Mídia (fotos, vídeos, posts)"><ListaSimples spec={SPEC_MIDIAS} acaoId={id} itens={ficha.midias} apoios={ficha.apoios} onMudou={carregar} /></Bloco>}
           {vis.equipe && <Bloco titulo="Equipe"><ListaSimples spec={SPEC_EQUIPE} acaoId={id} itens={ficha.equipe} onMudou={carregar} /></Bloco>}
@@ -452,9 +537,25 @@ export default function FichaAcaoPage() {
           {vis.concorrentes && <Bloco titulo="Concorrentes"><ListaSimples spec={SPEC_CONCORRENTES} acaoId={id} itens={ficha.concorrentes} onMudou={carregar} /></Bloco>}
         </div>
       )}
+      {abaAtual === 'Consórcio' && consorcios && consorcios.length > 0 && (() => {
+        const sel = consorcios.find((c) => c.id === consorcioSel) || consorcios[0];
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {consorcios.length > 1 && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {consorcios.map((c) => (
+                  <button key={c.id} onClick={() => setConsorcioSel(c.id)} style={{ ...bt(T2), ...(c.id === sel.id ? { borderColor: T1, color: T1, background: SUP2, fontWeight: 600 } : {}) }}>{c.nome}</button>
+                ))}
+              </div>
+            )}
+            <ConsorcioEvento key={sel.id} eventoInicial={sel.id} embutido />
+          </div>
+        );
+      })()}
+
       {abaAtual === 'Fechamento' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {!terminou && <div style={{ fontSize: 13.5, color: 'var(--portal-text-muted, #64748b)' }}>A campanha ainda não terminou. Use esta parte depois do fim, para registrar o que funcionou.</div>}
+          {!terminou && <div style={{ fontSize: 15, color: T2, padding: '10px 14px', borderRadius: 10, background: SUP2 }}>A campanha ainda não terminou. Use esta parte depois do fim, para registrar o que funcionou.</div>}
           <Bloco titulo="Avaliação"><AvaliacaoAba acaoId={id} avaliacoes={ficha.avaliacoes} onMudou={carregar} /></Bloco>
           <RespostasQuestionario ficha={ficha} />
           {vis.questionario && <Bloco titulo="Pedir para alguém preencher (questionário)"><QuestionarioAba acaoId={id} acaoNome={acao.nome} onMudou={carregar} /></Bloco>}

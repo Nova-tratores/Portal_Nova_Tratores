@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { registrarAtividade } from "@/lib/atividades/registrar";
 import { autenticar } from "@/lib/auth/server";
 import { podeFrota } from "@/lib/frota/server";
 import { supabaseVE } from "@/lib/visual-estoque/supabase";
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest) {
 
     const { error } = await supabaseVE.from("Placas").update(patch).eq("IdPlaca", id);
     if (error) throw error;
+    await registrarAtividade({ userId: auth.userId, email: auth.email, sistema: "frota", acao: "mover_no_patio", entidade: "veiculo", entidadeId: id, entidadeLabel: String(id), detalhes: { ambiente } });
     return NextResponse.json({ sucesso: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

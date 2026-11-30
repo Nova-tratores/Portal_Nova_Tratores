@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid, Table2, BarChart3, Plus, HelpCircle, Search, Download, RefreshCw } from 'lucide-react';
 import { fetchAuth } from '@/lib/auth/client';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/lib/supabase';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import SemPermissao from '@/components/SemPermissao';
 import { FASES_PEDIDO_MAQUINA, faseInfo, podeMoverPara } from '@/lib/pedidos-maquinas/regras';
@@ -190,7 +191,20 @@ function Cartao({ p, onAbrir, arrastavel, onDragStart }: { p: PedidoLista; onAbr
 
 function Quadro({ lista, podeMover, onAbrir, onMovido, setErro }: { lista: PedidoLista[]; podeMover: boolean; onAbrir: (id: string) => void; onMovido: () => void; setErro: (s: string) => void }) {
   const [arrastando, setArrastando] = useState<PedidoLista | null>(null);
-  const [mostrarEncerrados, setMostrarEncerrados] = useState(false);
+  // Padrão: mostra faturados e cancelados. A escolha fica no cadastro do usuário (login), vale em qualquer computador.
+  const [mostrarEncerrados, setMostrarEncerrados] = useState(true);
+  useEffect(() => {
+    let vivo = true;
+    supabase.auth.getUser().then(({ data }) => {
+      const v = data.user?.user_metadata?.pvm_mostrar_encerrados;
+      if (vivo && typeof v === 'boolean') setMostrarEncerrados(v);
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  const mudarEncerrados = (v: boolean) => {
+    setMostrarEncerrados(v);
+    supabase.auth.updateUser({ data: { pvm_mostrar_encerrados: v } }).catch(() => {});
+  };
   const fases = FASES_PEDIDO_MAQUINA.filter((f) => mostrarEncerrados || !f.encerrada);
 
   const soltar = async (fase: string) => {
@@ -206,7 +220,7 @@ function Quadro({ lista, podeMover, onAbrir, onMovido, setErro }: { lista: Pedid
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5, minHeight: 32 }}>
-        <input type="checkbox" checked={mostrarEncerrados} onChange={(e) => setMostrarEncerrados(e.target.checked)} style={{ width: 18, height: 18 }} /> Mostrar faturados e cancelados
+        <input type="checkbox" checked={mostrarEncerrados} onChange={(e) => mudarEncerrados(e.target.checked)} style={{ width: 18, height: 18 }} /> Mostrar faturados e cancelados
       </label>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${fases.length}, minmax(240px, 1fr))`, gap: 10, overflowX: 'auto', paddingBottom: 6 }}>
         {fases.map((f) => {

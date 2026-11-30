@@ -7,6 +7,7 @@
 // Ver: quem vê o ticket ou cuida do POP. Responder: responsável, participante ativo ou admin.
 // Encerrar: responsável ou admin. Fechar (estágio 2) segue o motor de tickets.
 import { NextRequest, NextResponse } from 'next/server'
+import { auditarPop } from '@/lib/pops/auditoria'
 import { autenticar, type Autenticado } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import {
@@ -155,6 +156,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tic
         `Execução #${c.ticket.numero} concluída`, c.ticket.titulo, 'ticket_concluido')
       // Etapa de roteiro numa OS: libera a próxima (saída → chegada…).
       await aoConcluirExecucao(ticketId, auth.userId)
+      const pop = await carregarPop(ex.pop_id).catch(() => null)
+      await auditarPop(auth, 'concluir_execucao', pop ? { ...pop, id: ex.pop_id } : { id: ex.pop_id, titulo: c.ticket.titulo }, { execucao: c.ticket.numero })
       return NextResponse.json({ ok: true })
     }
 

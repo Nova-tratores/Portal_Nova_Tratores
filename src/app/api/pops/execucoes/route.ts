@@ -3,6 +3,7 @@
 // Quem pode: podeExecutar (pops:executar, editores e aprovadores da área, admin).
 // O solicitante é quem iniciou; o responsável (quem executa) padrão é ele mesmo.
 import { NextRequest, NextResponse } from 'next/server'
+import { auditarPop } from '@/lib/pops/auditoria'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { carregarTicket, notificarTicket } from '@/lib/tickets/server'
@@ -88,6 +89,7 @@ export async function POST(req: NextRequest) {
       if (t) await notificarTicket(t.ticket, [responsavel], auth.userId, `Executar ${pop.codigo}: ${pop.titulo}`,
         ref ? `Referência: ${ref}` : 'Você é o responsável por esta execução.', 'tarefa_nova')
     }
+    await auditarPop(auth, 'iniciar_execucao', pop, { ...(ref ? { referencia: ref } : {}), ...(responsavel !== auth.userId ? { para_outra_pessoa: 'sim' } : {}) })
     return NextResponse.json({ ticket_id: ticketId }, { status: 201 })
   } catch (e) {
     return erroBanco(e)

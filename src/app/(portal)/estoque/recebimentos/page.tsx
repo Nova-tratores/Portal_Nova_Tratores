@@ -11,24 +11,30 @@ import ContaSelector from '@/components/estoque/ContaSelector';
 import { supabase } from '@/lib/supabase';
 import { authHeaders, fetchAuth } from '@/lib/auth/client';
 import { casaBusca, diasDesde, type RecebNorm } from '@/lib/ajustes/recebimento-regras';
+import { faixaParada, DIAS_ESQUECIDA, DIAS_ANTIGA } from '@/lib/estoque/recebimentos-esquecidos';
 import ProdutoPrecoModal from '@/components/estoque/ProdutoPrecoModal';
 import ModalReabrir from '@/components/estoque/ModalReabrir';
 import ModalRelancar from '@/components/estoque/ModalRelancar';
+import { descricaoSugerida, validarLista } from '@/lib/ajustes/produto-proprio-recebimento';
+import SepararMaquinas from '@/components/estoque/SepararMaquinas';
 import ModalRetornoGarantia from '@/components/garantias/ModalRetornoGarantia';
 import { fatorDoTipo, sugerirPreco } from '@/lib/estoque/preco-venda-entrada';
+import { FretesDaNotaAba, NotaDaCarga, type FreteItem, type EscolhaCte } from '@/components/estoque/FreteDaNota';
+import FretesForaDoCusto from '@/components/estoque/FretesForaDoCusto';
 
 // nota revertida com pagamentos guardados para relançar (recebimento_reversoes)
 interface ReversaoPendente { id: string; idReceb: number; numeroNfe: string | null; fornecedor: string | null; status: string; criadoEm: string; quem: string | null; aRelancar: number; valorARelancar: number }
 
 interface Usuario { id: string; nome: string; funcao?: string | null }
-const TIPO_LABEL: Record<string, string> = { pecas: 'Peças', pecas_garantia: 'Peças (garantia)', almoxarifado: 'Almoxarifado', combustivel: 'Combustível', maquinas: 'Máquinas' };
-const TIPO_COR: Record<string, string> = { pecas: '#475569', pecas_garantia: '#b45309', almoxarifado: '#0e7490', combustivel: '#ca8a04', maquinas: '#7c3aed' };
+const TIPO_LABEL: Record<string, string> = { pecas: 'Peças', pecas_garantia: 'Peças (garantia)', almoxarifado: 'Almoxarifado', combustivel: 'Combustível', maquinas: 'Máquinas', frete: 'Frete (CT-e)' };
+const TIPO_COR: Record<string, string> = { pecas: '#475569', pecas_garantia: '#b45309', almoxarifado: '#0e7490', combustivel: '#ca8a04', maquinas: '#7c3aed', frete: '#1d4ed8' };
 
 // ---------- tipos do payload ----------
 interface ItemReceb {
   nSequencia: number | string | null;
   cfop?: string | null;
   ncm?: string | null;
+  unidade?: string | null;
   cfopEntrada?: string | null;
   cfopEntradaSugerido?: string | null;
   codigoProdutoInt?: string | null;
@@ -60,6 +66,8 @@ interface Recebimento {
   etapa?: string | null;
   naturezaOperacao?: string | null;
   fornecedorNome?: string | null;
+  cte?: boolean;
+  remetente?: string | null;
   dataEmissao?: string | null;
   valorNFe?: number;
   itens?: ItemReceb[];
@@ -80,7 +88,8 @@ interface ResultadoCard { tipo: 'ok' | 'erro'; texto: string }
 // autocomplete de produto (/api/ajustes/movimentacao/buscar-produto)
 interface ProdutoSugestao { codigoProduto: number; codigo: string; descricao: string; estoque: number | null }
 // o que fazer com um item que o Omie traz como "produto novo"
-type AcaoItem = 'novo' | 'associar' | 'ignorar';
+type AcaoItem = 'novo' | 'associar' | 'ignorar' | 'meu_codigo';
+interface MeuProduto { codigo: string; descricao: string; codigoFamilia: string }
 // retorno de /api/ajustes/dar-entrada-recebimento p/ itens associados (impacto no CMC)
 interface AssociadoInfo {
   nSequencia: number | string; idProduto: number; descricaoProduto?: string | null;
@@ -138,6 +147,7 @@ const TIPOS_CHIP: Array<{ v: string; label: string }> = [
   { v: 'almoxarifado', label: 'Almoxarifado' },
   { v: 'combustivel', label: 'Combustível' },
   { v: 'maquinas', label: 'Máquinas' },
+  { v: 'frete', label: 'Frete (CT-e)' },
 ];
 // segmentado (Todas/Minhas/Sem responsável)
 function Toggle({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: Array<{ v: string; l: string }> }) {
@@ -236,6 +246,7 @@ export default function RecebimentosPage() {
 
   // aba: Pendentes (espelho, Faturada) · Concluídos (espelho, Recebida) · Entradas feitas (log do portal)
   const [aba, setAba] = useState<'pendentes' | 'concluidos' | 'entradas'>('pendentes');
+  const [abrirFretes, setAbrirFretes] = useState(false); // ?fretes=1 (link do sino da varredura)
   const [dados, setDados] = useState<{ recebimentos: Recebimento[]; atualizadoEm: string | null; reversoes: ReversaoPendente[] } | null>(null);
   const [reabrirAlvo, setReabrirAlvo] = useState<Recebimento | null>(null);
   // devolução em garantia (remessa de retorno 5.949/6.949 da nota da fábrica)
@@ -252,6 +263,8 @@ export default function RecebimentosPage() {
   const [tipoFiltro, setTipoFiltro] = useState('');
   const [respFiltro, setRespFiltro] = useState<'todas' | 'me' | '__nenhum__'>('todas');
   const [soGarantia, setSoGarantia] = useState(false);
+  // idade da nota pendente: esquecidas (7–90 dias, as do robô diário) · antigas (+90 dias)
+  const [idadeFiltro, setIdadeFiltro] = useState<'' | 'esquecida' | 'antiga'>('');
   // ordenacao/filtro por coluna (nivel NF)
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null);
   const [filtros, setFiltros] = useState<Record<string, string>>({});
@@ -284,6 +297,10 @@ export default function RecebimentosPage() {
       const c = (sp.get('conta') || '').toUpperCase();
       if ((c === 'NOVA' || c === 'CASTRO') && c !== conta) setConta(c);
       notaDoLink.current = sp.get('nota');
+      const idade = sp.get('idade');
+      if (idade === 'esquecidas') setIdadeFiltro('esquecida');
+      else if (idade === 'antigas') setIdadeFiltro('antiga');
+      if (sp.get('fretes') === '1') setAbrirFretes(true);
     } catch { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -434,7 +451,7 @@ export default function RecebimentosPage() {
   const recs = useMemo(() => dados?.recebimentos || [], [dados]);
   const contagens = useMemo(() => {
     const porTipo: Record<string, number> = {};
-    let garantia = 0, semResp = 0, minhas = 0, valor = 0, paradas = 0;
+    let garantia = 0, semResp = 0, minhas = 0, valor = 0, paradas = 0, esquecidas = 0, antigas = 0;
     for (const r of recs) {
       const t = r.tipo || '';
       if (t) porTipo[t] = (porTipo[t] || 0) + 1;
@@ -443,8 +460,11 @@ export default function RecebimentosPage() {
       if (userProfile?.id && r.responsavelUserId === userProfile.id) minhas++;
       valor += Number(r.valorNFe) || 0;
       if ((diasDesde(r.dataEmissao) || 0) > 30) paradas++;
+      const fx = faixaParada(diasDesde(r.dataEmissao));
+      if (fx === 'esquecida') esquecidas++;
+      else if (fx === 'antiga') antigas++;
     }
-    return { total: recs.length, porTipo, garantia, semResp, minhas, valor, paradas };
+    return { total: recs.length, porTipo, garantia, semResp, minhas, valor, paradas, esquecidas, antigas };
   }, [recs, userProfile?.id]);
 
   const lista = useMemo(() => {
@@ -453,6 +473,7 @@ export default function RecebimentosPage() {
       if (respFiltro === 'me' && !(userProfile?.id && r.responsavelUserId === userProfile.id)) return false;
       if (respFiltro === '__nenhum__' && r.responsavelUserId) return false;
       if (soGarantia && !r.temSinalGarantia) return false;
+      if (idadeFiltro && faixaParada(diasDesde(r.dataEmissao)) !== idadeFiltro) return false;
       if (busca.trim() && !casaBusca(r as unknown as RecebNorm, busca)) return false;
       return true;
     });
@@ -470,7 +491,7 @@ export default function RecebimentosPage() {
       l = [...l].sort((a, b) => (aba === 'pendentes' ? tsEmissao(a.dataEmissao) - tsEmissao(b.dataEmissao) : tsEmissao(b.dataEmissao) - tsEmissao(a.dataEmissao)));
     }
     return l;
-  }, [recs, tipoFiltro, respFiltro, soGarantia, busca, filtros, sort, userProfile?.id, aba]);
+  }, [recs, tipoFiltro, respFiltro, soGarantia, idadeFiltro, busca, filtros, sort, userProfile?.id, aba]);
 
   const temFiltro = Object.values(filtros).some((v) => v && v.trim());
   const temAtalho = !!tipoFiltro || respFiltro !== 'todas' || soGarantia;
@@ -542,6 +563,10 @@ export default function RecebimentosPage() {
             <Toggle value={respFiltro} onChange={(v) => setRespFiltro(v as typeof respFiltro)}
               options={[{ v: 'todas', l: 'Todas' }, { v: 'me', l: `Minhas (${contagens.minhas})` }, { v: '__nenhum__', l: `Sem responsável (${contagens.semResp})` }]} />
             <Chip label="Garantia" active={soGarantia} count={contagens.garantia} onClick={() => setSoGarantia((s) => !s)} />
+            {aba === 'pendentes' && <>
+              <Chip label={`Esquecidas (${DIAS_ESQUECIDA}–${DIAS_ANTIGA} dias)`} active={idadeFiltro === 'esquecida'} count={contagens.esquecidas} onClick={() => setIdadeFiltro((v) => (v === 'esquecida' ? '' : 'esquecida'))} />
+              <Chip label={`Paradas +${DIAS_ANTIGA} dias`} active={idadeFiltro === 'antiga'} count={contagens.antigas} onClick={() => setIdadeFiltro((v) => (v === 'antiga' ? '' : 'antiga'))} />
+            </>}
             <button onClick={toggleProdutos} title="Mostra/esconde os produtos de cada NF"
               style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 6, border: '1px solid #cbd5e1', background: mostrarProdutos ? '#eef2ff' : '#fff', color: '#334155', cursor: 'pointer', fontSize: '.74rem' }}>
               {mostrarProdutos ? '▾ Esconder produtos' : '▸ Mostrar produtos'}
@@ -567,6 +592,10 @@ export default function RecebimentosPage() {
               </div>
             </div>
           )}
+
+          <SepararMaquinas onAviso={(msg, tipo) => (tipo === 'ok' ? setAviso(msg) : setErro(msg))} />
+
+          <FretesForaDoCusto key={`${conta}-${abrirFretes}`} conta={conta} abrir={abrirFretes} />
 
           {aba === 'pendentes' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 16 }}>
@@ -950,7 +979,13 @@ function CardReceb({ r, conta, modo, resultado, abrindo, usuarios, mostrarProdut
         {/* linha ALINHADA com o cabeçalho (mesmo grid) */}
         <div className="rec-grid" style={{ display: 'grid', gridTemplateColumns: GRID_RECEB, alignItems: 'center', padding: `8px ${ROW_PAD_X}px`, gap: '2px 0' }}>
           <div style={cell}><span style={{ fontWeight: 600, color: '#1e293b', fontSize: '.8rem' }}>NF {r.numeroNFe || '?'}{r.serieNFe ? `/${r.serieNFe}` : ''}</span></div>
-          <div className="rec-wide" style={cell} title={r.fornecedorNome || ''}><span style={{ ...ellip, fontSize: '.8rem', color: '#475569' }}>{r.fornecedorNome || ''}</span></div>
+          <div className="rec-wide" style={cell} title={r.cte ? `CT-e (frete) da ${r.fornecedorNome || ''}${r.remetente ? ` — carga de ${r.remetente}` : ''}` : (r.fornecedorNome || '')}>
+            <span style={{ ...ellip, fontSize: '.8rem', color: '#475569' }}>
+              {r.cte && <span style={{ fontSize: '.62rem', fontWeight: 700, padding: '1px 6px', borderRadius: 5, background: '#dbeafe', color: '#1d4ed8', marginRight: 5 }}>CT-e · frete</span>}
+              {r.fornecedorNome || ''}
+            </span>
+            {r.cte && r.remetente && <span style={{ ...ellip, fontSize: '.68rem', color: '#94a3b8' }}>carga de {r.remetente}</span>}
+          </div>
           <div className="rec-wide" data-l="Natureza" style={cell} title={r.naturezaOperacao || ''}>
             {r.naturezaOperacao ? <span style={{ ...ellip, fontSize: '.7rem', padding: '2px 8px', borderRadius: 6, background: '#e2e8f0', color: '#475569' }}>{r.naturezaOperacao}</span> : <span style={{ color: '#cbd5e1' }}>—</span>}
           </div>
@@ -1318,9 +1353,34 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
   // acao por item: para produto NOVO o usuario escolhe novo/associar/ignorar; para produto
   // EXISTENTE o padrao e' 'novo' (=EDITAR) mas tambem pode ser 'ignorar' (checkbox).
   const acaoDe = (_it: ItemReceb, i: number): AcaoItem => acoes[i] || 'novo';
+  // "Criar com meu código": o portal cria o produto (código/descrição escolhidos, sem lote) e associa
+  const [meus, setMeus] = useState<Record<number, MeuProduto>>({});
+  const [familias, setFamilias] = useState<{ codigo_familia: number; nome: string }[]>([]);
+  const usaMeuCodigo = Object.values(acoes).includes('meu_codigo');
+  useEffect(() => {
+    if (!usaMeuCodigo || familias.length) return;
+    let cancel = false;
+    (async () => {
+      try {
+        const d = await fetch(`/api/estoque/recebimentos/separar-maquinas?familias=1&conta=${encodeURIComponent(conta)}`, { headers: await authHeaders() }).then((x) => x.json());
+        if (!cancel) setFamilias((d.familias || []) as { codigo_familia: number; nome: string }[]);
+      } catch { /* sem lista: segue sem família */ }
+    })();
+    return () => { cancel = true; };
+  }, [usaMeuCodigo, familias.length, conta]);
+  const escolherMeuCodigo = (it: ItemReceb, i: number) => {
+    setAcoes((s) => ({ ...s, [i]: 'meu_codigo' }));
+    setAssoc((s) => ({ ...s, [i]: null }));
+    setMeus((s) => (s[i] ? s : { ...s, [i]: { codigo: '', descricao: descricaoSugerida(it.descricaoProduto), codigoFamilia: '' } }));
+  };
 
   // 2a fase: correcao do CMC distorcido por garantia
   const [fase, setFase] = useState<'entrada' | 'correcao'>('entrada');
+  // aba "Frete (CT-e)" da nota de produto + "Nota da carga" do CT-e (27/11/2026)
+  const [abaModal, setAbaModal] = useState<'nota' | 'frete'>('nota');
+  const [fretesMarcados, setFretesMarcados] = useState<FreteItem[]>([]);
+  const [qtdFretes, setQtdFretes] = useState<number | null>(null);
+  const [escolhaCte, setEscolhaCte] = useState<EscolhaCte>({ nfes: [], semNota: '' });
   // itens associados a um produto existente que baixaram o CMC entram na correcao
   // junto com os de garantia (o backend projeta o impacto ANTES de concluir).
   const [riscosExtra, setRiscosExtra] = useState<ItemReceb[]>([]);
@@ -1464,7 +1524,14 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
   };
 
   const confirmar = async () => {
+    if (r.cte && !escolhaCte.nfes.length && escolhaCte.semNota.trim().length < 5) {
+      alert('Diga de qual nota de produto é este frete (bloco "Nota da carga"), ou marque "Este frete não tem nota de produto" e explique o motivo.');
+      return;
+    }
     // valida os itens marcados p/ associar (produto obrigatorio)
+    const errosMeus = validarLista((r.itens || []).flatMap((it, i) => (acaoDe(it, i) === 'meu_codigo'
+      ? [{ codigo: meus[i]?.codigo || '', descricao: meus[i]?.descricao || '', rotulo: `"${it.descricaoProduto || it.codigoProdutoInt || i + 1}"` }] : [])));
+    if (errosMeus.length) { alert(errosMeus.join('\n')); return; }
     const semProduto = (r.itens || []).findIndex((it, i) => it.criarNovo && acaoDe(it, i) === 'associar' && !assoc[i]);
     if (semProduto >= 0) {
       alert(`Escolha o produto para associar no item "${(r.itens || [])[semProduto].descricaoProduto || (r.itens || [])[semProduto].codigoProdutoInt || semProduto + 1}" (ou volte para "criar novo").`);
@@ -1487,6 +1554,10 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
         qtde: p ? it.qtde : undefined,
         precoUnit: p ? it.precoUnit : undefined,
         descricaoProduto: p ? `${p.codigo} — ${p.descricao}` : undefined,
+        ...(acao === 'meu_codigo' && meus[i] ? {
+          criarProduto: { codigo: meus[i].codigo, descricao: meus[i].descricao, codigoFamilia: Number(meus[i].codigoFamilia) || null },
+          unidade: it.unidade || undefined, qtde: it.qtde, precoUnit: it.precoUnit,
+        } : {}),
       };
     });
     // Fase 3: financeiro/classificacao (cabecalho). infoAdicionais e' all-or-nothing.
@@ -1506,6 +1577,9 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
     const assocTxt = (r.itens || [])
       .map((it, i) => (it.criarNovo && acaoDe(it, i) === 'associar' && assoc[i] ? `\n  · "${it.descricaoProduto || it.codigoProdutoInt}" → ${assoc[i]!.codigo} ${assoc[i]!.descricao}` : ''))
       .join('');
+    const meusTxt = (r.itens || [])
+      .map((it, i) => (acaoDe(it, i) === 'meu_codigo' && meus[i] ? `\n  · "${it.descricaoProduto || it.codigoProdutoInt}" → NOVO ${meus[i].codigo.trim().toUpperCase()} ${meus[i].descricao.trim()}` : ''))
+      .join('');
     const ignTxt = (r.itens || []).filter((it, i) => acaoDe(it, i) === 'ignorar').length;
     const precosVenda = fatorPreco ? (r.itens || []).flatMap((it, i) => {
       const pr = precos[i];
@@ -1516,8 +1590,10 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
     if (!confirm(
       `Confirmar entrada da NF ${r.numeroNFe || '?'}?\n\nIsso PROCESSA a NF no Omie${naoFin ? ', SEM gerar contas a pagar' : ''}${naoMov ? ', SEM movimentar estoque' : ''}.`
       + (assocTxt ? `\n\nItens que serao ASSOCIADOS a produtos existentes (so' da p/ desfazer revertendo o recebimento):${assocTxt}` : '')
+      + (meusTxt ? `\n\nProdutos que o portal vai CRIAR na Omie (sem controle de lote) e ligar à nota:${meusTxt}` : '')
       + (ignTxt ? `\n\n${ignTxt} item(ns) serao IGNORADOS.` : '')
       + (precosVenda.length ? `\n\n${precosVenda.length} preço(s) de venda serão atualizados na Omie (só se subirem).` : '')
+      + (!r.cte && fretesMarcados.length ? `\n\nDepois da nota, o portal dá entrada também no(s) frete(s): ${fretesMarcados.map((f) => 'CT-e ' + semZerosEsq(String(f.numero || ''))).join(', ')}.` : '')
       + '\n\nContinuar?',
     )) return;
     setEnviando(true);
@@ -1531,6 +1607,7 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
           infoAdicionais, observacoes: observacoesPayload, parcelas: parcelasPayload,
           criadoPor, userId, userNome, tipo: r.tipo, numeroNFe: r.numeroNFe,
           precosVenda,
+          ...(r.cte ? { freteNfes: escolhaCte.nfes, freteSemNota: escolhaCte.semNota || null } : {}),
         }),
       });
       const d = await resp.json();
@@ -1566,7 +1643,28 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
             + '\n\nAjuste pelo produto ou direto na Omie.');
         }
         if (cabecFalhou) alert('A entrada foi processada, mas os campos financeiros (categoria/conta/data/parcelas) NÃO gravaram: ' + (d.cabec.erro || 'erro') + '\n\nAjuste direto na Omie se necessário.');
-        onConcluido(recKey(r), { tipo: 'ok', texto: `✔ entrada processada${d.ajustado ? ' (com ajustes)' : ''}${precosGravados ? ` · ${precosGravados} preço(s) de venda atualizado(s)` : ''}${cabecFalhou ? ' · ⚠ financeiro não gravou' : ''}${d.descStatus ? ' · ' + d.descStatus : ''}` });
+        const freteTxt = d.frete?.ajustada ? ` · data de registro do frete ajustada para ${d.frete.dRegistro} (a da nota da carga)` : '';
+        onConcluido(recKey(r), { tipo: 'ok', texto: `✔ entrada processada${d.ajustado ? ' (com ajustes)' : ''}${precosGravados ? ` · ${precosGravados} preço(s) de venda atualizado(s)` : ''}${cabecFalhou ? ' · ⚠ financeiro não gravou' : ''}${freteTxt}${d.descStatus ? ' · ' + d.descStatus : ''}` });
+        // fretes (CT-e) marcados na aba da nota: entram agora, depois dela
+        if (!r.cte && fretesMarcados.length) {
+          const linhas: string[] = [];
+          for (const f of fretesMarcados) {
+            const nome = `CT-e ${semZerosEsq(String(f.numero || ''))}`;
+            setStatusModal(`dando entrada no frete ${nome}...`);
+            try {
+              const rf = await fetch('/api/ajustes/dar-entrada-recebimento', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+                body: JSON.stringify({ conta, idReceb: f.idReceb, chaveNFe: f.chave, itens: [], freteNfes: [Number(r.idReceb)], criadoPor, userId, userNome, tipo: 'frete', numeroNFe: f.numero }),
+              });
+              const df = await rf.json();
+              if (df.ok) {
+                linhas.push(`✔ ${nome}${df.frete?.ajustada ? ` (data de registro ${df.frete.dRegistro})` : ''}`);
+                onConcluido(String(f.idReceb), { tipo: 'ok', texto: `✔ frete recebido junto da NF ${semZerosEsq(String(r.numeroNFe || ''))}` });
+              } else linhas.push(`✖ ${nome}: ${df.erro || 'falhou'}`);
+            } catch (ef) { linhas.push(`✖ ${nome}: ${(ef as Error).message}`); }
+          }
+          alert('Fretes desta carga:\n' + linhas.join('\n'));
+        }
         if (riscosBase.length + extras.length > 0) {
           // mantem o modal aberto p/ corrigir o CMC que acabou de baixar
           setEnviando(false);
@@ -1634,14 +1732,33 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
     <div className="est-overlay" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 10, width: '100%', maxWidth: 920, maxHeight: '88vh', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 40px rgba(0,0,0,.25)' }}>
         <div style={{ borderBottom: '1px solid #e2e8f0', padding: '12px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ fontWeight: 600, color: '#1e293b', fontSize: '.95rem', margin: 0 }}>Dar entrada na NF {r.numeroNFe || '?'}{r.serieNFe ? `/${r.serieNFe}` : ''} - {r.fornecedorNome || ''}</h2>
+          <h2 style={{ fontWeight: 600, color: '#1e293b', fontSize: '.95rem', margin: 0 }}>Dar entrada {r.cte ? 'no CT-e' : 'na NF'} {r.numeroNFe || '?'}{r.serieNFe ? `/${r.serieNFe}` : ''} - {r.fornecedorNome || ''}{r.cte && r.remetente ? <span style={{ fontWeight: 400, color: '#64748b', fontSize: '.8rem' }}> · frete da carga de {r.remetente}</span> : null}</h2>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
             <NotaFiscalAcoes chave={r.chaveNFe} idReceb={r.idReceb} conta={conta} />
             <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '1.5rem', lineHeight: 1, color: '#64748b', cursor: 'pointer' }}>×</button>
           </span>
         </div>
         <div style={{ padding: 18, overflowY: 'auto', fontSize: '.82rem' }}>
-          {fase === 'entrada' && (<>
+          {fase === 'entrada' && !r.cte && r.idReceb != null && (
+            <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: '1px solid #e2e8f0', marginBottom: 12, overflowX: 'auto' }}>
+              {([['nota', 'Nota fiscal'], ['frete', `Frete (CT-e)${qtdFretes ? ` · ${qtdFretes}` : ''}`]] as const).map(([v, rot]) => (
+                <button key={v} role="tab" aria-selected={abaModal === v} onClick={() => setAbaModal(v)} style={{
+                  minHeight: 40, padding: '6px 14px', fontSize: '.8rem', fontWeight: abaModal === v ? 700 : 500, cursor: 'pointer', whiteSpace: 'nowrap',
+                  background: 'transparent', color: abaModal === v ? '#1d4ed8' : '#475569',
+                  border: 'none', borderBottom: abaModal === v ? '3px solid #1d4ed8' : '3px solid transparent',
+                }}>
+                  {rot}
+                  {v === 'frete' && fretesMarcados.length > 0 && <span style={{ marginLeft: 6, fontSize: '.66rem', background: '#1d4ed8', color: '#fff', borderRadius: 9, padding: '1px 6px' }}>{fretesMarcados.length} entra junto</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {fase === 'entrada' && !r.cte && r.idReceb != null && (
+            <div style={{ display: abaModal === 'frete' ? 'block' : 'none' }}>
+              <FretesDaNotaAba conta={conta} idReceb={Number(r.idReceb)} onMarcados={setFretesMarcados} onContagem={setQtdFretes} />
+            </div>
+          )}
+          {fase === 'entrada' && (abaModal === 'nota' || r.cte) && (<>
           <div style={{ fontSize: '.74rem', color: '#475569', marginBottom: 12 }}>
             Natureza: <b>{r.naturezaOperacao || '-'}</b> · etapa {r.etapa || '?'} · total {fmtBRL(r.valorNFe)}. Concluir essa NF processa ela no Omie (igual processar la).
           </div>
@@ -1719,6 +1836,12 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
             </div>
           </div>
 
+          {r.cte && r.idReceb != null && <NotaDaCarga conta={conta} idReceb={Number(r.idReceb)} valor={escolhaCte} onChange={setEscolhaCte} />}
+          {r.cte && (
+            <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: '.78rem' }}>
+              CT-e (frete) não tem itens: o portal manda o <b>CFOP de entrada 1.350</b> no cabeçalho, o mesmo que a equipe usa nos fretes recebidos.
+            </div>
+          )}
           <h3 style={{ fontWeight: 600, color: '#334155', marginBottom: 4, fontSize: '.82rem' }}>CFOP de entrada por item</h3>
           <div style={{ fontSize: '.72rem', color: '#64748b', marginBottom: 8 }}>
             Pre-preenchido com o CFOP que a <b>Omie puxaria</b> (garantidamente cadastrado). Edite se precisar. O equivalente calculado da NF (5→1/6→2) e' mais &quot;correto&quot;, mas pode nao estar cadastrado na Omie — se der erro de &quot;CFOP nao cadastrada&quot;, volte ao que a Omie puxaria ou deixe em branco.
@@ -1753,6 +1876,13 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
                           ignorar
                         </label>
                       )}
+                      {!it.criarNovo && !ignorado && acao !== 'meu_codigo' && (
+                        <button type="button" onClick={() => escolherMeuCodigo(it, i)}
+                          title="Cria na Omie um produto novo com o código e a descrição que você escolher (sem controle de lote) e liga esta linha a ele"
+                          style={{ marginLeft: 8, fontSize: '.62rem', color: '#7c3aed', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', padding: '6px 0' }}>
+                          usar outro código
+                        </button>
+                      )}
                     </td>
                     <td style={{ ...mTd, fontFamily: 'monospace' }}>{it.cfop || ''}</td>
                     <td style={{ ...mTd, fontFamily: 'monospace', color: '#64748b' }}>{it.cfopEntrada || '(ao processar)'}</td>
@@ -1766,18 +1896,51 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
                     <td style={{ ...mTd, textAlign: 'right' }}>{fmtSaldo(it.qtde)}</td>
                     <td style={{ ...mTd, textAlign: 'right' }}>{fmtBRL(it.precoUnit)}</td>
                   </tr>
-                  {it.criarNovo && (
+                  {(it.criarNovo || acao === 'meu_codigo') && (
                     <tr>
-                      <td colSpan={6} style={{ ...mTd, background: '#fffbeb', paddingTop: 6, paddingBottom: 6 }}>
+                      <td colSpan={6} style={{ ...mTd, background: acao === 'meu_codigo' ? '#f5f3ff' : '#fffbeb', paddingTop: 6, paddingBottom: 6 }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                          {it.criarNovo ? (<>
                           <span style={{ fontSize: '.65rem', color: '#92400e', textTransform: 'uppercase', letterSpacing: '.4px' }}>este item nao existe no cadastro:</span>
-                          {([['novo', 'Criar produto novo'], ['associar', 'Associar a um existente'], ['ignorar', 'Ignorar item']] as [AcaoItem, string][]).map(([v, label]) => (
-                            <label key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '.72rem', cursor: 'pointer' }}>
+                          {([['novo', 'Criar produto novo (código do fornecedor)'], ['meu_codigo', 'Criar com meu código'], ['associar', 'Associar a um existente'], ['ignorar', 'Ignorar item']] as [AcaoItem, string][]).map(([v, label]) => (
+                            <label key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '.72rem', cursor: 'pointer', minHeight: 32 }}>
                               <input type="radio" name={`acao-${i}`} checked={acao === v}
-                                onChange={() => { setAcoes((s) => ({ ...s, [i]: v })); if (v !== 'associar') setAssoc((s) => ({ ...s, [i]: null })); }} />
+                                onChange={() => { if (v === 'meu_codigo') { escolherMeuCodigo(it, i); return; } setAcoes((s) => ({ ...s, [i]: v })); if (v !== 'associar') setAssoc((s) => ({ ...s, [i]: null })); }} />
                               {label}
                             </label>
                           ))}
+                          </>) : (
+                            <span style={{ fontSize: '.65rem', color: '#6d28d9', textTransform: 'uppercase', letterSpacing: '.4px' }}>
+                              trocar o produto desta linha por um novo
+                              <button type="button" onClick={() => setAcoes((s) => ({ ...s, [i]: 'novo' }))} style={{ marginLeft: 8, fontSize: '.62rem', textTransform: 'none', background: 'none', border: 'none', color: '#64748b', textDecoration: 'underline', cursor: 'pointer', padding: '6px 0' }}>voltar ao produto atual</button>
+                            </span>
+                          )}
+                          {acao === 'meu_codigo' && (
+                            <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', width: '100%', alignItems: 'flex-end' }}>
+                              <label style={{ display: 'grid', gap: 2, fontSize: '.62rem', color: '#6d28d9' }}>Código (série/chassi)
+                                <input value={meus[i]?.codigo || ''} maxLength={60} placeholder="ex.: 13787/26"
+                                  onChange={(e) => { const v = e.target.value; setMeus((s) => ({ ...s, [i]: { ...(s[i] || { descricao: '', codigoFamilia: '' }), codigo: v } })); }}
+                                  style={{ border: '1px solid #c4b5fd', borderRadius: 4, padding: '6px 8px', width: 150, fontFamily: 'monospace', fontSize: '.78rem', minHeight: 34 }} />
+                              </label>
+                              <label style={{ display: 'grid', gap: 2, fontSize: '.62rem', color: '#6d28d9', flex: '1 1 260px' }}>Descrição
+                                <input value={meus[i]?.descricao || ''} maxLength={120}
+                                  onChange={(e) => { const v = e.target.value; setMeus((s) => ({ ...s, [i]: { ...(s[i] || { codigo: '', codigoFamilia: '' }), descricao: v } })); }}
+                                  style={{ border: '1px solid #c4b5fd', borderRadius: 4, padding: '6px 8px', fontSize: '.78rem', minHeight: 34 }} />
+                              </label>
+                              <label style={{ display: 'grid', gap: 2, fontSize: '.62rem', color: '#6d28d9' }}>Família
+                                <select value={meus[i]?.codigoFamilia || ''}
+                                  onChange={(e) => { const v = e.target.value; setMeus((s) => ({ ...s, [i]: { ...(s[i] || { codigo: '', descricao: '' }), codigoFamilia: v } })); }}
+                                  style={{ border: '1px solid #c4b5fd', borderRadius: 4, padding: '6px 8px', fontSize: '.78rem', minHeight: 34, maxWidth: 220 }}>
+                                  <option value="">(sem família)</option>
+                                  {familias.map((f) => <option key={f.codigo_familia} value={f.codigo_familia}>{f.nome}</option>)}
+                                </select>
+                              </label>
+                              <span style={{ fontSize: '.62rem', color: '#64748b', flexBasis: '100%' }}>
+                                O portal cria o produto na Omie <b>sem controle de lote</b> e liga esta linha a ele.
+                                {Number(it.qtde) > 1 && <> São {fmtSaldo(it.qtde)} unidades: com uma família de máquina, depois da entrada a faixa roxa <b>Máquinas a separar</b> cria as outras.</>}
+                              </span>
+                            </span>
+                          )}
                           {acao === 'associar' && (
                             <BuscaProduto
                               conta={conta}
