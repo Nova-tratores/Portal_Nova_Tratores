@@ -12,6 +12,7 @@
 // Vendedor: barra → FICHA → o mesmo conteúdo (para mostrar ao cliente no tablet).
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { authHeaders } from '@/lib/auth/client';
+import SorteioVendedor from './SorteioVendedor';
 import {
   lerConfig, parcela, porDia, creditoComEmbutido, totalPago, totalComTaxas, reais, numeroSorte, modelosUnicos, parcelaComDesconto, modeloDestaque, lanceDoBolso, whatsappDoAtendimento, faseDoEvento, linkDoMapa,
   mapaEmbutido, datasVivas, diasAte, grupoDaUrgencia, periodoCurto, type ConfigConsorcio,
@@ -89,6 +90,9 @@ function Conteudo({ dados, estande, slug, rastreio }: { dados: any; estande: boo
 
   // o trator escolhido vai para a ficha (e para a simulação no WhatsApp); começa na carta destaque
   const [interesse, setInteresse] = useState<string>(destaque?.nome ?? '');
+  // página do vendedor: aba da ficha ou do sorteio; "coleta aberta" = ev.ativo (finalizar a coleta fecha a ficha na hora)
+  const [abaVend, setAbaVend] = useState<'ficha' | 'sorteio'>('ficha');
+  const [coletaAberta, setColetaAberta] = useState<boolean>(!!ev.ativo);
 
   // urgência real com o calendário do grupo (plano 1.1): "feche até o vencimento e já concorre na assembleia"
   const urg = grupoDaUrgencia(cfg);
@@ -121,12 +125,22 @@ function Conteudo({ dados, estande, slug, rastreio }: { dados: any; estande: boo
         {/* 25/11 (José: "fácil de preencher"): cabeçalho fino e só a ficha; os tratores ficam dentro dela, por foto */}
         <header className="cs-vend-barra">
           <img src="/Logo_Nova.png" alt="Nova Tratores" className="cs-logo" />
-          <div><b>Ficha do cliente</b><small>{ev.nome} · vendedor</small></div>
+          <div><b>{abaVend === 'sorteio' ? 'Sorteio' : 'Ficha do cliente'}</b><small>{ev.nome} · vendedor</small></div>
         </header>
-        <section className="cs-vend-fundo2" ref={fichaRef}>
-          <Ficha slug={slug} ev={ev} cfg={cfg} modelos={modelos} rastreio={rastreio} assembleia={urg}
+        {/* 30/11 (José): aba nova do sorteio. A ficha fica montada (só escondida) para não perder a fila offline */}
+        <nav className="cs-vend-abas" role="tablist">
+          <button role="tab" aria-selected={abaVend === 'ficha'} onClick={() => setAbaVend('ficha')}>Ficha do cliente</button>
+          <button role="tab" aria-selected={abaVend === 'sorteio'} onClick={() => setAbaVend('sorteio')}>Sorteio{ev.premio ? ` · ${ev.premio}` : ''}</button>
+        </nav>
+        <section className="cs-vend-fundo2" ref={fichaRef} hidden={abaVend !== 'ficha'}>
+          <Ficha slug={slug} ev={{ ...ev, ativo: coletaAberta }} cfg={cfg} modelos={modelos} rastreio={rastreio} assembleia={urg}
             interesse={interesse} setInteresse={setInteresse} interessePadrao={destaque?.nome ?? ''} />
         </section>
+        {abaVend === 'sorteio' && (
+          <section className="cs-vend-fundo2">
+            <SorteioVendedor slug={slug} ev={ev} ativo={coletaAberta} setAtivo={setColetaAberta} />
+          </section>
+        )}
       </>
     );
   }
@@ -540,7 +554,8 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   // 26/11 (José): número da sorte EM ESPERA na ficha do vendedor — no lugar dele, a proposta em PDF vai para o WhatsApp do cliente
-  const [resultado, setResultado] = useState<{ ja: boolean; offline?: boolean; pdf?: { enviado: boolean; motivo?: string; base64?: string } } | null>(null);
+  // 30/11 (José: "vai ter sorteio de cafeteira mesmo"): o número da sorte volta a aparecer e vai junto com a proposta
+  const [resultado, setResultado] = useState<{ ja: boolean; numero?: number; offline?: boolean; pdf?: { enviado: boolean; motivo?: string; base64?: string } } | null>(null);
   const topo = useRef<HTMLDivElement>(null);
 
   // o aparelho do vendedor lembra o nome dele (conveniência do aparelho, não dado do negócio)
@@ -573,7 +588,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   const FILA = `cs-fila-${slug}`, RECUSADAS = `cs-fila-recusadas-${slug}`;
   const [pendentes, setPendentes] = useState(0);
   const [recusadas, setRecusadas] = useState(0);
-  const [enviadas, setEnviadas] = useState<{ nome: string; pdf: boolean }[]>([]);
+  const [enviadas, setEnviadas] = useState<{ nome: string; pdf: boolean; numero?: number }[]>([]);
   const sincronizando = useRef(false);
   const lerLista = (k: string): { id: number; corpo: any }[] => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
   const gravarLista = (k: string, l: { id: number; corpo: any }[]) => { try { localStorage.setItem(k, JSON.stringify(l)); } catch { /* sem armazenamento */ } };
@@ -591,7 +606,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
         } catch { break; }                                    // caiu a internet de novo: tenta depois
         if (r.status === 429 || r.status >= 500) break;       // servidor ocupado: tenta depois
         const j = await r.json().catch(() => ({}));
-        if (r.ok) setEnviadas((v) => [...v, { nome: String(item.corpo.nome || ''), pdf: !!j.pdf?.enviado }]);
+        if (r.ok) setEnviadas((v) => [...v, { nome: String(item.corpo.nome || ''), pdf: !!j.pdf?.enviado, numero: j.numero || undefined }]);
         else { gravarLista(RECUSADAS, [...lerLista(RECUSADAS), { ...item, corpo: { ...item.corpo, _erro: j.error || r.status } }]); setRecusadas((n) => n + 1); }
         fila = lerLista(FILA).filter((x) => x.id !== item.id);
         gravarLista(FILA, fila); setPendentes(fila.length);
@@ -610,7 +625,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
     <div className="cs-f-fila" role="status">
       {pendentes > 0 && <p><b>{pendentes} ficha(s) salva(s) neste aparelho</b>, esperando internet. Vão sozinhas quando ela voltar (e a proposta segue para o WhatsApp do cliente); não feche o navegador.</p>}
       {enviadas.length > 0 && (
-        <p className="cs-f-fila-ok">Enviadas: {enviadas.map((e) => `${e.nome.split(/\s+/)[0]} (${e.pdf ? 'proposta no WhatsApp' : 'salva, sem PDF'})`).join(' · ')}
+        <p className="cs-f-fila-ok">Enviadas: {enviadas.map((e) => `${e.nome.split(/\s+/)[0]}${e.numero ? ` nº ${numeroSorte(e.numero)}` : ''} (${e.pdf ? 'proposta no WhatsApp' : 'salva, sem PDF'})`).join(' · ')}
           <button type="button" onClick={() => setEnviadas([])}>ok</button></p>
       )}
       {recusadas > 0 && <p className="cs-f-fila-erro">{recusadas} ficha(s) não foram aceitas pelo sistema (dado faltando ou evento fechado). Ficaram guardadas neste aparelho: chame o Marketing.</p>}
@@ -672,7 +687,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
       }
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Não deu para salvar. Tente de novo.');
-      setResultado({ ja: j.ja_inscrito, pdf: j.pdf });
+      setResultado({ ja: j.ja_inscrito, numero: j.numero || undefined, pdf: j.pdf });
       requestAnimationFrame(() => topo.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } catch (e: any) {
       setErro(e.message);
@@ -709,6 +724,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
       assembleia?.proxima_assembleia ? `Grupo ${assembleia.grupo}: vencimento ${dataCurta(assembleia.vencimento)}, assembleia ${dataCurta(assembleia.proxima_assembleia)}` : null,
       sa && modelo?.grupos.includes(sa.grupo || '') ? `Super Assembleia de ${sa.quando}: ${sa.cartas} contemplações` : null,
       passo ? `\nPróximo passo: ${passo}${passoData ? ` em ${dataCurta(passoData)}` : ''}.` : null,
+      resultado.numero ? `\nSeu número da sorte${ev.premio ? ` no sorteio de ${ev.premio}` : ' no sorteio'}: ${numeroSorte(resultado.numero)}` : null,
       '',
       `Qualquer dúvida, é só responder aqui. ${vendedor.trim()} · Nova Tratores`,
     ].filter((l) => l !== null).join('\n');
@@ -725,6 +741,15 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
         ) : (
           <p><b>Ficha salva{resultado.ja ? ' (o cliente já estava cadastrado; a ficha foi atualizada)' : ''}.</b> O PDF não foi pelo WhatsApp{resultado.pdf?.motivo ? `: ${resultado.pdf.motivo}` : ''}. Baixe o PDF abaixo e mande você mesmo.</p>
         )}
+        {resultado.numero ? (
+          <div className="cs-f-sorte">
+            <span>Número da sorte{ev.premio ? ` · ${ev.premio}` : ''}</span>
+            <b>{numeroSorte(resultado.numero)}</b>
+            {resultado.pdf?.enviado && <small>Já foi junto com a proposta no WhatsApp.</small>}
+          </div>
+        ) : resultado.offline ? (
+          <p className="cs-f-sorte-off">O número da sorte sai quando a ficha chegar ao sistema (aparece no aviso “Enviadas”).</p>
+        ) : null}
         <div className="cs-sorte-acoes">
           {resultado.pdf?.base64 && (
             <a className="cs-btn cs-btn-claro" href={`data:application/pdf;base64,${resultado.pdf.base64}`} download={`Proposta Consorcio Mahindra - ${primeiroNome}.pdf`}>Baixar o PDF</a>
@@ -1095,7 +1120,7 @@ function PainelLeads({ slug, pendentes, onFechar }: { slug: string; pendentes: n
   );
 }
 
-function Casca({ children }: { children: React.ReactNode }) {
+export function Casca({ children }: { children: React.ReactNode }) {
   return (
     <div className="cs">
       <style>{CSS}</style>
@@ -1843,6 +1868,14 @@ a.cs-btn-contorno{display:flex;align-items:center;justify-content:center;text-de
 .cs-vend-barra div{display:flex;flex-direction:column;line-height:1.15;margin-left:auto;text-align:right}
 .cs-vend-barra b{font-family:var(--titulo);text-transform:uppercase;font-size:.8rem;color:var(--dourado);white-space:nowrap}
 .cs-vend-barra small{font-size:.72rem;color:var(--claro)}
+.cs-vend-abas{position:sticky;top:46px;z-index:19;display:flex;gap:6px;background:#fff;padding:8px 12px;border-bottom:1px solid var(--borda)}
+.cs-vend-abas button{flex:1;appearance:none;border:1.5px solid var(--borda);background:#fff;color:var(--preto);font-family:var(--fonte);font-weight:700;font-size:.95rem;min-height:44px;border-radius:10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px}
+.cs-vend-abas button[aria-selected="true"]{background:var(--vermelho);border-color:var(--vermelho);color:#fff}
+.cs-f-sorte{margin:14px 0 4px;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--preto);color:#fff;border-radius:14px;padding:14px}
+.cs-f-sorte span{font-size:.9rem;color:var(--claro)}
+.cs-f-sorte b{font-family:var(--titulo);color:var(--dourado);font-size:3.2rem;line-height:1.05;letter-spacing:.04em}
+.cs-f-sorte small{font-size:.85rem;color:var(--claro)}
+.cs-f-sorte-off{font-size:.92rem;color:var(--aco)}
 .cs-vend-fundo2{background:#F2F2F3;min-height:100vh;padding:16px 12px 32px}
 .cs .cs-ficha-rapida{max-width:560px;margin:0 auto;background:none;padding:0;box-shadow:none;border-radius:0}
 .cs-ficha-rapida .cs-form{display:flex;flex-direction:column;gap:14px}

@@ -13,7 +13,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin as db } from '@/lib/server/supabase-admin';
 import { gerarPropostaPdf } from '@/lib/consorcio/proposta-pdf';
-import { lerConfig, modelosUnicos, grupoDaUrgencia } from '@/lib/consorcio/conta';
+import { lerConfig, modelosUnicos, grupoDaUrgencia, numeroSorte } from '@/lib/consorcio/conta';
 import { enviarPdfPeloChatwoot, motivoTxt } from '@/lib/chatwoot/avisar-pessoa';
 import { autenticar } from '@/lib/auth/server';
 
@@ -189,8 +189,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         if (agora - (ultimoPdf.get(digitos) || 0) < 60_000) pdf.motivo = 'já foi enviado para este número há menos de 1 minuto';
         else if (pdfsHoje.n >= 300) pdf.motivo = 'limite do dia atingido';
         else {
-          const primeiro = nome.split(/s+/)[0];
-          const texto = `Olá, ${primeiro}! Aqui é ${vendedorNome || 'a equipe'}, da Nova Tratores, na ${ev.nome}. Obrigado pela visita! Segue a sua proposta do consórcio Mahindra. Qualquer dúvida, é só responder aqui.`;
+          const primeiro = nome.split(/\s+/)[0];
+          // 30/11 (José): o número da sorte volta, junto com a proposta (sorteio no estande)
+          const sorte = linha?.o_numero
+            ? ` Você já está concorrendo ao sorteio${ev.premio ? ` de ${ev.premio}` : ''} no nosso estande, com o número da sorte ${numeroSorte(linha.o_numero)}.`
+            : '';
+          const texto = `Olá, ${primeiro}! Aqui é ${vendedorNome || 'a equipe'}, da Nova Tratores, na ${ev.nome}. Obrigado pela visita! Segue a sua proposta do consórcio Mahindra.${sorte} Qualquer dúvida, é só responder aqui.`;
           const r = await enviarPdfPeloChatwoot(telefone, nome, texto, `Proposta Consorcio Mahindra - ${primeiro}.pdf`, bytes);
           if (r.ok) { pdf.enviado = true; ultimoPdf.set(digitos, agora); pdfsHoje.n++; if (ultimoPdf.size > 5000) ultimoPdf.clear(); }
           else pdf.motivo = motivoTxt(r);
