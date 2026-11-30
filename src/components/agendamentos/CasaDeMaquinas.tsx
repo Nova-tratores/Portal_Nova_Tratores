@@ -17,6 +17,10 @@ import { authHeaders } from '@/lib/auth/client'
 import type { AgendamentoPainel, Painel, Rodada } from './tipos'
 import { duracao, horaSP, quemDisparou, statusInfo, tempoRelativo } from './tipos'
 import { ModalHorario, ModalMarcar, ModalPausar } from './TabelaAgendamentos'
+import PainelInspetor, { ResumoInspetor } from './PainelInspetor'
+
+/** Máquina que tem tela própria dentro da ficha (30/11/2026: Inspetor do Portal). */
+const CHAVE_INSPETOR = 'inspetor-portal'
 
 // ---------------------------------------------------------------- estado de cada máquina
 type Estado = 'falha' | 'rodando' | 'pausa' | 'espera' | 'nova' | 'ok' | 'semcodigo'
@@ -167,6 +171,8 @@ export default function CasaDeMaquinas({ painel, aoMudar, abrir }: { painel: Pai
               </div>
             </section>
           )}
+
+          {maquinas.some((x) => x.a.chave === CHAVE_INSPETOR) && <ResumoInspetor abrir={() => ir({ nivel: 'maquina', chave: CHAVE_INSPETOR })} />}
 
           <Hoje rodadas={painel.hoje} />
 
@@ -341,6 +347,8 @@ function Ficha({ m, podeAlterar, aoMudar, vizinhas, abrir }: {
         </div>
         {aviso && <p className={aviso.ok ? 'cm-ok' : 'cm-perigo'}>{aviso.texto}</p>}
       </section>
+
+      {a.chave === CHAVE_INSPETOR && <PainelInspetor key={a.ultima?.id ?? 0} />}
 
       <section className="cm-bloco cm-entra" style={{ '--i': 2 } as React.CSSProperties}>
         <div className="cm-log-topo">

@@ -68,6 +68,14 @@ export default function AgendamentosPage() {
     }
   }, [])
 
+  // link do sino: /agendamentos?maquina=<chave> abre a ficha da máquina (ex.: o Inspetor do Portal)
+  useEffect(() => {
+    try {
+      const chave = new URLSearchParams(window.location.search).get('maquina')
+      if (chave) { setAba('casa'); setAbrir({ chave, n: Date.now() }) }
+    } catch { /* ok */ }
+  }, [])
+
   useEffect(() => {
     if (!isAdmin) return
     carregar()

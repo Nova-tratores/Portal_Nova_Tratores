@@ -71,6 +71,14 @@ export const TAREFAS: Record<string, Tarefa> = {
     return { resumo: resumirResposta(corpo) };
   },
 
+  // Inspetor do Portal (José, 30/11/2026): 4 vezes por dia lê uma etapa da jornada da empresa (código, números,
+  // uso, OPAs) e aponta bugs, fluxos mal feitos, design fora do padrão e ideias. Só lê. INSPETOR_PORTAL=off desliga.
+  // parametros.etapa (opcional) força uma etapa (ids em src/lib/inspetor/frentes.ts).
+  'inspetor-portal': async (p) => {
+    const { rodarInspetor } = await import('@/lib/inspetor/inspetor-server');
+    return rodarInspetor(p);
+  },
+
   // Novidades do dia (José, 22/10/2026): às 07:00, o que mudou ontem em cada módulo
   // vira aviso publicado + sino para quem tem acesso ao módulo. NOVIDADES_DIARIAS=off desliga.
   'novidades-diarias': async () => {
