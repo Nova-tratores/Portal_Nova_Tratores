@@ -144,7 +144,8 @@ function payloadNovo(orig: any, m: MaquinaSeparar, idOrig: number) {
   if (Number(orig.codigo_familia) > 0) p.codigo_familia = Number(orig.codigo_familia);
   if (orig.cest) p.cest = orig.cest;
   const rf = orig.recomendacoes_fiscais || {};
-  if (rf.origem_mercadoria != null && rf.origem_mercadoria !== '') p.recomendacoes_fiscais = { origem_mercadoria: String(rf.origem_mercadoria) };
+  // sem origem o cenário fiscal não calcula CFOP/impostos no pedido de venda → nacional (0) quando falta
+  p.recomendacoes_fiscais = { origem_mercadoria: rf.origem_mercadoria != null && rf.origem_mercadoria !== '' ? String(rf.origem_mercadoria) : '0' };
   return p;
 }
 

@@ -61,7 +61,7 @@ export function codigoIntegracao(idReceb: unknown, nSequencia: unknown): string 
 }
 
 export function payloadProdutoProprio(p: ProdutoProprio & {
-  idReceb: unknown; nSequencia: unknown; unidade?: string | null; ncm?: string | null;
+  idReceb: unknown; nSequencia: unknown; unidade?: string | null; ncm?: string | null; origem?: string | null;
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {
     codigo_produto_integracao: codigoIntegracao(p.idReceb, p.nSequencia),
@@ -69,7 +69,11 @@ export function payloadProdutoProprio(p: ProdutoProprio & {
     descricao: String(p.descricao).trim().slice(0, DESCRICAO_MAX),
     unidade: String(p.unidade || 'UN').trim().toUpperCase() || 'UN',
     ncm: ncmOmie(p.ncm),
-    tipoItem: '00', // mercadoria para revenda
+    // Igual ao produto que a Omie cria no recebimento (tipo 99, origem 0 = nacional). Sem a ORIGEM o cenário
+    // fiscal não calcula CFOP nem impostos no pedido de venda ("O CFOP do produto não está preenchido",
+    // 13787/26 em 30/11/2026).
+    tipoItem: '99',
+    recomendacoes_fiscais: { origem_mercadoria: String(p.origem ?? '0') || '0' },
     produto_lote: 'N',
   };
   if (Number(p.codigoFamilia) > 0) out.codigo_familia = Number(p.codigoFamilia);

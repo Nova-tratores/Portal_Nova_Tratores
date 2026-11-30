@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
   // pelo visualizador ou pelo LinksComLogin, ambos com o token.
   const g = await protegerRota(req, [
     { modulo: "clientes" }, { modulo: "feedbacks" }, { modulo: "estoque", acao: "dashboard" },
-    { modulo: "mecanicos" }, { modulo: "pos" }, { modulo: "ppv" },
+    { modulo: "mecanicos" }, { modulo: "pos" }, { modulo: "ppv" }, { modulo: "pedidos-maquinas" },
   ]);
   if (g.resposta) return g.resposta;
   const tipo = req.nextUrl.searchParams.get("tipo");

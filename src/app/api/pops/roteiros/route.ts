@@ -4,6 +4,7 @@
 // PATCH /api/pops/roteiros { id, ativo }
 // Ler: qualquer logado (o bloco da OS escolhe por aqui). Gravar: admin de POPs ou dono da área.
 import { NextRequest, NextResponse } from 'next/server'
+import { auditarPop } from '@/lib/pops/auditoria'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { atorDe, erro, erroBanco, usuariosMin } from '@/lib/pops/server'
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest) {
       if (!podeCriarNaArea(ator, atual.area_id as string)) return erro('Sem permissão neste roteiro.', 403)
     }
     const salvo = await salvarModelo(v.dados, auth.userId, id)
+    await auditarPop(auth, id ? 'editar_roteiro' : 'criar_roteiro', { id: String(salvo), titulo: String(body.nome || '') }, undefined, 'roteiro')
     return NextResponse.json({ ok: true, id: salvo })
   } catch (e) { return falha(e) }
 }
@@ -78,6 +80,7 @@ export async function PATCH(req: NextRequest) {
     if (!atual) return erro('Roteiro não encontrado.', 404)
     if (!podeCriarNaArea(ator, atual.area_id as string)) return erro('Sem permissão neste roteiro.', 403)
     await ativarModelo(id, body.ativo)
+    await auditarPop(auth, body.ativo ? 'ativar_roteiro' : 'desativar_roteiro', { id }, undefined, 'roteiro')
     return NextResponse.json({ ok: true })
   } catch (e) { return falha(e) }
 }

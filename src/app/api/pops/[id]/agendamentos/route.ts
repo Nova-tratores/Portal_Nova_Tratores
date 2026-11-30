@@ -6,6 +6,7 @@
 // DELETE /api/pops/:id/agendamentos?agendamento_id=<uuid>  (execuções já geradas ficam)
 // Quem pode: quem edita o POP. Modelo do sistema não se agenda.
 import { NextRequest, NextResponse } from 'next/server'
+import { auditarPop } from '@/lib/pops/auditoria'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { atorDe, carregarPop, erro, erroBanco, usuarioAtivo, type PopRow } from '@/lib/pops/server'
@@ -52,6 +53,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return erro('Repetir a cada N meses ainda não está ligado no banco (falta a migration sql/pops-03-recorrencia-meses.sql). "Todo mês" funciona.', 503, { migracaoFaltando: true })
     }
     if (error) return erroBanco(error)
+    await auditarPop({ userId: g.userId }, 'criar_agendamento', g.pop, { recorrencia: (data as Record<string, unknown>)?.recorrencia ?? null })
     return NextResponse.json({ agendamento: data }, { status: 201 })
   } catch (e) { return erroBanco(e) }
 }
@@ -77,6 +79,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       .eq('id', agId).eq('pop_id', id).select('*').maybeSingle()
     if (error) return erroBanco(error)
     if (!data) return erro('Agendamento não encontrado', 404)
+    await auditarPop({ userId: g.userId }, 'ativo' in patch ? (patch.ativo ? 'ativar_agendamento' : 'pausar_agendamento') : 'editar_agendamento', g.pop)
     return NextResponse.json({ agendamento: data })
   } catch (e) { return erroBanco(e) }
 }
@@ -90,6 +93,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     if (!uuidValido(agId)) return erro('Agendamento não encontrado', 404)
     const { error } = await supabaseAdmin.from('pops_agendamentos').delete().eq('id', agId).eq('pop_id', id)
     if (error) return erroBanco(error)
+    await auditarPop({ userId: g.userId }, 'excluir_agendamento', g.pop)
     return NextResponse.json({ ok: true })
   } catch (e) { return erroBanco(e) }
 }

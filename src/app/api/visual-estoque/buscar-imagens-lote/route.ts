@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { registrarAtividade } from "@/lib/atividades/registrar";
 import { supabaseVE } from "@/lib/visual-estoque/supabase";
 import { buscarImagensBing } from "@/lib/visual-estoque/bing";
 import { protegerRota } from "@/lib/ajustes/permissao-server";
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
 
     // Quantos ainda faltam (excluindo os que acabamos de processar).
     const restantes = (produtos || []).filter((p: any) => !p.imagem_url).length - salvos;
+    if (salvos > 0) await registrarAtividade({ userId: g.user.id, userNome: g.user.nome, email: g.user.email, sistema: "consulta-estoque", acao: "buscar_imagens", entidade: "maquina", entidadeLabel: "Busca de imagens na internet", detalhes: { salvas: salvos } });
     return NextResponse.json({ ok: true, total: salvos, processados: semImagem.length, restantes: Math.max(0, restantes) });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

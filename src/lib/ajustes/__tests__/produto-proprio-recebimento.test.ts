@@ -24,7 +24,7 @@ describe('produto próprio no recebimento', () => {
   it('payload sem lote, com código de integração estável', () => {
     expect(codigoIntegracao(2558, 1)).toBe('RCB-2558-1');
     const p = payloadProdutoProprio({ codigo: '13787/26', descricao: 'SEMBRA 400', codigoFamilia: 9, idReceb: 2558, nSequencia: 1, unidade: 'un', ncm: '84323190' });
-    expect(p).toMatchObject({ codigo: '13787/26', produto_lote: 'N', unidade: 'UN', ncm: '8432.31.90', codigo_familia: 9, codigo_produto_integracao: 'RCB-2558-1' });
+    expect(p).toMatchObject({ codigo: '13787/26', produto_lote: 'N', tipoItem: '99', recomendacoes_fiscais: { origem_mercadoria: '0' }, unidade: 'UN', ncm: '8432.31.90', codigo_familia: 9, codigo_produto_integracao: 'RCB-2558-1' });
     expect(payloadProdutoProprio({ codigo: 'a', descricao: 'b', idReceb: 1, nSequencia: 2 })).not.toHaveProperty('codigo_familia');
   });
 });

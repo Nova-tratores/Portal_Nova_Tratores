@@ -279,7 +279,26 @@ export function palavrasDaBusca(q: string, max = 6): string[] {
 // por outro sem controle de lote). O AlterarPedidoVenda MANTÉM item que não vai no
 // det, então o que saiu do portal vai com acao_item "E". Casamento pelo codigo_produto.
 export interface DetPortal { ide?: Record<string, unknown>; produto: { codigo_produto: number; quantidade: number; [k: string]: unknown }; [k: string]: unknown }
-export interface DetOmie { ide?: { codigo_item?: number; codigo_item_integracao?: string }; produto?: { codigo_produto?: number; quantidade?: number; valor_unitario?: number; cfop?: string } }
+export interface DetOmie { ide?: { codigo_item?: number; codigo_item_integracao?: string }; produto?: { codigo_produto?: number; quantidade?: number; valor_unitario?: number; cfop?: string }; imposto?: Record<string, Record<string, unknown>> }
+
+/** Impostos dos pedidos de máquina que a Omie calculou e faturou no cenário de venda (pedidos 7472 e 7498,
+ *  27/11/2026): ICMS CST 60, IPI CST 53 enq. 999, ST 60, PIS/COFINS 04. Item que entra pela ALTERAÇÃO do pedido
+ *  fica com esses blocos vazios e a NF-e não sai ("campos obrigatórios não preenchidos"). */
+export const IMPOSTO_MAQUINA_PADRAO: Record<string, Record<string, unknown>> = {
+  icms: { cod_sit_trib_icms: '60', origem_icms: '0', modalidade_icms: '3', aliq_icms: 0, base_icms: 0, perc_red_base_icms: 0, valor_icms: 0 },
+  ipi: { cod_sit_trib_ipi: '53', enquadramento_ipi: '999', aliq_ipi: 0, base_ipi: 0, valor_ipi: 0 },
+  icms_st: { cod_sit_trib_icms_st: '60', aliq_icms_st: 0, base_icms_st: 0, margem_icms_st: 0, valor_icms_st: 0 },
+  pis_padrao: { cod_sit_trib_pis: '04', aliq_pis: 0, base_pis: 0, valor_pis: 0 },
+  cofins_padrao: { cod_sit_trib_cofins: '04', aliq_cofins: 0, base_cofins: 0, valor_cofins: 0 },
+};
+const BLOCOS_IMPOSTO = ['icms', 'ipi', 'icms_st', 'pis_padrao', 'cofins_padrao'] as const;
+const temIcms = (o?: DetOmie) => !!String(o?.imposto?.icms?.cod_sit_trib_icms ?? '').trim();
+/** Impostos de um item que a Omie calculou (só os blocos que a NF-e exige). */
+function impostoDe(o: DetOmie): Record<string, Record<string, unknown>> {
+  const r: Record<string, Record<string, unknown>> = {};
+  for (const b of BLOCOS_IMPOSTO) if (o.imposto?.[b] && Object.keys(o.imposto[b]).length) r[b] = { ...o.imposto[b] };
+  return r;
+}
 
 /** CFOP de venda pela UF do cliente (o que a Omie põe nos pedidos de máquina: 5.102 em SP, 6.102 fora). */
 export function cfopVenda(ufCliente: unknown, ufEmpresa = 'SP'): string {
@@ -296,14 +315,17 @@ export function planoItensOmie(portal: DetPortal[], omie: DetOmie[], idPedido: s
     const c = cfop || cfopDaOmie || cfopPadrao;
     return c ? { ...x.produto, cfop: c } : x.produto;
   };
+  // impostos para item sem ICMS: os de um item que a Omie calculou (inclusive o que sai), senão o padrão de máquina
+  const modelo = omie.find(temIcms);
+  const impostoNovo = () => (modelo ? impostoDe(modelo) : JSON.parse(JSON.stringify(IMPOSTO_MAQUINA_PADRAO)));
   const det: Record<string, unknown>[] = portal.map((x, i) => {
     const k = omie.findIndex((o, j) => !usados.has(j) && Number(o.produto?.codigo_produto) === Number(x.produto.codigo_produto) && o.ide?.codigo_item);
     if (k >= 0) {
       usados.add(k);
       const o = omie[k];
-      return { ...x, produto: comCfop(x, String(o.produto?.cfop || '').trim()), ide: { codigo_item: o.ide!.codigo_item, ...(o.ide!.codigo_item_integracao ? { codigo_item_integracao: o.ide!.codigo_item_integracao } : {}) } };
+      return { ...x, produto: comCfop(x, String(o.produto?.cfop || '').trim()), ...(temIcms(o) ? {} : { imposto: impostoNovo() }), ide: { codigo_item: o.ide!.codigo_item, ...(o.ide!.codigo_item_integracao ? { codigo_item_integracao: o.ide!.codigo_item_integracao } : {}) } };
     }
-    return { ...x, produto: comCfop(x, ''), ide: { codigo_item_integracao: `${idPedido}-${sufixo}-${i + 1}` } };
+    return { ...x, produto: comCfop(x, ''), imposto: impostoNovo(), ide: { codigo_item_integracao: `${idPedido}-${sufixo}-${i + 1}` } };
   });
   omie.forEach((o, j) => {
     if (usados.has(j) || !o.ide?.codigo_item) return;

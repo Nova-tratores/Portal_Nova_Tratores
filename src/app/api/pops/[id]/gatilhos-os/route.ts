@@ -5,6 +5,7 @@
 // DELETE /api/pops/:id/gatilhos-os?gatilho_id=<uuid>  (execuções já criadas ficam)
 // Quem pode: quem edita o POP. Modelo do sistema não dispara.
 import { NextRequest, NextResponse } from 'next/server'
+import { auditarPop } from '@/lib/pops/auditoria'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { migrationFaltou } from '@/lib/marketing/erros'
@@ -71,6 +72,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       if (error.code === '23505') return erro('Já existe uma regra igual (mesmo tipo e fase).', 409)
       return erroBanco(error)
     }
+    await auditarPop({ userId: g.userId }, 'criar_gatilho_os', g.pop)
     return NextResponse.json({ gatilho: data }, { status: 201 })
   } catch (e) { return erroBanco(e) }
 }
@@ -96,6 +98,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       .eq('id', gid).eq('pop_id', id).select('*').maybeSingle()
     if (error) return erroBanco(error)
     if (!data) return erro('Regra não encontrada', 404)
+    await auditarPop({ userId: g.userId }, 'ativo' in patch ? (patch.ativo ? 'ativar_gatilho_os' : 'pausar_gatilho_os') : 'editar_gatilho_os', g.pop)
     return NextResponse.json({ gatilho: data })
   } catch (e) { return erroBanco(e) }
 }
@@ -109,6 +112,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     if (!uuidValido(gid)) return erro('Regra não encontrada', 404)
     const { error } = await supabaseAdmin.from('pops_gatilhos_os').delete().eq('id', gid).eq('pop_id', id)
     if (error) return erroBanco(error)
+    await auditarPop({ userId: g.userId }, 'excluir_gatilho_os', g.pop)
     return NextResponse.json({ ok: true })
   } catch (e) { return erroBanco(e) }
 }

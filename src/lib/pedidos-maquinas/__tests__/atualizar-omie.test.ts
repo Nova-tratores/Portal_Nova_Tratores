@@ -19,7 +19,7 @@ describe('atualizar pedido de máquina na Omie', () => {
       [{ ide: { codigo_item: 9, codigo_item_integracao: 'PVM-0003-1' }, produto: { codigo_produto: 111, quantidade: 1 } }],
       'PVM-0003', 'abc',
     );
-    expect(det).toEqual([{ ide: { codigo_item: 9, codigo_item_integracao: 'PVM-0003-1' }, produto: { codigo_produto: 111, quantidade: 2 } }]);
+    expect(det[0]).toMatchObject({ ide: { codigo_item: 9, codigo_item_integracao: 'PVM-0003-1' }, produto: { codigo_produto: 111, quantidade: 2 } });
   });
 
   it('acusa produto diferente', () => {
@@ -33,5 +33,16 @@ describe('atualizar pedido de máquina na Omie', () => {
     const so = planoItensOmie([{ produto: { codigo_produto: 2, quantidade: 1 } }], [{ ide: { codigo_item: 9 }, produto: { codigo_produto: 2, quantidade: 1, cfop: '' } }], 'P', 'x', cfopVenda('SP'));
     expect((so[0].produto as { cfop?: string }).cfop).toBe('5.102');
     expect(cfopVenda('PR')).toBe('6.102');
+  });
+
+  it('item sem ICMS ganha os impostos do item que sai ou o padrão de máquina', () => {
+    const icmsVelho = { cod_sit_trib_icms: '51', origem_icms: '1' };
+    const a = planoItensOmie([{ produto: { codigo_produto: 2, quantidade: 1 } }], [{ ide: { codigo_item: 9 }, produto: { codigo_produto: 1 }, imposto: { icms: icmsVelho } }], 'P', 'x');
+    expect((a[0].imposto as any).icms).toEqual(icmsVelho);
+    const b = planoItensOmie([{ produto: { codigo_produto: 2, quantidade: 1 } }], [{ ide: { codigo_item: 9 }, produto: { codigo_produto: 2 }, imposto: { icms: {} } }], 'P', 'x');
+    expect((b[0].imposto as any).icms.cod_sit_trib_icms).toBe('60');
+    expect((b[0].imposto as any).ipi.cod_sit_trib_ipi).toBe('53');
+    const c = planoItensOmie([{ produto: { codigo_produto: 2, quantidade: 1 } }], [{ ide: { codigo_item: 9 }, produto: { codigo_produto: 2 }, imposto: { icms: icmsVelho } }], 'P', 'x');
+    expect(c[0]).not.toHaveProperty('imposto');
   });
 });
