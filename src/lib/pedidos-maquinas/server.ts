@@ -112,6 +112,29 @@ export async function lerPedido(id: number | string) {
   return p;
 }
 
+/** Cadastro do cliente (espelho da Omie) pelo CPF/CNPJ — prefere a empresa do pedido. */
+export interface CadastroCliente {
+  razao_social: string | null; nome_fantasia: string | null; cnpj_cpf: string | null; inscricao_estadual: string | null;
+  endereco: string | null; bairro: string | null; cidade: string | null; estado: string | null; cep: string | null;
+  telefone: string | null; email: string | null; cod_cli: number | null; empresa: string | null;
+}
+function formatarDoc(d: string): string {
+  if (d.length === 14) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+  if (d.length === 11) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+  return d;
+}
+async function cadastroDoCliente(doc: string | null | undefined, empresa: string | null | undefined): Promise<CadastroCliente | null> {
+  const d = String(doc || '').replace(/\D/g, '');
+  if (d.length !== 11 && d.length !== 14) return null;
+  const { data, error } = await supabaseAdmin.from('portal_nt_clientes_cadastro_omie')
+    .select('cod_cli, empresa, razao_social, nome_fantasia, cnpj_cpf, inscricao_estadual, endereco, bairro, cidade, estado, cep, telefone, email')
+    .in('cnpj_cpf', [formatarDoc(d), d]).limit(5);
+  if (error || !data?.length) return null;
+  const rows = data as CadastroCliente[];
+  const castro = /castro/i.test(String(empresa || ''));
+  return rows.find((r) => /castro/i.test(String(r.empresa || '')) === castro) || rows[0];
+}
+
 export async function lerCompleto(id: number | string) {
   const pedido = await lerPedido(id);
   const [itens, parcelas, logs, vendedor] = await Promise.all([
@@ -136,6 +159,7 @@ export async function lerCompleto(id: number | string) {
     .map((t) => ({ id: t.id, numero: t.numero, sc_etapa: t.sc_etapa, pc: (t.payload?.pedido_omie_numero as string) || null }));
   return {
     solicitacoes,
+    clienteCadastro: await cadastroDoCliente(pedido.cliente_documento, pedido.empresa),
     pedido,
     itens: (ok(itens) || []) as (ItemPedidoMaquina & { id: number })[],
     parcelas: ((ok(parcelas) || []) as ParcelaPedidoMaquina[]).map((p) => ({ ...p, valor: Number(p.valor), percentual: Number(p.percentual) })),

@@ -27,6 +27,71 @@ interface Dados {
   vendedor: { id: number; nome: string } | null;
   proposta: Record<string, any> | null;
   solicitacoes?: { id: string; numero: number; sc_etapa: string; pc: string | null }[];
+  clienteCadastro?: CadastroCli | null;
+}
+interface CadastroCli {
+  razao_social: string | null; nome_fantasia: string | null; cnpj_cpf: string | null; inscricao_estadual: string | null;
+  endereco: string | null; bairro: string | null; cidade: string | null; estado: string | null; cep: string | null;
+  telefone: string | null; email: string | null; cod_cli: number | null; empresa: string | null;
+}
+
+/** Dados do cadastro do cliente na Omie (espelho), só leitura. */
+function DadosCliente({ c }: { c: CadastroCli }) {
+  const cep = String(c.cep || '').replace(/\D/g, '');
+  const linhas: [string, string | null][] = [
+    ['Razão social', c.razao_social],
+    ['CPF/CNPJ', c.cnpj_cpf],
+    ['Inscrição estadual', c.inscricao_estadual],
+    ['Endereço', [c.endereco, c.bairro].filter(Boolean).join(' · ') || null],
+    ['Cidade', [c.cidade, cep.length === 8 ? `CEP ${cep.slice(0, 5)}-${cep.slice(5)}` : null].filter(Boolean).join(' · ') || null],
+    ['Telefone', c.telefone],
+    ['E-mail', c.email],
+  ];
+  const tel = String(c.telefone || '').replace(/\D/g, '');
+  return (
+    <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))', gap: '6px 16px', fontSize: 13.5 }}>
+        {linhas.map(([rot, v]) => (
+          <div key={rot} style={{ minWidth: 0 }}>
+            <div className="pm-lbl">{rot}</div>
+            <div style={{ overflowWrap: 'anywhere', color: v ? 'var(--text)' : 'var(--text-light)' }}>{v || '—'}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {c.cod_cli && c.cnpj_cpf && (
+          <a className="pm-btn" href={`/clientes?cod=${c.cod_cli}&doc=${encodeURIComponent(String(c.cnpj_cpf).replace(/\D/g, ''))}`} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Pasta do cliente</a>
+        )}
+        {tel.length >= 10 && (
+          <a className="pm-btn" href={`https://wa.me/55${tel}`} target="_blank" rel="noreferrer"><ExternalLink size={15} /> WhatsApp</a>
+        )}
+      </div>
+      <div style={{ fontSize: 11.5, color: 'var(--text-light)' }}>Do cadastro da Omie{c.empresa ? ` (${c.empresa})` : ''}. Para mudar, altere o cliente na Omie.</div>
+    </div>
+  );
+}
+
+/** Baixa a NF-e do pedido (PDF abre numa aba, XML baixa). */
+async function baixarNota(pedidoId: number, tipo: 'pdf' | 'xml') {
+  const aba = tipo === 'pdf' ? window.open('', '_blank') : null;
+  try {
+    const r = await fetchAuth(`/api/pedidos-maquinas/nota?id=${pedidoId}&tipo=${tipo}`);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      throw new Error(j.error || `Erro ${r.status}`);
+    }
+    const nome = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '')?.[1] || `nota.${tipo}`;
+    const url = URL.createObjectURL(await r.blob());
+    if (aba) aba.location.href = url;
+    else {
+      const a = document.createElement('a');
+      a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    aba?.close();
+    throw e;
+  }
 }
 interface Listas {
   categorias: { codigo: string; descricao: string }[];
@@ -187,6 +252,7 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
             <div className="pm-card pm-grade">
               <BuscaCliente disabled={!podeEditar} nome={p.cliente} doc={p.cliente_documento}
                 onEscolher={(nome, doc) => acao('cli', () => api('/api/pedidos-maquinas', 'PATCH', { id: p.id, cliente: nome, cliente_documento: doc }))} />
+              {d.clienteCadastro && <DadosCliente c={d.clienteCadastro} />}
               <div className="pm-campo">
                 <span className="pm-lbl">Vendedor</span>
                 <select className="pm-input" disabled={!podeEditar} value={p.vendedor_id ?? ''} onChange={(e) => salvarCampo('vendedor_id', e.target.value ? Number(e.target.value) : null)}>
@@ -607,6 +673,7 @@ function Pagamento({ d, total, podeEditar, acao }: { d: Dados; total: number; po
 function AcoesOmie({ p, pode, ocupado, acao, setErro }: { p: Pedido; pode: (m: string, a?: string) => boolean; ocupado: string; acao: Acao; setErro: (s: string) => void }) {
   const [previa, setPrevia] = useState<any>(null);
   const [fat, setFat] = useState<any>(null);
+  const [notaOcup, setNotaOcup] = useState('');
   const enviado = !!p.pedido_omie;
 
   const verPrevia = async () => {
@@ -620,6 +687,18 @@ function AcoesOmie({ p, pode, ocupado, acao, setErro }: { p: Pedido; pode: (m: s
 
   return (
     <>
+      {(p.nf_numero || p.faturado_omie_em) && (
+        <div className="pm-card" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Receipt size={16} /> <b>NF-e {p.nf_numero || '(em autorização)'}</b>
+          <span style={{ flex: 1 }} />
+          <button className="pm-btn" disabled={!!notaOcup} onClick={() => { setErro(''); setNotaOcup('nota-pdf'); baixarNota(p.id, 'pdf').catch((e) => setErro((e as Error).message)).finally(() => setNotaOcup('')); }}>
+            <FileText size={15} /> {notaOcup === 'nota-pdf' ? 'Buscando…' : 'PDF (DANFE)'}
+          </button>
+          <button className="pm-btn" disabled={!!notaOcup} onClick={() => { setErro(''); setNotaOcup('nota-xml'); baixarNota(p.id, 'xml').catch((e) => setErro((e as Error).message)).finally(() => setNotaOcup('')); }}>
+            <FileText size={15} /> {notaOcup === 'nota-xml' ? 'Buscando…' : 'XML'}
+          </button>
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {!enviado && p.status !== 'cancelado' && pode(M, 'enviar_omie') && (
           <>
