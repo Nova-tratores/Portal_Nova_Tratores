@@ -47,7 +47,7 @@ export function faltas(redes: RedeId[], midia: Midia): { rede: RedeId; falta: st
 }
 
 export const STATUS_POST = {
-  ideia: { nome: 'Ideia', cor: '#64748b', icone: 'fa-lightbulb' },
+  ideia: { nome: 'Rascunho', cor: '#64748b', icone: 'fa-lightbulb' },   // 30/11/2026: era "Ideia" (José: "fica salva como rascunho")
   pronto: { nome: 'Pronto', cor: '#0284c7', icone: 'fa-circle-check' },
   agendado: { nome: 'Agendado', cor: '#7c3aed', icone: 'fa-clock' },
   publicado: { nome: 'Publicado', cor: '#16a34a', icone: 'fa-paper-plane' },

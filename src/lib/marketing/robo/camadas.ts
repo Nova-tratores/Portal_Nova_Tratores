@@ -11,6 +11,7 @@ import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { arteDoPost } from './arte'
 import { ESTILOS, PALETAS, type Camadas, type Estilo, type Paleta } from './paletas'
 import { montarCena } from './cena'
+import { montarConceito } from './conceito'
 import { videoDaArte } from './video'
 
 export type { Camadas }
@@ -87,12 +88,16 @@ export async function salvarArte(postId: string, c: Camadas, por: string): Promi
 /** Pede outra cena à IA (mesmo trator; `pedido` muda o cenário se vier). Não salva: devolve as camadas novas. */
 export async function novaCena(c: Camadas, pedido?: string): Promise<Camadas> {
   let base: Buffer | null = null
+  let modelo = ''
   if (c.foto_id) {
-    const { data } = await sb.from('mkt_fotos').select('url').eq('id', c.foto_id).maybeSingle()
-    if (data) base = await baixar((data as { url: string }).url)
+    const { data } = await sb.from('mkt_fotos').select('url, modelo').eq('id', c.foto_id).maybeSingle()
+    if (data) { base = await baixar((data as { url: string }).url); modelo = (data as { modelo?: string | null }).modelo || '' }
   }
   if (!base) throw new Error('Não achei a foto do trator que gerou esta cena (ela foi apagada do Banco de fotos?).')
   const texto = (pedido || '').trim() || c.cena_pedido || 'A realistic Brazilian farm scene in natural light.'
-  const png = await montarCena(base, texto, c.cena_modo)
+  // 30/11/2026: modo conceito = pedido com o nome do modelo + foto de molde, e o Claude confere (robo/conceito.ts)
+  const png = c.cena_modo === 'conceito' && c.cena_transformacao
+    ? (await montarConceito(base, texto, c.cena_transformacao, c.cena_sacada || '', modelo)).png
+    : await montarCena(base, texto)
   return { ...c, cena: await guardarCena(png), cena_pedido: texto.slice(0, 1000) }
 }

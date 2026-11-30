@@ -441,8 +441,12 @@ export async function nossaVersao(postId: string, por: string, data?: { dia: str
     'Fazer do jeito da Nova: com trator Mahindra, gente da região e o nosso WhatsApp.',
   ].filter(Boolean).join('\n\n').slice(0, 1000)
   const titulo = data ? `${data.nome}: nossa versão` : `Nossa versão: ${(ref.legenda || nome).replace(/\s+/g, ' ').replace(/#\S+/g, '').trim().slice(0, 80)}`
+  // 30/11/2026 (José: "guardar a ideia de forma que se a aba fechar eu consiga pegar depois; já pega um dia que está sem
+  // post e sugere no 'Quando sai'; se o usuário não fizer nada, fica salva como rascunho"): status 'ideia' = rascunho
+  // (nada sai sozinho), já no primeiro dia livre do calendário.
+  const dia1 = data?.dia || await primeiroDiaLivre()
   const post = { titulo: titulo.slice(0, 120), legenda: '', redes: ['instagram', 'facebook', 'tiktok', 'youtube'], formato: tipo, midia: imagem ? { referencia: imagem } : {},
-    quando: data ? new Date(`${data.dia}T09:00:00-03:00`).toISOString() : null, status: 'ideia', resultado: {}, notas, criado_por: por, atualizado_por: por }
+    quando: dia1 ? new Date(`${dia1}T09:00:00-03:00`).toISOString() : null, status: 'ideia', resultado: {}, notas, criado_por: por, atualizado_por: por }
   let r = await sb.from('site_posts').insert(post).select('id').single()
   // formato 'carrossel' fora da lista do banco: grava como feed
   if (r.error && /formato/.test(r.error.message)) r = await sb.from('site_posts').insert({ ...post, formato: 'feed' }).select('id').single()
@@ -450,6 +454,23 @@ export async function nossaVersao(postId: string, por: string, data?: { dia: str
   return String(r.data.id)
 }
 const n = (x: number | null | undefined) => (x == null ? '?' : x.toLocaleString('pt-BR'))
+
+/** O primeiro dia a partir de amanhã (até 60 dias, sem domingo) que ainda não tem post no calendário. */
+async function primeiroDiaLivre(): Promise<string | null> {
+  const diaBR = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+  const amanha = new Date(Date.now() + 864e5)
+  const fim = new Date(Date.now() + 61 * 864e5)
+  const { data, error } = await sb.from('site_posts').select('quando').gte('quando', `${diaBR(amanha)}T00:00:00-03:00`).lte('quando', `${diaBR(fim)}T23:59:59-03:00`)
+  if (error) return null
+  const ocupados = new Set(((data || []) as { quando: string }[]).map((p) => diaBR(new Date(p.quando))))
+  for (let i = 1; i <= 60; i++) {
+    const d = new Date(Date.now() + i * 864e5)
+    const dia = diaBR(d)
+    if (new Date(`${dia}T12:00:00-03:00`).getUTCDay() === 0) continue   // domingo
+    if (!ocupados.has(dia)) return dia
+  }
+  return null
+}
 
 // ---------------------------------------------------------------------------- o que a Nova postou (para o calendário)
 /** 27/11/2026 (José: "liga o calendário com o insta pra ver o que a gente postou"): posts e stories da Nova entre

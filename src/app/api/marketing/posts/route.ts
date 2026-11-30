@@ -21,15 +21,25 @@ const faltaColunaFase4 = (msg: string) => COLUNAS_FASE4.some((c) => msg.includes
 const semFase4 = (v: Record<string, unknown>) => Object.fromEntries(Object.entries(v).filter(([k]) => !COLUNAS_FASE4.includes(k)))
 
 /** WhatsApp da empresa para o link do post: o gravado em Textos do site, senão o texto do site. */
+// 30/11/2026 (José: "o calendário está demorando muito para abrir"): cada abertura buscava o conteudo-padrao.json do
+// site (hoje dá 404 e leva 2 a 3 s) DEPOIS das consultas. Agora guarda 10 min na memória, roda junto com as consultas e,
+// sem nada gravado, usa o WhatsApp oficial (o mesmo do robô de posts).
+const WHATS_PADRAO = '(14) 3351-6049'
+let whatsGuardado: { v: string | null; ate: number } | null = null
 async function whatsDaEmpresa(): Promise<string | null> {
+  if (whatsGuardado && whatsGuardado.ate > Date.now()) return whatsGuardado.v
+  let v: string | null = null
   try {
     const { data } = await sb.from('site_conteudo').select('valor').eq('grupo', 'contato').maybeSingle()
-    const salvo = numeroWhats((data?.valor as Record<string, unknown> | null)?.whatsapp)
-    if (salvo) return salvo
-    const r = await fetch(`${SITE_URL}/conteudo-padrao.json`, { cache: 'no-store', signal: AbortSignal.timeout(8000) })
-    const j = await r.json()
-    return numeroWhats(j?.padrao?.contato?.whatsapp)
-  } catch { return null }
+    v = numeroWhats((data?.valor as Record<string, unknown> | null)?.whatsapp)
+    if (!v) {
+      const r = await fetch(`${SITE_URL}/conteudo-padrao.json`, { cache: 'no-store', signal: AbortSignal.timeout(3000) })
+      if (r.ok) v = numeroWhats((await r.json())?.padrao?.contato?.whatsapp)
+    }
+  } catch { /* segue com o padrão */ }
+  v = v || numeroWhats(WHATS_PADRAO)
+  whatsGuardado = { v, ate: Date.now() + 10 * 60_000 }
+  return v
 }
 
 export const runtime = 'nodejs'
@@ -70,8 +80,9 @@ function limpar(b: Linha): { ok: true; v: Linha } | { ok: false; erro: string } 
   if ('acao_id' in b) v.acao_id =/^[0-9a-f-]{36}$/i.test(String(b.acao_id || '')) ? b.acao_id : null
   if ('midia' in b) {
     const m = (b.midia || {}) as Linha
-    const out: Partial<Record<Arte, string>> = {}
-    for (const a of ['site', 'feed', 'vertical', 'video'] as Arte[]) {
+    const out: Partial<Record<Arte | 'referencia', string>> = {}
+    // 30/11/2026: 'referencia' = post do concorrente ("Fazer a nossa versão"); antes sumia ao salvar no editor
+    for (const a of ['site', 'feed', 'vertical', 'video', 'referencia'] as (Arte | 'referencia')[]) {
       const u = t(m[a], 600)
       if (u && !/^https:\/\//.test(u)) return { ok: false, erro: 'Arquivo inválido' }
       if (u) out[a] = u
@@ -105,10 +116,11 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams
   const de = q.get('de') || new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)
   const ate = q.get('ate') || new Date(Date.now() + 62 * 864e5).toISOString().slice(0, 10)
-  const [noPeriodo, ideias, contas] = await Promise.all([
+  const [noPeriodo, ideias, contas, whatsapp] = await Promise.all([
     sb.from('site_posts').select('*').gte('quando', `${de}T00:00:00-03:00`).lte('quando', `${ate}T23:59:59-03:00`).order('quando'),
     sb.from('site_posts').select('*').is('quando', null).order('criado_em', { ascending: false }).limit(100),
     sb.from('site_redes_contas').select('rede, nome, conta_id, expira_em, ligado_por, atualizado_em'),
+    whatsDaEmpresa(),
   ])
   const erro = noPeriodo.error || ideias.error
   if (erro) return NextResponse.json({ ok: false, erro: falta(erro.message) ? MSG_SQL : erro.message }, { status: falta(erro.message) ? 503 : 500 })
@@ -123,7 +135,7 @@ export async function GET(req: Request) {
   }
   return NextResponse.json({
     ok: true, posts: noPeriodo.data || [], ideias: ideias.data || [], contas: contas.data || [], podeEditar: podeEditar(g.user),
-    whatsapp: await whatsDaEmpresa(), siteUrl: SITE_URL, podeAprovar: podeAprovar(g.user),
+    whatsapp, siteUrl: SITE_URL, podeAprovar: podeAprovar(g.user),
     metaConfigurada: !!(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_CONFIG_ID),
     metaFacebook: !!(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_CONFIG_ID_FACEBOOK),
   })

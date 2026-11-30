@@ -32,4 +32,6 @@ export type Camadas = {
   foto_id?: string | null
   cena_pedido?: string
   cena_modo?: 'foto' | 'conceito' // 30/11: 'conceito' = o trator vira a ideia (nuvem, escultura...), ver robo/cena.ts
+  cena_transformacao?: string     // 30/11: modo conceito, o material novo do trator (robo/conceito.ts)
+  cena_sacada?: string            // 30/11: a sacada da referência, para a conferência
 }

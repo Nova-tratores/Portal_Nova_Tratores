@@ -23,6 +23,7 @@ export type Ideia = {
   cena: string              // cena da imagem, em inglês, para a IA de imagem
   sacada: string            // 30/11: a ideia visual da referência em uma frase (vazio fora do "nossa versão")
   modo: 'foto' | 'conceito' // 'conceito' = o trator vira a ideia (nuvem, escultura...); 'foto' = trator real na cena
+  transformacao: string     // modo conceito: o material novo do trator (inglês); vazio no modo foto
   fotos: Etiqueta[]         // etiquetas para achar a foto base no banco
   roteiro: string[]         // reels: cenas em ordem; feed/story: vazio
   legenda: string           // pronta para colar
@@ -43,6 +44,7 @@ const MOLDE = {
     cena: { type: 'string' },
     sacada: { type: 'string' },
     modo: { type: 'string', enum: ['foto', 'conceito'] },
+    transformacao: { type: 'string' },
     fotos: { type: 'array', items: { type: 'string', enum: [...ETIQUETAS] } },
     roteiro: { type: 'array', items: { type: 'string' } },
     legenda: { type: 'string' },
@@ -50,7 +52,7 @@ const MOLDE = {
     por_que: { type: 'string' },
     confirmar: { type: 'array', items: { type: 'string' } },
   },
-  required: ['tema', 'titulo', 'formato', 'arte_titulo', 'arte_frase', 'arte_destaque', 'cena', 'sacada', 'modo', 'fotos', 'roteiro', 'legenda', 'hashtags', 'por_que', 'confirmar'],
+  required: ['tema', 'titulo', 'formato', 'arte_titulo', 'arte_frase', 'arte_destaque', 'cena', 'sacada', 'modo', 'transformacao', 'fotos', 'roteiro', 'legenda', 'hashtags', 'por_que', 'confirmar'],
   additionalProperties: false,
 } as const
 
@@ -67,7 +69,7 @@ Regras (aprovadas pela Nova, siga à risca):
 - Ligue o assunto ao que a Nova faz de verdade. Se a data não tem gancho forte com o negócio, faça um post simples e honesto, sem forçar venda.
 - NUNCA invente preço, desconto, condição de pagamento, prazo, nome de cliente ou evento. Se precisar disso, escreva entre colchetes, ex.: [desconto], e liste em "confirmar". Nomes de técnicos: use só os da lista dada no pedido.
 - Reels: roteiro de 4 a 7 cenas curtas que dá para gravar com celular na loja/oficina/campo. Feed e story: roteiro vazio.
-- sacada e modo: fora do pedido "nossa versão", deixe sacada vazia e modo "foto".
+- sacada, modo e transformacao: fora do pedido "nossa versão", deixe sacada e transformacao vazias e modo "foto".
 - fotos: 2 a 5 etiquetas da lista para achar a foto do trator no banco.
 - hashtags: 3 a 5 (ex.: #NovaTratores #Mahindra #Piraju).
 - tema: o assunto em até 6 palavras. por_que: uma frase dizendo por que isso funciona para a Nova.`
@@ -170,7 +172,11 @@ export function ideiaParaReferencia(ref: { marca: string; legenda: string | null
     'PRIMEIRO olhe a imagem e ache a SACADA VISUAL dela: o truque criativo que faz a pessoa parar de rolar (ex.: trator formado por nuvens no céu, trator em miniatura numa mão, trator desenhado a giz, trator saindo de um livro). Escreva essa sacada em uma frase no campo "sacada". Se for só uma foto bonita de trator no campo, diga isso.',
     'A nossa cena TEM que repetir a mesma sacada visual com o trator Mahindra, não só o cenário. A arte_titulo e a arte_frase devem conversar com a sacada.',
     'modo: use "conceito" quando a sacada transforma ou recria o trator (feito de nuvem, areia, luz, escultura, desenho, miniatura, gigante); use "foto" quando o trator aparece normal, de verdade, num lugar.',
-    'cena (em inglês): no modo "conceito", descreva a imagem inteira, incluindo o trator transformado (ex.: "a Mahindra tractor made entirely of soft white clouds floating in a deep blue sky above endless green soybean rows at sunrise"). No modo "foto", descreva só o lugar, a luz e os objetos em volta do trator real, parecidos com os da referência.',
+    // 30/11/2026 (José: "precisa ser um Mahindra"; o prompt dele com "a giant Mahindra 6075E ... formed out of dense, realistic
+    // white cumulus clouds" ficou ótimo): o pedido da imagem é montado em robo/conceito.ts com o NOME do modelo e as peças do
+    // trator; aqui a IA só escreve o material (transformacao) e o lugar (cena), no mesmo estilo.
+    'cena (em inglês): no modo "conceito", o LUGAR, a luz e no que o trator se apoia, copiando a composição da referência, sem descrever o trator (ex.: "Resting on a cloud bank against a rich, deep blue gradient sky. Below the horizon, a vibrant green cultivated crop field with perspective lines stretches into the distance, illuminated by warm golden hour sunlight from the right."). No modo "foto", descreva só o lugar, a luz e os objetos em volta do trator real, parecidos com os da referência. Nunca acrescente implemento nem objeto que a referência não tem.',
+    'transformacao (em inglês, só no modo "conceito"; no modo "foto" deixe vazio): como o trator vira o material da sacada, forte e bem visível, copiando a textura da referência (ex.: "completely formed out of dense, realistic white cumulus clouds"; "sculpted entirely from golden sand"). Material denso e marcado, nunca neblina transparente.',
     'Formato: feed.',
     rodape(c),
   ].filter(Boolean).join('\n'), ref.imagem)

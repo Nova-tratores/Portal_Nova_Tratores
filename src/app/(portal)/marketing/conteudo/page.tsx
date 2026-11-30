@@ -564,9 +564,10 @@ export default function CalendarioRedes() {
         <div style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
         {/* 27/11/2026: ideia criada pelo radar ("Fazer a nossa versão") traz o post do concorrente como referência */}
         {(r.midia as Record<string, string | null | undefined>).referencia && (
-          <Secao icone="fa-binoculars" titulo="Post de referência" sub="O post do concorrente que inspirou esta ideia. Faça a versão da Nova (o texto e o link estão nas anotações)">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <a href={(r.notas.match(/https:\/\/www\.instagram\.com\/\S+/) || [])[0] || (r.midia as Record<string, string>).referencia} target="_blank" rel="noreferrer"><img src={(r.midia as Record<string, string>).referencia} alt="Post de referência" style={{ width: '100%', maxWidth: 320, borderRadius: 12, display: 'block', border: '1px solid var(--border)' }} /></a>
+          <Secao icone="fa-binoculars" titulo="Referência × nossa versão" sub="O post do concorrente que inspirou a ideia e a arte que a IA fez. Toque numa delas para comparar em tamanho grande">
+            {/* 30/11/2026 (José: "consigo expandir para ver a referência e o que a IA gerou e comparar as duas") */}
+            <CompararVersao referencia={(r.midia as Record<string, string>).referencia} nossa={(r.midia as Record<string, string | null | undefined>).feed || null}
+              link={(r.notas.match(/https:\/\/www\.instagram\.com\/\S+/) || [])[0] || null} />
             {/* 30/11/2026: a IA faz a nossa versão (arte com Mahindra) em segundo plano; avisa quando ficar pronta */}
             {r.id && !(r.midia as Record<string, string | null | undefined>).feed && <EsperaVersao id={r.id} />}
           </Secao>
@@ -652,6 +653,15 @@ export default function CalendarioRedes() {
             nome={conta("instagram")?.nome || "novatratores"}
             quando={r.data ? nomeDia(r.data, { day: "numeric", month: "long" }) : "Agora"} />
         </Secao>
+        {/* 30/11/2026 (José: "o bloco de quando sai fica lá em cima, em cima do texto") */}
+        <Secao icone="fa-calendar-days" titulo="Quando sai" sub={r.id && r.data && r.status === 'ideia'
+          ? 'Dia sugerido: o primeiro livre no calendário. Já está guardado como rascunho nesse dia; mude se quiser'
+          : 'Sem data, fica guardado em Ideias'}>
+          <div style={grade(180)}>
+            <Campo rotulo="Dia"><input type="date" style={campoNP} value={r.data} onChange={(e) => setR({ ...r, data: e.target.value })} /></Campo>
+            <Campo rotulo="Hora" ajuda="Melhores horários no agro: 7h, 12h e 19h."><input type="time" style={campoNP} value={r.hora} onChange={(e) => setR({ ...r, hora: e.target.value })} /></Campo>
+          </div>
+        </Secao>
         <Secao icone="fa-pen-to-square" titulo="Texto" sub="Do que é o post e o texto que vai junto da arte">
           <Campo rotulo="Do que é (aparece no calendário)" ajuda="Ex.: “Komander K60 pronta entrega”, “Dica de manutenção do 6075”.">
             <input style={campoNP} maxLength={120} value={r.titulo} onChange={(e) => setR({ ...r, titulo: e.target.value })} />
@@ -701,13 +711,6 @@ export default function CalendarioRedes() {
             </div>
           ))}
           <span style={{ fontSize: 12, color: T3 }}>Regra de ouro: mostrar gente real da região (cliente, técnico, operador). Sem material próprio, melhor não postar card genérico. Post de venda termina com o WhatsApp.</span>
-        </Secao>
-
-        <Secao icone="fa-calendar-days" titulo="Quando sai" sub="Sem data, fica guardado em Ideias">
-          <div style={grade(180)}>
-            <Campo rotulo="Dia"><input type="date" style={campoNP} value={r.data} onChange={(e) => setR({ ...r, data: e.target.value })} /></Campo>
-            <Campo rotulo="Hora" ajuda="Melhores horários no agro: 7h, 12h e 19h."><input type="time" style={campoNP} value={r.hora} onChange={(e) => setR({ ...r, hora: e.target.value })} /></Campo>
-          </div>
         </Secao>
 
         {r.redes.length > 0 && (
@@ -1033,5 +1036,57 @@ function EsperaVersao({ id }: { id: string }) {
         <><i className="fa-solid fa-spinner fa-spin" /> A IA está fazendo a nossa versão com trator Mahindra (1 a 2 minutos). Pode continuar mexendo; avisamos aqui.</>
       )}
     </span>
+  );
+}
+
+/** 30/11/2026 (José: "assim que eu clicar para ver a ideia eu preciso conseguir expandir para ver a referência e o que a
+ *  IA gerou e comparar as duas"). Miniaturas lado a lado; tocando abre as duas grandes, uma do lado da outra. */
+function CompararVersao({ referencia, nossa, link }: { referencia: string; nossa: string | null; link: string | null }) {
+  const [aberto, setAberto] = useState(false);
+  useEffect(() => {
+    if (!aberto) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [aberto]);
+  const lado = (rot: string, url: string | null, grande: boolean) => (
+    <span style={{ display: 'grid', gap: 6, alignContent: 'start', minWidth: 0 }}>
+      <span style={{ fontSize: 13, fontWeight: 600, color: grande ? '#fff' : T2 }}>{rot}</span>
+      {url
+        /* eslint-disable-next-line @next/next/no-img-element */
+        ? <img src={url} alt={rot} style={{ width: '100%', maxHeight: grande ? '80vh' : undefined, objectFit: 'contain', borderRadius: 12, display: 'block', background: grande ? 'transparent' : SUP2 }} />
+        : <span style={{ aspectRatio: '4 / 5', borderRadius: 12, background: grande ? 'rgba(255,255,255,.08)' : SUP2, display: 'grid', placeItems: 'center', fontSize: 13, color: grande ? '#ddd' : T3, padding: 12, textAlign: 'center' }}>A IA ainda está fazendo a nossa versão</span>}
+    </span>
+  );
+  return (
+    <>
+      <div style={{ display: 'grid', gap: 10 }}>
+        <button type="button" onClick={() => setAberto(true)} title="Comparar em tamanho grande"
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, padding: 0, border: 'none', background: 'transparent', cursor: 'zoom-in', textAlign: 'left', font: 'inherit' }}>
+          {lado('Referência (concorrente)', referencia, false)}
+          {lado('Nossa versão (IA)', nossa, false)}
+        </button>
+        <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => setAberto(true)} style={bt(T1)}>{ic('fa-up-right-and-down-left-from-center')}Comparar grande</button>
+          {link && <a href={link} target="_blank" rel="noreferrer" style={{ ...bt(T2), textDecoration: 'none' }}><i className="fa-brands fa-instagram" /> Abrir a referência no Instagram</a>}
+        </span>
+      </div>
+      {aberto && (
+        <div role="dialog" aria-modal="true" onClick={() => setAberto(false)}
+          style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(11,11,12,.92)', overflowY: 'auto', padding: '16px 12px' }}>
+          <div className="np-entra" style={{ maxWidth: 1400, margin: '0 auto', display: 'grid', gap: 12 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ flex: 1, color: '#fff', fontSize: 17, fontWeight: 600 }}>Referência × nossa versão</span>
+              <button type="button" aria-label="Fechar" onClick={() => setAberto(false)} style={{ ...bt('#fff'), minHeight: 40, padding: '0 12px', color: '#fff', borderColor: 'rgba(255,255,255,.4)' }}>{ic('fa-xmark')}</button>
+            </span>
+            <div onClick={(e) => e.stopPropagation()} style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', alignItems: 'start' }}>
+              {lado('Referência (concorrente)', referencia, true)}
+              {lado('Nossa versão (IA)', nossa, true)}
+            </div>
+            <span style={{ color: '#bbb', fontSize: 13, textAlign: 'center' }}>Toque fora das imagens ou aperte Esc para fechar.</span>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -12,10 +12,11 @@
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { ideiaParaReferencia } from '@/lib/marketing/robo/ideia'
 import { montarCena } from '@/lib/marketing/robo/cena'
+import { montarConceito } from '@/lib/marketing/robo/conceito'
 import { gerarPecas, guardarCena, type Camadas } from '@/lib/marketing/robo/camadas'
 import { PALETAS_EM_ORDEM, type Paleta } from '@/lib/marketing/robo/paletas'
 
-type Foto = { id: string; url: string; etiquetas: string[]; usada_em: number; nota: number | null }
+type Foto = { id: string; url: string; etiquetas: string[]; usada_em: number; nota: number | null; modelo: string | null; descricao: string | null; largura: number | null }
 
 export async function arteDaNossaVersao(postId: string, refId: string, data?: { dia: string; nome: string }): Promise<void> {
   const [{ data: post }, { data: ref }] = await Promise.all([
@@ -30,19 +31,30 @@ export async function arteDaNossaVersao(postId: string, refId: string, data?: { 
   const ideia = await ideiaParaReferencia({ marca: (quem as { nome?: string } | null)?.nome || `@${r.username}`, legenda: r.legenda, tipo: r.tipo, imagem: midia.referencia || null }, data ? { extra: `Este post é para a data ${data.nome} (${data.dia.split('-').reverse().join('/')}). O post de referência é o que a marca postou nessa mesma data no ano passado. Fale da data.` } : {})
 
   // foto do trator: combina com as etiquetas da ideia, boa nota e pouco usada
-  const { data: fs } = await sb.from('mkt_fotos').select('id, url, etiquetas, usada_em, nota').contains('etiquetas', ['trator']).eq('ia_status', 'ok').limit(300)
+  const { data: fs } = await sb.from('mkt_fotos').select('id, url, etiquetas, usada_em, nota, modelo, descricao, largura').contains('etiquetas', ['trator']).eq('ia_status', 'ok').limit(300)
   const fotos = ((fs || []) as Foto[]).filter((f) => (f.nota ?? 3) >= 2)
   if (!fotos.length) throw new Error('O Banco de fotos não tem foto de trator etiquetada.')
+  // 30/11/2026: no modo conceito a foto é o MOLDE do trator: precisa do trator inteiro (recortado ou de lado), sem gente nem
+  // close de motor, com o modelo conhecido (vai no pedido: "a giant Mahindra 6075E...") e de preferência grande
+  const conceito = ideia.modo === 'conceito' && !!ideia.transformacao?.trim()
+  const inteiro = (f: Foto) => !!f.modelo && !f.etiquetas.some((e) => ['pessoa', 'motor', 'detalhe'].includes(e)) && /recortad|fundo branco|fundo de est|vista lateral|inteiro|de lado/i.test(f.descricao || '')
+  const candidatas = conceito && fotos.some(inteiro) ? fotos.filter(inteiro) : fotos
   const pontos = (f: Foto) => ideia.fotos.filter((e) => f.etiquetas.includes(e)).length * 2 + (f.nota ?? 3) - f.usada_em * 1.5 + Math.random()
-  const foto = fotos.sort((a, b) => pontos(b) - pontos(a))[0]
+    + (conceito ? Math.min(f.largura || 0, 1500) / 500 : 0)
+  const foto = candidatas.sort((a, b) => pontos(b) - pontos(a))[0]
   const base = Buffer.from(await (await fetch(foto.url, { signal: AbortSignal.timeout(30_000) })).arrayBuffer())
 
   const paleta: Paleta = PALETAS_EM_ORDEM[Math.floor(Math.random() * PALETAS_EM_ORDEM.length)]
+  // 30/11/2026 (José: "precisa ser um Mahindra"): modo conceito = pedido com o nome do modelo + a foto de molde, e o Claude
+  // confere com a foto (robo/conceito.ts). A arte do concorrente não vai para a IA de imagem (ela copiava o trator deles).
+  const feita = conceito ? await montarConceito(base, ideia.cena, ideia.transformacao, ideia.sacada, foto.modelo || '') : null
+  if (feita?.nota) console.log(`[versao] conceito: ${feita.tentativas} tentativa(s), nota ${feita.nota.nota}, mahindra=${feita.nota.parece_mahindra} sacada=${feita.nota.sacada_ok}${feita.nota.problema ? ` (${feita.nota.problema})` : ''}`)
   const camadas: Camadas = {
-    cena: await guardarCena(await montarCena(base, ideia.cena, ideia.modo === 'conceito' ? 'conceito' : 'foto')),
+    cena: await guardarCena(feita ? feita.png : await montarCena(base, ideia.cena)),
+    ...(conceito ? { cena_modo: 'conceito' as const, cena_transformacao: ideia.transformacao.slice(0, 1000), cena_sacada: ideia.sacada.slice(0, 400) } : { cena_modo: 'foto' as const }),
     data: data ? { nome: data.nome.replace(/\s*\(.*\)$/, '').slice(0, 40), dia: `${data.dia.slice(8, 10)}/${data.dia.slice(5, 7)}` } : null,
     titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
-    paleta, posicao: 'alto', estilo: 'cena', foto_id: foto.id, cena_pedido: ideia.cena.slice(0, 1000), cena_modo: ideia.modo === 'conceito' ? 'conceito' : 'foto',
+    paleta, posicao: 'alto', estilo: 'cena', foto_id: foto.id, cena_pedido: ideia.cena.slice(0, 1000),
   }
   const pecas = await gerarPecas(camadas)
 
