@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { parseConta, CONTA_DEFAULT } from '@/lib/ajustes/conta';
 import { omieRequest, obterUrlDanfe } from '@/lib/ajustes/omie';
 import { protegerRota } from '@/lib/ajustes/permissao-server';
+import { supabase } from '@/lib/ajustes/supabase';
+
+const BUCKET = 'notas-fiscais';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +21,22 @@ export async function GET(req: NextRequest) {
   const tipo = sp.get('tipo') === 'E' ? 'E' : 'S';
   const serie = sp.get('serie') || '1';
   try {
+    // 0) PDF já guardado no nosso arquivo (notas_fiscais_docs + bucket privado
+    //    notas-fiscais): link assinado do nosso Supabase, sem depender da Omie.
+    if (nCodNF || numero) {
+      try {
+        let q = supabase.from('notas_fiscais_docs').select('pdf_path')
+          .eq('conta_omie', String(conta).toUpperCase()).not('pdf_path', 'is', null);
+        q = nCodNF ? q.eq('n_cod_nf', nCodNF)
+          : q.eq('numero', numero.replace(/^0+/, '')).eq('tipo', tipo === 'E' ? 'entrada' : 'saida_produto');
+        const { data } = await q.limit(1);
+        const path = (data?.[0] as { pdf_path?: string } | undefined)?.pdf_path;
+        if (path) {
+          const { data: s } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60);
+          if (s?.signedUrl) return NextResponse.json({ url: s.signedUrl, fonte: 'arquivo' });
+        }
+      } catch { /* cai para a Omie */ }
+    }
     // 1) tentativa direta: o idDoc do movimento costuma ser o nCodNF
     if (nCodNF) {
       try {

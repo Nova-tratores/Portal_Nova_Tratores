@@ -221,6 +221,57 @@ export async function obterMovimentacaoProduto(
     if (k) vendaPorPedido[k] = ref;
     if (v.data) vendaPorDataQtde[`${v.data}|${Math.abs(v.qtd)}`] = ref; // fallback qdo nº não casa
   }
+  // buscarVendasLista só olha os 2 últimos anos — venda mais antiga do período
+  // (ex.: 2023) ficava sem cliente. Busca dirigida pelos nºs de pedido dos
+  // movimentos de venda que não casaram, sem limite de ano.
+  const pedidosFaltando = [...new Set(
+    movs.filter((m: any) => ORIG_VENDA.has(String(m.codOrigem || '')))
+      .map((m: any) => chaveNum(m.numPedido))
+      .filter((k: string) => k && !vendaPorPedido[k]),
+  )] as string[];
+  if (pedidosFaltando.length > 0) {
+    try {
+      const variantes = pedidosFaltando.flatMap((k) => [k, k.padStart(9, '0'), k.padStart(15, '0')]);
+      const { data: vRows } = await supabase
+        .from('vendas_itens')
+        .select('numero_pedido,valor_unitario,valor_total,codigo_cliente')
+        .eq('conta_omie', conta)
+        .eq('codigo_produto', String(idProd))
+        .in('numero_pedido', variantes);
+      const cods = [...new Set(((vRows || []) as any[]).map((v) => String(v.codigo_cliente || '')).filter(Boolean))];
+      const nomePorCod: Record<string, string> = {};
+      if (cods.length > 0) {
+        const { data: cli } = await supabase.from('Clientes_Omie').select('id,nome').in('id', cods);
+        for (const c of (cli || []) as any[]) nomePorCod[String(c.id)] = String(c.nome || '');
+      }
+      for (const v of (vRows || []) as any[]) {
+        const k = chaveNum(v.numero_pedido);
+        if (!k || vendaPorPedido[k]) continue;
+        vendaPorPedido[k] = {
+          cliente: nomePorCod[String(v.codigo_cliente || '')] || null,
+          vu: Number(v.valor_unitario) || 0,
+          vt: Number(v.valor_total) || 0,
+        };
+      }
+    } catch { /* best-effort */ }
+  }
+
+  // Último recurso para o nome: o arquivo de notas (notas_fiscais_docs.parte_nome)
+  // pelo nCodNF do movimento — vale para venda, compra e remessa.
+  const idsDoc = [...new Set(movs.map((m: any) => Number(m.idDoc)).filter((n: number) => n > 0))] as number[];
+  const partePorIdDoc: Record<string, string> = {};
+  if (idsDoc.length > 0) {
+    try {
+      const { data: nRows } = await supabase
+        .from('notas_fiscais_docs').select('n_cod_nf,parte_nome')
+        .eq('conta_omie', conta.toUpperCase())
+        .in('n_cod_nf', idsDoc.slice(0, 500));
+      for (const r of (nRows || []) as any[]) {
+        if (r.parte_nome) partePorIdDoc[String(r.n_cod_nf)] = String(r.parte_nome);
+      }
+    } catch { /* best-effort */ }
+  }
+
   const movimentos: MovimentoProduto[] = movs.map((m: any) => {
     const cod = String(m.codOrigem || '');
     let nome: string | null = null;
@@ -240,6 +291,7 @@ export async function obterMovimentacaoProduto(
         || destinatarioPorNF[chaveNum(m.numDoc)]
         || null;
     }
+    if (!nome && m.idDoc != null) nome = partePorIdDoc[String(m.idDoc)] || null;
     const qtdeMov = Math.abs(m.qtdeSaida || m.qtdeEntrada || 0);
     return {
       data: m.data,
