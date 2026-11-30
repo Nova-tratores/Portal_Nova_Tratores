@@ -16,7 +16,8 @@ import {
 import { statusOmieErro, descricaoOmie } from '@/lib/ppv/omie-status';
 import { hojeSaoPaulo } from '@/lib/pagamento/parcelas';
 import { T, ErroPedido, lerCompleto, log, type PedidoMaquina } from './server';
-import { parcelasParaOmie, validarParaOmie, totalItens, referenciaPedido, CONTA_PADRAO } from './regras';
+import { parcelasParaOmie, validarParaOmie, totalItens, referenciaPedido, CONTA_PADRAO, planoItensOmie, divergenciaItens, cfopVenda, type DetPortal, type DetOmie } from './regras';
+import { comRobosPausados } from '@/lib/omie/porta';
 
 const ETAPA_FATURADO = 60;
 const PORTAL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://portal.novatratores.com').replace(/\/$/, '');
@@ -27,10 +28,11 @@ function contaDoPedido(p: PedidoMaquina): OmieAccount {
 }
 
 /** Payload do IncluirPedido — exportado para a prévia ("Simular") mostrar o que vai. */
-export async function montarPayload(id: number | string): Promise<{ acc: OmieAccount; payload: Record<string, unknown>; avisos: string[]; pedido: PedidoMaquina }> {
+export async function montarPayload(id: number | string, opts: { atualizar?: boolean } = {}): Promise<{ acc: OmieAccount; payload: Record<string, unknown>; avisos: string[]; pedido: PedidoMaquina }> {
   const { pedido, itens, parcelas, vendedor } = await lerCompleto(id);
   const hoje = hojeSaoPaulo();
-  const erros = validarParaOmie({ ...pedido, itens, parcelas }, hoje);
+  // Atualizar um pedido já enviado: a validação é a mesma, menos o "já está na Omie".
+  const erros = validarParaOmie({ ...pedido, ...(opts.atualizar ? { pedido_omie: null } : {}), itens, parcelas }, hoje);
   if (!pedido.categoria_pedido) erros.push('Escolha a categoria do pedido (aba Omie).');
   if (erros.length) throw new ErroPedido(422, erros.join(' '), { erros });
 
@@ -136,13 +138,43 @@ async function achar(pedido: PedidoMaquina): Promise<{ acc: OmieAccount; ped: Om
   return { acc, ped };
 }
 
+/** Pedido já na Omie e alterado no portal: deixa o pedido da Omie igual (AlterarPedidoVenda). */
+async function atualizarNaOmieSemPausa(id: number | string, usuario: string) {
+  const { acc, payload, avisos, pedido } = await montarPayload(id, { atualizar: true });
+  if (!pedido.pedido_omie) throw new ErroPedido(409, 'O pedido ainda não foi enviado à Omie.');
+  if (pedido.faturado_omie_em || pedido.status === 'faturado') throw new ErroPedido(409, 'Pedido faturado não pode ser alterado.');
+  if (pedido.status === 'cancelado') throw new ErroPedido(409, 'Pedido cancelado.');
+  const { ped } = await achar(pedido);
+  if (Number(ped.cabecalho?.etapa || 0) >= ETAPA_FATURADO) throw new ErroPedido(409, 'Na Omie o pedido já está na etapa de faturamento.');
+  let uf = '';
+  try {
+    const c = await omieNaConta<{ estado?: string }>(acc, '/geral/clientes/', 'ConsultarCliente', { codigo_cliente_omie: Number((payload.cabecalho as { codigo_cliente: number }).codigo_cliente) });
+    uf = String(c?.estado || '');
+  } catch { /* sem a UF: SP (a loja) */ }
+  const det = planoItensOmie(payload.det as DetPortal[], (ped.det || []) as DetOmie[], pedido.id_pedido, Date.now().toString(36), cfopVenda(uf));
+  const cab: Record<string, unknown> = { ...(payload.cabecalho as Record<string, unknown>), codigo_pedido: ped.cabecalho?.codigo_pedido };
+  delete cab.codigo_pedido_integracao; delete cab.etapa; delete cab.quantidade_itens;
+  const r = await omieNaConta<Record<string, unknown>>(acc, '/produtos/pedido/', 'AlterarPedidoVenda', { ...payload, cabecalho: cab, det });
+  if (statusOmieErro(r)) throw new ErroPedido(422, `A Omie recusou a atualização: ${descricaoOmie(r)}`);
+  const relido = await consultarPedidoOmie({ codigo_pedido: ped.cabecalho?.codigo_pedido }, acc).catch(() => null);
+  const { itens } = await lerCompleto(id);
+  const diverge = relido ? divergenciaItens(itens.map((i) => ({ codigo_produto: i.codigo_produto ? Number(i.codigo_produto) : null, qtde: Number(i.qtde) })), (relido.det || []) as DetOmie[]) : [];
+  await log(pedido.id, `Pedido atualizado na Omie (nº ${pedido.pedido_omie})${diverge.length ? ' — ainda diferente: ' + diverge.join(' ') : ''}`, usuario, { avisos, itens: det.map((d) => (d as { produto?: unknown; ide?: unknown })) });
+  if (diverge.length) throw new ErroPedido(409, `A Omie aceitou, mas o pedido lá continua diferente. ${diverge.join(' ')}`);
+  return { numero: pedido.pedido_omie, avisos };
+}
+export const atualizarNaOmie = (id: number | string, usuario: string) =>
+  comRobosPausados('atualizar pedido de máquina na Omie', () => atualizarNaOmieSemPausa(id, usuario));
+
 export async function simularFaturamento(id: number | string) {
   const { pedido, itens } = await lerCompleto(id);
   if (!pedido.pedido_omie) throw new ErroPedido(409, 'Envie o pedido à Omie antes de faturar.');
   const { acc, ped } = await achar(pedido);
   const totalOmie = Number(ped.total_pedido?.valor_total_pedido || 0);
   const totalPortal = totalItens(itens);
+  const divergeItens = divergenciaItens(itens.map((i) => ({ codigo_produto: i.codigo_produto ? Number(i.codigo_produto) : null, qtde: Number(i.qtde) })), (ped.det || []) as DetOmie[]);
   return {
+    ...(divergeItens.length ? { bloqueio: `Os produtos do pedido na Omie estão diferentes do portal. Clique em "Atualizar na Omie" antes de faturar. ${divergeItens.join(' ')}` } : {}),
     empresa: acc.name,
     numero: ped.cabecalho?.numero_pedido,
     etapa: ped.cabecalho?.etapa,
@@ -171,6 +203,11 @@ export async function faturarPedidoMaquina(id: number | string, usuario: string)
   try {
     const { acc, ped } = await achar(pedido);
     const nCodPed = Number(ped.cabecalho?.codigo_pedido);
+    if (Number(ped.cabecalho?.etapa || 0) < ETAPA_FATURADO) {
+      const { itens } = await lerCompleto(id);
+      const dif = divergenciaItens(itens.map((i) => ({ codigo_produto: i.codigo_produto ? Number(i.codigo_produto) : null, qtde: Number(i.qtde) })), (ped.det || []) as DetOmie[]);
+      if (dif.length) throw new ErroPedido(409, `Os produtos do pedido na Omie estão diferentes do portal. Clique em "Atualizar na Omie" antes de faturar. ${dif.join(' ')}`);
+    }
     const marcar = async (nf?: string) => {
       await supabaseAdmin.from(T.pedidos).update({
         faturado_omie_em: new Date().toISOString(), faturado_por: usuario, status: 'faturado', faturando_desde: null,
