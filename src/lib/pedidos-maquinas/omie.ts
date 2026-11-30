@@ -394,3 +394,26 @@ export async function conferirCancelamentoNaOmie(pedido: PedidoMaquina): Promise
     return false;
   }
 }
+
+/** Faturado com a NF-e "em autorização" (a SEFAZ respondeu depois): ao abrir o pedido, busca o número
+ *  na Omie e completa. No máximo uma consulta a cada 2 min por pedido (mesmo controle da conferência). */
+const nfConferidaEm = new Map<number, number>();
+export async function completarNfPendente(pedido: PedidoMaquina): Promise<string | null> {
+  if (pedido.status !== 'faturado' || pedido.nf_numero || !pedido.omie_codigo_pedido) return null;
+  if (Date.now() - (nfConferidaEm.get(pedido.id) || 0) < 2 * 60_000) return null;
+  nfConferidaEm.set(pedido.id, Date.now());
+  try {
+    const acc = contaDoPedido(pedido);
+    const nf = await buscarNFdoPedido(acc, Number(pedido.omie_codigo_pedido), pedido.cliente_cod_omie || undefined,
+      (pedido.faturado_omie_em || new Date().toISOString()).slice(0, 10));
+    const ide = (nf?.ide || {}) as { nNF?: string; dCan?: string };
+    const n = String(ide.nNF || '').replace(/^0+/, '');
+    if (!n || String(ide.dCan || '').trim()) return null;
+    await supabaseAdmin.from(T.pedidos).update({ nf_numero: n }).eq('id', pedido.id).is('nf_numero', null);
+    await log(pedido.id, `NF-e ${n} autorizada (número buscado na Omie)`, 'Portal (conferência com a Omie)');
+    return n;
+  } catch (e) {
+    console.error(`[pedidos-maquinas] completar NF ${pedido.id_pedido}: ${(e as Error).message}`);
+    return null;
+  }
+}
