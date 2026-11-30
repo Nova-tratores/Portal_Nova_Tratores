@@ -10,6 +10,8 @@ import SubAbas from '@/components/marketing/redes/SubAbas';
 import { ABAS_CONTEUDO } from '@/components/marketing/redes/abasConteudo';
 import { ATENCAO, BOM, BORDA, CAFES, FUNDO, INFO, MARCA, NEUTRO, SUP2, T1, T2, T3, Secao, bt, campoNP, cartaoNP, grade, ic } from '@/components/marketing/redes/np';
 import type { Analise, Metricas, PostRival } from '@/lib/marketing/rivais/rivais';
+import JanelaPostRival from '@/components/marketing/redes/JanelaPostRival';
+import JanelaPerfis from '@/components/marketing/redes/PerfilInsta';
 
 type Resp = { ok: boolean; erro?: string; metricas: Metricas[]; analise: { semana: string; analise: Analise; criado_em: string } | null; podeEditar: boolean; ia: boolean };
 
@@ -33,17 +35,30 @@ export default function Concorrentes() {
   const [novo, setNovo] = useState('');
   const [tipoNovo, setTipoNovo] = useState<'revenda' | 'marca'>('revenda');
   const [fazendo, setFazendo] = useState('');
+  // 30/11/2026 (José: "a gente tá comparando a Nova direto com as fábricas; tem que comparar com revendedoras dessas marcas
+  // e da própria Mahindra"): as comparações usam só um grupo por vez; começa nas revendas.
+  const [grupo, setGrupo] = useState<'revenda' | 'marca'>('revenda');
+  const [vendo, setVendo] = useState<(PostRival & { nome: string }) | null>(null);   // janela com as fotos do post
+  // 30/11/2026: perfil em janela (1) ou dois lado a lado; "comparando" = escolhendo os 2 no placar
+  const [perfis, setPerfis] = useState<string[] | null>(null);
+  const [comparando, setComparando] = useState<string[] | null>(null);
+  const tocarLinha = (u: string) => {
+    if (!comparando) { setPerfis([u]); return; }
+    const novo = comparando.includes(u) ? comparando.filter((x) => x !== u) : [...comparando, u].slice(-2);
+    if (novo.length === 2) { setPerfis(novo); setComparando(null); } else setComparando(novo);
+  };
   const [espiado, setEspiado] = useState<Espiado | null>(null);
+  const [erroBusca, setErroBusca] = useState('');
   const filtroLista = novo.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '').toLowerCase();
 
   /** Barra de pesquisa: lê o @ na hora (sem acompanhar) e mostra os números e os posts que mais deram certo. */
   async function espiar() {
     if (!novo.trim()) return;
-    setOcupado('espiar'); setErro(''); setOk(''); setEspiado(null);
+    setOcupado('espiar'); setErroBusca(''); setOk(''); setEspiado(null);
     const r = await fetchAuth('/api/marketing/rivais', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'espiar', username: novo }) });
     const j = await r.json().catch(() => ({}));
     setOcupado('');
-    if (!r.ok || !j.ok) { setErro(j.erro || 'Não consegui ler esse perfil.'); return; }
+    if (!r.ok || !j.ok) { setErroBusca(j.erro || 'Não consegui ler esse perfil.'); return; }
     setEspiado({ metricas: j.metricas, top: j.top || [] });
   }
 
@@ -81,14 +96,16 @@ export default function Concorrentes() {
   }, [d, ordem]);
   const comErro = (d?.metricas || []).filter((x) => x.erro || x.seguidores == null);
   const ultima = (d?.metricas || []).map((x) => x.coletado_em).filter(Boolean).sort().pop();
-  const maxMes = Math.max(1, ...lista.flatMap((x) => x.porMes.map((p) => p.total + (p.stories || 0))));
+  const comparar = useMemo(() => lista.filter((m) => m.tipo === 'nos' || m.tipo === grupo), [lista, grupo]);
+  const nRev = lista.filter((m) => m.tipo === 'revenda').length, nMarca = lista.filter((m) => m.tipo === 'marca').length;
+  const maxMes = Math.max(1, ...comparar.flatMap((x) => x.porMes.map((p) => p.total + (p.stories || 0))));
   const mural = useMemo(() => {
     const ia = new Map((d?.analise?.analise.destaques || []).filter((x) => x.link).map((x) => [x.link as string, x]));
-    const todos = lista.filter((x) => x.tipo !== 'nos' && (quem === 'todos' || x.username === quem))
+    const todos = comparar.filter((x) => x.tipo !== 'nos' && (quem === 'todos' || x.username === quem))
       .flatMap((x) => x.top.map((p) => ({ ...p, nome: x.nome || x.username, nos: false, destaque: p.link ? ia.get(p.link) : undefined })));
     const pontos = (p: { curtidas: number | null; comentarios: number | null; destaque?: unknown }) => (p.destaque ? 1e9 : 0) + (p.curtidas ?? 0) + (p.comentarios ?? 0) * 3;
     return todos.sort((a, b) => pontos(b) - pontos(a)).slice(0, quem === 'todos' ? 12 : 6);
-  }, [lista, quem, d]);
+  }, [comparar, quem, d]);
 
   return (
     <div style={{ ...tela, color: T1 }}>
@@ -114,30 +131,56 @@ export default function Concorrentes() {
         </>}
       </section>
 
+      {perfis && <JanelaPerfis usernames={perfis} onFechar={() => setPerfis(null)} fazendo={fazendo} onVersao={d?.podeEditar ? (id) => fazerVersao(id) : undefined} />}
+      {vendo && <JanelaPostRival p={vendo} nome={vendo.nome} onFechar={() => setVendo(null)} fazendo={fazendo === vendo.id}
+        onVersao={d?.podeEditar ? () => fazerVersao(vendo.id) : undefined} />}
       {!d ? !erro && <p style={{ color: T3 }}>Carregando…</p> : <>
-        {lista.some((m) => m.tipo === 'nos') && lista.length > 1 && <Tira lista={lista} />}
+        {/* com quem a Nova está sendo comparada */}
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 15, fontWeight: 600 }}>Comparar a Nova com:</span>
+          <span style={{ display: 'inline-flex', gap: 2, padding: 4, borderRadius: 999, background: SUP2 }}>
+            {([['revenda', `Revendas (${nRev})`], ['marca', `Fábricas (${nMarca})`]] as const).map(([k, t]) => (
+              <button key={k} type="button" onClick={() => { setGrupo(k); setQuem('todos'); }}
+                style={{ font: 'inherit', fontSize: 15, minHeight: 40, padding: '0 16px', borderRadius: 999, border: 'none', cursor: 'pointer', background: grupo === k ? FUNDO : 'transparent', color: grupo === k ? T1 : T2, fontWeight: grupo === k ? 600 : 400, boxShadow: grupo === k ? '0 1px 3px rgba(17,17,19,.12)' : 'none' }}>{t}</button>
+            ))}
+          </span>
+          <span style={{ fontSize: 13, color: T3 }}>{grupo === 'revenda' ? 'Concessionárias como a Nova: das outras marcas e de outras revendas Mahindra.' : 'As fábricas: bom para ideias de post, mas não é comparação justa com uma revenda.'}</span>
+        </div>
+        {grupo === 'revenda' && nRev === 0 && (
+          <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, padding: '12px 14px', borderRadius: 10, background: 'var(--nt-atencao-suave, #FDF3E1)', color: ATENCAO }}>
+            {ic('fa-circle-info')} Ainda não tem nenhuma revenda no radar. Use a pesquisa lá embaixo (“Quem estamos acompanhando”) e marque como Revenda.
+          </span>
+        )}
+        {comparar.some((m) => m.tipo === 'nos') && comparar.length > 1 && <Tira key={grupo} lista={comparar} />}
 
         <Secao icone="fa-fire" titulo="O que bombou nos concorrentes" sub={d.analise?.analise.manchete || 'Últimos 30 dias. Toque na imagem para abrir no Instagram'}>
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button type="button" onClick={() => setQuem('todos')} style={{ ...bt(quem === 'todos' ? MARCA : NEUTRO, quem === 'todos'), minHeight: 34, fontSize: 13 }}>Todos</button>
-            {lista.filter((m) => m.tipo !== 'nos').map((m) => <button key={m.username} type="button" onClick={() => setQuem(m.username)} style={{ ...bt(quem === m.username ? MARCA : NEUTRO, quem === m.username), minHeight: 34, fontSize: 13 }}>{m.nome || m.username}</button>)}
+            {comparar.filter((m) => m.tipo !== 'nos').map((m) => <button key={m.username} type="button" onClick={() => setQuem(m.username)} style={{ ...bt(quem === m.username ? MARCA : NEUTRO, quem === m.username), minHeight: 34, fontSize: 13 }}>{m.nome || m.username}</button>)}
           </span>
           <div style={grade(210)}>
-            {mural.map((p) => <CartaoPost key={p.id} p={p} onVersao={d.podeEditar ? () => fazerVersao(p.id) : undefined} fazendo={fazendo === p.id} />)}
+            {mural.map((p) => <CartaoPost key={p.id} p={p} onAbrir={() => setVendo(p)} onVersao={d.podeEditar ? () => fazerVersao(p.id) : undefined} fazendo={fazendo === p.id} />)}
             {!mural.length && <span style={{ color: T3, fontSize: 15 }}>Nenhum post nos últimos 30 dias.</span>}
           </div>
         </Secao>
 
         <Secao icone="fa-ranking-star" titulo="Placar" sub="Últimos 30 dias (mistura dos tipos: 90 dias). A linha vermelha é a Nova Tratores">
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 13, color: T3 }}>
+            <button type="button" onClick={() => setComparando(comparando ? null : [])}
+              style={{ ...bt(T1, !!comparando), minHeight: 34, fontSize: 13 }}>{ic('fa-code-compare')}{comparando ? 'Cancelar comparação' : 'Comparar dois perfis'}</button>
+            <span style={{ width: 1, height: 20, background: BORDA, margin: '0 4px' }} />
             Ordenar por:
             {([['constancia', 'Constância'], ['porSemana', 'Posts por semana'], ['engajamento', 'Engajamento'], ['seguidores', 'Seguidores']] as [Ordem, string][]).map(([k, t]) => (
               <button key={k} type="button" onClick={() => setOrdem(k)} style={{ ...bt(ordem === k ? MARCA : NEUTRO, ordem === k), minHeight: 34, fontSize: 13 }}>{t}</button>
             ))}
           </span>
+          {comparando && <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, padding: '10px 14px', borderRadius: 10, background: 'var(--nt-info-suave, #E6F0F8)', color: INFO }}>
+            {ic('fa-hand-pointer')} {comparando.length === 0 ? 'Toque no primeiro perfil.' : 'Agora toque no segundo perfil: abre os dois lado a lado.'}
+          </span>}
+          {!comparando && <span style={{ fontSize: 13, color: T3 }}>Toque num perfil para ver como ele está no Instagram.</span>}
           {lista.length === 0 && <span style={{ color: T3, fontSize: 15 }}>Ainda sem números. {d.podeEditar ? 'Toque em "Ler agora".' : 'A primeira leitura sai amanhã cedo.'}</span>}
           <div style={{ display: 'grid', gap: 8 }}>
-            {lista.map((m) => <Linha key={m.username} m={m} />)}
+            {comparar.map((m) => <Linha key={m.username} m={m} onAbrir={() => tocarLinha(m.username)} marcada={!!comparando?.includes(m.username)} escolhendo={!!comparando} />)}
           </div>
         </Secao>
 
@@ -148,7 +191,7 @@ export default function Concorrentes() {
             ))}
           </span>
           <div style={grade(260)}>
-            {lista.map((m) => <Meses key={m.username} m={m} max={maxMes} />)}
+            {comparar.map((m) => <Meses key={m.username} m={m} max={maxMes} />)}
           </div>
         </Secao>
 
@@ -159,11 +202,12 @@ export default function Concorrentes() {
             <span style={{ position: 'relative', flex: '1 1 260px' }}>
               <span style={{ position: 'absolute', left: 14, top: 12, color: T3 }}>{ic('fa-magnifying-glass')}</span>
               <input style={{ ...campoNP, paddingLeft: 40 }} placeholder="Pesquisar: @ do Instagram ou link do perfil" value={novo}
-                onChange={(e) => { setNovo(e.target.value); setEspiado(null); }}
+                onChange={(e) => { setNovo(e.target.value); setEspiado(null); setErroBusca(''); }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && novo.trim()) espiar(); }} />
             </span>
             <button type="button" style={bt(T1)} disabled={!novo.trim() || !!ocupado} onClick={espiar}>{ic('fa-chart-simple')}{ocupado === 'espiar' ? 'Lendo o perfil…' : 'Ver dados'}</button>
           </div>
+          {erroBusca && <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, padding: '10px 14px', borderRadius: 10, background: 'var(--nt-atencao-suave, #FDF3E1)', color: ATENCAO }}>{ic('fa-circle-info')} {erroBusca} Dica: abra o perfil no Instagram e copie o link do navegador, assim o @ vai certinho.</span>}
           {espiado && <PerfilEspiado e={espiado} podeEditar={d.podeEditar} jaAcompanha={(d.metricas || []).some((m) => m.username === espiado.metricas.username)}
             tipo={tipoNovo} onTipo={setTipoNovo} ocupado={ocupado === 'adicionar'}
             onAcompanhar={() => acao({ acao: 'adicionar', username: espiado.metricas.username, tipo: tipoNovo }, 'adicionar', `@${espiado.metricas.username} entrou no radar.`).then((x) => { if (x) { setNovo(''); setEspiado(null); } })} />}
@@ -199,7 +243,7 @@ function Avatar({ m, tam }: { m: Metricas; tam: number }) {
 }
 
 /** Uma linha do placar: quem + números lado a lado. */
-function Linha({ m }: { m: Metricas }) {
+function Linha({ m, onAbrir, marcada, escolhendo }: { m: Metricas; onAbrir: () => void; marcada?: boolean; escolhendo?: boolean }) {
   const nos = m.tipo === 'nos';
   const num = (rot: string, val: React.ReactNode, sub?: React.ReactNode) => (
     <span style={{ display: 'grid', gap: 1, minWidth: 92 }}>
@@ -210,8 +254,11 @@ function Linha({ m }: { m: Metricas }) {
   );
   const corConst = m.constancia >= 90 ? BOM : m.constancia >= 60 ? ATENCAO : MARCA;
   return (
-    <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', padding: '12px 14px', borderRadius: 14,
+    <div role="button" tabIndex={0} onClick={onAbrir} onKeyDown={(e) => { if (e.key === 'Enter') onAbrir(); }} className="np-sobe"
+      title={escolhendo ? 'Escolher para comparar' : 'Ver o perfil'}
+      style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', padding: '12px 14px', borderRadius: 14, cursor: 'pointer',
       border: `1px solid ${nos ? `color-mix(in srgb, ${NOVA} 45%, ${BORDA})` : BORDA}`, borderLeft: `4px solid ${nos ? NOVA : 'transparent'}`,
+      boxShadow: marcada ? `0 0 0 2px ${T1}` : 'none',
       background: nos ? `color-mix(in srgb, ${NOVA} 5%, ${FUNDO})` : FUNDO }}>
       <span style={{ display: 'flex', gap: 10, alignItems: 'center', flex: '1 1 200px', minWidth: 0 }}>
         <Avatar m={m} tam={40} />
@@ -271,17 +318,18 @@ function Meses({ m, max }: { m: Metricas; max: number }) {
 type Destaque = NonNullable<Resp['analise']>['analise']['destaques'][number];
 
 /** Post do mural: imagem, o número grande, o título (da IA, quando ela destacou esse post) e "Fazer a nossa versão". */
-function CartaoPost({ p, onVersao, fazendo }: { p: PostRival & { nome: string; nos: boolean; destaque?: Destaque }; onVersao?: () => void; fazendo?: boolean }) {
+function CartaoPost({ p, onVersao, onAbrir, fazendo }: { p: PostRival & { nome: string; nos: boolean; destaque?: Destaque }; onVersao?: () => void; onAbrir: () => void; fazendo?: boolean }) {
   const numero = p.destaque?.numero || `${n(p.curtidas)} curtidas`;
   const titulo = p.destaque?.titulo || (p.legenda || '').replace(/#\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Sem texto';
   return (
     <div style={{ display: 'grid', alignContent: 'start', borderRadius: 14, overflow: 'hidden', border: `1px solid ${p.destaque ? INFO : BORDA}`, background: FUNDO }}>
-      <a href={p.link || '#'} target="_blank" rel="noreferrer" style={{ height: 230, background: SUP2, display: 'grid', placeItems: 'center', color: T3, position: 'relative' }}>
+      <button type="button" onClick={onAbrir} title="Ver todas as imagens" style={{ height: 230, background: SUP2, display: 'grid', placeItems: 'center', color: T3, position: 'relative', border: 'none', padding: 0, cursor: 'zoom-in', width: '100%' }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {p.imagem ? <img src={p.imagem} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : ic('fa-image')}
         <span style={{ position: 'absolute', top: 8, left: 8, fontSize: 13, padding: '2px 8px', borderRadius: 99, background: 'rgba(17, 17, 19,.78)', color: '#FFFFFF' }}>{NOME_TIPO[p.tipo || ''] || p.tipo}</span>
         {p.destaque && <span style={{ position: 'absolute', top: 8, right: 8, fontSize: 13, padding: '2px 8px', borderRadius: 99, background: 'var(--nt-info-suave, #E6F0F8)', color: INFO }}>{ic('fa-wand-magic-sparkles')} IA destacou</span>}
-      </a>
+        {p.tipo === 'CARROSSEL' && <span style={{ position: 'absolute', bottom: 8, right: 8, fontSize: 13, padding: '2px 8px', borderRadius: 99, background: 'rgba(17, 17, 19,.78)', color: '#FFFFFF' }}>{ic('fa-images')} ver todas</span>}
+      </button>
       <span style={{ display: 'grid', gap: 5, padding: '10px 12px 12px' }}>
         <span style={{ fontSize: 13, color: T3 }}>{p.nome} · {new Date(p.quando).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>
         <span style={{ fontSize: 24, fontWeight: 600, color: T1, lineHeight: 1.1 }}>{numero}</span>

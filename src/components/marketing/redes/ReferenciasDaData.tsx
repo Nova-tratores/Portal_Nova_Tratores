@@ -6,6 +6,7 @@
 // (lib/marketing/rivais/rivais.ts → referenciasDaData). "Fazer a nossa versão" cria o post já no dia, e a IA faz a arte.
 import { useEffect, useState } from 'react';
 import { fetchAuth } from '@/lib/auth/client';
+import JanelaPostRival from './JanelaPostRival';
 import { BOM, BORDA, BORDA_FORTE, FUNDO, SUP2, T1, T2, T3, bt, ic } from './np';
 
 type RefData = { id: string; username: string; nome: string | null; quando: string; tipo: string | null; curtidas: number | null; comentarios: number | null; legenda: string | null; link: string | null; imagem: string | null; noTema: boolean };
@@ -15,6 +16,7 @@ export default function ReferenciasDaData({ dia, nome, podeEditar }: { dia: stri
   const [d, setD] = useState<{ ano: number; posts: RefData[] } | null>(null);
   const [erro, setErro] = useState('');
   const [fazendo, setFazendo] = useState('');
+  const [vendo, setVendo] = useState<RefData | null>(null);
   const anoPassado = Number(dia.slice(0, 4)) - 1;
 
   async function abrir() {
@@ -36,10 +38,10 @@ export default function ReferenciasDaData({ dia, nome, podeEditar }: { dia: stri
   }
   useEffect(() => {
     if (!aberto) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !vendo) setAberto(false); };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
-  }, [aberto]);
+  }, [aberto, vendo]);
 
   const dataBR = dia.split('-').reverse().join('/');
   return (
@@ -48,6 +50,8 @@ export default function ReferenciasDaData({ dia, nome, podeEditar }: { dia: stri
         style={{ display: 'inline-flex', gap: 8, alignItems: 'center', justifySelf: 'start', font: 'inherit', fontSize: 13, color: T1, padding: '6px 12px', borderRadius: 999, border: `1px solid ${BORDA_FORTE}`, background: 'transparent', cursor: 'pointer' }}>
         {ic('fa-binoculars')} O que as marcas postaram em {anoPassado}
       </button>
+      {vendo && <JanelaPostRival p={vendo} nome={vendo.nome || `@${vendo.username}`} onFechar={() => setVendo(null)} fazendo={fazendo === vendo.id}
+        onVersao={podeEditar ? () => versao(vendo) : undefined} />}
       {aberto && (
         <div role="dialog" aria-modal="true" onClick={() => setAberto(false)}
           style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(17,17,19,.45)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '5vh 12px', overflowY: 'auto' }}>
@@ -81,11 +85,11 @@ export default function ReferenciasDaData({ dia, nome, podeEditar }: { dia: stri
               <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fill, minmax(min(200px, 100%), 1fr))' }}>
                 {d.posts.map((p) => (
                   <div key={p.id} className="np-sobe" style={{ display: 'grid', gap: 8, alignContent: 'start', padding: 8, borderRadius: 16, border: `1px solid ${BORDA}`, background: FUNDO }}>
-                    <a href={p.link || '#'} target="_blank" rel="noreferrer" style={{ position: 'relative', aspectRatio: '4 / 5', borderRadius: 12, overflow: 'hidden', background: SUP2, display: 'grid', placeItems: 'center', color: T3 }}>
+                    <button type="button" onClick={() => setVendo(p)} title="Ver todas as imagens" style={{ position: 'relative', aspectRatio: '4 / 5', borderRadius: 12, overflow: 'hidden', background: SUP2, display: 'grid', placeItems: 'center', color: T3, border: 'none', padding: 0, cursor: 'zoom-in', width: '100%' }}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {p.imagem ? <img src={p.imagem} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : ic('fa-image')}
                       {p.noTema && <span style={{ position: 'absolute', left: 8, top: 8, fontSize: 13, fontWeight: 600, padding: '2px 10px', borderRadius: 999, background: 'var(--nt-bom-suave, #E7F4EC)', color: BOM }}>{ic('fa-check')} fala da data</span>}
-                    </a>
+                    </button>
                     <span style={{ display: 'grid', gap: 2, padding: '0 4px' }}>
                       <span style={{ fontSize: 13, fontWeight: 600 }}>{p.nome || `@${p.username}`}</span>
                       <span style={{ fontSize: 13, color: T2 }}>

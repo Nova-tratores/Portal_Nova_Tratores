@@ -219,6 +219,21 @@ export async function painelRivais() {
   return { metricas: lista, rivais: (rivais || []) as Rival[], analise: analise as { semana: string; analise: Analise; criado_em: string } | null }
 }
 
+/** 30/11/2026 (José: "se eu clicar em uma marca consigo ver um modal com o perfil do insta"): um perfil do radar com
+ *  os números e a grade dos últimos posts (até 60, do mais novo para o mais antigo), como no Instagram. */
+export async function perfilRival(username: string): Promise<{ rival: Rival; metricas: Metricas; posts: PostRival[] }> {
+  const { data: r, error } = await sb.from('mkt_rivais').select('*').eq('username', username).maybeSingle()
+  if (error) throw new Error(faltaTabelaRivais(error.message) ? MSG_SQL_RIVAIS : error.message)
+  if (!r) throw new Error('Perfil não está no radar.')
+  const desde = new Date(Date.now() - 190 * 864e5).toISOString()
+  const [{ data: posts }, { data: dias }] = await Promise.all([
+    sb.from('mkt_rivais_posts').select('*').eq('username', username).gte('quando', desde).order('quando', { ascending: false }).limit(2000),
+    sb.from('mkt_rivais_dia').select('username, dia, seguidores').eq('username', username).gte('dia', diaSP(new Date(Date.now() - 40 * 864e5))),
+  ])
+  const lista = (posts || []) as PostRival[]
+  return { rival: r as Rival, metricas: calcular(r as Rival, lista, (dias || []) as { dia: string; seguidores: number | null }[]), posts: lista.filter((p) => p.tipo !== 'STORY').slice(0, 60) }
+}
+
 // ---------------------------------------------------------------------------- análise da IA
 /** 27/11/2026 (José: "muito massivo, preciso de algo mais dinâmico"): cada item vem curto, com o número em destaque,
  *  para virar cartão na tela. Os campos antigos (resumo longo, o_que, nova_comparada) ficam opcionais: análises velhas ainda abrem. */
@@ -321,6 +336,37 @@ export async function espiarPerfil(username: string): Promise<{ metricas: Metric
     foto: r.perfil.profile_picture_url || null, erro: null, coletado_em: new Date().toISOString() }
   const top = [...r.posts].sort((a, b) => (b.curtidas || 0) + (b.comentarios || 0) * 3 - ((a.curtidas || 0) + (a.comentarios || 0) * 3)).slice(0, 6)
   return { metricas: calcular(rival, r.posts, []), top }
+}
+
+// ---------------------------------------------------------------------------- todas as mídias de um post
+export type Midia = { tipo: 'imagem' | 'video'; url: string; capa: string | null }
+/** 30/11/2026 (José: "se eu clicar aqui, já abre o modal com as imagens, carrossel"): busca na hora as fotos de um
+ *  carrossel (ou o vídeo do reels). A Meta não deixa abrir post de outra conta pelo id: lê a lista do perfil
+ *  (Business Discovery, de 50 em 50, até ~300 posts para trás) até achar o post. Os links da Meta vencem em alguns dias,
+ *  por isso não ficam guardados. */
+export async function midiasDoPost(postId: string): Promise<Midia[]> {
+  const { data: p } = await sb.from('mkt_rivais_posts').select('username, imagem').eq('id', postId).maybeSingle()
+  if (!p) throw new Error('Post não encontrado.')
+  const { username, imagem } = p as { username: string; imagem: string | null }
+  const conta = await contaNova()
+  const campos = 'id,media_type,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}'
+  let depois = ''
+  for (let pag = 0; pag < 6; pag++) {
+    const j = await graph(conta.id, conta.token, { fields: `business_discovery.username(${username}){media${depois ? `.after(${depois})` : ''}.limit(50){${campos}}}` })
+    const m = j.business_discovery?.media
+    const achou = ((m?.data || []) as Record<string, any>[]).find((x) => String(x.id) === postId)
+    if (achou) {
+      const uma = (x: Record<string, any>): Midia | null => x.media_type === 'VIDEO'
+        ? (x.media_url ? { tipo: 'video', url: x.media_url, capa: x.thumbnail_url || null } : x.thumbnail_url ? { tipo: 'imagem', url: x.thumbnail_url, capa: null } : null)
+        : x.media_url ? { tipo: 'imagem', url: x.media_url, capa: null } : null
+      const filhos = ((achou.children?.data || []) as Record<string, any>[]).map(uma).filter(Boolean) as Midia[]
+      const lista = filhos.length ? filhos : [uma(achou)].filter(Boolean) as Midia[]
+      return lista.length ? lista : imagem ? [{ tipo: 'imagem', url: imagem, capa: null }] : []
+    }
+    depois = m?.paging?.cursors?.after || ''
+    if (!depois) break
+  }
+  return imagem ? [{ tipo: 'imagem', url: imagem, capa: null }] : []
 }
 
 // ---------------------------------------------------------------------------- referências de uma data, 1 ano antes

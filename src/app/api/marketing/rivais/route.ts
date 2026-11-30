@@ -4,7 +4,7 @@
 //      { acao: 'coletar' } (lê o Instagram agora) · { acao: 'analisar' } (IA escreve a análise agora, ~US$ 0,10)
 import { NextResponse, after } from 'next/server'
 import { guardarSite, sb } from '@/lib/marketing/redes/server'
-import { MSG_SQL_RIVAIS, analisarRivais, coletarRivais, faltaTabelaRivais, espiarPerfil, nossaVersao, nossosPosts, painelRivais, referenciasDaData } from '@/lib/marketing/rivais/rivais'
+import { MSG_SQL_RIVAIS, analisarRivais, coletarRivais, faltaTabelaRivais, espiarPerfil, midiasDoPost, nossaVersao, perfilRival, nossosPosts, painelRivais, referenciasDaData } from '@/lib/marketing/rivais/rivais'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -21,6 +21,12 @@ export async function GET(req: Request) {
   if (g.resposta) return g.resposta
   try {
     // ?nossos=AAAA-MM-DD,AAAA-MM-DD → o que a Nova postou no Instagram nesse período (faixa do calendário)
+    // 30/11/2026: ?midias=<id do post> → todas as fotos do carrossel (ou o vídeo), para a janela do mural
+    // 30/11/2026: ?perfil=<@> → o perfil em janela (números + grade dos últimos posts)
+    const perfil = new URL(req.url).searchParams.get('perfil')
+    if (perfil) return NextResponse.json({ ok: true, ...(await perfilRival(limpar(perfil))) })
+    const midias = new URL(req.url).searchParams.get('midias')
+    if (midias) return NextResponse.json({ ok: true, midias: await midiasDoPost(midias) })
     const nossos = new URL(req.url).searchParams.get('nossos')
     if (nossos) {
       const [de, ate] = nossos.split(',')
