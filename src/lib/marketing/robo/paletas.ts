@@ -31,4 +31,5 @@ export type Camadas = {
   estilo?: Estilo                // sem estilo = 'cena' (posts antigos)
   foto_id?: string | null
   cena_pedido?: string
+  cena_modo?: 'foto' | 'conceito' // 30/11: 'conceito' = o trator vira a ideia (nuvem, escultura...), ver robo/cena.ts
 }

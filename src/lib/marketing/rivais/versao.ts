@@ -39,22 +39,23 @@ export async function arteDaNossaVersao(postId: string, refId: string, data?: { 
 
   const paleta: Paleta = PALETAS_EM_ORDEM[Math.floor(Math.random() * PALETAS_EM_ORDEM.length)]
   const camadas: Camadas = {
-    cena: await guardarCena(await montarCena(base, ideia.cena)),
-    data: data ? { nome: data.nome.replace(/s*(.*)$/, '').slice(0, 40), dia: `${data.dia.slice(8, 10)}/${data.dia.slice(5, 7)}` } : null,
+    cena: await guardarCena(await montarCena(base, ideia.cena, ideia.modo === 'conceito' ? 'conceito' : 'foto')),
+    data: data ? { nome: data.nome.replace(/\s*\(.*\)$/, '').slice(0, 40), dia: `${data.dia.slice(8, 10)}/${data.dia.slice(5, 7)}` } : null,
     titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
-    paleta, posicao: 'alto', estilo: 'cena', foto_id: foto.id, cena_pedido: ideia.cena.slice(0, 1000),
+    paleta, posicao: 'alto', estilo: 'cena', foto_id: foto.id, cena_pedido: ideia.cena.slice(0, 1000), cena_modo: ideia.modo === 'conceito' ? 'conceito' : 'foto',
   }
   const pecas = await gerarPecas(camadas)
 
   const notas = [
     (post as { notas?: string | null }).notas || '',
-    `Arte e texto feitos pela IA a partir da referência. Por que: ${ideia.por_que}`,
+    `Arte e texto feitos pela IA a partir da referência.${ideia.sacada ? ` Sacada da referência: ${ideia.sacada}` : ''} Por que: ${ideia.por_que}`,
     ideia.confirmar.length ? `Conferir:\n${ideia.confirmar.map((c) => `- ${c}`).join('\n')}` : '',
   ].filter(Boolean).join('\n\n').slice(0, 4000)
   const novo = {
-    titulo: (data ? `${data.nome}: ${ideia.titulo}` : `Nossa versão: ${ideia.titulo}`).slice(0, 120),
+    titulo: (data ? `${data.nome}: ${ideia.titulo}` : `Nossa versão: ${ideia.titulo.replace(/^nossa vers[ãa]o:?\s*/i, '')}`).slice(0, 120),
     legenda: `${ideia.legenda.trim()}\n\n${ideia.hashtags.join(' ')}`.slice(0, 5000),
-    midia: { ...midia, feed: pecas.feed, vertical: pecas.vertical, ...(pecas.video ? { video: pecas.video } : {}) },
+    // sem vídeo novo (falhou), tira o antigo: ele era da arte anterior
+    midia: { ...Object.fromEntries(Object.entries(midia).filter(([k]) => k !== 'video')), feed: pecas.feed, vertical: pecas.vertical, ...(pecas.video ? { video: pecas.video } : {}) },
     formato: 'feed', notas, atualizado_em: new Date().toISOString(), atualizado_por: 'IA (nossa versão)',
   }
   let up = await sb.from('site_posts').update({ ...novo, arte: camadas }).eq('id', postId)

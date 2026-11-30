@@ -93,6 +93,6 @@ export async function novaCena(c: Camadas, pedido?: string): Promise<Camadas> {
   }
   if (!base) throw new Error('Não achei a foto do trator que gerou esta cena (ela foi apagada do Banco de fotos?).')
   const texto = (pedido || '').trim() || c.cena_pedido || 'A realistic Brazilian farm scene in natural light.'
-  const png = await montarCena(base, texto)
+  const png = await montarCena(base, texto, c.cena_modo)
   return { ...c, cena: await guardarCena(png), cena_pedido: texto.slice(0, 1000) }
 }

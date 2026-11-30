@@ -63,7 +63,7 @@ export async function POST(req: Request) {
     // "Fazer a nossa versão": vira ideia no calendário com o post deles anexado
     if (b.acao === 'nossa_versao') {
       if (!b.post) return erro('Falta o post de referência.', 400)
-      const data = /^d{4}-d{2}-d{2}$/.test(String(b.data_dia || '')) ? { dia: String(b.data_dia), nome: String(b.data_nome || 'Data comemorativa').slice(0, 60) } : undefined
+      const data = /^\d{4}-\d{2}-\d{2}$/.test(String(b.data_dia || '')) ? { dia: String(b.data_dia), nome: String(b.data_nome || 'Data comemorativa').slice(0, 60) } : undefined
       const postId = await nossaVersao(String(b.post), g.user.nome || 'Radar', data)
       // 30/11/2026: a IA já faz a arte com trator Mahindra parecida com a referência (depois da resposta, ~1 a 2 min)
       const gerando = !!process.env.ANTHROPIC_API_KEY && !!process.env.OPENAI_API_KEY
@@ -80,7 +80,7 @@ export async function POST(req: Request) {
     }
     // 30/11/2026: o que as marcas postaram na mesma data do ano passado (datas comemorativas)
     if (b.acao === 'referencias_data') {
-      if (!/^d{4}-d{2}-d{2}$/.test(String(b.dia || ''))) return erro('Data inválida.', 400)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.dia || ''))) return erro('Data inválida.', 400)
       return NextResponse.json({ ok: true, ...(await referenciasDaData(String(b.dia), String(b.nome || ''))) })
     }
     if (b.acao === 'coletar') return NextResponse.json({ ok: true, ...(await coletarRivais()) })
