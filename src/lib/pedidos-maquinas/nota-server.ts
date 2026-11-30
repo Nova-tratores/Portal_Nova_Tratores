@@ -6,7 +6,7 @@ import { supabaseAdmin } from '@/lib/server/supabase-admin';
 import { buscarNFdoPedido, getAccount } from '@/lib/ppv/omie';
 import { COLS, guardarNota, lerArquivo } from '@/lib/notas/cache-docs';
 import { nomeArquivo, type LinhaDoc } from '@/lib/notas/cache-regras';
-import { ErroPedido, lerPedido } from './server';
+import { ErroPedido, lerPedido, T, notasCanceladasDosLogs } from './server';
 
 const contaDe = (empresa: string | null | undefined) => (/castro/i.test(String(empresa || '')) ? 'CASTRO' : 'NOVA');
 const semZeros = (s: unknown) => String(s ?? '').replace(/^0+/, '');
@@ -52,9 +52,24 @@ async function linhaDaNota(pedidoId: number | string): Promise<LinhaDoc> {
   return ins.data as unknown as LinhaDoc;
 }
 
-/** PDF ou XML da NF-e do pedido (guarda na hora se ainda não tinha). */
-export async function arquivoDaNota(pedidoId: number | string, tipo: 'pdf' | 'xml'): Promise<{ buf: Buffer; nome: string }> {
-  let l = await linhaDaNota(pedidoId);
+/** Uma NF-e CANCELADA deste pedido (só as que o histórico do pedido registra). */
+async function linhaCancelada(pedidoId: number | string, nf: string): Promise<LinhaDoc> {
+  const p = await lerPedido(pedidoId);
+  const { data: logs } = await supabaseAdmin.from(T.logs).select('acao, detalhes, criado_em, usuario').eq('pedido_id', p.id).ilike('acao', 'NF-e%cancelada%');
+  const alvo = semZeros(nf);
+  if (!notasCanceladasDosLogs((logs || []) as { acao: string; detalhes: unknown; criado_em: string; usuario: string | null }[]).some((x) => x.nf === alvo)) {
+    throw new ErroPedido(404, 'Esta NF-e não é deste pedido.');
+  }
+  const { data } = await supabaseAdmin.from('notas_fiscais_docs').select(COLS).eq('conta_omie', contaDe(p.empresa)).eq('tipo', 'saida_produto')
+    .eq('numero', alvo).order('id', { ascending: false }).limit(1);
+  const l = (data?.[0] as unknown as LinhaDoc) || null;
+  if (!l) throw new ErroPedido(404, `A NF-e ${alvo} não está no arquivo de notas.`);
+  return l;
+}
+
+/** PDF ou XML da NF-e do pedido (guarda na hora se ainda não tinha). `nf` = uma nota cancelada do pedido. */
+export async function arquivoDaNota(pedidoId: number | string, tipo: 'pdf' | 'xml', nf?: string | null): Promise<{ buf: Buffer; nome: string }> {
+  let l = nf ? await linhaCancelada(pedidoId, nf) : await linhaDaNota(pedidoId);
   let path = tipo === 'pdf' ? l.pdf_path : l.xml_path;
   if (!path) {
     const g = await guardarNota(l);

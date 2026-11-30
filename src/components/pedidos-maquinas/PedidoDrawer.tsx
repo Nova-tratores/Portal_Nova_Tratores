@@ -28,6 +28,7 @@ interface Dados {
   proposta: Record<string, any> | null;
   solicitacoes?: { id: string; numero: number; sc_etapa: string; pc: string | null }[];
   clienteCadastro?: CadastroCli | null;
+  notasCanceladas?: { nf: string; pedido_omie: string | null; motivo: string | null; em: string; por: string | null }[];
 }
 interface CadastroCli {
   razao_social: string | null; nome_fantasia: string | null; cnpj_cpf: string | null; inscricao_estadual: string | null;
@@ -99,10 +100,10 @@ async function abrirPdfPedidoOmie(p: Pedido) {
 }
 
 /** Baixa a NF-e do pedido (PDF abre numa aba, XML baixa). */
-async function baixarNota(pedidoId: number, tipo: 'pdf' | 'xml') {
+async function baixarNota(pedidoId: number, tipo: 'pdf' | 'xml', nf?: string) {
   const aba = tipo === 'pdf' ? window.open('', '_blank') : null;
   try {
-    const r = await fetchAuth(`/api/pedidos-maquinas/nota?id=${pedidoId}&tipo=${tipo}`);
+    const r = await fetchAuth(`/api/pedidos-maquinas/nota?id=${pedidoId}&tipo=${tipo}${nf ? `&nf=${encodeURIComponent(nf)}` : ''}`);
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
       throw new Error(j.error || `Erro ${r.status}`);
@@ -380,6 +381,23 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
               </div>
             </div>
             <AcoesOmie p={p} pode={pode} ocupado={ocupado} acao={acao} setErro={setErro} />
+            {!!d.notasCanceladas?.length && (
+              <div className="pm-card" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderColor: '#fecaca' }}>
+                <b style={{ color: 'var(--portal-red-fg, #991b1b)' }}>Notas canceladas</b>
+                {d.notasCanceladas.map((n) => (
+                  <div key={n.nf} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13.5 }}>
+                    <span style={{ textDecoration: 'line-through', fontWeight: 700 }}>NF-e {n.nf}</span>
+                    {n.pedido_omie && <span style={{ color: 'var(--text-light)' }}>pedido Omie {n.pedido_omie}</span>}
+                    <span style={{ color: 'var(--text-light)' }}>cancelada em {new Date(n.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}{n.por ? ` · ${n.por}` : ''}</span>
+                    {n.motivo && <span style={{ flexBasis: '100%', color: 'var(--text-light)' }}>Motivo: {n.motivo}</span>}
+                    <span style={{ flex: 1 }} />
+                    <button className="pm-btn" onClick={() => { setErro(''); baixarNota(p.id, 'pdf', n.nf).catch((e) => setErro((e as Error).message)); }}><FileText size={15} /> PDF</button>
+                    <button className="pm-btn" onClick={() => { setErro(''); baixarNota(p.id, 'xml', n.nf).catch((e) => setErro((e as Error).message)); }}><FileText size={15} /> XML</button>
+                  </div>
+                ))}
+                <div style={{ fontSize: 11.5, color: 'var(--text-light)' }}>O PDF é a cópia guardada antes do cancelamento (sem a tarja de cancelada). O comprovante do cancelamento fica na Omie.</div>
+              </div>
+            )}
           </section>
 
           {/* 6. Histórico */}
