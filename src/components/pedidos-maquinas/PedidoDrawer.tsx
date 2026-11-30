@@ -697,6 +697,16 @@ function AcoesOmie({ p, pode, ocupado, acao, setErro }: { p: Pedido; pode: (m: s
           <button className="pm-btn" disabled={!!notaOcup} onClick={() => { setErro(''); setNotaOcup('nota-xml'); baixarNota(p.id, 'xml').catch((e) => setErro((e as Error).message)).finally(() => setNotaOcup('')); }}>
             <FileText size={15} /> {notaOcup === 'nota-xml' ? 'Buscando…' : 'XML'}
           </button>
+          {pode(M, 'faturar') && p.status !== 'cancelado' && (
+            <button className="pm-btn perigo" disabled={!!ocupado} title="A SEFAZ deixa cancelar até 24 h depois da emissão. Depois, o pedido volta para Em montagem para corrigir e faturar de novo."
+              onClick={() => {
+                const motivo = prompt(`Cancelar a NF-e ${p.nf_numero || ''}?\n\nA SEFAZ só deixa cancelar até 24 h depois da emissão. O pedido volta para "Em montagem" para corrigir e faturar de novo.\nSe você já cancelou a nota direto na Omie, confirme também: o portal só confere e libera o pedido.\n\nMotivo do cancelamento:`);
+                if (motivo && motivo.trim()) acao('cancelar-nfe', async () => {
+                  const r = await api('/api/pedidos-maquinas/cancelar', 'POST', { id: p.id, motivo, nfe: true });
+                  if (r.pendente) throw new Error(r.erro);
+                }, 'NF-e cancelada. O pedido voltou para Em montagem: corrija e envie/fature de novo.');
+              }}><Ban size={15} /> {ocupado === 'cancelar-nfe' ? 'Cancelando…' : 'Cancelar NF-e'}</button>
+          )}
         </div>
       )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

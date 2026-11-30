@@ -23,6 +23,14 @@ const ETAPA_FATURADO = 60;
 const PORTAL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://portal.novatratores.com').replace(/\/$/, '');
 const codInt = (idPedido: string) => `PM-${idPedido}`;
 
+/** Código de integração do envio: depois de uma NF-e cancelada o pedido da Omie fica cancelado com o
+ *  código antigo, então o reenvio ganha "-2", "-3"… (contados pelos cancelamentos no histórico). */
+async function codIntDoEnvio(p: PedidoMaquina): Promise<string> {
+  const { count } = await supabaseAdmin.from(T.logs).select('id', { count: 'exact', head: true })
+    .eq('pedido_id', p.id).ilike('acao', 'NF-e%cancelada%');
+  return count ? `${codInt(p.id_pedido)}-${count + 1}` : codInt(p.id_pedido);
+}
+
 function contaDoPedido(p: PedidoMaquina): OmieAccount {
   return getAccount(p.empresa || 'Nova Tratores');
 }
@@ -73,7 +81,7 @@ export async function montarPayload(id: number | string, opts: { atualizar?: boo
 
   const payload: Record<string, unknown> = {
     cabecalho: {
-      codigo_pedido_integracao: codInt(pedido.id_pedido),
+      codigo_pedido_integracao: await codIntDoEnvio(pedido),
       codigo_cliente: nCodCli,
       data_previsao: `${previsao.slice(8, 10)}/${previsao.slice(5, 7)}/${previsao.slice(0, 4)}`,
       etapa: '10',
@@ -113,10 +121,11 @@ export async function enviarPedidoMaquina(id: number | string, usuario: string) 
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (!/j[aá]\s+cadastrad|Client-10[23]\b/i.test(msg) && !(e as { incerto?: boolean })?.incerto) throw new ErroPedido(502, `A Omie recusou: ${msg}`);
-    const ja = await consultarPedidoOmie(codInt(pedido.id_pedido), acc);
+    const codEnvio = String((payload.cabecalho as { codigo_pedido_integracao: string }).codigo_pedido_integracao);
+    const ja = await consultarPedidoOmie(codEnvio, acc);
     if (!ja?.cabecalho?.codigo_pedido) throw new ErroPedido(502, `A Omie respondeu "${msg}" e o pedido não foi achado. Confira na Omie antes de enviar de novo.`);
     if (Number(ja.cabecalho.codigo_cliente) !== Number((payload.cabecalho as { codigo_cliente: number }).codigo_cliente)) {
-      throw new ErroPedido(409, `Já existe na Omie o pedido ${codInt(pedido.id_pedido)} de OUTRO cliente. Confira na Omie.`);
+      throw new ErroPedido(409, `Já existe na Omie o pedido ${codEnvio} de OUTRO cliente. Confira na Omie.`);
     }
     resp = { numero_pedido: ja.cabecalho.numero_pedido, codigo_pedido: ja.cabecalho.codigo_pedido };
   }
@@ -233,7 +242,7 @@ export async function faturarPedidoMaquina(id: number | string, usuario: string)
 
     try {
       const r = await omieNaConta<Record<string, unknown>>(acc, '/produtos/pedidovendafat/', 'FaturarPedidoVenda',
-        { nCodPed, cCodIntPed: codInt(pedido.id_pedido) });
+        { nCodPed, cCodIntPed: String(ped.cabecalho?.codigo_pedido_integracao || codInt(pedido.id_pedido)) });
       if (statusOmieErro(r)) throw new ErroPedido(422, `A Omie recusou o faturamento: ${descricaoOmie(r)}`);
     } catch (e) {
       if (e instanceof ErroPedido) throw e;
@@ -243,7 +252,7 @@ export async function faturarPedidoMaquina(id: number | string, usuario: string)
     }
 
     let confirmado = false;
-    const chaves: Record<string, unknown>[] = [{ numero_pedido: String(ped.cabecalho?.numero_pedido || '') }, { codigo_pedido: nCodPed }, { codigo_pedido_integracao: codInt(pedido.id_pedido) }];
+    const chaves: Record<string, unknown>[] = [{ numero_pedido: String(ped.cabecalho?.numero_pedido || '') }, { codigo_pedido: nCodPed }, { codigo_pedido_integracao: String(ped.cabecalho?.codigo_pedido_integracao || codInt(pedido.id_pedido)) }];
     for (const [i, ms] of [2000, 5000, 9000].entries()) {
       await new Promise((ok) => setTimeout(ok, ms));
       const d = await consultarPedidoOmie(chaves[i], acc).catch(() => null);
@@ -276,4 +285,51 @@ export async function cancelarPedidoMaquina(id: number | string, motivo: string,
   await supabaseAdmin.from(T.pedidos).update({ status: 'cancelado', motivo_cancelamento: motivo.slice(0, 500) }).eq('id', pedido.id);
   await log(pedido.id, `Cancelado${pedido.pedido_omie ? ` (pedido Omie ${pedido.pedido_omie} cancelado)` : ''}: ${motivo}`, usuario);
   return { ok: true };
+}
+
+/**
+ * NF-e emitida errada: cancela pela Omie (CancelarPedidoVenda) dentro das 24 h da SEFAZ e DESTRAVA o pedido
+ * no portal (volta para "Em montagem", sem pedido Omie) para corrigir e enviar/faturar de novo.
+ * Se a Omie recusar, a pessoa cancela a nota na Omie e usa o mesmo botão: o portal só confere e destrava.
+ */
+export async function cancelarNfePedidoMaquina(id: number | string, motivo: string, usuario: string) {
+  const { pedido } = await lerCompleto(id);
+  if (!pedido.faturado_omie_em && !pedido.nf_numero) throw new ErroPedido(409, 'Este pedido não tem NF-e emitida.');
+  if (pedido.status === 'cancelado') throw new ErroPedido(409, 'Pedido cancelado.');
+  if (!motivo.trim()) throw new ErroPedido(400, 'Informe o motivo do cancelamento.');
+  const { acc, ped } = await achar(pedido);
+  const nCodPed = Number(ped.cabecalho?.codigo_pedido);
+  const cancelado = (d: unknown) => (d as { infoCadastro?: { cancelado?: string } } | null)?.infoCadastro?.cancelado === 'S';
+  let ok = cancelado(ped);
+  let pedidoAgora = false;
+  if (!ok) {
+    const horas = pedido.faturado_omie_em ? (Date.now() - Date.parse(pedido.faturado_omie_em)) / 3_600_000 : 0;
+    if (horas > 24) {
+      throw new ErroPedido(409, 'Já passaram 24 horas da emissão: a SEFAZ não deixa mais cancelar. O caminho é uma nota de devolução (fale com o fiscal).');
+    }
+    const r = await omieNaConta<Record<string, unknown>>(acc, '/produtos/pedidovendafat/', 'CancelarPedidoVenda', { nCodPed });
+    if (statusOmieErro(r)) {
+      throw new ErroPedido(422, `A Omie não cancelou: ${descricaoOmie(r)}. Se preferir, cancele a NF-e direto na Omie e clique de novo neste botão: o portal só confere e libera o pedido.`);
+    }
+    pedidoAgora = true;
+    for (const ms of [2000, 5000, 9000]) {
+      await new Promise((f) => setTimeout(f, ms));
+      if (cancelado(await consultarPedidoOmie({ codigo_pedido: nCodPed }, acc).catch(() => null))) { ok = true; break; }
+    }
+  }
+  if (!ok) {
+    await log(pedido.id, 'Pedido de cancelamento da NF-e enviado à Omie, mas ela ainda não mostra cancelado', usuario, { motivo });
+    return { pendente: true, erro: 'A Omie recebeu o cancelamento, mas ainda não mostra o pedido cancelado. Confira na Omie em alguns minutos e clique de novo.' };
+  }
+  const nf = pedido.nf_numero;
+  const { error } = await supabaseAdmin.from(T.pedidos).update({
+    status: 'em_montagem', pedido_omie: null, omie_codigo_pedido: null, enviado_omie_em: null,
+    faturado_omie_em: null, faturado_por: null, nf_numero: null, faturando_desde: null,
+  }).eq('id', pedido.id);
+  if (error) throw error;
+  await supabaseAdmin.from('notas_fiscais_docs').update({ cancelada: true })
+    .eq('conta_omie', /castro/i.test(pedido.empresa || '') ? 'CASTRO' : 'NOVA').eq('tipo', 'saida_produto').eq('pedido_cod', nCodPed);
+  await log(pedido.id, `NF-e ${nf || ''} cancelada (pedido Omie ${pedido.pedido_omie} cancelado${pedidoAgora ? ' pelo portal' : ' na Omie'}): ${motivo}`, usuario,
+    { nf, pedido_omie: pedido.pedido_omie, motivo });
+  return { ok: true, nf };
 }
