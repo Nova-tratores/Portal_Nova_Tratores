@@ -16,7 +16,12 @@ interface Achado {
   vezes_visto: number; primeira_vez: string; ultima_vez: string
 }
 interface Rodada { id: number; etapa: string; iniciado_em: string; duracao_ms: number | null; arquivos: number | null; novos: number | null; repetidos: number | null; resumo: string | null; custo_usd: number | null; erro: string | null }
-interface Etapa { id: string; nome: string; descricao: string }
+interface Etapa { id: string; nome: string; descricao: string; total: number; lidos: number }
+/** Quanto do portal ele já leu (pedaços de código). Tudo lido = em dia: para de chamar a IA até o código mudar. */
+const progresso = (etapas: Etapa[]) => {
+  const total = etapas.reduce((s, e) => s + e.total, 0), lidos = etapas.reduce((s, e) => s + Math.min(e.lidos, e.total), 0)
+  return { total, lidos, emDia: total > 0 && lidos >= total }
+}
 interface Dados { achados: Achado[]; rodadas: Rodada[]; etapas: Etapa[]; error?: string; migracaoFaltando?: boolean }
 
 const VERM = '#dc2626', AMB = '#d97706', VERDE = '#16a34a'
@@ -63,7 +68,7 @@ export function ResumoInspetor({ abrir }: { abrir: () => void }) {
       <span className="ip-faixa-tx">
         <b>Inspetor do Portal</b>
         <span>{novos.length ? <>{novos.length} melhoria{novos.length > 1 ? 's' : ''} para olhar{graves ? <>, <b style={{ color: VERM }}>{graves} grave{graves > 1 ? 's' : ''}</b></> : ''}</> : 'Nada novo para olhar'}
-          {ultima ? ` · última leitura ${tempoRelativo(ultima.iniciado_em)}` : ' · ainda não rodou'}</span>
+          {!ultima ? ' · ainda não rodou' : progresso(dados.etapas).emDia ? ' · em dia: parado até você publicar mudança' : ` · leu ${progresso(dados.etapas).lidos} de ${progresso(dados.etapas).total} partes do portal`}</span>
       </span>
       <ChevronRight size={18} className="cm-seta" />
       <style>{CSS}</style>
@@ -119,6 +124,18 @@ export default function PainelInspetor() {
       {/* jornada da empresa */}
       <div>
         <h5 className="ip-sub">A jornada da empresa <span>{etapa ? <button className="cm-link" onClick={() => setEtapa(null)}>ver todas</button> : 'toque numa etapa'}</span></h5>
+        {(() => {
+          const p = progresso(etapas)
+          if (!p.total) return null
+          return (
+            <div className="ip-prog" title="Cada etapa é dividida em partes de código que cabem numa leitura">
+              <div className="ip-prog-barra"><i style={{ width: `${Math.round((p.lidos / p.total) * 100)}%`, background: p.emDia ? VERDE : 'var(--tx)' }} /></div>
+              <span>{p.emDia
+                ? <><b>Em dia.</b> Já leu o portal inteiro e não mudou nada: ele fica parado (sem gastar) e volta sozinho quando você publicar uma mudança.</>
+                : <>Já leu <b>{p.lidos} de {p.total}</b> partes do portal. Quando terminar e nada mudar, ele para sozinho e só volta quando você publicar uma mudança.</>}</span>
+            </div>
+          )
+        })()}
         <div className="ip-jornada" role="list">
           {etapas.map((e, i) => {
             const n = daSituacao.filter((a) => a.etapa === e.id && (!tipo || a.tipo === tipo)).length
@@ -128,7 +145,7 @@ export default function PainelInspetor() {
               <div key={e.id} className="ip-passo" role="listitem">
                 <button className={`ip-etapa${etapa === e.id ? ' on' : ''}`} aria-pressed={etapa === e.id} title={e.descricao} onClick={() => setEtapa(etapa === e.id ? null : e.id)}>
                   <span className="ip-etapa-n">{i + 1}</span>
-                  <span className="ip-etapa-tx"><b>{e.nome}</b><span>{quando ? `lida ${tempoRelativo(quando)}` : 'ainda não lida'}</span></span>
+                  <span className="ip-etapa-tx"><b>{e.nome}</b><span>{e.total && e.lidos >= e.total ? `em dia${quando ? ` · ${tempoRelativo(quando)}` : ''}` : `${Math.min(e.lidos, e.total)} de ${e.total} partes lidas`}</span></span>
                   <span className="ip-etapa-c">{grave && <i className="cm-ponto" style={{ background: VERM }} />}{n}</span>
                 </button>
                 {i < etapas.length - 1 && <ChevronRight size={16} className="ip-seta" aria-hidden />}
@@ -262,6 +279,10 @@ const CSS = `
 .ip-numero > span:last-child { grid-area: tx; font-size: 13.5px }
 .ip-numero em { font-style: normal; font-weight: 600 }
 
+.ip-prog { display: grid; gap: 6px; margin: 0 0 12px; font-size: 13.5px }
+.ip-prog b { font-weight: 600 }
+.ip-prog-barra { height: 8px; border-radius: 999px; background: var(--suave2, var(--suave)); border: 1px solid var(--linha); overflow: hidden }
+.ip-prog-barra i { display: block; height: 100%; border-radius: 999px; transition: width .6s cubic-bezier(.2,.7,.2,1) }
 .ip-jornada { display: flex; align-items: stretch; gap: 4px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity }
 .ip-passo { display: flex; align-items: center; gap: 4px; flex: none; scroll-snap-align: start }
 .ip-seta { flex: none; opacity: .5 }

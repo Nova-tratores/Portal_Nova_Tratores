@@ -4,14 +4,15 @@
 // SÓ LÊ. Cada consulta é limitada e embrulhada em try: se uma tabela mudar, a rodada segue sem aquele pedaço.
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { createHash } from 'node:crypto'
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { resumirFases, textoFases, type Frente } from './frentes'
 
 const RAIZ = () => process.cwd()
 const EXT = /\.(tsx?|jsx?|css)$/i
 const PULAR = /(__tests__|\.test\.|\.spec\.|\.d\.ts$)/i
-const MAX_ARQ = 14_000 // por arquivo (cabeça do arquivo; o resto é cortado e avisado)
-const ORCAMENTO_CODIGO = 150_000 // por rodada (~40 mil tokens)
+const MAX_ARQ = 20_000 // por arquivo (cabeça do arquivo; o resto é cortado e avisado)
+const ORCAMENTO_CODIGO = 450_000 // por rodada (~120 mil tokens). José, 30/11/2026: leituras maiores, o portal inteiro em ~25 dias
 const DIA = 86_400_000
 
 async function existe(p: string) { try { await fs.access(p); return true } catch { return false } }
@@ -46,13 +47,19 @@ function peso(rel: string) {
 
 export interface Codigo { texto: string; arquivos: string[]; totalArquivos: number; parte: number; partes: number; temCodigo: boolean }
 
+/** Um pedaço de código que cabe numa rodada: as telas (sempre) + uma parte do resto, com a impressão digital. */
+export interface Pedaco { indice: number; arquivos: string[]; assinatura: string }
+export interface Plano { temCodigo: boolean; totalArquivos: number; pedacos: Pedaco[]; ler: (p: Pedaco) => Promise<Codigo> }
+
 /**
- * Código da etapa. As telas (page.tsx) entram sempre; o resto é dividido em partes que cabem no orçamento e
- * cada visita lê a parte seguinte (`visita`), então em algumas voltas o robô passa por todos os arquivos.
+ * Planeja o código da etapa. As telas (page.tsx) entram em todo pedaço; o resto é dividido em partes que cabem
+ * no orçamento. Cada pedaço tem uma assinatura (sha1 dos nomes + conteúdos): se ela não mudou desde a última
+ * leitura, não há o que reler (José, 30/11/2026: "até eu não mudar nada não precisa ficar rodando").
  */
-export async function coletarCodigo(f: Frente, visita: number): Promise<Codigo> {
+export async function planejarCodigo(f: Frente): Promise<Plano> {
   const raiz = RAIZ()
-  if (!(await existe(path.join(raiz, 'src')))) return { texto: '', arquivos: [], totalArquivos: 0, parte: 0, partes: 0, temCodigo: false }
+  const vazio: Plano = { temCodigo: false, totalArquivos: 0, pedacos: [], ler: async () => ({ texto: '', arquivos: [], totalArquivos: 0, parte: 0, partes: 0, temCodigo: false }) }
+  if (!(await existe(path.join(raiz, 'src')))) return vazio
   const alvos = new Set<string>()
   for (const m of f.modulos) {
     for (const base of ['src/app/(portal)', 'src/app/(portal)/(servicos)', 'src/app', 'src/components', 'src/lib', 'src/app/api']) alvos.add(path.join(raiz, base, m))
@@ -67,32 +74,42 @@ export async function coletarCodigo(f: Frente, visita: number): Promise<Codigo> 
     } catch { /* pasta não existe nesta etapa */ }
   }
   const rel = [...todos].map((p) => path.relative(raiz, p).split(path.sep).join('/')).sort((a, b) => peso(a) - peso(b) || a.localeCompare(b))
-  const telas = rel.filter((r) => peso(r) === 0)
-  const resto = rel.filter((r) => peso(r) !== 0)
+  if (!rel.length) return vazio
 
-  const ler = async (r: string) => {
-    const t = await fs.readFile(path.join(raiz, r), 'utf8').catch(() => '')
-    return t.length > MAX_ARQ ? `${t.slice(0, MAX_ARQ)}\n/* … arquivo cortado: ${t.length} caracteres no total */` : t
-  }
-  const blocos: string[] = []
-  const usados: string[] = []
+  // lê tudo uma vez (alguns MB no máximo): serve para a assinatura e para o texto
+  const conteudo = new Map<string, string>()
+  for (const r of rel) conteudo.set(r, await fs.readFile(path.join(raiz, r), 'utf8').catch(() => ''))
+  const cortado = (r: string) => { const t = conteudo.get(r) || ''; return t.length > MAX_ARQ ? `${t.slice(0, MAX_ARQ)}\n/* … arquivo cortado: ${t.length} caracteres no total */` : t }
+
+  const telas: string[] = []
   let gasto = 0
-  for (const r of telas) {
+  for (const r of rel.filter((x) => peso(x) === 0)) {
     if (gasto > ORCAMENTO_CODIGO * 0.45) break
-    const t = await ler(r); gasto += t.length; usados.push(r); blocos.push(`===== ${r}\n${t}`)
+    telas.push(r); gasto += cortado(r).length
   }
-  // divide o resto em partes do tamanho que sobra (estimando pelo tamanho no disco)
+  const resto = rel.filter((r) => !telas.includes(r))
   const sobra = Math.max(20_000, ORCAMENTO_CODIGO - gasto)
   const partes: string[][] = [[]]
   let acc = 0
   for (const r of resto) {
-    const tam = Math.min(MAX_ARQ, (await fs.stat(path.join(raiz, r)).catch(() => ({ size: 0 }))).size)
+    const tam = cortado(r).length
     if (acc + tam > sobra && partes[partes.length - 1].length) { partes.push([]); acc = 0 }
     partes[partes.length - 1].push(r); acc += tam
   }
-  const parte = partes.length ? visita % partes.length : 0
-  for (const r of partes[parte] || []) { const t = await ler(r); usados.push(r); blocos.push(`===== ${r}\n${t}`) }
-  return { texto: blocos.join('\n\n'), arquivos: usados, totalArquivos: rel.length, parte: parte + 1, partes: partes.length, temCodigo: true }
+  const docs = (f.docs || []).join('|')
+  const pedacos: Pedaco[] = partes.map((p, indice) => {
+    const arquivos = [...telas, ...p]
+    const h = createHash('sha1').update(docs)
+    for (const r of arquivos) h.update(`\0${r}\0`).update(conteudo.get(r) || '')
+    return { indice, arquivos, assinatura: h.digest('hex') }
+  })
+  return {
+    temCodigo: true, totalArquivos: rel.length, pedacos,
+    ler: async (p) => ({
+      texto: p.arquivos.map((r) => `===== ${r}\n${cortado(r)}`).join('\n\n'), arquivos: p.arquivos,
+      totalArquivos: rel.length, parte: p.indice + 1, partes: pedacos.length, temCodigo: true,
+    }),
+  }
 }
 
 export async function lerDoc(rel: string, max = 20_000): Promise<string> {
@@ -187,9 +204,10 @@ async function vozDaEquipe(): Promise<string[]> {
 
 export interface Material { codigo: Codigo; numeros: string[]; uso: string[]; equipe: string[]; docs: string }
 
-export async function coletar(f: Frente, visita: number): Promise<Material> {
+/** Junta o material de UM pedaço já escolhido (o código vem do plano; o resto é medido agora). */
+export async function coletar(f: Frente, plano: Plano, pedaco: Pedaco | null): Promise<Material> {
   const [codigo, numeros, usoTxt, equipe, docs] = await Promise.all([
-    coletarCodigo(f, visita), medir(f), uso(f), vozDaEquipe(),
+    pedaco ? plano.ler(pedaco) : plano.ler({ indice: 0, arquivos: [], assinatura: '' }), medir(f), uso(f), vozDaEquipe(),
     Promise.all((f.docs || []).map(async (d) => { const t = await lerDoc(d, 12_000); return t ? `===== ${d}\n${t}` : '' })).then((l) => l.filter(Boolean).join('\n\n')),
   ])
   return { codigo, numeros, uso: usoTxt, equipe, docs }

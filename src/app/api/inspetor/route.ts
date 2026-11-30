@@ -7,8 +7,8 @@ import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { registrarAuditLog } from '@/lib/server/audit-notify'
 import { nomeDoUsuario } from '@/lib/agro/server'
-import { frentesComOutros } from '@/lib/inspetor/frentes'
-import { pastasDoPortal } from '@/lib/inspetor/coletar-server'
+import { frentesComOutros, type Frente } from '@/lib/inspetor/frentes'
+import { pastasDoPortal, planejarCodigo } from '@/lib/inspetor/coletar-server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -28,8 +28,29 @@ export async function GET(req: NextRequest) {
     const falta = /does not exist|schema cache/i.test(a.error.message)
     return NextResponse.json({ error: falta ? 'Falta rodar sql/inspetor-portal.sql no Supabase.' : a.error.message, migracaoFaltando: falta }, { status: falta ? 200 : 500 })
   }
-  const etapas = frentesComOutros(pastas).map((f) => ({ id: f.id, nome: f.nome, descricao: f.descricao }))
+  const frentes = frentesComOutros(pastas)
+  const lidas = await sb.from('portal_inspetor_rodadas').select('etapa, assinatura').is('erro', null).not('assinatura', 'is', null).limit(5000)
+  const jaLido = new Set(((lidas.data || []) as { etapa: string; assinatura: string }[]).map((x) => `${x.etapa}|${x.assinatura}`))
+  const planos = await planosEmCache(frentes)
+  const etapas = frentes.map((f) => {
+    const p = planos.get(f.id) || []
+    return { id: f.id, nome: f.nome, descricao: f.descricao, total: p.length, lidos: p.filter((s) => jaLido.has(`${f.id}|${s}`)).length }
+  })
   return NextResponse.json({ achados: a.data || [], rodadas: r.data || [], etapas })
+}
+
+// Assinaturas dos pedaços de cada etapa. Calcular lê todos os arquivos do portal (alguns MB): guarda 10 min
+// (o código só muda com publicação nova, que reinicia o servidor e limpa isto).
+let cache: { em: number; planos: Map<string, string[]> } | null = null
+async function planosEmCache(frentes: Frente[]): Promise<Map<string, string[]>> {
+  if (cache && Date.now() - cache.em < 10 * 60_000) return cache.planos
+  const planos = new Map<string, string[]>()
+  for (const f of frentes) {
+    const p = await planejarCodigo(f).catch(() => null)
+    planos.set(f.id, p?.temCodigo ? p.pedacos.map((x) => x.assinatura) : ['sem-codigo'])
+  }
+  cache = { em: Date.now(), planos }
+  return planos
 }
 
 export async function POST(req: NextRequest) {

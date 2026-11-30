@@ -8,7 +8,7 @@ import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { filtrarDestinatarios, type PrefsDestinatario } from '@/lib/notif/prefs'
 import { semDesativados } from '@/lib/auth/ativo'
 import { frentesComOutros, limparAchados, proximaFrente, ESFORCOS, GRAVIDADES, TIPOS, type Frente } from './frentes'
-import { coletar, lerDoc, pastasDoPortal } from './coletar-server'
+import { coletar, lerDoc, pastasDoPortal, planejarCodigo, type Pedaco, type Plano } from './coletar-server'
 
 export const MODELO_INSPETOR = process.env.INSPETOR_IA_MODELO || 'claude-opus-5-5'
 const LINK = '/agendamentos?maquina=inspetor-portal'
@@ -81,17 +81,39 @@ export async function rodarInspetor(parametros: Record<string, unknown> = {}): P
   const t0 = Date.now()
 
   const frentes = frentesComOutros(await pastasDoPortal())
-  const { data: ult } = await sb.from('portal_inspetor_rodadas').select('etapa').is('erro', null).order('iniciado_em', { ascending: false }).limit(1)
+  // O que já foi lido: assinatura de cada pedaço de código lido com sucesso (sql/inspetor-portal-assinatura.sql).
+  const { data: lidas, error: eLidas } = await sb.from('portal_inspetor_rodadas').select('etapa, assinatura, iniciado_em')
+    .is('erro', null).not('assinatura', 'is', null).order('iniciado_em', { ascending: false }).limit(2000)
+  if (eLidas) throw new Error(`portal_inspetor_rodadas.assinatura: ${eLidas.message} (rodar sql/inspetor-portal-assinatura.sql)`)
+  const jaLido = new Set((lidas || []).map((r) => `${r.etapa}|${r.assinatura}`))
+
+  // José (30/11/2026): "até eu não mudar nada não precisa ficar rodando, aí pausa sozinho".
+  // Procura, a partir da etapa seguinte à última, o primeiro pedaço ainda não lido ou que MUDOU (código publicado).
+  // Nada novo em lugar nenhum → pula sem chamar a IA (custo zero) e volta sozinho quando o código mudar.
   const pedida = typeof parametros.etapa === 'string' ? frentes.find((f) => f.id === parametros.etapa) : undefined
-  const etapa = pedida || proximaFrente(frentes, ult?.[0]?.etapa)
-  const { count: visitas } = await sb.from('portal_inspetor_rodadas').select('id', { count: 'exact', head: true }).eq('etapa', etapa.id)
+  const ordem = pedida ? [pedida] : (() => {
+    const ini = frentes.indexOf(proximaFrente(frentes, lidas?.[0]?.etapa))
+    return [...frentes.slice(ini), ...frentes.slice(0, ini)]
+  })()
+  let etapa: Frente | null = null
+  let plano: Plano | null = null
+  let pedaco: Pedaco | null = null
+  let assinatura = ''
+  for (const f of ordem) {
+    const p = await planejarCodigo(f)
+    const pend = p.temCodigo
+      ? p.pedacos.find((x) => !jaLido.has(`${f.id}|${x.assinatura}`))
+      : (jaLido.has(`${f.id}|sem-codigo`) ? undefined : { indice: 0, arquivos: [], assinatura: 'sem-codigo' })
+    if (pend) { etapa = f; plano = p; pedaco = p.temCodigo ? pend : null; assinatura = pend.assinatura; break }
+  }
+  if (!etapa || !plano) return { pular: 'nada mudou no portal desde a última leitura: todas as etapas já foram lidas (volta sozinho quando o código mudar)' }
 
   const { data: rod, error: eRod } = await sb.from('portal_inspetor_rodadas').insert({ etapa: etapa.id, modelo: MODELO_INSPETOR }).select('id').single()
   if (eRod) throw new Error(`portal_inspetor_rodadas: ${eRod.message} (rodar sql/inspetor-portal.sql)`)
   const rodadaId = rod.id as number
 
   try {
-    const [mat, fixo, ja] = await Promise.all([coletar(etapa, visitas || 0), contextoFixo(), conhecidos(etapa.id)])
+    const [mat, fixo, ja] = await Promise.all([coletar(etapa, plano, pedaco), contextoFixo(), conhecidos(etapa.id)])
     const abertos = ja.filter((k) => k.status !== 'descartado')
     const descartados = ja.filter((k) => k.status === 'descartado')
     const entrada = [
@@ -147,7 +169,7 @@ export async function rodarInspetor(parametros: Record<string, unknown> = {}): P
     const custo = ((u.input_tokens || 0) * 4 + (u.cache_creation_input_tokens || 0) * 4 * 2 + (u.cache_read_input_tokens || 0) * 0.4 + (u.output_tokens || 0) * 20) / 1e6
     const avisados = await avisar(etapa, novos).catch(() => 0)
     await sb.from('portal_inspetor_rodadas').update({
-      duracao_ms: Date.now() - t0, arquivos: mat.codigo.arquivos.length, novos: novos.length, repetidos, resumo,
+      duracao_ms: Date.now() - t0, arquivos: mat.codigo.arquivos.length, novos: novos.length, repetidos, resumo, assinatura, parte: mat.codigo.parte || null,
       custo_usd: Math.round(custo * 10000) / 10000, modelo: resp.model,
     }).eq('id', rodadaId)
     return { resumo: `${etapa.nome}: ${novos.length} novo(s), ${repetidos} repetido(s) · ${mat.codigo.arquivos.length} arquivo(s) lidos (parte ${mat.codigo.parte}/${mat.codigo.partes}) · US$ ${custo.toFixed(2)} · ${avisados} avisado(s)` }
