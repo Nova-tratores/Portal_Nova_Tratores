@@ -6,11 +6,12 @@ import SemPermissao from '@/components/SemPermissao'
 import { useAuditLog } from '@/hooks/useAuditLog'
 import { supabase } from '@/lib/supabase'
 import { fetchAuth } from '@/lib/auth/client'
-import { Plus, Trash2, RefreshCw, Factory, Users, FileDown, Menu, ChevronDown, List, LayoutGrid, Check, BarChart3, Tag, Tractor } from 'lucide-react'
+import { Plus, Trash2, RefreshCw, Factory, Users, FileDown, Menu, ChevronDown, List, LayoutGrid, Check, BarChart3, Tag, Tractor, ShoppingCart } from 'lucide-react'
 import { MSG_SEM_PERMISSAO } from '@/lib/permissoes/ui'
 import dynamic from 'next/dynamic'
 
 const Kanban = dynamic(() => import('@/components/propostas/Kanban'), { ssr: false })
+const PipelineCompras = dynamic(() => import('@/components/tickets/compras/PipelineCompras'), { ssr: false })
 const TelaPedidosMaquinas = dynamic(() => import('@/components/pedidos-maquinas/TelaPedidosMaquinas'), { ssr: false })
 const FactoryKanban = dynamic(() => import('@/components/propostas/FactoryKanban'), { ssr: false })
 const FormModal = dynamic(() => import('@/components/propostas/FormModal'), { ssr: false })
@@ -53,6 +54,8 @@ function PropostaComercialPageInner() {
   // Pedidos de Máquinas é uma aba daqui (13/11/2026); quem só tem esse módulo vê só ela.
   const vePropostas = temAcesso('propostas')
   const vePedidos = temAcesso('pedidos-maquinas')
+  // Solicitação de Compras virou aba daqui (30/11/2026); a permissão continua a da Central (tickets).
+  const veCompras = temAcesso('tickets')
   const podeCriar = pode('propostas', 'criar')
   const podeEditar = pode('propostas', 'editar')
   const podeExcluir = pode('propostas', 'excluir')
@@ -60,17 +63,26 @@ function PropostaComercialPageInner() {
   const { log } = useAuditLog()
   const [view, setViewEstado] = useState(() => {
     if (typeof window === 'undefined') return 'clientes'
-    return new URLSearchParams(window.location.search).get('aba') === 'pedidos' ? 'pedidos' : 'clientes'
+    const aba = new URLSearchParams(window.location.search).get('aba')
+    return aba === 'pedidos' || aba === 'compras' ? aba : 'clientes'
   })
-  // a aba vai na URL (?aba=pedidos) para o link do pedido de máquina abrir direto nela
+  // a aba vai na URL (?aba=pedidos | ?aba=compras) para os links abrirem direto nela
   const setView = (v) => {
     setViewEstado(v)
     const u = new URLSearchParams(window.location.search)
-    if (v === 'pedidos') u.set('aba', 'pedidos')
-    else { u.delete('aba'); u.delete('pvm'); u.delete('vista'); u.delete('proposta') }
+    u.delete('pvm'); u.delete('vista'); u.delete('proposta'); u.delete('fab')
+    if (v === 'pedidos' || v === 'compras') u.set('aba', v)
+    else u.delete('aba')
     window.history.replaceState(null, '', `${window.location.pathname}${u.toString() ? `?${u}` : ''}`)
   }
-  useEffect(() => { if (!vePropostas && vePedidos && view !== 'pedidos') setViewEstado('pedidos') }, [vePropostas, vePedidos, view])
+  // quem não vê as propostas cai na primeira aba que pode ver
+  useEffect(() => {
+    if (vePropostas) return
+    if (view === 'pedidos' && vePedidos) return
+    if (view === 'compras' && veCompras) return
+    if (vePedidos) setViewEstado('pedidos')
+    else if (veCompras) setViewEstado('compras')
+  }, [vePropostas, vePedidos, veCompras, view])
   const [modals, setModals] = useState({
     newFab: false, editFab: false, newCli: false, editCli: false,
     client: false, equip: false, trator: false, autopropelido: false,
@@ -263,6 +275,7 @@ function PropostaComercialPageInner() {
       { id: 'clientes', label: 'Propostas Cliente', icon: <Users size={14} /> },
       { id: 'fabrica', label: 'Pedidos Fabrica', icon: <Factory size={14} /> },
     ] : []),
+    ...(veCompras ? [{ id: 'compras', label: 'Solicitação de Compras', icon: <ShoppingCart size={14} /> }] : []),
     ...(vePedidos ? [{ id: 'pedidos', label: 'Pedidos de Máquinas', icon: <Tractor size={10} /> }] : []),
     ...(vePropostas ? [{ id: 'resumo', label: 'Resumo', icon: <BarChart3 size={10} /> }] : []),
     ...(vePropostas && podeExcluir ? [{ id: 'lixeira', label: 'Lixeira', icon: <Trash2 size={14} /> }] : []),
@@ -325,7 +338,7 @@ function PropostaComercialPageInner() {
           </div>
 
           {/* BARRA DE ACOES */}
-          {view !== 'lixeira' && view !== 'resumo' && view !== 'pedidos' && (
+          {view !== 'lixeira' && view !== 'resumo' && view !== 'pedidos' && view !== 'compras' && (
           <div className="bg-white border border-zinc-200 p-3 rounded-xl">
             <div className="flex items-center gap-2 flex-wrap">
               {/* MENU (Cadastrar/Editar + utilitários) */}
@@ -403,7 +416,9 @@ function PropostaComercialPageInner() {
 
       {/* CONTEUDO */}
       <div className="px-3 md:px-6 mt-4 w-full">
-        {view === 'pedidos' ? (
+        {view === 'compras' ? (
+          <PipelineCompras embutida />
+        ) : view === 'pedidos' ? (
           <Suspense fallback={null}><TelaPedidosMaquinas embutida /></Suspense>
         ) : view === 'lixeira' ? (
           <Lixeira embed />
@@ -437,6 +452,6 @@ function PropostaComercialPageInner() {
 export default function PropostaComercialPage() {
   const { userProfile } = useAuth();
   const { temAcesso, loading: loadingPerm } = usePermissoes(userProfile?.id);
-  if (!loadingPerm && userProfile && !temAcesso('propostas') && !temAcesso('pedidos-maquinas')) return <SemPermissao />;
+  if (!loadingPerm && userProfile && !temAcesso('propostas') && !temAcesso('pedidos-maquinas') && !temAcesso('tickets')) return <SemPermissao />;
   return <PropostaComercialPageInner />;
 }

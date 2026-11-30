@@ -108,7 +108,7 @@ export default function CentralNav() {
     // Todos os pedidos (lista, kanban, Gantt, calendário) + Visão geral e quadros por link.
     { href: '/cronograma', label: 'Todos', icone: <GanttChartSquare size={15} />, ativo: pathname.startsWith('/cronograma') || (pathname.startsWith('/tickets') && !pathname.startsWith('/tickets/compras')) },
     // Compras (José, 26/11/2026): o kanban das Solicitações de Compra já existia, mas tinha ficado sem aba.
-    { href: '/tickets/compras', label: 'Compras', icone: <ShoppingCart size={15} />, ativo: pathname.startsWith('/tickets/compras') },
+    { href: '/propostas?aba=compras', label: 'Compras', icone: <ShoppingCart size={15} />, ativo: pathname.startsWith('/tickets/compras') },
     // Agenda coletiva (todos por setor + reuniões, prazos, técnicos) com a vista Salas.
     { href: '/agenda', label: 'Agenda', icone: <CalendarDays size={15} />, ativo: naAgenda },
     // Reuniões (pauta + ata): mesma permissão da Central.

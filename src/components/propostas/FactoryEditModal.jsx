@@ -185,7 +185,7 @@ export default function FactoryEditModal({ order, onClose, onConvert }) {
                       Quando o comprador emitir o PC, este pedido passa sozinho para &quot;Pedido Feito / Aguardando Maq&quot;.
                       {sc && <> A solicitação #{sc.numero} foi cancelada.</>}
                     </div>
-                    <a href={`/tickets/compras?fab=${order.id}`} className="self-start inline-flex items-center gap-2 px-4 py-2.5 bg-blue-700 text-white rounded-lg text-sm font-bold no-underline hover:bg-blue-800">
+                    <a href={`/propostas?aba=compras&fab=${order.id}`} className="self-start inline-flex items-center gap-2 px-4 py-2.5 bg-blue-700 text-white rounded-lg text-sm font-bold no-underline hover:bg-blue-800">
                       <ShoppingCart size={15} /> ABRIR SOLICITAÇÃO DE COMPRA
                     </a>
                   </div>

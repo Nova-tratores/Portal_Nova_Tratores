@@ -132,7 +132,7 @@ export const TELAS: Tela[] = [
     ['Quadros (Central de Trabalho)', '/tickets/quadros', ['tickets', 'blocos', 'ticket']],
     ['Cronograma', '/cronograma', ['agenda', 'gantt']],
     ['Pendências (tarefas)', '/tarefas', ['tarefas']],
-    ['Solicitações de Compras', '/tickets/compras', ['sc', 'compra']],
+    ['Solicitações de Compras', '/propostas?aba=compras', ['sc', 'compra']],
   ]),
   ...t('Central de Trabalho', 'reunioes', 'tickets', [
     ['Reuniões', '/reunioes', ['reunião', 'pauta', 'ata']],
