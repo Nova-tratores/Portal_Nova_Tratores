@@ -149,6 +149,47 @@ export async function buscarTrator(chassis: string): Promise<(FonteTrator & { Ch
   return null;
 }
 
+// ---- de onde vem o cliente do cheque: OS ou módulo Revisões (quem preenche escolhe) ----
+
+export interface OpcaoCliente { nome: string; doc: string; docFonte: string | null }
+export interface OpcoesCliente { os: OpcaoCliente | null; revisoes: OpcaoCliente | null; iguais: boolean }
+
+const normNome = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * CPF/CNPJ de um nome (o cadastro de tratores não guarda documento). Tenta:
+ * 1) outras OS com esse mesmo nome que tenham CNPJ (só se for um só);
+ * 2) cadastro de clientes do Omie por nome fantasia/razão social (só se for um só).
+ * Medido em 30/11/2026: acha ~35% — no resto fica em branco pra digitar.
+ */
+async function docPorNome(nome: string): Promise<{ doc: string; fonte: string } | null> {
+  const n = nome.trim();
+  if (n.length < 3) return null;
+  const unico = (lista: unknown[]) => { const s = [...new Set(lista.map((x) => String(x ?? '').trim()).filter(Boolean))]; return s.length === 1 ? s[0] : null; };
+  const { data: oss } = await db.from('Ordem_Servico').select('Id_Ordem,Cnpj_Cliente').ilike('Os_Cliente', n).not('Cnpj_Cliente', 'is', null).limit(20);
+  const daOS = unico((oss || []).map((o) => (o as { Cnpj_Cliente?: string }).Cnpj_Cliente));
+  if (daOS) return { doc: daOS, fonte: `OS ${(oss![0] as { Id_Ordem: string }).Id_Ordem}` };
+  const like = n.replace(/[,()]/g, ' ');
+  const { data: cli } = await db.from('portal_nt_clientes_PRINCIPAL').select('cnpj_cpf').or(`nome_fantasia.ilike.${like},razao_social.ilike.${like}`).limit(5);
+  const doOmie = unico((cli || []).map((c) => (c as { cnpj_cpf?: string }).cnpj_cpf));
+  return doOmie ? { doc: doOmie, fonte: 'cadastro do Omie' } : null;
+}
+
+/** As duas opções de cliente pro cheque: a da OS (de referência, se atrasado) e a do cadastro do trator no Revisões. */
+export async function opcoesCliente(c: Pick<ChequeRow, 'os_id' | 'os_ref' | 'chassis'>): Promise<OpcoesCliente> {
+  const [os, trator] = await Promise.all([lerOS(c.os_ref || c.os_id).catch(() => null), buscarTrator(c.chassis).catch(() => null)]);
+  const opOS = os && String(os.Os_Cliente || '').trim()
+    ? { nome: String(os.Os_Cliente).trim(), doc: String(os.Cnpj_Cliente || '').trim(), docFonte: `OS ${os.Id_Ordem}` } : null;
+  const nomeRev = String(trator?.Cliente || '').trim();
+  let opRev: OpcaoCliente | null = null;
+  if (nomeRev) {
+    const iguaisOS = opOS && normNome(opOS.nome) === normNome(nomeRev);
+    const achado = iguaisOS ? { doc: opOS!.doc, fonte: opOS!.docFonte! } : await docPorNome(nomeRev).catch(() => null);
+    opRev = { nome: nomeRev, doc: achado?.doc || '', docFonte: achado?.fonte || null };
+  }
+  return { os: opOS, revisoes: opRev, iguais: !!opOS && !!opRev && normNome(opOS.nome) === normNome(opRev.nome) };
+}
+
 /** Monta os dados do cheque a partir de UMA OS (a dela mesma ou a de uma revisão anterior). */
 async function montarDeOS(os: RowOS, chassis: string): Promise<DadosCheque> {
   const [trator, hor] = await Promise.all([buscarTrator(chassis), horimetroTecnico(os.Id_Ordem)]);

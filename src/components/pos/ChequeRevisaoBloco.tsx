@@ -39,7 +39,11 @@ export function ProvaAssinatura({ c }: { c: Pick<Cheque, "assinado_em" | "assina
     </div>
   );
 }
-interface Resp { cheque: Cheque; linkCheque: string; linkAssinar: string; mensagemWhatsApp: string; assinaturaTecnicoUrl: string | null; }
+interface OpcaoCliente { nome: string; doc: string; docFonte: string | null }
+interface Resp { cheque: Cheque; linkCheque: string; linkAssinar: string; mensagemWhatsApp: string; assinaturaTecnicoUrl: string | null;
+  clientes?: { os: OpcaoCliente | null; revisoes: OpcaoCliente | null; iguais: boolean } | null; }
+
+const normNome = (s: string) => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "");
 
@@ -128,6 +132,36 @@ export default function ChequeRevisaoBloco({ osId, podeEditar, horas: horasAlvo,
           {assinado ? `Assinado pelo cliente em ${fmt(c.assinado_em)}` : "Aguardando assinatura do cliente"}
         </span>
       </div>
+      {podeEditar && r.clientes?.os && r.clientes.revisoes && !r.clientes.iguais && (() => {
+        const { os, revisoes } = r.clientes!;
+        const atual = normNome(c.dados.cliente);
+        const opcoes: { k: string; titulo: string; o: OpcaoCliente }[] = [
+          { k: "os", titulo: "Da OS", o: os! },
+          { k: "rev", titulo: "Do Revisões (cadastro do trator)", o: revisoes! },
+        ];
+        return (
+          <div style={{ marginTop: 8, padding: "8px 10px", background: "#fff", border: "1px solid #fde68a", borderRadius: 6 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "#92400E", marginBottom: 6 }}>O cliente da OS é diferente do cliente do trator no Revisões. Qual vai no cheque?</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {opcoes.map(({ k, titulo, o }) => {
+                const escolhido = normNome(o.nome) === atual;
+                return (
+                  <button key={k} type="button" disabled={salvando || escolhido}
+                    onClick={() => patch({ dados: { cliente: o.nome, doc: o.doc } })}
+                    style={{ flex: "1 1 220px", textAlign: "left", padding: "7px 9px", borderRadius: 6, cursor: escolhido ? "default" : "pointer",
+                      border: `2px solid ${escolhido ? "#E8462B" : "#e5e7eb"}`, background: escolhido ? "#fff7f5" : "#fff" }}>
+                    <div style={{ fontSize: 11, color: "#6b7280" }}>{escolhido ? "✓ " : ""}{titulo}</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>{o.nome}</div>
+                    <div style={{ fontSize: 11, color: o.doc ? "#4b5563" : "#b45309" }}>
+                      {o.doc ? `CPF/CNPJ ${o.doc}${o.docFonte && k === "rev" ? ` · achado em ${o.docFonte}` : ""}` : "CPF/CNPJ não encontrado: preencha em \"Editar dados\""}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
       {faltaDados && (
         <div style={{ fontSize: 12, color: "#92400E", background: "#fef3c7", border: "1px solid #fde68a", borderRadius: 6, padding: "5px 8px", marginTop: 6 }}>
           Não achei OS dessa revisão pra este chassi: preencha a <b>data da revisão</b>, o <b>horímetro</b> e a <b>OS</b> em &quot;Editar dados&quot; antes de mandar pra Mahindra.

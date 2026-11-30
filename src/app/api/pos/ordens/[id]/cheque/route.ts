@@ -11,7 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { autenticar } from '@/lib/auth/server';
 import {
-  ErroCheque, apagarAtrasado, atualizarDados, buscarPorOS, garantirCheque, gerarAtrasado, linkCheque, reabrirAssinatura, repreencher,
+  ErroCheque, apagarAtrasado, atualizarDados, buscarPorOS, garantirCheque, gerarAtrasado, linkCheque, opcoesCliente, reabrirAssinatura, repreencher,
   revisoesAnteriores, salvarAssinaturaTecnico, type ChequeRow,
 } from '@/lib/revisoes/cheque-db';
 import { garantirAssinatura, linkAssinatura, mensagemAssinatura, resumoDaOS } from '@/lib/pos/assinatura-cliente-db';
@@ -28,7 +28,10 @@ async function resposta(c: ChequeRow) {
     linkAssinar = linkAssinatura(a.token);
     mensagemWhatsApp = mensagemAssinatura(await resumoDaOS(c.os_id), linkAssinar);
   } catch { /* tabela de assinaturas ausente */ }
+  // cliente da OS × cliente do módulo Revisões (cadastro do trator) — a tela deixa escolher
+  const clientes = await opcoesCliente(c).catch(() => null);
   return {
+    clientes,
     cheque: c,
     linkCheque: linkCheque(c.token),
     linkAssinar,
