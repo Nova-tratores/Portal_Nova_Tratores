@@ -132,7 +132,10 @@ export function itemDoTicket(t: TicketDaFila, capacidade: number, feriados: Set<
   // agosto com prazo em novembro virava ~60 dias de fila (melhorias 2.1, 24/11/2026). Vale 1 dia
   // (ou a mediana da categoria, em fila-server). O intervalo só vale quando alguém deu as horas/dia.
   const dias = p.dias || (p.horas_dia && p.inicio && t.prazo && p.inicio <= t.prazo ? diasUteisEntre(p.inicio, t.prazo, feriados) : 1)
-  const continuo = !t.prazo
+  // Sem prazo E sem tempo = contínuo (rotina, fora do cálculo). Sem prazo mas COM tempo definido entra
+  // na fila como as outras: ocupa horas e ganha entrega prevista (José, 30/11/2026: "estou definindo
+  // os tempos e não está indo" — antes o tempo gravava, mas a fila ignorava todo item sem prazo).
+  const continuo = !t.prazo && !p.horas_dia
   return {
     id: t.id, numero: t.numero, prazo: t.prazo, urgente: p.urgente === true, dias, continuo, inicio: p.inicio,
     horasDia: p.horas_dia || (continuo ? HORAS_CONTINUO_PADRAO : capacidade),

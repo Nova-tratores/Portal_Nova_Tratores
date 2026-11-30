@@ -272,7 +272,7 @@ export default function FormTicket({ onFechar, onCriado, printInicial, quadro, t
         {/* 2 · O que precisa */}
         <section className="nt-passo">
           <div className="nt-rot"><span className="nt-n">2</span> O que precisa?</div>
-          <input className="nt-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140}
+          <input className="nt-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value.toLocaleUpperCase("pt-BR"))} maxLength={140}
             placeholder="Resumo em poucas palavras (ex.: Renovar o seguro da frota)" autoFocus={!!recentes.length} />
           <div className="nt-desc" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); juntarFotos(Array.from(e.dataTransfer.files)) }}>
             <textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4}

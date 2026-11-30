@@ -41,9 +41,11 @@ const nomeMes = (iso: string) => MESES[Number(iso.slice(5, 7)) - 1]
 async function acao(id: string, corpo: Record<string, unknown>) {
   const r = await fetch(`/api/tickets/${id}/acoes`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify(corpo) })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error((j as { error?: string }).error || 'Não deu certo')
+  // O erro leva o código e a resposta (o 409 do limite traz quem está em andamento).
+  if (!r.ok) throw Object.assign(new Error((j as { error?: string }).error || 'Não deu certo'), { status: r.status, dados: j })
   return j as { whats?: 'enviado' | 'sem_celular' | 'falhou'; aviso?: string; pediu?: string | null }
 }
+type ErroAcao = Error & { status?: number; dados?: { emAndamento?: { id: string; numero: number; titulo: string }[]; limite?: number } }
 
 export default function FilaPrototipo() {
   const [h, setH] = useState<Hoje | null>(null)
@@ -144,9 +146,36 @@ export default function FilaPrototipo() {
       return { ...atual, fila: { ...f, hoje: muda(f.hoje), semana: muda(f.semana), listaDepois: muda(f.listaDepois || []), listaContinuos: muda(f.listaContinuos || []) } }
     })
     setErro('')
-    try { await acao(i.id, { acao: 'status', para }); void carregar() }
-    catch (e) { setH(antes); setErro(e instanceof Error ? e.message : 'Não deu certo') }
+    try {
+      await acao(i.id, { acao: 'status', para })
+      void carregar()
+      // Começou uma tarefa sem tempo: a previsão (e a ordem da fila) fica no chute até definir.
+      if (para === 'em_andamento' && (i.semEstimativa || !i.horas)) {
+        setAviso(`Começou o #${i.numero}. Ele está sem tempo definido: clique em "definir" na linha e diga quanto leva, senão a previsão de entrega fica errada.`)
+      }
+    } catch (e) {
+      setH(antes) // a tela volta como estava
+      const err = e as ErroAcao
+      // 409 do limite (José, 30/11: "clico para começar e ela volta lá pra baixo"): em vez de só
+      // voltar, abre a janela "Pause uma para começar esta".
+      if (err.status === 409 && err.dados?.emAndamento?.length) setLimite({ item: i, emAndamento: err.dados.emAndamento, limite: err.dados.limite || err.dados.emAndamento.length })
+      else setErro(err.message || 'Não deu certo')
+    }
   }
+  // Limite de tarefas em andamento: pausa a escolhida (volta para a fila) e começa a nova.
+  const [limite, setLimite] = useState<{ item: ItemResumo; emAndamento: { id: string; numero: number; titulo: string }[]; limite: number } | null>(null)
+  const pausarEComecar = async (pausar: { id: string; numero: number }) => {
+    if (!limite) return
+    const nova = limite.item
+    setLimite(null)
+    try { await acao(pausar.id, { acao: 'status', para: 'aberto' }) }
+    catch (e) { setErro((e as Error).message || 'Não deu para pausar'); return }
+    setAviso(`#${pausar.numero} voltou para a fila.`)
+    await mudarStatus(nova, 'em_andamento')
+  }
+  // Faixa de aviso embaixo da tela (some sozinha em 9 s).
+  const [aviso, setAviso] = useState('')
+  useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(''), 9000); return () => clearTimeout(t) }, [aviso])
   const salvarTempo = async (i: ItemResumo, horas: number) => {
     setTempoDe(null); setOcupado(i.id)
     const { dias, horasDia } = planoDeHoras(horas, 4.5)
@@ -196,14 +225,18 @@ export default function FilaPrototipo() {
             {i.continuo ? 'rotina'
               : i.atrasado && i.prazo ? `prazo era ${dm(i.prazo)}`
               : vaiAtrasar ? `prazo ${dm(i.prazo!)} · vai atrasar`
-              : i.prazo ? `prazo ${dm(i.prazo)}` : ''}
+              : i.prazo ? `prazo ${dm(i.prazo)}` : 'sem prazo'}
           </small>
         </div>
         <div className="fp-acao" onClick={(e) => e.stopPropagation()}>
+          {/* Fazendo agora: Pausar (volta para a fila e libera a vaga) + Concluir, sempre à vista (José, 30/11). */}
           {andando
-            ? <button disabled={ocupado === i.id} onClick={() => mudarStatus(i, 'resolvido')}>Concluir</button>
+            ? <>
+                <button className="pausar" disabled={ocupado === i.id} onClick={() => { void mudarStatus(i, 'aberto'); setAviso(`#${i.numero} pausado: voltou para a fila.`) }} title="Volta para a fila e libera a vaga para começar outra">Pausar</button>
+                <button className="concluir" disabled={ocupado === i.id} onClick={() => mudarStatus(i, 'resolvido')}>Concluir</button>
+              </>
             : <button disabled={ocupado === i.id} onClick={() => mudarStatus(i, 'em_andamento')}>Começar</button>}
-          {i.pedidoPor && <button className="fraco" disabled={ocupado === i.id} onClick={() => setContestando(i)}>Contestar</button>}
+          {!andando && i.pedidoPor && <button className="fraco" disabled={ocupado === i.id} onClick={() => setContestando(i)}>Contestar</button>}
         </div>
         {tempoDe === i.id && (
           <div className="fp-chips" onClick={(e) => e.stopPropagation()}>
@@ -301,7 +334,13 @@ export default function FilaPrototipo() {
         </div>
       )}
 
-      {erro && <div className="fp-erro">{erro}</div>}
+      {/* Erros e avisos numa faixa FIXA embaixo da tela: sempre à vista, perto de onde se clicou. */}
+      {(erro || aviso) && (
+        <div className={`fp-faixa${erro ? ' ruim' : ''}`} role={erro ? 'alert' : 'status'}>
+          <span>{erro || aviso}</span>
+          <button onClick={() => { setErro(''); setAviso('') }} aria-label="Fechar aviso">Fechar</button>
+        </div>
+      )}
       {!h && !erro && <div className="fp-vazio">Carregando…</div>}
 
       {f && visao === 'kanban' && (() => {
@@ -405,6 +444,22 @@ export default function FilaPrototipo() {
           </div>
         </div>
       )}
+      {limite && (
+        <div className="fp-fundo" onMouseDown={(e) => { if (e.target === e.currentTarget) setLimite(null) }}>
+          <div className="fp-caixa" role="dialog" aria-label="Limite de tarefas em andamento">
+            <h3>Você já tem {limite.emAndamento.length} tarefas em andamento</h3>
+            <p className="fp-sub">O limite é {limite.limite} ao mesmo tempo, para nada ficar pela metade. Pause uma para começar o <b>#{limite.item.numero} {limite.item.titulo}</b>:</p>
+            <div className="fp-pausar">
+              {limite.emAndamento.map((p) => (
+                <button key={p.id} onClick={() => void pausarEComecar(p)}>
+                  <span>Pausar <b>#{p.numero}</b> {p.titulo}</span><small>e começar o #{limite.item.numero}</small>
+                </button>
+              ))}
+            </div>
+            <div className="fp-botoes"><button className="fraco" onClick={() => setLimite(null)}>Deixar como está</button></div>
+          </div>
+        </div>
+      )}
       {contestando && <Contestar item={contestando} onFechar={() => setContestando(null)} onFeito={() => { setContestando(null); carregar() }} />}
       {pedir && <FormTicket onFechar={() => setPedir(false)} onCriado={() => { setPedir(false); carregar() }} />}
       {novaSC && <FormSC onFechar={() => setNovaSC(false)} onCriado={(id) => { setNovaSC(false); setAberto(id) }} />}
@@ -490,6 +545,18 @@ function Contestar({ item, onFechar, onFeito }: { item: ItemResumo; onFechar: ()
 // Contraste alto de propósito: texto #0f172a, secundário #334155 (o cinza claro "sumia").
 const CSS = `
 .fp-topo-dir{display:flex;align-items:center;gap:10px}
+.fp-agora .fp-acao button{opacity:1}
+.fp-acao button.pausar{border-color:#cbd5e1;color:#334155}
+.fp-acao button.pausar:hover{border-color:#0f172a;color:#0f172a}
+.fp-acao button.concluir{border:none;background:#059669;color:#fff}
+.fp-acao button.concluir:hover{background:#047857}
+.fp-faixa{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:1100;display:flex;align-items:center;gap:14px;max-width:min(720px,calc(100vw - 32px));padding:12px 14px 12px 18px;border-radius:14px;background:#0f172a;color:#fff;font-size:15px;line-height:1.4;box-shadow:0 20px 40px -16px rgba(15,23,42,.6);animation:fpSobe .25s ease both}
+.fp-faixa.ruim{background:#b91c1c}
+.fp-faixa button{flex:none;height:32px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.fp-pausar{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.fp-pausar button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;font:inherit;font-size:15px;color:#0f172a;text-align:left;cursor:pointer}
+.fp-pausar button:hover{border-color:#2563eb;background:#eff6ff}
+.fp-pausar small{font-size:13px;color:#475569}
 .fp-novo{position:relative}
 .fp-novo-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:30;min-width:280px;padding:6px;border-radius:14px;background:#fff;border:1px solid #e2e8f0;box-shadow:0 20px 44px -18px rgba(15,23,42,.5);animation:fpSobe .2s ease both}
 .fp-novo-menu button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:10px 12px;border:none;border-radius:10px;background:transparent;font:inherit;text-align:left;cursor:pointer;color:#0f172a}

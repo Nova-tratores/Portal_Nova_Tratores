@@ -531,8 +531,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const mudancas: Record<string, { de: unknown; para: unknown }> = {}
     for (const campo of ['titulo', 'categoria', 'terceiro_envolvido'] as const) {
       if (typeof body[campo] === 'string' && String(body[campo]).trim() !== ticket[campo]) {
-        const valor = String(body[campo]).trim()
+        let valor = String(body[campo]).trim()
         if (campo === 'titulo' && !valor) return erro('O título não pode ficar vazio')
+        // Título em MAIÚSCULAS (30/11/2026) só quando o texto muda de verdade: editar o prazo de um
+        // pedido antigo não pode reescrever o título dele.
+        if (campo === 'titulo') {
+          if (valor.toLocaleLowerCase('pt-BR') === String(ticket.titulo || '').toLocaleLowerCase('pt-BR')) continue
+          valor = valor.toLocaleUpperCase('pt-BR')
+        }
         patch[campo] = valor
         mudancas[campo] = { de: ticket[campo], para: valor }
       }

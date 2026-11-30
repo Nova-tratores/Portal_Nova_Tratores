@@ -172,7 +172,8 @@ export async function POST(req: NextRequest) {
   // Solicitação de Compras (tipo='compras') tem trilho e campos próprios.
   if (body.tipo === 'compras') return criarSC(auth, body)
 
-  const titulo = String(body.titulo || '').trim()
+  // Título sempre em MAIÚSCULAS, para padronizar (José, 30/11/2026).
+  const titulo = String(body.titulo || '').trim().toLocaleUpperCase('pt-BR')
   const descricao = String(body.descricao || '').trim()
   const responsavelId = String(body.responsavel_id || '').trim()
   const categoria = String(body.categoria || '').trim()
