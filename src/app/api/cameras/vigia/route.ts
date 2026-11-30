@@ -17,6 +17,7 @@ const supabase = comMidia(createClient(
 ));
 
 const BUCKET = "anexos";
+const VIGIA_DESLIGADO = true;
 const ARQ_CONFIG = "cameras/config.json";
 const ARQ_STATUS = "cameras/status.json";
 const ARQ_EVENTOS = "cameras/eventos.json"; // histórico separado do batimento
@@ -184,6 +185,8 @@ export async function PUT(req: NextRequest) {
     if (!tokenValidoVigia(body.token)) {
       return NextResponse.json({ error: "token inválido" }, { status: 401 });
     }
+    // Vigia DESLIGADO (José, 30/11/2026: custo da IA): responde ok e não analisa nem grava nada.
+    if (VIGIA_DESLIGADO) return NextResponse.json({ ok: true, desligado: true });
     // Canal com filtro de IA: só segue se a foto tiver o alvo.
     // Sem chave/sem resposta da IA, deixa passar como movimento comum.
     let caixaAlvo: CaixaAlvo | null = null;

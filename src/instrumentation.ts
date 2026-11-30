@@ -475,21 +475,12 @@ export async function register(): Promise<void> {
         await aquecer(`ocpainel:${mesAgora}`, 2 * 60_000, () => montarOcorrenciasPainel(mesAgora)).catch((e) => log('pos-painel: ocorrências falharam: ' + (e as Error).message));
         const { listarGarantiasPainel } = await import('./lib/mecanicos/garantias-lista');
         await aquecer('garantias-painel', 2 * 60_000, listarGarantiasPainel).catch((e) => log('pos-painel: garantias falharam: ' + (e as Error).message));
-        const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }).format(new Date()));
-        if (hora >= 6 && hora < 20) {
-          const { ultimaAnalise, gerarUmaVez, estaGerando, VALIDADE_ANALISE_MS } = await import('./lib/mecanicos/analise-server');
-          const u = await ultimaAnalise();
-          if ((!u || Date.now() - Date.parse(u.geradaEm) > VALIDADE_ANALISE_MS) && !estaGerando()) {
-            // leitura do sistema: vê tudo (a agenda só usa o login para mascarar itens privados)
-            await gerarUmaVez({ userId: '', email: null, isAdmin: true, isDev: false, categoria: null, modulos: [] }, 'Tratorilson (automático)');
-            log('pos-painel: leitura do Tratorilson atualizada');
-          }
-        }
+        // leitura automática do Tratorilson (gpt-4o a cada 3 h) desligada (José, 30/11/2026: custo da IA)
       } catch (e) { log('pos-painel falhou: ' + (e as Error).message); }
     };
     setInterval(() => { rodarPainel().catch(() => {}); }, 10 * 60 * 1000);
     setTimeout(() => { rodarPainel().catch(() => {}); }, 90 * 1000); // 1ª rodada ~1,5 min após o boot
-    log('centro do pós-vendas: base + leitura do Tratorilson aquecidas a cada 10 min');
+    log('centro do pós-vendas: base aquecida a cada 10 min');
   }
 
   // INTELIGÊNCIA DE VENDAS — Plano Safra (19/10/2026): o robô lê as páginas oficiais do BNDES

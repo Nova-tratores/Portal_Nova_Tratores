@@ -270,7 +270,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const cargoTopo = cargoExibicao({ setor: userProfile?.funcao || permissoes?.categoria, modulos: permissoes?.modulos_permitidos, isDiretor: !!permissoes?.is_diretor })
   // Vigia das câmeras: SÓ dev ou quem recebeu o módulo `cameras` no Admin
   // (admin comum NÃO ganha de brinde — pedido do usuário, 26/08)
-  const temVigia = isDev || (permissoes?.modulos_permitidos ?? []).includes('cameras')
+  // Vigia das câmeras DESLIGADO (José, 30/11/2026: custo da IA). Para religar, volte a linha comentada.
+  // const temVigia = isDev || (permissoes?.modulos_permitidos ?? []).includes('cameras')
+  const temVigia = false
   const chatData = useChat(userProfile?.id)
   const notifData = useNotificacoes(userProfile?.id)
 

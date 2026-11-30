@@ -4,7 +4,6 @@
 import { useEffect, useRef, useState } from 'react'
 import PainelTecnicos from './PainelTecnicos'
 import RadarOcorrencias from './RadarOcorrencias'
-import TratorilsonLeitura, { abrirTratorilson } from './TratorilsonLeitura'
 import AbasCentro from './AbasCentro'
 import { abrirModalMec, useModalMec } from './BotoesMecanicos'
 import { useUrlMec } from './useUrlMec'
@@ -54,23 +53,7 @@ export default function CentroPosVendas({ aba, onAba }: { aba: AbaCPV; onAba: (a
     { id: 'ocorrencias', rot: 'Equipe', sub: 'pontos, ligas e comissões' },
     { id: 'podio', rot: 'Pódio', sub: 'vencedor de cada mês' },
   ]
-  // perguntas do Tratorilson: troca de aba ou rola até a parte que responde (e acende ela um instante)
-  const irPara = (alvo: string) => {
-    if (alvo.startsWith('aba:')) { onAba(alvo.slice(4) as AbaCPV); return }
-    const rolar = () => {
-      // os assuntos são abas fechadas: abre a que tem esse pedaço e rola depois que ele aparece
-      window.dispatchEvent(new CustomEvent('cpv-ir', { detail: alvo }))
-      setTimeout(() => rolarJa(), 150)
-    }
-    const rolarJa = () => {
-      const el = document.getElementById(alvo)
-      if (!el) return
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      el.classList.remove('cpv-acende'); void el.offsetWidth; el.classList.add('cpv-acende')
-    }
-    const destino: AbaCPV = alvo.startsWith('oc-') ? 'ocorrencias' : 'painel'
-    if (aba !== destino) { onAba(destino); setTimeout(rolar, 700) } else rolar()
-  }
+  // Tratorilson saiu do Centro do Pós-Vendas (José, 30/11/2026: custo da IA)
   return (
     <div ref={raiz} style={{ padding: 'clamp(14px, 2vw, 24px) clamp(12px, 2vw, 28px)', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box', overflowX: 'clip', background: 'color-mix(in srgb, var(--cpv-amb, transparent) 7%, var(--primary-light, #F5F0E8))' /* mesmo fundo da OS do POS (José, 27/10/2026) */, transition: 'background .7s ease', minHeight: cheia ? '100vh' : undefined, overflowY: cheia ? 'auto' : undefined }}>
       <style>{`
@@ -122,10 +105,8 @@ export default function CentroPosVendas({ aba, onAba }: { aba: AbaCPV; onAba: (a
         <AbasCentro aba={aba} onAba={onAba} />
         {/* o período fica no lugar do Tratorilson, e ele vai para a direita (José, 04/11/2026) */}
         {aba !== 'podio' && <PeriodoNoTopo soMes={aba === 'ocorrencias'} />}
-        <TratorilsonLeitura onIr={irPara} aba={aba === 'podio' ? 'painel' : aba} oculto />
         <span className="cpv-espaco" style={{ flex: 1 }} />
         {selo && <span className="cpv-aovivo" title={selo.motivo}><i />Atualizado agora · {selo.motivo}</span>}
-        <button type="button" className="cpv-robo" onClick={abrirTratorilson} title="Tratorilson: perguntas frequentes"><i className="fas fa-robot" /> Tratorilson</button>
         <button type="button" className="cpv-tela" onClick={alternarTela} title={cheia ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}>
           <i className={`fas ${cheia ? 'fa-compress' : 'fa-expand'}`} />
         </button>
