@@ -18,9 +18,10 @@ import { hojeSaoPaulo } from '@/lib/pagamento/parcelas';
 import { T, ErroPedido, lerCompleto, log, type PedidoMaquina } from './server';
 import { parcelasParaOmie, validarParaOmie, totalItens, referenciaPedido, CONTA_PADRAO, planoItensOmie, divergenciaItens, cfopVenda, type DetPortal, type DetOmie } from './regras';
 import { comRobosPausados } from '@/lib/omie/porta';
+import { portalBase } from '@/lib/portal-url';
 
 const ETAPA_FATURADO = 60;
-const PORTAL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://portal.novatratores.com').replace(/\/$/, '');
+const PORTAL = portalBase();
 const codInt = (idPedido: string) => `PM-${idPedido}`;
 
 /** Código de integração do envio: depois de uma NF-e cancelada o pedido da Omie fica cancelado com o
@@ -64,6 +65,14 @@ export async function montarPayload(id: number | string, opts: { atualizar?: boo
   const refs = [referenciaPedido(pedido.id_pedido, pedido.proposta_id), `Portal: ${PORTAL}/propostas?aba=pedidos&pvm=${pedido.id_pedido}`];
   const chassis = itens.map((i) => i.chassi).filter(Boolean);
   if (chassis.length) refs.unshift(`Chassi: ${chassis.join(', ')}`);
+  // Vendedor e pagamento também na observação (o vendedor nem sempre é achado no cadastro da Omie)
+  if (vendedor?.nome) refs.unshift(`Vendedor: ${vendedor.nome}`);
+  const pg = parcelas.filter((x) => Number(x.valor) > 0);
+  if (pg.length) {
+    const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const dt = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+    refs.push(`Pagamento: ${pg.map((x) => `${dt(x.vencimento)} ${brl(Number(x.valor))}${x.meio ? ` (${x.meio})` : ''}`).join(' · ')}`.slice(0, 600));
+  }
   const obs = [pedido.dados_nf, refs.join('\n')].filter(Boolean).join('\n\n');
   const vencimentos = parcelas.map((p) => p.vencimento).filter(Boolean).sort();
   const previsao = pedido.previsao_faturamento || hoje;

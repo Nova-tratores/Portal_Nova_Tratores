@@ -10,6 +10,7 @@ import { supabaseFetch } from "./supabase";
 import { diasDoNumParcelas } from "@/lib/ppv/parcelas-condicao";
 import { resolverContaCorrente, resolverDepartamentos, type ContaDestino, type DeptoDestino } from "./conta-corrente";
 import { TBL_PEDIDOS, TBL_ITENS, TBL_CLIENTES, TBL_LOGS, TBL_PRODUTOS, TBL_OS } from "./constants";
+import { portalBase } from "@/lib/portal-url";
 import { buscarPPVPorId, registrarLog } from "./queries";
 import { contaOmie } from "@/lib/omie/contas";
 import { aplicarUnidadesDoPPV } from "@/lib/pecas/ppv-vinculo";
@@ -302,7 +303,7 @@ const OMIE_ACCOUNTS: OmieAccount[] = [
 ];
 
 // Base do portal, pra montar os links de acesso na observação do pedido no Omie.
-const PORTAL_BASE = (process.env.NEXT_PUBLIC_SITE_URL || "https://portalnovatratores-production.up.railway.app").replace(/\/$/, "");
+const PORTAL_BASE = portalBase();
 
 // Links de acesso (POS da OS vinculada, este PPV e as requisições da OS).
 async function montarLinksPPV(idPPV: string, osId: string): Promise<string> {
