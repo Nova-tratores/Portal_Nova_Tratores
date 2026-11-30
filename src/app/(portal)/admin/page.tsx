@@ -30,7 +30,7 @@ import { MODULOS_ADMIN as MODULOS, MODULO_ADMINISTRACAO, MODULO_FICHA_CADASTRAL,
 
 // colunas da lista de usuários (21/10/2026): usuário · papel · categoria · acessos · ⋯
 
-const CATEGORIAS = ['Pós Vendas', 'Peças', 'Comercial', 'Financeiro', 'T.I.']
+const CATEGORIAS = ['Pós Vendas', 'Peças', 'Comercial', 'Financeiro', 'Marketing', 'T.I.']
 
 interface Usuario {
   id: string

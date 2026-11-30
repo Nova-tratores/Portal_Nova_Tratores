@@ -13,7 +13,7 @@ import { SETORES_COM_FUNCAO, funcaoNoSetor } from '@/lib/permissoes/funcoes-seto
 
 /** Nome do setor como aparece no RH e no organograma (categoria da Administração → nome bonito). */
 export const NOME_SETOR: Record<string, string> = {
-  'Pós Vendas': 'Pós-Vendas', 'Peças': 'Peças', 'Comercial': 'Comercial', 'Financeiro': 'Financeiro', 'T.I.': 'T.I.',
+  'Pós Vendas': 'Pós-Vendas', 'Peças': 'Peças', 'Comercial': 'Comercial', 'Financeiro': 'Financeiro', 'Marketing': 'Marketing', 'T.I.': 'T.I.',
 }
 export const nomeDoSetor = (categoria: string | null | undefined) => (categoria ? NOME_SETOR[categoria] || categoria : null)
 
