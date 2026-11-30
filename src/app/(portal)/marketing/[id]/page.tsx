@@ -78,6 +78,8 @@ function Esqueleto({ linhas = 3, altura = 18 }: { linhas?: number; altura?: numb
 // Viraram 5; dentro de cada uma, blocos que aparecem conforme o tipo da campanha.
 // 30/11/2026: + Consórcio (só na campanha que tem página de consórcio ligada; saiu da faixa do Marketing).
 const ABAS = ['Resumo', 'Dinheiro', 'Vendas', 'Consórcio', 'Execução', 'Fechamento'] as const;
+// 30/11/2026: planta do salão (mesas, cadeiras, palco…) é página conectada destes tipos (/marketing/<id>/planta)
+const TIPOS_COM_PLANTA = ['evento_interno', 'feira', 'dia_de_campo'];
 type Aba = (typeof ABAS)[number];
 
 /** Um bloco dentro de uma aba (ex.: "Investimento" e "Apoio de fábrica" dentro de Dinheiro). */
@@ -94,9 +96,9 @@ function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode
  * "Páginas conectadas" (24/11/2026, José: "sempre deixar páginas conectadas"): tudo que está ligado à campanha
  * fora da ficha — página do consórcio (QR code), roleta e grupo de requisições — com o botão que abre cada um.
  */
-function PaginasConectadas({ acaoId, roleta, grupo, acaoNome, podeEditar, onCriouConsorcio }: {
+function PaginasConectadas({ acaoId, roleta, grupo, acaoNome, podeEditar, onCriouConsorcio, comPlanta }: {
   acaoId: string; roleta: any; grupo: { id: number; nome: string; status: string } | null | undefined
-  acaoNome?: string; podeEditar?: boolean; onCriouConsorcio?: () => void
+  acaoNome?: string; podeEditar?: boolean; onCriouConsorcio?: () => void; comPlanta?: boolean
 }) {
   const [consorcio, setConsorcio] = useState<any[] | null>(null);
   useEffect(() => {
@@ -115,6 +117,12 @@ function PaginasConectadas({ acaoId, roleta, grupo, acaoNome, podeEditar, onCrio
         { texto: 'Ficha do vendedor', href: `/consorcio/${c.slug}/vendedor`, fora: true },
         { texto: 'Inscritos e sorteio', href: `/marketing/consorcio?evento=${c.id}` },
       ],
+    });
+  }
+  if (comPlanta) {
+    itens.push({
+      icone: 'fa-solid fa-chair', titulo: 'Planta do evento', detalhe: 'mesas, cadeiras, palco e quem senta onde · imprime em PDF',
+      links: [{ texto: 'Abrir a planta', href: `/marketing/${acaoId}/planta` }],
     });
   }
   if (roleta) {
@@ -529,7 +537,7 @@ export default function FichaAcaoPage() {
       )}
       {abaAtual === 'Execução' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <Bloco titulo="Páginas conectadas"><PaginasConectadas acaoId={id} roleta={ficha.roleta} grupo={grupo} acaoNome={acao.nome} podeEditar={podeEditar} onCriouConsorcio={() => { carregarConsorcios(); setAba('Consórcio'); }} /></Bloco>
+          <Bloco titulo="Páginas conectadas"><PaginasConectadas acaoId={id} roleta={ficha.roleta} grupo={grupo} acaoNome={acao.nome} podeEditar={podeEditar} onCriouConsorcio={() => { carregarConsorcios(); setAba('Consórcio'); }} comPlanta={TIPOS_COM_PLANTA.includes(tipo)} /></Bloco>
           {vis.realizadas && <Bloco titulo="Ações realizadas"><ListaSimples spec={SPEC_REALIZADAS} acaoId={id} itens={ficha.realizadas} apoios={ficha.apoios} onMudou={carregar} /></Bloco>}
           {vis.midia && <Bloco titulo="Mídia (fotos, vídeos, posts)"><ListaSimples spec={SPEC_MIDIAS} acaoId={id} itens={ficha.midias} apoios={ficha.apoios} onMudou={carregar} /></Bloco>}
           {vis.equipe && <Bloco titulo="Equipe"><ListaSimples spec={SPEC_EQUIPE} acaoId={id} itens={ficha.equipe} onMudou={carregar} /></Bloco>}
