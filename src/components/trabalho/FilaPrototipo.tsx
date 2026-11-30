@@ -136,8 +136,10 @@ export default function FilaPrototipo() {
 
   // Rapidez (José: "na hora que eu começo também tá demorando"): a tela muda NA HORA (otimista) e o
   // servidor confirma por trás. Recusou → volta como estava e mostra o motivo.
-  const mudarStatus = async (i: ItemResumo, para: string) => {
-    if (para === 'resolvido' && !window.confirm(`Concluir "#${i.numero} ${i.titulo}"? Quem pediu vai confirmar.`)) return
+  // Concluir abre a janela com a observação para quem pediu (José, 30/11/2026: "na hora de concluir uma
+  // tarefa, deixar uma observação para quem criou a mesma"). `obs` undefined = ainda não passou pela janela.
+  const mudarStatus = async (i: ItemResumo, para: string, obs?: string) => {
+    if (para === 'resolvido' && obs === undefined) { setConcluindo(i); setObsConcluir(''); return }
     const antes = h
     setH((atual) => {
       if (!atual?.fila) return atual
@@ -147,7 +149,7 @@ export default function FilaPrototipo() {
     })
     setErro('')
     try {
-      await acao(i.id, { acao: 'status', para })
+      await acao(i.id, { acao: 'status', para, ...(obs?.trim() ? { motivo: obs.trim() } : {}) })
       void carregar()
       // Começou uma tarefa sem tempo: a previsão (e a ordem da fila) fica no chute até definir.
       if (para === 'em_andamento' && (i.semEstimativa || !i.horas)) {
@@ -163,6 +165,8 @@ export default function FilaPrototipo() {
     }
   }
   // Limite de tarefas em andamento: pausa a escolhida (volta para a fila) e começa a nova.
+  const [concluindo, setConcluindo] = useState<ItemResumo | null>(null)
+  const [obsConcluir, setObsConcluir] = useState('')
   const [limite, setLimite] = useState<{ item: ItemResumo; emAndamento: { id: string; numero: number; titulo: string }[]; limite: number } | null>(null)
   const pausarEComecar = async (pausar: { id: string; numero: number }) => {
     if (!limite) return
@@ -441,6 +445,26 @@ export default function FilaPrototipo() {
         <div className="fp-fundo" onMouseDown={(e) => { if (e.target === e.currentTarget) { setFaxina(false); carregar() } }}>
           <div className="fp-caixa fp-caixa-grande" role="dialog" aria-label="Faxina dos parados">
             <Faxina onFechar={() => { setFaxina(false); carregar() }} />
+          </div>
+        </div>
+      )}
+      {concluindo && (
+        <div className="fp-fundo" onMouseDown={(e) => { if (e.target === e.currentTarget) setConcluindo(null) }}>
+          <div className="fp-caixa" role="dialog" aria-label="Concluir tarefa">
+            <h3>Concluir #{concluindo.numero} {concluindo.titulo}</h3>
+            <p className="fp-sub">
+              Deixe uma observação para {concluindo.pedidoPor ? <b>{concluindo.pedidoPor}</b> : 'quem pediu'}: o que foi feito, onde está, o que falta.
+              Vai na conversa da tarefa e no aviso; depois a pessoa confirma.
+            </p>
+            <textarea autoFocus value={obsConcluir} onChange={(e) => setObsConcluir(e.target.value)} rows={4} maxLength={1000}
+              placeholder="Ex.: Feito. A planilha está na pasta do cliente; falta só a assinatura dele."
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { const i = concluindo; setConcluindo(null); void mudarStatus(i, 'resolvido', obsConcluir) } }} />
+            <div className="fp-botoes">
+              <button className="fraco" onClick={() => setConcluindo(null)}>Cancelar</button>
+              <button className="forte" onClick={() => { const i = concluindo; setConcluindo(null); void mudarStatus(i, 'resolvido', obsConcluir) }}>
+                {obsConcluir.trim() ? 'Concluir e enviar' : 'Concluir sem observação'}
+              </button>
+            </div>
           </div>
         </div>
       )}

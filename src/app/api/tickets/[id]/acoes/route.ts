@@ -385,6 +385,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       await supabaseAdmin.from('tickets_plano').delete().eq('ticket_id', id)
     }
     await registrarEvento(id, auth.userId, 'status', { de: ticket.status, para, ...(motivo ? { motivo } : {}) })
+    // Observação ao concluir (José, 30/11/2026): entra também na CONVERSA, para quem pediu ler junto das mensagens.
+    if (motivo && para === 'resolvido') await registrarEvento(id, auth.userId, 'comentario', { texto: `Concluído: ${motivo.slice(0, 1000)}` })
 
     const autor = await nomeDe(auth.userId)
     const rotulo = STATUS_INFO[para].label

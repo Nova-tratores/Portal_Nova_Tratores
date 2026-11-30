@@ -1,13 +1,17 @@
 'use client'
 // Casa de Máquinas (26/11/2026, José): substitui a tela de Agendamentos como entrada. "Algo mais elaborado onde você vai
-// clicando e vai aparecendo", "cadê os logs de cada engine", "cadê algo mais industrial", "pra gente editar os horários",
-// "sem neon e sem modo escuro". Três níveis: a casa (salas = módulos) → a sala (máquinas = agendamentos) → a ficha
-// (placa + botoeira de comando + log em formulário contínuo). Dados ao vivo de /api/agendador e /api/agendador/historico.
+// clicando e vai aparecendo", "cadê os logs de cada engine", "pra gente editar os horários". Três níveis: a casa
+// (salas = módulos) → a sala (máquinas = agendamentos) → a ficha (dados + comandos + registro das execuções).
+// 30/11/2026 (José): "estilo new portal, dinâmico e moderno, tela cheia, sem fontes cinzas" → depois "sem usar essas
+// cores, tá feio" e "difícil de entender" (as bolinhas por máquina não diziam nada). Agora: branco limpo (como o
+// Marketing, docs/design-marketing.md), cor SÓ no sinal (ponto vermelho/âmbar/verde), números primeiro, o que precisa
+// de atenção escrito por extenso no topo, salas com uma frase ("Tudo funcionando" / "2 com problema") e o gráfico das
+// execuções de hoje hora a hora. Vermelho da marca só no botão "Rodar agora".
 // Mexer (rodar, pausar, horário, marcar) continua só para Dev — a rota confere; as janelas são as da TabelaAgendamentos.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Package, Wrench, Banknote, Hammer, FolderOpen, Truck, TrendingUp, Megaphone, CalendarDays, Shield, Cog, Github,
-  ChevronRight, Home, Play, Pause, PlayCircle, Clock, CalendarClock, Loader2, type LucideIcon,
+  ChevronRight, Home, Play, Pause, PlayCircle, Clock, CalendarClock, Loader2, AlertTriangle, ScrollText, type LucideIcon,
 } from 'lucide-react'
 import { authHeaders } from '@/lib/auth/client'
 import type { AgendamentoPainel, Painel, Rodada } from './tipos'
@@ -16,14 +20,16 @@ import { ModalHorario, ModalMarcar, ModalPausar } from './TabelaAgendamentos'
 
 // ---------------------------------------------------------------- estado de cada máquina
 type Estado = 'falha' | 'rodando' | 'pausa' | 'espera' | 'nova' | 'ok' | 'semcodigo'
-const EST: Record<Estado, { nome: string; lamp: string; ordem: number }> = {
-  falha:     { nome: 'Com problema',        lamp: '#d62828', ordem: 0 },
-  semcodigo: { nome: 'Sem robô no código',  lamp: '#8d5a00', ordem: 1 },
-  rodando:   { nome: 'Rodando agora',       lamp: '#1f6feb', ordem: 2 },
-  espera:    { nome: 'Esperando a Omie',    lamp: '#e0a100', ordem: 3 },
-  pausa:     { nome: 'Pausada',             lamp: '#e0a100', ordem: 4 },
-  nova:      { nome: 'Ainda não rodou',     lamp: '#9aa0a6', ordem: 5 },
-  ok:        { nome: 'Funcionando',         lamp: '#2e9b4f', ordem: 6 },
+// cor só como sinal: vermelho = problema, âmbar = parada/esperando, verde = ok, preto = rodando
+const VERM = '#dc2626', AMB = '#d97706', VERDE = '#16a34a', PRETO = 'var(--portal-text, #111113)'
+const EST: Record<Estado, { nome: string; cor: string; ordem: number }> = {
+  falha:     { nome: 'Com problema',       cor: VERM,  ordem: 0 },
+  semcodigo: { nome: 'Sem robô no código', cor: VERM,  ordem: 1 },
+  rodando:   { nome: 'Rodando agora',      cor: PRETO, ordem: 2 },
+  espera:    { nome: 'Esperando a Omie',   cor: AMB,   ordem: 3 },
+  pausa:     { nome: 'Pausada',            cor: AMB,   ordem: 4 },
+  nova:      { nome: 'Ainda não rodou',    cor: AMB,   ordem: 5 },
+  ok:        { nome: 'Funcionando',        cor: VERDE, ordem: 6 },
 }
 function estadoDe(a: AgendamentoPainel): Estado {
   if (a.rodandoAgora) return 'rodando'
@@ -35,6 +41,15 @@ function estadoDe(a: AgendamentoPainel): Estado {
   if (!a.ultima) return 'nova'
   return 'ok'
 }
+const problema = (e: Estado) => e === 'falha' || e === 'semcodigo'
+
+/** Grupos dos números do topo (clicar filtra). */
+const GRUPOS: { id: string; nome: string; estados: Estado[]; cor: string }[] = [
+  { id: 'ok', nome: 'Funcionando', estados: ['ok'], cor: VERDE },
+  { id: 'problema', nome: 'Com problema', estados: ['falha', 'semcodigo'], cor: VERM },
+  { id: 'parada', nome: 'Pausadas ou esperando', estados: ['pausa', 'espera', 'nova'], cor: AMB },
+  { id: 'rodando', nome: 'Rodando agora', estados: ['rodando'], cor: PRETO },
+]
 
 // ---------------------------------------------------------------- salas (módulo do agendamento)
 const ICONES: [RegExp, LucideIcon][] = [
@@ -46,6 +61,33 @@ const ICONES: [RegExp, LucideIcon][] = [
 const iconeDa = (nome: string) => ICONES.find(([r]) => r.test(nome))?.[1] || Cog
 const salaDe = (a: AgendamentoPainel) => (a.origem === 'github' ? 'Ainda pelo GitHub' : a.modulo?.trim() || 'Outros')
 
+/** Erro técnico → uma linha curta (o texto completo fica na ficha). */
+const resumoErro = (t: string | null | undefined) => {
+  const s = (t || '').replace(/\s+/g, ' ').trim()
+  return s.length > 140 ? `${s.slice(0, 140)}…` : s || 'sem detalhe do erro'
+}
+
+// ---------------------------------------------------------------- número que sobe contando
+function Conta({ n }: { n: number }) {
+  const [v, setV] = useState(n)
+  const de = useRef(n)
+  useEffect(() => {
+    const ini = de.current
+    if (ini === n) return
+    const dur = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 600
+    const t0 = performance.now()
+    let raf = 0
+    const passo = (t: number) => {
+      const p = dur ? Math.min(1, (t - t0) / dur) : 1
+      setV(Math.round(ini + (n - ini) * (1 - Math.pow(1 - p, 3))))
+      if (p < 1) raf = requestAnimationFrame(passo); else de.current = n
+    }
+    raf = requestAnimationFrame(passo)
+    return () => cancelAnimationFrame(raf)
+  }, [n])
+  return <>{v}</>
+}
+
 // ---------------------------------------------------------------- comandos (mesma rota da tabela)
 async function comando(corpo: Record<string, unknown>) {
   const r = await fetch('/api/agendador', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify(corpo) })
@@ -53,11 +95,15 @@ async function comando(corpo: Record<string, unknown>) {
   return r.ok ? { ok: true as const } : { ok: false as const, erro: d.error || `Erro ${r.status}` }
 }
 
-type Vista = { nivel: 'casa' } | { nivel: 'sala'; sala: string } | { nivel: 'maquina'; chave: string } | { nivel: 'estado'; estado: Estado }
+type Vista = { nivel: 'casa' } | { nivel: 'sala'; sala: string } | { nivel: 'maquina'; chave: string } | { nivel: 'grupo'; grupo: string }
 
-export default function CasaDeMaquinas({ painel, aoMudar }: { painel: Painel; aoMudar: () => void }) {
+/** `abrir`: a página manda abrir a ficha de uma máquina (ex.: clicou no nome dela no aviso de problemas). */
+export default function CasaDeMaquinas({ painel, aoMudar, abrir }: { painel: Painel; aoMudar: () => void; abrir?: { chave: string; n: number } | null }) {
   const [vista, setVista] = useState<Vista>({ nivel: 'casa' })
   const ir = (v: Vista) => { setVista(v); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  // pedido novo de abrir (cada clique traz um n diferente) → muda a vista durante o render, sem efeito
+  const [abriuN, setAbriuN] = useState<number | null>(null)
+  if (abrir && abrir.n !== abriuN) { setAbriuN(abrir.n); setVista({ nivel: 'maquina', chave: abrir.chave }) }
 
   const maquinas = useMemo(() => painel.agendamentos
     .filter((a) => a.tipo !== 'uma_vez' || a.executar_em)
@@ -66,18 +112,20 @@ export default function CasaDeMaquinas({ painel, aoMudar }: { painel: Painel; ao
   const salas = useMemo(() => {
     const m = new Map<string, typeof maquinas>()
     for (const x of maquinas) m.set(x.sala, [...(m.get(x.sala) || []), x])
-    return [...m.entries()].sort((a, b) => (a[0] === 'Ainda pelo GitHub' ? 1 : b[0] === 'Ainda pelo GitHub' ? -1 : b[1].length - a[1].length))
+    // sala com problema primeiro; depois a maior
+    const prob = (l: typeof maquinas) => l.filter((x) => problema(x.estado)).length
+    return [...m.entries()].sort((a, b) => (a[0] === 'Ainda pelo GitHub' ? 1 : b[0] === 'Ainda pelo GitHub' ? -1 : prob(b[1]) - prob(a[1]) || b[1].length - a[1].length))
   }, [maquinas])
-  const conta = (e: Estado) => maquinas.filter((x) => x.estado === e).length
+  const doGrupo = (id: string) => maquinas.filter((x) => GRUPOS.find((g) => g.id === id)!.estados.includes(x.estado))
+  const atencao = maquinas.filter((x) => problema(x.estado))
 
-  // caminho (sempre no topo)
   const atual = vista.nivel === 'maquina' ? maquinas.find((x) => x.a.chave === vista.chave) : null
-  const caminho = (
+  const caminho = vista.nivel !== 'casa' && (
     <nav className="cm-caminho" aria-label="Onde você está">
-      <button onClick={() => ir({ nivel: 'casa' })} disabled={vista.nivel === 'casa'}><Home size={15} /> Casa de Máquinas</button>
-      {vista.nivel === 'sala' && <><ChevronRight size={14} /><span>{vista.sala}</span></>}
-      {vista.nivel === 'estado' && <><ChevronRight size={14} /><span>{EST[vista.estado].nome}</span></>}
-      {atual && <><ChevronRight size={14} /><button onClick={() => ir({ nivel: 'sala', sala: atual.sala })}>{atual.sala}</button><ChevronRight size={14} /><span>{atual.a.nome}</span></>}
+      <button onClick={() => ir({ nivel: 'casa' })}><Home size={15} /> Todas as salas</button>
+      {vista.nivel === 'sala' && <><ChevronRight size={15} /><span>{vista.sala}</span></>}
+      {vista.nivel === 'grupo' && <><ChevronRight size={15} /><span>{GRUPOS.find((g) => g.id === vista.grupo)?.nome}</span></>}
+      {atual && <><ChevronRight size={15} /><button onClick={() => ir({ nivel: 'sala', sala: atual.sala })}>{atual.sala}</button><ChevronRight size={15} /><span>{atual.a.nome}</span></>}
     </nav>
   )
 
@@ -88,67 +136,137 @@ export default function CasaDeMaquinas({ painel, aoMudar }: { painel: Painel; ao
 
       {vista.nivel === 'casa' && (
         <>
-          <section className="cm-medidores">
-            {(['falha', 'rodando', 'pausa', 'semcodigo', 'ok'] as Estado[]).map((e) => (
-              <button key={e} className="cm-medidor" onClick={() => conta(e) && ir({ nivel: 'estado', estado: e })} disabled={!conta(e)}>
-                <span className="cm-lamp" style={{ background: EST[e].lamp }} />
-                <b>{String(conta(e)).padStart(2, '0')}</b>
-                <span>{EST[e].nome}</span>
-              </button>
-            ))}
-          </section>
-          <p className="cm-intro">São <b>{maquinas.length} máquinas</b> trabalhando sozinhas, divididas em {salas.length} salas. Toque numa sala para entrar.</p>
-          <section className="cm-casa">
-            {salas.map(([nome, ms], i) => {
-              const Ic = iconeDa(nome)
-              const prob = ms.filter((x) => x.estado === 'falha' || x.estado === 'semcodigo').length
+          <section className="cm-numeros">
+            {GRUPOS.map((g, i) => {
+              const n = doGrupo(g.id).length
               return (
-                <button key={nome} className={`cm-sala${prob ? ' cm-alerta' : ''}`} onClick={() => ir({ nivel: 'sala', sala: nome })}>
-                  {prob > 0 && <span className="cm-faixa" aria-hidden="true" />}
-                  <span className="cm-tag">SETOR {String(i + 1).padStart(2, '0')}</span>
-                  <span className="cm-sala-ic"><Ic size={26} /></span>
-                  <span className="cm-sala-nome">{nome}</span>
-                  <span className="cm-lamps">{ms.map((x) => <i key={x.a.chave} style={{ background: EST[x.estado].lamp }} title={`${x.a.nome}: ${EST[x.estado].nome}`} />)}</span>
-                  <span className="cm-sala-pe">
-                    <span>{ms.length} máquina{ms.length > 1 ? 's' : ''}</span>
-                    {prob > 0 ? <b className="cm-perigo">{prob} com problema</b> : <span className="cm-ok">em ordem</span>}
-                  </span>
-                  <i className="cm-rebite a" /><i className="cm-rebite b" /><i className="cm-rebite c" /><i className="cm-rebite d" />
+                <button key={g.id} className="cm-numero cm-entra" style={{ '--i': i } as React.CSSProperties} disabled={!n} onClick={() => ir({ nivel: 'grupo', grupo: g.id })}>
+                  <b style={g.id === 'problema' && n ? { color: VERM } : undefined}><Conta n={n} /></b>
+                  <span><i className={`cm-ponto${g.id === 'rodando' && n ? ' cm-pulsa' : ''}`} style={{ background: g.cor }} />{g.nome}</span>
                 </button>
               )
             })}
           </section>
+
+          {atencao.length > 0 && (
+            <section className="cm-bloco cm-entra" style={{ '--i': 4 } as React.CSSProperties}>
+              <h4 className="cm-tit">Precisa de atenção <span className="cm-cont">{atencao.length}</span></h4>
+              <div className="cm-lista">
+                {atencao.map(({ a, estado, sala }) => (
+                  <button key={a.chave} className="cm-item" onClick={() => ir({ nivel: 'maquina', chave: a.chave })}>
+                    <i className="cm-ponto" style={{ background: EST[estado].cor }} />
+                    <span className="cm-item-tx">
+                      <span className="cm-item-nome">{a.nome}{(!a.ativo || a.pausado_por) && <span className="cm-etq">pausada</span>}</span>
+                      <span className="cm-item-det">
+                        {estado === 'semcodigo' ? 'Está na lista, mas não existe robô no código para ela.' : <>{sala} · falhou {tempoRelativo(a.ultima?.iniciado_em)} · {resumoErro(a.ultima?.detalhe)}</>}
+                      </span>
+                    </span>
+                    <ChevronRight size={18} className="cm-seta" />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <Hoje rodadas={painel.hoje} />
+
+          <section className="cm-bloco cm-entra" style={{ '--i': 6 } as React.CSSProperties}>
+            <h4 className="cm-tit">Salas <span className="cm-sub">{maquinas.length} máquinas trabalhando sozinhas, divididas em {salas.length} salas. Toque numa para ver as máquinas.</span></h4>
+            <div className="cm-salas">
+              {salas.map(([nome, ms], i) => {
+                const Ic = iconeDa(nome)
+                const prob = ms.filter((x) => problema(x.estado)).length
+                const parada = ms.filter((x) => ['pausa', 'espera', 'nova'].includes(x.estado)).length
+                const rodando = ms.filter((x) => x.estado === 'rodando').length
+                return (
+                  <button key={nome} className="cm-sala cm-entra" style={{ '--i': Math.min(i + 7, 24) } as React.CSSProperties} onClick={() => ir({ nivel: 'sala', sala: nome })}>
+                    <span className="cm-ic"><Ic size={18} /></span>
+                    <span className="cm-sala-tx">
+                      <span className="cm-sala-nome">{nome}</span>
+                      <span className="cm-sala-st">
+                        {prob > 0
+                          ? <><i className="cm-ponto" style={{ background: VERM }} />{prob} com problema</>
+                          : rodando > 0
+                            ? <><i className="cm-ponto cm-pulsa" style={{ background: PRETO }} />rodando agora</>
+                            : parada > 0
+                              ? <><i className="cm-ponto" style={{ background: AMB }} />{parada} parada{parada > 1 ? 's' : ''}</>
+                              : <><i className="cm-ponto" style={{ background: VERDE }} />Tudo funcionando</>}
+                      </span>
+                    </span>
+                    <span className="cm-sala-n"><b>{ms.length}</b><span>máquina{ms.length > 1 ? 's' : ''}</span></span>
+                    <ChevronRight size={18} className="cm-seta" />
+                  </button>
+                )
+              })}
+            </div>
+          </section>
         </>
       )}
 
-      {(vista.nivel === 'sala' || vista.nivel === 'estado') && (() => {
-        const lista = vista.nivel === 'sala' ? maquinas.filter((x) => x.sala === vista.sala) : maquinas.filter((x) => x.estado === vista.estado)
-        const titulo = vista.nivel === 'sala' ? vista.sala : EST[vista.estado].nome
+      {(vista.nivel === 'sala' || vista.nivel === 'grupo') && (() => {
+        const lista = vista.nivel === 'sala' ? maquinas.filter((x) => x.sala === vista.sala) : doGrupo(vista.grupo)
+        const titulo = vista.nivel === 'sala' ? vista.sala : GRUPOS.find((g) => g.id === vista.grupo)?.nome || ''
         const Ic = vista.nivel === 'sala' ? iconeDa(vista.sala) : Cog
         return (
-          <>
+          <section className="cm-bloco cm-entra">
             <header className="cm-cabeca">
-              <span className="cm-sala-ic grande"><Ic size={34} /></span>
-              <div><span className="cm-tag">{vista.nivel === 'sala' ? 'SETOR' : 'FILTRO'}</span><h3>{titulo}</h3><p>{lista.length} máquina{lista.length > 1 ? 's' : ''}. Toque numa para abrir a ficha, o log e os comandos.</p></div>
+              <span className="cm-ic grande"><Ic size={22} /></span>
+              <div><h3>{titulo}</h3><p>{lista.length} máquina{lista.length > 1 ? 's' : ''}. Toque numa para ver o registro e os comandos.</p></div>
             </header>
-            <section className="cm-placas">
-              {lista.map(({ a, estado, sala }) => (
-                <button key={a.chave} className="cm-placa" onClick={() => ir({ nivel: 'maquina', chave: a.chave })}>
-                  <span className="cm-placa-topo"><span className="cm-lamp" style={{ background: EST[estado].lamp }} /><span className="cm-estado">{EST[estado].nome}</span>{a.usa_omie && <span className="cm-chip">OMIE</span>}</span>
-                  <span className="cm-placa-nome">{a.nome}</span>
-                  {vista.nivel === 'estado' && <span className="cm-campo"><em>SETOR</em>{sala}</span>}
-                  <span className="cm-campo"><em>CICLO</em>{a.quando}</span>
-                  <span className="cm-campo"><em>ÚLTIMA</em>{a.ultima ? `${tempoRelativo(a.ultima.iniciado_em)} · ${statusInfo(a.ultima.status).rotulo}` : '—'}</span>
+            <div className="cm-lista">
+              {lista.map(({ a, estado, sala }, i) => (
+                <button key={a.chave} className="cm-item cm-entra" style={{ '--i': Math.min(i, 16) } as React.CSSProperties} onClick={() => ir({ nivel: 'maquina', chave: a.chave })}>
+                  <i className={`cm-ponto${estado === 'rodando' ? ' cm-pulsa' : ''}`} style={{ background: EST[estado].cor }} />
+                  <span className="cm-item-tx">
+                    <span className="cm-item-nome">{a.nome}{a.usa_omie && <span className="cm-etq">Omie</span>}</span>
+                    <span className="cm-item-det">
+                      {EST[estado].nome}{vista.nivel === 'grupo' ? ` · ${sala}` : ''} · {a.quando}
+                      {problema(estado) && a.ultima ? ` · ${resumoErro(a.ultima.detalhe)}` : ''}
+                    </span>
+                  </span>
+                  <span className="cm-item-dir">{a.ultima ? `última ${tempoRelativo(a.ultima.iniciado_em)}` : 'nunca rodou'}</span>
+                  <ChevronRight size={18} className="cm-seta" />
                 </button>
               ))}
-            </section>
-          </>
+            </div>
+          </section>
         )
       })()}
 
-      {vista.nivel === 'maquina' && atual && <Ficha m={atual} podeAlterar={painel.podeAlterar} aoMudar={aoMudar} vizinhas={maquinas.filter((x) => x.sala === atual.sala && x.a.chave !== atual.a.chave)} abrir={(chave) => ir({ nivel: 'maquina', chave })} />}
-      {vista.nivel === 'maquina' && !atual && <p className="cm-intro">Esta máquina não existe mais. <button className="cm-link" onClick={() => ir({ nivel: 'casa' })}>Voltar</button></p>}
+      {vista.nivel === 'maquina' && atual && <Ficha key={atual.a.chave} m={atual} podeAlterar={painel.podeAlterar} aoMudar={aoMudar} vizinhas={maquinas.filter((x) => x.sala === atual.sala && x.a.chave !== atual.a.chave)} abrir={(chave) => ir({ nivel: 'maquina', chave })} />}
+      {vista.nivel === 'maquina' && !atual && <p className="cm-texto">Esta máquina não existe mais. <button className="cm-link" onClick={() => ir({ nivel: 'casa' })}>Voltar</button></p>}
     </div>
+  )
+}
+
+// ---------------------------------------------------------------- execuções de hoje, hora a hora
+function Hoje({ rodadas }: { rodadas: Rodada[] }) {
+  const horaDe = (iso: string) => Number(new Date(iso).toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false })) % 24
+  const agora = horaDe(new Date().toISOString())
+  const horas = Array.from({ length: 24 }, (_, h) => ({ h, total: 0, erro: 0 }))
+  for (const r of rodadas) {
+    const x = horas[horaDe(r.iniciado_em)]
+    if (!x) continue
+    x.total++
+    if (['erro', 'interrompida', 'bloqueio'].includes(r.status)) x.erro++
+  }
+  const max = Math.max(1, ...horas.map((x) => x.total))
+  const total = rodadas.length
+  const erros = horas.reduce((s, x) => s + x.erro, 0)
+  return (
+    <section className="cm-bloco cm-entra" style={{ '--i': 5 } as React.CSSProperties}>
+      <h4 className="cm-tit">Hoje <span className="cm-sub"><b><Conta n={total} /></b> execuções{erros ? <>, <b style={{ color: VERM }}>{erros}</b> com erro</> : ', nenhuma com erro'}</span></h4>
+      <div className="cm-graf" role="img" aria-label={`Execuções de hoje por hora: ${total}, ${erros} com erro`}>
+        {horas.map((x) => (
+          <div key={x.h} className={`cm-col${x.h === agora ? ' agora' : ''}${x.h > agora ? ' futuro' : ''}`} title={`${String(x.h).padStart(2, '0')}h: ${x.total} execuções${x.erro ? `, ${x.erro} com erro` : ''}`}>
+            <div className="cm-barra" style={{ height: `${(x.total / max) * 100}%`, '--d': `${x.h * 18}ms` } as React.CSSProperties}>
+              {x.erro > 0 && <i style={{ height: `${(x.erro / x.total) * 100}%` }} />}
+            </div>
+            <span>{x.h % 3 === 0 || x.h === agora ? `${String(x.h).padStart(2, '0')}h` : ''}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
 
@@ -184,59 +302,63 @@ function Ficha({ m, podeAlterar, aoMudar, vizinhas, abrir }: {
 
   const pausada = !a.ativo || !!a.pausado_por
   const okRodadas = (log || []).filter((r) => r.status === 'ok').length
+  const ultimoErro = problema(estado) ? a.ultima?.detalhe : null
+  const Ic = iconeDa(m.sala)
 
   return (
     <div className="cm-ficha">
-      <section className="cm-plaqueta">
-        <span className="cm-faixa fina" aria-hidden="true" style={{ display: estado === 'falha' ? 'block' : 'none' }} />
-        <div className="cm-plaqueta-topo">
-          <span className="cm-lamp grande" style={{ background: EST[estado].lamp }} />
-          <div style={{ minWidth: 0 }}>
-            <span className="cm-tag">{m.sala.toUpperCase()} · {a.chave}</span>
+      <section className="cm-bloco cm-entra">
+        <div className="cm-ficha-topo">
+          <span className="cm-ic grande"><Ic size={22} /></span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <span className="cm-sub">{m.sala} · {a.chave}</span>
             <h3>{a.nome}</h3>
             <p>{a.descricao || 'Sem descrição cadastrada.'}</p>
           </div>
+          <span className="cm-estado"><i className={`cm-ponto${estado === 'rodando' ? ' cm-pulsa' : ''}`} style={{ background: EST[estado].cor }} />{EST[estado].nome}</span>
         </div>
+        {ultimoErro && <div className="cm-erro"><AlertTriangle size={16} /><span><b>Último erro:</b> {ultimoErro}</span></div>}
         <dl className="cm-dados">
-          <div><dt>Estado</dt><dd>{EST[estado].nome}{pausada && a.pausado_motivo ? ` (${a.pausado_motivo})` : ''}</dd></div>
-          <div><dt>Ciclo</dt><dd>{a.quando}</dd></div>
-          <div><dt>Próxima</dt><dd>{a.proxima ? `${horaSP(a.proxima, true)} (${tempoRelativo(a.proxima)})` : '—'}</dd></div>
-          <div><dt>Última</dt><dd>{a.ultima ? `${horaSP(a.ultima.iniciado_em, true)} · ${statusInfo(a.ultima.status).rotulo}` : 'nunca rodou'}</dd></div>
+          <div><dt>Situação</dt><dd>{EST[estado].nome}{pausada && a.pausado_motivo ? ` (${a.pausado_motivo})` : ''}</dd></div>
+          <div><dt>Quando roda</dt><dd>{a.quando}</dd></div>
+          <div><dt>Próxima vez</dt><dd>{a.proxima ? `${horaSP(a.proxima, true)} (${tempoRelativo(a.proxima)})` : 'sem próxima'}</dd></div>
+          <div><dt>Última vez</dt><dd>{a.ultima ? `${horaSP(a.ultima.iniciado_em, true)} · ${statusInfo(a.ultima.status).rotulo}` : 'nunca rodou'}</dd></div>
           <div><dt>Usa a Omie</dt><dd>{a.usa_omie ? `sim${a.grupo ? ` · fila ${a.grupo}` : ''}` : 'não'}</dd></div>
           <div><dt>Tempo máximo</dt><dd>{a.duracao_max_min} min</dd></div>
         </dl>
       </section>
 
-      <section className="cm-botoeira" aria-label="Comandos">
-        <span className="cm-tag">COMANDOS {podeAlterar ? '' : '· SÓ O PERFIL DEV ALTERA'}</span>
+      <section className="cm-bloco cm-entra" style={{ '--i': 1 } as React.CSSProperties} aria-label="Comandos">
+        <h4 className="cm-tit">Comandos{!podeAlterar && <span className="cm-sub">só o perfil Dev altera</span>}</h4>
         <div className="cm-botoes">
-          <button className="cm-bt verde" disabled={!podeAlterar || ocupado || !!a.rodandoAgora} onClick={() => executar({ acao: 'rodar' }, 'Mandei rodar. O log atualiza em instantes.')}>
-            {ocupado ? <Loader2 size={20} className="cm-gira" /> : <Play size={20} />}<span>Rodar agora</span></button>
+          <button className="cm-bt principal" disabled={!podeAlterar || ocupado || !!a.rodandoAgora} onClick={() => executar({ acao: 'rodar' }, 'Mandei rodar. O registro atualiza em instantes.')}>
+            {ocupado ? <Loader2 size={18} className="cm-gira" /> : <Play size={18} />}<span>Rodar agora</span></button>
           {pausada
-            ? <button className="cm-bt verde-claro" disabled={!podeAlterar || ocupado} onClick={() => executar({ acao: 'retomar' }, 'Máquina religada.')}><PlayCircle size={20} /><span>Retomar</span></button>
-            : <button className="cm-bt amarelo" disabled={!podeAlterar || ocupado} onClick={() => setModal('pausar')}><Pause size={20} /><span>Pausar</span></button>}
-          <button className="cm-bt cinza" disabled={!podeAlterar || ocupado || a.tipo === 'uma_vez'} onClick={() => setModal('horario')}><Clock size={20} /><span>Mudar horário</span></button>
-          <button className="cm-bt cinza" disabled={!podeAlterar || ocupado} onClick={() => setModal('marcar')}><CalendarClock size={20} /><span>Rodar uma vez em…</span></button>
+            ? <button className="cm-bt" disabled={!podeAlterar || ocupado} onClick={() => executar({ acao: 'retomar' }, 'Máquina religada.')}><PlayCircle size={18} /><span>Retomar</span></button>
+            : <button className="cm-bt" disabled={!podeAlterar || ocupado} onClick={() => setModal('pausar')}><Pause size={18} /><span>Pausar</span></button>}
+          <button className="cm-bt" disabled={!podeAlterar || ocupado || a.tipo === 'uma_vez'} onClick={() => setModal('horario')}><Clock size={18} /><span>Mudar horário</span></button>
+          <button className="cm-bt" disabled={!podeAlterar || ocupado} onClick={() => setModal('marcar')}><CalendarClock size={18} /><span>Rodar uma vez em…</span></button>
         </div>
         {aviso && <p className={aviso.ok ? 'cm-ok' : 'cm-perigo'}>{aviso.texto}</p>}
       </section>
 
-      <section className="cm-log">
+      <section className="cm-bloco cm-entra" style={{ '--i': 2 } as React.CSSProperties}>
         <div className="cm-log-topo">
-          <span className="cm-tag">REGISTRO · ÚLTIMOS 30 DIAS</span>
-          <span>{log ? `${log.length} execuções · ${okRodadas} ok` : 'carregando…'}</span>
+          <h4 className="cm-tit"><ScrollText size={18} /> Registro dos últimos 30 dias</h4>
+          <span className="cm-texto">{log ? `${log.length} execuções, ${okRodadas} ok` : 'carregando…'}</span>
         </div>
         {erroLog && <p className="cm-perigo">{erroLog}</p>}
-        <div className="cm-papel" role="table" aria-label="Execuções">
+        <div className="cm-log" role="table" aria-label="Execuções">
+          <div className="cm-linha cab" role="row"><span>Quando</span><span>Resultado</span><span>Duração</span><span>Quem disparou</span><span>Detalhe</span></div>
           {(log || []).map((r) => {
             const s = statusInfo(r.status)
             return (
               <div key={r.id} className="cm-linha" role="row">
-                <span className="cm-l-data" role="cell">{horaSP(r.iniciado_em, true)}</span>
-                <span className="cm-l-st" role="cell" style={{ color: s.cor }}>{s.rotulo.toUpperCase()}</span>
-                <span className="cm-l-dur" role="cell">{r.status === 'rodando' ? '…' : duracao(r.duracao_ms)}</span>
+                <span role="cell">{horaSP(r.iniciado_em, true)}</span>
+                <span role="cell" className="cm-res"><i className="cm-ponto" style={{ background: s.cor }} />{s.rotulo}</span>
+                <span className="cm-l-num" role="cell">{r.status === 'rodando' ? '…' : duracao(r.duracao_ms)}</span>
                 <span className="cm-l-quem" role="cell">{quemDisparou(r)}</span>
-                <span className="cm-l-det" role="cell">{r.detalhe || '—'}</span>
+                <span className="cm-l-det" role="cell">{r.detalhe || 'sem detalhe'}</span>
               </div>
             )
           })}
@@ -245,9 +367,9 @@ function Ficha({ m, podeAlterar, aoMudar, vizinhas, abrir }: {
       </section>
 
       {vizinhas.length > 0 && (
-        <section className="cm-vizinhas">
-          <span className="cm-tag">OUTRAS MÁQUINAS DESTE SETOR</span>
-          <div>{vizinhas.map((v) => <button key={v.a.chave} onClick={() => abrir(v.a.chave)}><span className="cm-lamp" style={{ background: EST[v.estado].lamp }} />{v.a.nome}</button>)}</div>
+        <section className="cm-bloco cm-entra" style={{ '--i': 3 } as React.CSSProperties}>
+          <h4 className="cm-tit">Outras máquinas desta sala</h4>
+          <div className="cm-vizinhas">{vizinhas.map((v) => <button key={v.a.chave} onClick={() => abrir(v.a.chave)}><i className={`cm-ponto${v.estado === 'rodando' ? ' cm-pulsa' : ''}`} style={{ background: EST[v.estado].cor }} />{v.a.nome}</button>)}</div>
         </section>
       )}
 
@@ -258,111 +380,130 @@ function Ficha({ m, podeAlterar, aoMudar, vizinhas, abrir }: {
   )
 }
 
-// ---------------------------------------------------------------- estilo: chão de fábrica (claro, sem brilho)
+// ---------------------------------------------------------------- estilo: branco limpo, cor só no sinal
 const CSS = `
-.cm { --cm-chao: #ecebe7; --cm-chapa: #f8f7f4; --cm-chapa2: #efeee9; --cm-borda: #c6c3bb; --cm-borda2: #dedbd3; --cm-tx: #1d1f22; --cm-tx2: #4c5057; --cm-tx3: #767a80;
-  --cm-amarelo: #f2b705; --cm-preto: #1d1f22; --cm-verde: #2e7d4f; --cm-vermelho: #b3261e; --cm-azul: #1f5fbf;
-  --cm-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; --cm-tit: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", Arial, sans-serif;
-  display: grid; gap: 18px; color: var(--cm-tx); background: var(--cm-chao); border-radius: 14px; padding: clamp(12px, 2vw, 22px);
-  background-image: radial-gradient(#0000000d 1px, transparent 1.2px); background-size: 14px 14px }
+.cm { --card: var(--portal-surface, #fefefe); --linha: var(--portal-border, #eaeaec); --tx: var(--portal-text, #111113);
+  --suave: color-mix(in srgb, var(--tx) 4%, var(--card)); --suave2: color-mix(in srgb, var(--tx) 8%, var(--card));
+  display: grid; gap: 16px; color: var(--tx) }
 .cm button { font: inherit; color: inherit }
-.cm-tag { font: 600 11px var(--cm-mono); letter-spacing: .12em; color: var(--cm-tx3); text-transform: uppercase }
-.cm-lamp { width: 13px; height: 13px; border-radius: 50%; display: inline-block; flex: none; box-shadow: inset 0 -2px 0 #0003, 0 0 0 2px #fff, 0 0 0 3px #9a978f }
-.cm-lamp.grande { width: 26px; height: 26px; box-shadow: inset 0 -4px 0 #0003, 0 0 0 3px #fff, 0 0 0 5px #8f8c84 }
-.cm-perigo { color: var(--cm-vermelho); font-weight: 600 } .cm-ok { color: var(--cm-verde); font-weight: 600 }
-.cm-link { background: none; border: 0; color: var(--cm-azul); text-decoration: underline; cursor: pointer }
-.cm-intro { margin: 0; font-size: 15px; color: var(--cm-tx2) }
+.cm-texto { margin: 0; font-size: 14px; color: var(--tx) }
+.cm-sub { font-size: 13px; font-weight: 400; color: var(--tx) }
+.cm-sub b { font-weight: 600 }
+.cm-perigo { margin: 0; color: #b91c1c; font-weight: 600 } .cm-ok { margin: 0; color: #15803d; font-weight: 600 }
+.cm-link { background: none; border: 0; text-decoration: underline; cursor: pointer }
 
-.cm-caminho { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font: 600 13px var(--cm-mono); text-transform: uppercase; letter-spacing: .05em; color: var(--cm-tx3) }
-.cm-caminho button { display: inline-flex; align-items: center; gap: 6px; background: var(--cm-chapa); border: 1px solid var(--cm-borda); border-radius: 4px; padding: 5px 10px; cursor: pointer; color: var(--cm-azul) }
-.cm-caminho button:disabled { color: var(--cm-tx); cursor: default }
-.cm-caminho span { color: var(--cm-tx); padding: 5px 4px }
+/* movimento */
+.cm-entra { animation: cm-entra .45s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms) }
+@keyframes cm-entra { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+.cm-pulsa { animation: cm-pulsa 1.3s ease-in-out infinite }
+@keyframes cm-pulsa { 0%, 100% { transform: scale(1); opacity: 1 } 50% { transform: scale(1.5); opacity: .55 } }
+.cm-seta { flex: none; transition: transform .2s }
 
-/* mostradores: visor de painel (fundo cinza, dígitos pretos) */
-.cm-medidores { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px }
-.cm-medidor { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; cursor: pointer;
-  background: linear-gradient(180deg, #f6f5f1, #e6e4de); border: 1px solid var(--cm-borda); border-radius: 6px; padding: 10px 12px; box-shadow: inset 0 1px 0 #fff, 0 1px 0 #0000000f }
-.cm-medidor:disabled { opacity: .55; cursor: default }
-.cm-medidor .cm-lamp { grid-row: 1 / 3 }
-.cm-medidor b { font: 600 30px var(--cm-mono); line-height: 1; background: #d9dccf; color: #23261f; border: 1px solid #b9bcae; border-radius: 3px; padding: 2px 6px; justify-self: start; letter-spacing: .04em; box-shadow: inset 0 1px 3px #0002 }
-.cm-medidor > span:last-child { font: 600 11px var(--cm-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--cm-tx2); margin-top: 4px }
-.cm-medidor:not(:disabled):hover { border-color: #8f8c84 }
+.cm-ponto { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none }
+.cm-ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--suave); border: 1px solid var(--linha); transition: background .2s, color .2s }
+.cm-ic.grande { width: 48px; height: 48px; border-radius: 12px }
+.cm-etq { margin-left: 8px; font-size: 12px; font-weight: 400; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--linha); vertical-align: 1px }
+.cm-cont { font-size: 13px; font-weight: 600; padding: 1px 9px; border-radius: 999px; background: var(--tx); color: var(--card) }
 
-/* a casa: chapas de aço com rebites */
-.cm-casa { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 14px }
-.cm-sala { position: relative; display: grid; gap: 10px; align-content: start; text-align: left; cursor: pointer; padding: 26px 18px 16px; min-height: 196px;
-  background: linear-gradient(160deg, var(--cm-chapa), var(--cm-chapa2)); border: 1px solid var(--cm-borda); border-radius: 6px;
-  box-shadow: inset 0 0 0 5px var(--cm-chapa), inset 0 0 0 6px var(--cm-borda2), 0 2px 0 #00000012; transition: transform .15s, box-shadow .15s }
-.cm-sala:hover, .cm-sala:focus-visible { transform: translateY(-2px); box-shadow: inset 0 0 0 5px var(--cm-chapa), inset 0 0 0 6px #a9a59c, 0 6px 14px #0000001a; outline: none }
-.cm-sala .cm-tag { position: absolute; top: 10px; left: 16px }
-.cm-faixa { position: absolute; left: 0; right: 0; top: 0; height: 8px; border-radius: 6px 6px 0 0; background: repeating-linear-gradient(-45deg, var(--cm-amarelo) 0 10px, var(--cm-preto) 10px 20px) }
-.cm-faixa.fina { height: 7px; border-radius: 0 }
-.cm-sala.cm-alerta .cm-tag { top: 14px }
-.cm-sala-ic { width: 46px; height: 46px; border-radius: 6px; display: grid; place-items: center; color: var(--cm-tx); background: linear-gradient(180deg, #fff, #e4e2dc); border: 1px solid var(--cm-borda); margin-top: 8px }
-.cm-sala-ic.grande { width: 64px; height: 64px; margin: 0 }
-.cm-sala-nome { font: 700 22px/1.1 var(--cm-tit); text-transform: uppercase; letter-spacing: .02em }
-.cm-lamps { display: flex; flex-wrap: wrap; gap: 5px }
-.cm-lamps i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 -2px 0 #0003, 0 0 0 1.5px #fff, 0 0 0 2.5px #a19e96 }
-.cm-sala-pe { display: flex; justify-content: space-between; gap: 8px; font: 600 12px var(--cm-mono); text-transform: uppercase; letter-spacing: .04em; color: var(--cm-tx3); margin-top: auto }
-.cm-rebite { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #b3afa6 60%, #8f8b82); }
-.cm-rebite.a { top: 8px; right: 8px } .cm-rebite.b { bottom: 8px; right: 8px } .cm-rebite.c { bottom: 8px; left: 8px } .cm-rebite.d { display: none }
+/* caminho */
+.cm-caminho { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px }
+.cm-caminho button { display: inline-flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--linha); border-radius: 999px; padding: 7px 13px; cursor: pointer; transition: border-color .2s }
+.cm-caminho button:hover { border-color: var(--tx) }
+.cm-caminho span { padding: 6px 2px; font-weight: 600 }
 
-/* sala aberta */
-.cm-cabeca { display: flex; gap: 16px; align-items: center; background: linear-gradient(160deg, var(--cm-chapa), var(--cm-chapa2)); border: 1px solid var(--cm-borda); border-radius: 6px; padding: 16px 18px; box-shadow: inset 0 0 0 5px var(--cm-chapa), inset 0 0 0 6px var(--cm-borda2) }
-.cm-cabeca h3 { margin: 2px 0 4px; font: 700 clamp(26px, 4vw, 34px)/1 var(--cm-tit); text-transform: uppercase }
-.cm-cabeca p { margin: 0; color: var(--cm-tx2); font-size: 14px }
+/* números do topo */
+.cm-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px }
+.cm-numero { display: grid; gap: 6px; text-align: left; cursor: pointer; padding: 18px 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--linha);
+  transition: transform .25s, box-shadow .25s, border-color .25s }
+.cm-numero:not(:disabled):hover { transform: translateY(-3px); box-shadow: 0 18px 32px -22px rgba(17,17,19,.5); border-color: var(--tx) }
+.cm-numero:disabled { cursor: default }
+.cm-numero b { font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
+.cm-numero:disabled b { opacity: .35 }
+.cm-numero span { display: flex; align-items: center; gap: 8px; font-size: 14px }
 
-/* máquinas: placas de identificação */
-.cm-placas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px }
-.cm-placa { display: grid; gap: 6px; text-align: left; cursor: pointer; padding: 12px 14px 14px; border-radius: 5px; border: 1px solid #b9b6ae;
-  background: linear-gradient(180deg, #fbfbf9, #ecebe6); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #0000000f; transition: transform .15s, border-color .15s }
-.cm-placa:hover, .cm-placa:focus-visible { transform: translateY(-2px); border-color: #7f7c74; outline: none }
-.cm-placa-topo { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px dashed var(--cm-borda) }
-.cm-estado { font: 600 11px var(--cm-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--cm-tx2) }
-.cm-chip { margin-left: auto; font: 600 10px var(--cm-mono); letter-spacing: .1em; padding: 1px 6px; border: 1px solid #c58b00; color: #8a6100; border-radius: 3px; background: #fff7dc }
-.cm-placa-nome { font: 700 19px/1.15 var(--cm-tit); text-transform: uppercase; letter-spacing: .01em }
-.cm-campo { display: grid; grid-template-columns: 64px 1fr; gap: 6px; font-size: 13px; color: var(--cm-tx2) }
-.cm-campo em { font: 600 10.5px var(--cm-mono); font-style: normal; letter-spacing: .1em; color: var(--cm-tx3); padding-top: 2px }
+/* blocos */
+.cm-bloco { background: var(--card); border: 1px solid var(--linha); border-radius: 16px; padding: 18px 20px; display: grid; gap: 14px; min-width: 0 }
+.cm-tit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; font-size: 17px; font-weight: 600 }
 
-/* ficha */
+/* lista (atenção, máquinas da sala) */
+.cm-lista { display: grid; border: 1px solid var(--linha); border-radius: 12px; overflow: hidden }
+.cm-item { display: flex; align-items: center; gap: 14px; padding: 13px 16px; text-align: left; cursor: pointer; background: var(--card); border: 0; border-bottom: 1px solid var(--linha); transition: background .15s }
+.cm-item:last-child { border-bottom: 0 }
+.cm-item:hover { background: var(--suave) }
+.cm-item:hover .cm-seta { transform: translateX(4px) }
+.cm-item-tx { display: grid; gap: 3px; flex: 1; min-width: 0 }
+.cm-item-nome { font-size: 15px; font-weight: 600 }
+.cm-item-det { font-size: 13px; overflow-wrap: anywhere }
+.cm-item-dir { font-size: 13px; white-space: nowrap }
+@media (max-width: 640px) { .cm-item-dir { display: none } }
+
+/* gráfico de hoje */
+.cm-graf { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 4px; height: 130px; align-items: end }
+.cm-col { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 6px; text-align: center }
+.cm-col > div { align-self: end }
+.cm-barra { position: relative; min-height: 3px; border-radius: 5px 5px 2px 2px; background: var(--tx); opacity: .85; transform-origin: bottom;
+  animation: cm-cresce .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0ms); display: flex; flex-direction: column-reverse; overflow: hidden; transition: opacity .2s }
+.cm-barra i { display: block; background: ${'#dc2626'}; width: 100% }
+.cm-col:hover .cm-barra { opacity: 1 }
+.cm-col.futuro .cm-barra { opacity: .12 }
+.cm-col.agora .cm-barra { opacity: 1; box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--tx) }
+.cm-col span { font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap }
+.cm-col.agora span { font-weight: 600 }
+@keyframes cm-cresce { from { transform: scaleY(0) } to { transform: scaleY(1) } }
+
+/* salas */
+.cm-salas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px }
+.cm-sala { display: flex; align-items: center; gap: 14px; text-align: left; cursor: pointer; padding: 14px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--linha);
+  transition: transform .25s, box-shadow .25s, border-color .25s }
+.cm-sala:hover, .cm-sala:focus-visible { transform: translateY(-2px); box-shadow: 0 16px 28px -22px rgba(17,17,19,.5); border-color: var(--tx); outline: none }
+.cm-sala:hover .cm-ic { background: var(--tx); color: var(--card); border-color: var(--tx) }
+.cm-sala:hover .cm-seta { transform: translateX(4px) }
+.cm-sala-tx { display: grid; gap: 4px; flex: 1; min-width: 0 }
+.cm-sala-nome { font-size: 15px; font-weight: 600 }
+.cm-sala-st { display: flex; align-items: center; gap: 7px; font-size: 13px }
+.cm-sala-n { display: grid; justify-items: end; line-height: 1.1 }
+.cm-sala-n b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums }
+.cm-sala-n span { font-size: 12px }
+
+/* cabeça da sala / ficha */
+.cm-cabeca, .cm-ficha-topo { display: flex; gap: 16px; align-items: center; flex-wrap: wrap }
+.cm-ficha-topo { align-items: flex-start }
+.cm-cabeca h3, .cm-ficha-topo h3 { margin: 0 0 4px; font-size: clamp(20px, 3vw, 24px); font-weight: 600; letter-spacing: -.01em; line-height: 1.2 }
+.cm-cabeca p, .cm-ficha-topo p { margin: 0; font-size: 14px; max-width: 80ch }
+.cm-estado { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--linha); font-size: 14px; white-space: nowrap }
 .cm-ficha { display: grid; gap: 14px }
-.cm-plaqueta { position: relative; overflow: hidden; background: linear-gradient(160deg, #fbfbf9, #e9e7e1); border: 1px solid #b2aea5; border-radius: 6px; padding: 20px; display: grid; gap: 16px; box-shadow: inset 0 0 0 6px #f6f5f1, inset 0 0 0 7px var(--cm-borda2) }
-.cm-plaqueta .cm-faixa { position: absolute }
-.cm-plaqueta-topo { display: flex; gap: 16px; align-items: flex-start }
-.cm-plaqueta-topo .cm-lamp { margin-top: 10px }
-.cm-plaqueta h3 { margin: 4px 0 6px; font: 700 clamp(28px, 4.5vw, 42px)/1 var(--cm-tit); text-transform: uppercase }
-.cm-plaqueta p { margin: 0; color: var(--cm-tx2); max-width: 70ch }
-.cm-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; margin: 0; border-top: 2px solid var(--cm-tx); }
-.cm-dados div { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--cm-borda2) }
-.cm-dados dt { font: 600 10.5px var(--cm-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cm-tx3) }
-.cm-dados dd { margin: 2px 0 0; font-weight: 600; font-size: 15px }
+.cm-erro { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--suave); border: 1px solid var(--linha); font-size: 14px; overflow-wrap: anywhere }
+.cm-erro svg { flex: none; margin-top: 2px; color: #dc2626 } .cm-erro b { font-weight: 600 }
+.cm-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; margin: 0 }
+.cm-dados div { padding: 12px 14px; border-radius: 12px; background: var(--suave) }
+.cm-dados dt { font-size: 13px }
+.cm-dados dd { margin: 4px 0 0; font-weight: 600; font-size: 15px }
 
-/* botoeira */
-.cm-botoeira { background: #dedcd5; border: 1px solid #b2aea5; border-radius: 6px; padding: 14px 16px; display: grid; gap: 10px; box-shadow: inset 0 2px 4px #0000000f }
+/* botões: vermelho da marca só no principal */
 .cm-botoes { display: flex; flex-wrap: wrap; gap: 10px }
-.cm-bt { display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px; min-height: 48px; border-radius: 6px; cursor: pointer; font-weight: 700 !important; text-transform: uppercase; letter-spacing: .04em; font-size: 14px !important;
-  border: 1px solid #0003; box-shadow: inset 0 1px 0 #ffffff66, 0 3px 0 #00000033; transition: transform .08s, box-shadow .08s }
-.cm-bt:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 0 #ffffff44, 0 1px 0 #00000033 }
-.cm-bt:disabled { opacity: .45; cursor: not-allowed }
-.cm-bt.verde { background: #2e7d4f; color: #fff !important } .cm-bt.verde-claro { background: #d7eedf; color: #1f5a37 !important }
-.cm-bt.amarelo { background: var(--cm-amarelo); color: #1d1f22 !important } .cm-bt.cinza { background: #f7f6f2; color: #1d1f22 !important }
+.cm-bt { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; min-height: 44px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600;
+  background: var(--card); border: 1px solid var(--linha); transition: transform .15s, box-shadow .2s, border-color .2s }
+.cm-bt:hover:not(:disabled) { border-color: var(--tx); transform: translateY(-1px) }
+.cm-bt:active:not(:disabled) { transform: translateY(1px) }
+.cm-bt.principal { background: #dc2626; border-color: #dc2626; color: #fefefe !important }
+.cm-bt.principal:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; box-shadow: 0 12px 22px -14px #dc2626 }
+.cm-bt:disabled { opacity: .4; cursor: not-allowed }
 .cm-gira { animation: cm-gira 1s linear infinite } @keyframes cm-gira { to { transform: rotate(360deg) } }
 
-/* log: formulário contínuo de impressora */
-.cm-log { display: grid; gap: 8px }
-.cm-log-topo { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font: 12px var(--cm-mono); color: var(--cm-tx2) }
-.cm-papel { position: relative; background: #fffef8; border: 1px solid #cfccc2; border-radius: 3px; max-height: 460px; overflow: auto; padding: 0 28px;
-  background-image: repeating-linear-gradient(180deg, #fffef8 0 34px, #e9f3e6 34px 68px),
-    radial-gradient(circle at 12px 17px, #ecebe7 5px, transparent 5.5px), radial-gradient(circle at calc(100% - 12px) 17px, #ecebe7 5px, transparent 5.5px);
-  background-size: 100% 68px, 100% 34px, 100% 34px; background-repeat: repeat, repeat-y, repeat-y; font: 12.5px/1.35 var(--cm-mono) }
-.cm-linha { display: grid; grid-template-columns: 112px 118px 64px 150px minmax(0, 1fr); gap: 10px; min-height: 34px; align-items: center; padding: 6px 0 }
-.cm-l-data { color: var(--cm-tx2) } .cm-l-st { font-weight: 600 } .cm-l-dur, .cm-l-quem { color: var(--cm-tx3) }
-.cm-l-det { color: var(--cm-tx); white-space: pre-wrap; word-break: break-word }
-@media (max-width: 760px) { .cm-linha { grid-template-columns: 1fr 1fr; } .cm-l-quem { display: none } .cm-l-det { grid-column: 1 / -1 } }
+/* registro */
+.cm-log-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap }
+.cm-log { border: 1px solid var(--linha); border-radius: 12px; max-height: 480px; overflow: auto }
+.cm-linha { display: grid; grid-template-columns: 120px 140px 72px 170px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 14px; font-size: 13.5px; border-bottom: 1px solid var(--linha) }
+.cm-linha:last-child { border-bottom: 0 }
+.cm-linha:not(.cab):hover { background: var(--suave) }
+.cm-linha.cab { position: sticky; top: 0; z-index: 1; background: var(--suave2); font-weight: 600; font-size: 13px }
+.cm-res { display: inline-flex; align-items: center; gap: 7px }
+.cm-l-num { font-variant-numeric: tabular-nums }
+.cm-l-det { white-space: pre-wrap; overflow-wrap: anywhere }
+@media (max-width: 760px) { .cm-linha { grid-template-columns: 1fr auto; } .cm-linha.cab { display: none } .cm-l-quem, .cm-l-num { display: none } .cm-l-det { grid-column: 1 / -1 } }
 
-.cm-vizinhas { display: grid; gap: 8px }
-.cm-vizinhas > div { display: flex; flex-wrap: wrap; gap: 8px }
-.cm-vizinhas button { display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 4px; border: 1px solid var(--cm-borda); background: var(--cm-chapa); cursor: pointer; font-size: 13px }
-.cm-vizinhas button:hover { border-color: #8f8c84 }
+.cm-vizinhas { display: flex; flex-wrap: wrap; gap: 8px }
+.cm-vizinhas button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 13px; border-radius: 999px; border: 1px solid var(--linha); background: var(--card); cursor: pointer; font-size: 13.5px; transition: border-color .2s, transform .2s }
+.cm-vizinhas button:hover { border-color: var(--tx); transform: translateY(-1px) }
 @media (prefers-reduced-motion: reduce) { .cm *, .cm { transition: none !important; animation: none !important } }
 `

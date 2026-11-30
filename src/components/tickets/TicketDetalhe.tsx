@@ -318,8 +318,14 @@ export default function TicketDetalhe({ id, onFechar, onMudou }: Props) {
     if (!ok) setComentario(texto)
   }
 
-  const mudarStatus = async (para: TicketStatus) => {
-    const ok = await acao({ acao: 'status', para }, undefined, {
+  // Concluir (quem faz): abre o campo da observação para quem pediu (José, 30/11/2026). null = fechado.
+  const [obsConc, setObsConc] = useState<string | null>(null)
+  const pedirStatus = (para: TicketStatus) => {
+    if (para === 'resolvido' && souResponsavel) { setObsConc(''); return }
+    void mudarStatus(para)
+  }
+  const mudarStatus = async (para: TicketStatus, motivo?: string) => {
+    const ok = await acao({ acao: 'status', para, ...(motivo?.trim() ? { motivo: motivo.trim() } : {}) }, undefined, {
       otimista: () => mexer((d) => ({ ...d, ticket: { ...d.ticket, status: para } })),
     })
     // Cronômetro do Modo Agora (24/11/2026): quem faz clicou "Começar" → conta o tempo;
@@ -573,7 +579,7 @@ export default function TicketDetalhe({ id, onFechar, onMudou }: Props) {
               return (
                 <>
                   {principal && (
-                    <button disabled={agindo} className={principal === 'resolvido' || principal === 'fechado' ? 'td-pulsa' : undefined} style={{ ...botaoAcao(true), padding: '11px 22px', fontSize: 15 }} onClick={() => mudarStatus(principal)}>
+                    <button disabled={agindo} className={principal === 'resolvido' || principal === 'fechado' ? 'td-pulsa' : undefined} style={{ ...botaoAcao(true), padding: '11px 22px', fontSize: 15 }} onClick={() => pedirStatus(principal)}>
                       {ROTULO_STATUS_ACAO[principal]!.icone} {rotuloDe(principal)}
                     </button>
                   )}
@@ -582,7 +588,7 @@ export default function TicketDetalhe({ id, onFechar, onMudou }: Props) {
                       <summary style={{ ...botaoAcao(), listStyle: 'none', userSelect: 'none' }}>Mudar situação ▾</summary>
                       <div style={{ position: 'absolute', zIndex: 20, top: 'calc(100% + 6px)', left: 0, minWidth: 230, padding: 6, borderRadius: 12, background: 'var(--portal-surface,#fff)', border: '1px solid var(--portal-border,#e2e8f0)', boxShadow: '0 16px 40px -16px rgba(15,23,42,.45)' }}>
                         {resto.map((s) => (
-                          <button key={s} disabled={agindo} onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open'); mudarStatus(s) }}
+                          <button key={s} disabled={agindo} onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open'); pedirStatus(s) }}
                             style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 10px', borderRadius: 8, border: 'none', background: 'transparent', fontSize: 14, fontWeight: 500, color: 'var(--portal-text,#0f172a)', cursor: 'pointer', textAlign: 'left' }}
                             onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--portal-bg-secondary,#f1f5f9)' }} onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}>
                             {ROTULO_STATUS_ACAO[s]!.icone} {rotuloDe(s)}
@@ -608,6 +614,23 @@ export default function TicketDetalhe({ id, onFechar, onMudou }: Props) {
                 <Ban size={15} /> Cancelar
               </button>
             )}
+          </div>
+        )}
+
+        {obsConc !== null && (
+          <div style={{ marginTop: 12, padding: 14, borderRadius: 12, border: '1px solid var(--portal-border,#e2e8f0)', background: 'var(--portal-bg-secondary,#f8fafc)' }}>
+            <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--portal-text,#0f172a)', marginBottom: 4 }}>Observação para quem pediu</div>
+            <div style={{ fontSize: 13.5, color: 'var(--portal-text,#0f172a)', marginBottom: 8 }}>O que foi feito, onde está, o que falta. Vai na conversa e no aviso; depois a pessoa confirma.</div>
+            <textarea autoFocus value={obsConc} onChange={(e) => setObsConc(e.target.value)} rows={3} maxLength={1000}
+              placeholder="Ex.: Feito. A planilha está na pasta do cliente; falta só a assinatura dele."
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { const t = obsConc; setObsConc(null); void mudarStatus('resolvido', t) } }}
+              style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--portal-border,#cbd5e1)', font: 'inherit', fontSize: 14.5, color: 'var(--portal-text,#0f172a)', background: 'var(--portal-surface,#fff)', resize: 'vertical' }} />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
+              <button onClick={() => setObsConc(null)} style={{ ...botaoAcao(), fontWeight: 500 }}>Cancelar</button>
+              <button disabled={agindo} onClick={() => { const t = obsConc; setObsConc(null); void mudarStatus('resolvido', t) }} style={{ ...botaoAcao(true) }}>
+                {obsConc.trim() ? 'Concluir e enviar' : 'Concluir sem observação'}
+              </button>
+            </div>
           </div>
         )}
 
