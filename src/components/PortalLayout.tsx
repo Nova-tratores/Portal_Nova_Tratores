@@ -34,6 +34,7 @@ import { supabase } from '@/lib/supabase'
 import { fetchAuth } from '@/lib/auth/client'
 import { podeVerAviso } from '@/lib/avisos/destino'
 import LembreteAlerta from './lembretes/LembreteAlerta'
+import AvisoTarefaConcluida from './trabalho/AvisoTarefaConcluida'
 import OrcamentoVencidoAlerta from './orcamentos/OrcamentoVencidoAlerta'
 import OpaLembrete from './opa/OpaLembrete'
 import SatLembrete from './sat/SatLembrete'
@@ -193,6 +194,7 @@ const NOTIF_VARIANTES: Record<string, { icone: import('react').ReactNode; cor: s
   tarefa_feita: { icone: <CircleCheckBig size={18} />, cor: '#16a34a', rotulo: 'Tarefa concluída' },
   ticket_resposta: { icone: <MessageSquarePlus size={18} />, cor: '#d97706', rotulo: 'Novidade no ticket' },
   ticket_concluido: { icone: <BadgeCheck size={18} />, cor: '#059669', rotulo: 'Ticket concluído' },
+  ticket_entregue: { icone: <BadgeCheck size={18} />, cor: '#059669', rotulo: 'Tarefa concluída' },
 }
 const variante = (icone: string | null | undefined) => (icone && NOTIF_VARIANTES[icone]) || null
 
@@ -668,6 +670,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (!lastSysNotif || lastSysNotif.lida || lastSysNotif.id === lastSysNotifIdRef.current) return
     lastSysNotifIdRef.current = lastSysNotif.id
+    // tarefa concluída já abre o modal grande (AvisoTarefaConcluida) — sem toast repetido
+    if (lastSysNotif.icone === 'ticket_entregue') { playSound(); return }
     // cada aviso aparece UMA vez neste navegador (auditoria 06/11/2026: a mesma notificação não lida voltava a
     // cada tela aberta e cobria o topo no celular); continua no sino
     if (jaMostrouAviso(String(lastSysNotif.id))) return
@@ -2069,6 +2073,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       )}
 
       {userProfile?.id && <LembreteAlerta userId={userProfile.id} />}
+
+      {/* tarefa concluída por outra pessoa → modal no meio da tela com a observação */}
+      {userProfile?.id && <AvisoTarefaConcluida notificacoes={notifData.notificacoes} marcarComoLida={notifData.marcarComoLida} />}
 
       {userProfile?.nome && <OrcamentoVencidoAlerta userName={userProfile.nome} />}
 

@@ -390,10 +390,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const autor = await nomeDe(auth.userId)
     const rotulo = STATUS_INFO[para].label
-    await notificarTicket(ticket, todos, auth.userId,
-      `Ticket #${ticket.numero}: ${rotulo}`,
-      `${autor} mudou o status para "${rotulo}"${motivo ? ` — ${motivo}` : ''}`,
-      para === 'resolvido' || para === 'fechado' ? 'ticket_concluido' : undefined)
+    if (para === 'resolvido') {
+      // Concluída (José, 30/11/2026): abre um modal na cara de quem pediu e dos envolvidos, com a observação.
+      await notificarTicket(ticket, todos, auth.userId,
+        `#${ticket.numero} ${ticket.titulo}`.slice(0, 200),
+        `Concluída por ${autor}.${motivo ? `\n\n${motivo.slice(0, 1000)}` : ''}`,
+        'ticket_entregue')
+    } else {
+      await notificarTicket(ticket, todos, auth.userId,
+        `Ticket #${ticket.numero}: ${rotulo}`,
+        `${autor} mudou o status para "${rotulo}"${motivo ? ` — ${motivo}` : ''}`,
+        para === 'fechado' ? 'ticket_concluido' : undefined)
+    }
     // Etapa do cronograma ligada acompanha (andamento / concluída / volta).
     await sincronizarEtapaDoTicket({ id, status: para })
     // Execução de POP que é etapa de roteiro numa OS: terminou → libera a próxima.

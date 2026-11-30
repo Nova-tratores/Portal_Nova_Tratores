@@ -141,7 +141,8 @@ async function auditarEvento(ticketId: string, autorId: string | null, tipo: Eve
 // respeita as preferências de silenciamento (módulo 'tickets').
 // `variante` vai na coluna `icone` e dá ao aviso ícone/cor próprios no sino
 // (PortalLayout → NOTIF_ICONS); sem variante = ícone padrão de tickets.
-export type VarianteNotifTicket = 'tarefa_nova' | 'tarefa_feita' | 'ticket_resposta' | 'ticket_concluido'
+// 'ticket_entregue' = alguém CONCLUIU (resolvido) — além do sino, abre um modal na tela de quem recebe (AvisoTarefaConcluida).
+export type VarianteNotifTicket = 'tarefa_nova' | 'tarefa_feita' | 'ticket_resposta' | 'ticket_concluido' | 'ticket_entregue'
 
 export async function notificarTicket(
   t: Ticket,
