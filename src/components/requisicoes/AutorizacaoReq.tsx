@@ -37,18 +37,52 @@ function FormPedir({ para, setPara, motivo, setMotivo, onPedir, extra }: {
 }
 
 /** Janela que abre sozinha quando o valor chega ao limite (José, 18/11/2026): pedir já ou terminar de preencher antes. */
-function JanelaPedir({ valor, falta, onFechar, form }: { valor: number; falta: string[]; onFechar: () => void; form: (extra: React.ReactNode) => React.ReactNode }) {
+// aoSair (José, 30/11/2026): a pessoa tentou FECHAR o cartão sem pedir → a janela explica o que fazer antes.
+function JanelaPedir({ valor, falta, onFechar, form, aoSair }: { valor: number; falta: string[]; onFechar: () => void; form: (extra: React.ReactNode) => React.ReactNode; aoSair?: () => void }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar(); };
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, [onFechar]);
   const depois = (
-    <button type="button" onClick={onFechar}
+    <button type="button" onClick={aoSair || onFechar}
       className="min-h-[44px] px-4 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-800 hover:bg-zinc-50">
-      Terminar de preencher antes
+      {aoSair ? 'Fechar e pedir depois' : 'Terminar de preencher antes'}
     </button>
   );
+  if (aoSair) {
+    return createPortal(
+      <div className="fixed inset-0 z-[100095] bg-black/40 backdrop-blur-[2px] grid place-items-center p-3 overscroll-contain" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
+        <div role="dialog" aria-modal="true" aria-labelledby="jp-titulo" className="w-full max-w-lg bg-white rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="flex items-start gap-3 px-5 py-4 border-b border-zinc-200">
+            <span className="w-10 h-10 rounded-xl shrink-0 grid place-items-center text-red-600 bg-red-50 border border-red-100"><i className="fa-solid fa-stamp" /></span>
+            <div className="flex-1 min-w-0">
+              <p id="jp-titulo" className="text-[16px] text-zinc-950" style={{ fontWeight: 600 }}>Antes de fechar: peça a autorização</p>
+              <p className="text-[13px] text-zinc-800 mt-0.5">Esta requisição é de <b className="tabular-nums" style={{ fontWeight: 600 }}>{brl(valor)}</b>. De R$ 200 ou mais, ela fica parada até o Diretor autorizar, e ele só fica sabendo quando você pede.</p>
+            </div>
+            <button type="button" onClick={onFechar} aria-label="Voltar para a requisição" className="w-8 h-8 -mr-1 rounded-lg grid place-items-center text-zinc-800 hover:bg-zinc-100"><i className="fa-solid fa-xmark" /></button>
+          </div>
+          <div className="p-5 flex flex-col gap-4">
+            <ol className="flex flex-col gap-2 text-[13.5px] text-zinc-900">
+              <li className="flex gap-2.5"><b className="w-6 h-6 shrink-0 rounded-full bg-zinc-900 text-white grid place-items-center text-[12px]" style={{ fontWeight: 600 }}>1</b>
+                <span>{falta.length ? <>Complete o que falta: <b style={{ fontWeight: 600 }}>{falta.join(' · ')}</b></> : 'Os dados já estão completos.'}</span></li>
+              <li className="flex gap-2.5"><b className="w-6 h-6 shrink-0 rounded-full bg-zinc-900 text-white grid place-items-center text-[12px]" style={{ fontWeight: 600 }}>2</b>
+                <span>Escolha para quem pedir e clique <b style={{ fontWeight: 600 }}>Pedir autorização</b>.</span></li>
+              <li className="flex gap-2.5"><b className="w-6 h-6 shrink-0 rounded-full bg-zinc-900 text-white grid place-items-center text-[12px]" style={{ fontWeight: 600 }}>3</b>
+                <span>O Diretor recebe o aviso e decide. Depois de autorizada, a requisição segue e você pode anexar a nota.</span></li>
+            </ol>
+            {falta.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={onFechar} className="min-h-[44px] px-5 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700">Voltar e completar</button>
+                {depois}
+              </div>
+            ) : form(depois)}
+          </div>
+        </div>
+      </div>,
+      document.body,
+    );
+  }
   return createPortal(
     <div className="fixed inset-0 z-[100095] bg-black/40 backdrop-blur-[2px] grid place-items-center p-3 overscroll-contain" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="jp-titulo" className="w-full max-w-lg bg-white rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -75,10 +109,12 @@ function JanelaPedir({ valor, falta, onFechar, form }: { valor: number; falta: s
   );
 }
 
-export default function AutorizacaoReq({ req, onUpdate, avisar = false, onFecharAviso }: {
+export default function AutorizacaoReq({ req, onUpdate, avisar = false, onFecharAviso, aoSair }: {
   req: Record<string, any>; onUpdate: (id: number, dados: Record<string, unknown>) => void;
   /** abre a janela "pedir já ou terminar antes" (o cartão liga quando o valor acabou de chegar ao limite) */
   avisar?: boolean; onFecharAviso?: () => void;
+  /** a pessoa clicou para fechar o cartão sem ter pedido: a janela explica e oferece "Fechar e pedir depois" */
+  aoSair?: () => void;
 }) {
   const st = req.autorizacao_status as string | null;
   const [motivo, setMotivo] = useState<string>(req.autorizacao_motivo || '');
@@ -96,7 +132,7 @@ export default function AutorizacaoReq({ req, onUpdate, avisar = false, onFechar
     const form = (extra: React.ReactNode) => <FormPedir para={novoPara} setPara={setNovoPara} motivo={motivo} setMotivo={setMotivo} onPedir={pedir} extra={extra} />;
     return (
       <div className="rounded-2xl border border-amber-200 bg-white">
-        {avisar && <JanelaPedir valor={valor} falta={falta} onFechar={() => onFecharAviso?.()} form={form} />}
+        {avisar && <JanelaPedir valor={valor} falta={falta} onFechar={() => onFecharAviso?.()} form={form} aoSair={aoSair} />}
         <div className="flex items-start gap-3 px-4 py-3.5 bg-amber-50/70 border-b border-amber-100 rounded-t-2xl">
           <span className="w-10 h-10 rounded-xl shrink-0 grid place-items-center text-amber-700 bg-amber-100 border border-amber-200">
             <i className="fa-solid fa-stamp" />

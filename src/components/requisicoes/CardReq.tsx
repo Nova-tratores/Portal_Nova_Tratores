@@ -708,9 +708,16 @@ export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, a
     setDlgImprimir(true);
   };
 
-  const fecharModal = () => {
+  // Fechar sem ter pedido a autorização (José, 30/11/2026): antes de fechar, a janela explica o que fazer.
+  const [saindo, setSaindo] = useState(false);
+  const fecharDeVez = () => {
+    setSaindo(false); setAvisoAut(false);
     setModalAberto(false);
     onFechar?.();
+  };
+  const fecharModal = () => {
+    if (autSt === 'falta_pedir' && !saindo) { setSaindo(true); setAvisoAut(true); return; }
+    fecharDeVez();
   };
 
   // Link direto pra esta requisição (o Kanban já abre o card com ?req=<id>).
@@ -1115,7 +1122,7 @@ export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, a
 
 
               {/* ── AUTORIZAÇÃO DO DIRETOR (R$ 200+) ── */}
-              {autSt && <AutorizacaoReq req={req} onUpdate={onUpdate} avisar={avisoAut} onFecharAviso={() => setAvisoAut(false)} />}
+              {autSt && <AutorizacaoReq req={req} onUpdate={onUpdate} avisar={avisoAut} onFecharAviso={() => { setAvisoAut(false); setSaindo(false); }} aoSair={saindo ? fecharDeVez : undefined} />}
 
               {/* ── BLOQUEIO DE VALOR ALTO ── */}
               {valorAlto && (

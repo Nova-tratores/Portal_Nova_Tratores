@@ -4,6 +4,9 @@
 // aqui é para avisar no formulário antes de salvar.
 
 export const LIMITE_AUTORIZACAO = 200;
+// Abastecimento (veicular, trator, quadri) não passa pela autorização (José, 30/11/2026). Mesma regra no banco
+// (sql/autorizacoes-abastecimento.sql).
+export const semAutorizacao = (tipo: unknown) => /abastecimento/i.test(String(tipo ?? ''));
 const vazio = (v: unknown) => !String(v ?? '').trim();
 const digitos = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 

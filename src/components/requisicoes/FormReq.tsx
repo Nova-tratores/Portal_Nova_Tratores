@@ -9,7 +9,7 @@ import AvisoRascunho from '@/components/rascunho/AvisoRascunho';
 import { fetchAuth } from '@/lib/auth/client';
 import SugestaoHistorico from './SugestaoHistorico';
 import EscolherGrupoModal from './grupos/EscolherGrupoModal';
-import { faltaParaAutorizar, LIMITE_AUTORIZACAO } from '@/lib/requisicoes/autorizacao-requisitos';
+import { faltaParaAutorizar, LIMITE_AUTORIZACAO, semAutorizacao } from '@/lib/requisicoes/autorizacao-requisitos';
 import { parseValorBR } from '@/lib/requisicoes/autorizacao';
 import MaisInformacoesReq, { MAIS_INFO_VAZIO, dadosDosItens, type MaisInfo } from './MaisInformacoesReq';
 import EscolherAutorizador from './EscolherAutorizador';
@@ -277,7 +277,7 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
       dados._anexo = { arquivo: anexoRem, campo: campoAnexoRem }; // não é coluna: a página sobe e remove antes do insert
     }
     // R$ 200 ou mais vai ao Diretor: precisa estar completa (o banco confere de novo) — José, 17/11/2026
-    if (parseValorBR(dados.valor_despeza) >= LIMITE_AUTORIZACAO) {
+    if (parseValorBR(dados.valor_despeza) >= LIMITE_AUTORIZACAO && !semAutorizacao(formData.tipo)) {
       // não barra (José, 17/11/2026): completa → já pede a autorização; incompleta → cria e fica em
       // "Aguardando autorização" até alguém completar e clicar "Pedir autorização" no cartão
       if (autorizarPara.length) dados.autorizacao_para = autorizarPara;
@@ -894,7 +894,7 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
           {!ehRemuneracao && <MaisInformacoesReq valor={mais} onChange={setMais} inputStyle={inputStyle} labelStyle={labelStyle} />}
 
           {/* R$ 200 ou mais: escolhe para quem pedir a autorização (17/11/2026) */}
-          {(dadosDosItens(mais).total || parseValorBR(valorNovo)) >= LIMITE_AUTORIZACAO && (
+          {!semAutorizacao(formData.tipo) && (dadosDosItens(mais).total || parseValorBR(valorNovo)) >= LIMITE_AUTORIZACAO && (
             <div className="rounded-2xl border border-red-200 bg-red-50/40 p-4">
               <EscolherAutorizador valor={autorizarPara} onChange={setAutorizarPara} titulo="Esta requisição vai para autorização. Pedir para:" />
             </div>
