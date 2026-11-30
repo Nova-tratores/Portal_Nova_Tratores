@@ -371,8 +371,11 @@ export async function cancelarNfePedidoMaquina(id: number | string, motivo: stri
   if ((depois as { pedido_omie: string | null } | null)?.pedido_omie) {
     throw new ErroPedido(503, 'A NF-e está cancelada na Omie, mas o banco ainda segura o pedido antigo: falta aplicar sql/pedidos-maquinas-cancelar-nfe.sql.');
   }
-  await supabaseAdmin.from('notas_fiscais_docs').update({ cancelada: true })
-    .eq('conta_omie', /castro/i.test(pedido.empresa || '') ? 'CASTRO' : 'NOVA').eq('tipo', 'saida_produto').eq('pedido_cod', nCodPed);
+  {
+    const conta = /castro/i.test(pedido.empresa || '') ? 'CASTRO' : 'NOVA';
+    await supabaseAdmin.from('notas_fiscais_docs').update({ cancelada: true }).eq('conta_omie', conta).eq('tipo', 'saida_produto').eq('pedido_cod', nCodPed);
+    if (nf) await supabaseAdmin.from('notas_fiscais_docs').update({ cancelada: true }).eq('conta_omie', conta).eq('tipo', 'saida_produto').eq('numero', String(nf).replace(/^0+/, ''));
+  }
   await log(pedido.id, `NF-e ${nf || ''} cancelada (pedido Omie ${pedido.pedido_omie} cancelado${pedidoAgora ? ' pelo portal' : ' na Omie'}): ${motivo}`, usuario,
     { nf, pedido_omie: pedido.pedido_omie, motivo, avisoPedido: avisoPedido || undefined });
   return { ok: true, nf, aviso: avisoPedido || undefined };

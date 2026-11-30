@@ -135,6 +135,30 @@ async function cadastroDoCliente(doc: string | null | undefined, empresa: string
   return rows.find((r) => /castro/i.test(String(r.empresa || '')) === castro) || rows[0];
 }
 
+/** NF-e canceladas deste pedido (registro "NF-e … cancelada" do histórico, com nf/pedido/motivo). */
+export interface NotaCancelada { nf: string; pedido_omie: string | null; motivo: string | null; em: string; por: string | null }
+export function notasCanceladasDosLogs(logs: { acao: string; detalhes: unknown; criado_em: string; usuario: string | null }[]): NotaCancelada[] {
+  const out: NotaCancelada[] = [];
+  for (const l of logs) {
+    if (!/^NF-e.*cancelada/i.test(l.acao || '')) continue;
+    const d = (l.detalhes || {}) as { nf?: string | null; pedido_omie?: string | null; motivo?: string | null };
+    const nf = String(d.nf || (l.acao.match(/NF-e\s+(\d+)/) || [])[1] || '').replace(/^0+/, '');
+    if (!nf || out.some((x) => x.nf === nf)) continue;
+    out.push({ nf, pedido_omie: d.pedido_omie ? String(d.pedido_omie).replace(/^0+/, '') : null, motivo: d.motivo || null, em: l.criado_em, por: l.usuario });
+  }
+  // Registro sem o nº da NF (a pessoa clicou depois da conferência automática) traz o motivo de verdade:
+  // casa pelo pedido da Omie e troca o motivo automático pelo dela.
+  for (const l of logs) {
+    if (!/^NF-e.*cancelada/i.test(l.acao || '')) continue;
+    const d = (l.detalhes || {}) as { nf?: string | null; pedido_omie?: string | null; motivo?: string | null };
+    const ped = d.pedido_omie ? String(d.pedido_omie).replace(/^0+/, '') : '';
+    if (d.nf || !ped || !d.motivo) continue;
+    const alvo = out.find((x) => x.pedido_omie === ped);
+    if (alvo && (!alvo.motivo || /direto na Omie/i.test(alvo.motivo))) { alvo.motivo = d.motivo; alvo.por = l.usuario; }
+  }
+  return out;
+}
+
 export async function lerCompleto(id: number | string) {
   const pedido = await lerPedido(id);
   const [itens, parcelas, logs, vendedor] = await Promise.all([
@@ -159,6 +183,7 @@ export async function lerCompleto(id: number | string) {
     .map((t) => ({ id: t.id, numero: t.numero, sc_etapa: t.sc_etapa, pc: (t.payload?.pedido_omie_numero as string) || null }));
   return {
     solicitacoes,
+    notasCanceladas: notasCanceladasDosLogs((ok(logs) || []) as { acao: string; detalhes: unknown; criado_em: string; usuario: string | null }[]),
     clienteCadastro: await cadastroDoCliente(pedido.cliente_documento, pedido.empresa),
     pedido,
     itens: (ok(itens) || []) as (ItemPedidoMaquina & { id: number })[],

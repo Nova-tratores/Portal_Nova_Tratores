@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   try {
     const u = new URL(req.url);
     const tipo = u.searchParams.get('tipo') === 'xml' ? 'xml' : 'pdf';
-    const { buf, nome } = await arquivoDaNota(u.searchParams.get('id') || '', tipo);
+    const { buf, nome } = await arquivoDaNota(u.searchParams.get('id') || '', tipo, u.searchParams.get('nf'));
     return new NextResponse(new Uint8Array(buf), {
       status: 200,
       headers: {
