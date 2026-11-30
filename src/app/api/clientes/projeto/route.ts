@@ -92,6 +92,30 @@ export async function GET(req: NextRequest) {
       pvs = (data || []).filter((p: any) => querer.has(`${p.num_pedido}|${p.empresa}`));
     }
 
+    // Pedidos de Máquinas (PVM) não têm OS: entram na pasta da máquina pelo PROJETO do pedido
+    // (o mesmo nome do projeto na Omie). Mostra a NF-e da venda da máquina aqui também.
+    const pvmSemEspelho: any[] = [];
+    try {
+      const norm = (e: string) => (/castro/i.test(e || "") ? "Castro Pecas" : "Nova Tratores");
+      const { data: pvms } = await supabase.from("pedidos_maquinas")
+        .select("id_pedido, empresa, pedido_omie, nf_numero, faturado_omie_em, valor_total, cliente, status")
+        .eq("projeto", nome).not("pedido_omie", "is", null);
+      const meus = (pvms || []).filter((m: any) => norm(m.empresa) === norm(empresa) && m.status !== "cancelado");
+      const nums = meus.map((m: any) => String(m.pedido_omie).replace(/^0+/, "")).filter(Boolean);
+      if (nums.length) {
+        const { data } = await supabase.from("portal_nt_clientes_pv").select("*").in("num_pedido", nums);
+        const ja = new Set(pvs.map((p: any) => `${p.num_pedido}|${p.empresa}`));
+        for (const pv of data || []) {
+          if (norm(pv.empresa) === norm(empresa) && !ja.has(`${pv.num_pedido}|${pv.empresa}`)) { pvs.push(pv); ja.add(`${pv.num_pedido}|${pv.empresa}`); }
+        }
+        // ainda não espelhado (webhook/sync) mas já faturado pelo portal
+        for (const m of meus) {
+          const n = String(m.pedido_omie).replace(/^0+/, "");
+          if (m.nf_numero && !pvs.some((p: any) => String(p.num_pedido) === n)) pvmSemEspelho.push(m);
+        }
+      }
+    } catch { /* sem a tabela de pedidos de máquinas: só OS */ }
+
     // Clientes envolvidos
     const codClis = [...new Set([...osDoProj.map(o => o.cod_cli), ...pvs.map(p => p.cod_cli)].filter(Boolean))];
     const clienteMap = new Map<number, any>();
@@ -133,6 +157,13 @@ export async function GET(req: NextRequest) {
           cliente: clienteMap.get(pv.cod_cli)?.nome_fantasia || clienteMap.get(pv.cod_cli)?.razao_social || '',
         });
       }
+    }
+
+    for (const m of pvmSemEspelho) {
+      notasFiscais.push({
+        tipo: "NF-e", origem: `Pedido de Máquina ${m.id_pedido} (Omie ${String(m.pedido_omie).replace(/^0+/, "")})`, numero: m.nf_numero || '',
+        link: '', valor: Number(m.valor_total) || 0, data: String(m.faturado_omie_em || '').slice(0, 10), cliente: m.cliente || '',
+      });
     }
 
     // Emails do chassis (do banco)
