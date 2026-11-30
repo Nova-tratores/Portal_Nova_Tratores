@@ -72,7 +72,9 @@ const CSS = `
 .io-rov{display:flex;align-items:center;height:31px;border-radius:3px;padding:0 9px;font-size:13.5px;font-weight:600;}
 .io-ctl.search input{padding-right:32px;}
 .io-ctl .app{position:absolute;right:1px;top:1px;bottom:1px;width:30px;border-left:1px solid #ded8cc;display:flex;align-items:center;justify-content:center;color:#8a8378;background:#f6f3ee;border-radius:0 3px 3px 0;cursor:pointer;}
-.io-badges{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px;}
+.io-g-head{display:grid;grid-template-columns:80px repeat(3,minmax(0,1fr));gap:10px 14px;margin-bottom:8px;}
+.io-cod{grid-row:span 3;align-self:start;width:80px;height:70px;margin-top:18px;border-radius:6px;background:#e8730c;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;text-align:center;padding:6px;box-sizing:border-box;word-break:break-word;}
+.io-badges{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px 94px;}
 .io-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;border-radius:3px;padding:3px 9px;}
 .io-badge.g{background:#eaf7ef;border:1px solid #bfe6cd;color:#0f9d58;}
 .io-badge.b{background:#eef3fb;border:1px solid #cfe0f2;color:#2f6fb0;}
@@ -85,6 +87,7 @@ const CSS = `
 .io-listcard{display:flex;align-items:center;gap:11px;border:1px solid #d6d0c4;border-radius:5px;padding:9px 12px;background:#fff;margin-top:4px;}
 .io-foot{display:grid;grid-template-columns:repeat(5,1fr) 1.2fr;border-top:1px solid #e2ddd3;margin-top:14px;}
 .io-foot .cell{padding:14px 16px;}
+.io-foot .cell:first-child{padding-left:22px;}
 .io-foot .fl{font-size:12px;color:#6b6259;margin-bottom:4px;}
 .io-foot .fv{font-size:15px;font-weight:600;color:#3f3a34;}
 .io-foot .fv.mut{color:#b7b0a3;}
@@ -104,8 +107,12 @@ const CSS = `
 .io-row>.io-side{flex:1 1 300px;width:auto !important;max-height:none !important;}
 }
 @media (max-width:900px){
-.io-g-head{grid-template-columns:80px minmax(0,1fr) !important;}
-.io-g-head>:nth-child(3){grid-column:1 / -1;}
+.io-g-head{grid-template-columns:repeat(2,minmax(0,1fr));}
+.io-g-head>*{grid-column:auto !important;}
+.io-g-head>:nth-child(2){grid-column:1 / -1 !important;}
+.io-cod{grid-row:auto;grid-column:1 / -1 !important;width:auto;height:34px;margin-top:0;}
+.io-vazio{display:none;}
+.io-badges{margin-left:0;}
 .io-foot{grid-template-columns:repeat(3,1fr);}
 }
 @media (max-width:768px){
@@ -340,9 +347,11 @@ export default function ItemOrcamentoModal({
 
         <div className="io-body">
           {/* Cabeçalho */}
-          <div className="io-g-head" style={{ display: "grid", gridTemplateColumns: "80px 1fr 360px", gap: 14, marginBottom: 12 }}>
-            <div style={{ width: 80, height: 70, borderRadius: 6, background: "#e8730c", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 600, textAlign: "center", padding: 6 }}>{codigo}</div>
-            <div>
+          {/* UMA grade só (código | 3 colunas iguais): Produto/CFOP, Quantidade/Local
+              e Preço/Tabela/Desconto ficam todos alinhados pelas mesmas colunas. */}
+          <div className="io-g-head">
+            <div className="io-cod">{codigo}</div>
+            <div style={{ gridColumn: "span 2" }}>
               <label className="io-l">Produto <svg className="io-ic"><use href="#io-i-link" /></svg></label>
               <div className="io-ctl search"><input value={desc} readOnly style={{ background: "#dbeafe" }} /><span className="app"><svg className="io-ic"><use href="#io-i-search" /></svg></span></div>
             </div>
@@ -356,14 +365,9 @@ export default function ItemOrcamentoModal({
                 </select>
               </div>
             </div>
-          </div>
-
-          <div className="io-g3" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.4fr", gap: 14, marginBottom: 6 }}>
             <div><label className="io-l">Quantidade</label><div className="io-ctl ro"><input className="num" value={qtd.toLocaleString("pt-BR", { minimumFractionDigits: 4 })} readOnly /></div></div>
-            <div><label className="io-l">Local de Estoque</label><div className="io-ctl"><input value="Estoque Balcão" readOnly /></div></div>
-            <div />
-          </div>
-          <div className="io-g3" style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr 1fr", gap: 14, marginBottom: 4 }}>
+            <div><label className="io-l">Local de Estoque</label><div className="io-ctl ro"><input value="Estoque Balcão" readOnly /></div></div>
+            <div className="io-vazio" />
             <div><label className="io-l">Preço Unitário de Venda</label><div className="io-ctl ro"><input className="num" value={precoUnit.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} readOnly /></div></div>
             <div><label className="io-l">Tabela de Preço</label><div className="io-ctl ro"><input value="Preço de Venda do Cadastro do Produto" readOnly /></div></div>
             <div><label className="io-l">% do Desconto</label><div className="io-ctl ro"><input className="num" value="0,00" readOnly /></div></div>

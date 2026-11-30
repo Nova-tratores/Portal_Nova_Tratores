@@ -78,16 +78,26 @@ export async function buscarVendasLista(id: number | string, conta: ContaFiltro,
 }
 
 /** Compras (compras_itens) + fornecedor via notas_entrada.emitente. */
-export async function buscarComprasLista(id: number | string, conta: ContaFiltro, limite = 10): Promise<CompraItem[]> {
-  const { data: comprasDB } = await filtroConta(
-    supabase
-      .from('compras_itens')
-      .select('data_nota,numero_nf,quantidade,valor_unitario,valor_total')
-      .eq('codigo_produto', String(id)),
-    conta,
-  )
-    .order('data_nota', { ascending: false })
-    .limit(limite * 2);
+// `sku` (opcional): o código do produto (ex.: "10W30"). compras_itens.codigo_produto
+// é MISTO — ora o ID Omie, ora o próprio SKU (quando a sincronização não achou o
+// ID; ~8 mil linhas da Castro estão assim) — e ~650 linhas da Nova ficaram com o
+// ID do produto da CASTRO. Com o SKU, acha a entrada pelos três jeitos, sempre
+// dentro da conta certa (filtroConta).
+export async function buscarComprasLista(id: number | string, conta: ContaFiltro, limite = 10, sku?: string): Promise<CompraItem[]> {
+  const q = (v: string) => '"' + v.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  let base = supabase
+    .from('compras_itens')
+    .select('data_nota,numero_nf,quantidade,valor_unitario,valor_total');
+  base = sku
+    ? base.or(`codigo_produto.in.(${q(String(id))},${q(sku)}),codigo_produto_nf.eq.${q(sku)}`)
+    : base.eq('codigo_produto', String(id));
+  // data_nota é TEXTO "DD/MM/AAAA": ordenar por ela no banco ordena pelo DIA
+  // ("30/06/2023" vinha antes de "29/07/2026"). Ordena por ano/mês (números) no
+  // banco e acerta o dia aqui embaixo.
+  const { data: comprasDB } = await filtroConta(base, conta)
+    .order('ano', { ascending: false })
+    .order('mes', { ascending: false })
+    .limit(Math.max(limite * 4, 40));
   if (!comprasDB || comprasDB.length === 0) return [];
 
   let compras: CompraItem[] = comprasDB.map((c: Record<string, unknown>) => ({
@@ -104,19 +114,27 @@ export async function buscarComprasLista(id: number | string, conta: ContaFiltro
   const nfs = [...new Set(compras.map((c) => c.nf).filter(Boolean))];
   if (nfs.length > 0) {
     const { data: notasNF } = await filtroConta(
-      supabase.from('notas_entrada').select('numero_nf,nome_emitente,emitente').in('numero_nf', nfs),
+      supabase.from('notas_entrada').select('numero_nf,data_emissao,nome_emitente,emitente').in('numero_nf', nfs),
       conta,
     );
     if (notasNF) {
       // Nome do fornecedor: coluna dedicada `nome_emitente` (enriquecida) e, como
       // fallback, o JSON `emitente` cru da NFe (xNome/xFant). As chaves antigas
       // nome_fantasia/razao_social não existem nesse JSON — por isso vinha vazio.
-      const emiMap: Record<string, string> = {};
-      notasNF.forEach((n: { numero_nf: unknown; nome_emitente?: string; emitente?: { xNome?: string; xFant?: string } }) => {
+      // Casa por NÚMERO + DATA: o mesmo número de NF existe em fornecedores
+      // diferentes (229 casos no banco). Só o número = fornecedor trocado.
+      const porNfData: Record<string, string> = {};
+      const porNf: Record<string, string[]> = {};
+      notasNF.forEach((n: { numero_nf: unknown; data_emissao?: string; nome_emitente?: string; emitente?: { xNome?: string; xFant?: string } }) => {
         const e = n.emitente || {};
-        emiMap[String(n.numero_nf)] = n.nome_emitente || e.xNome || e.xFant || '';
+        const nome = n.nome_emitente || e.xNome || e.xFant || '';
+        porNfData[String(n.numero_nf) + '|' + (n.data_emissao || '')] = nome;
+        (porNf[String(n.numero_nf)] ||= []).push(nome);
       });
-      compras.forEach((c) => { c.fornecedor = emiMap[c.nf] || ''; });
+      compras.forEach((c) => {
+        const unico = [...new Set(porNf[c.nf] || [])];
+        c.fornecedor = porNfData[c.nf + '|' + c.data] || (unico.length === 1 ? unico[0] : '');
+      });
     }
   }
   return compras;

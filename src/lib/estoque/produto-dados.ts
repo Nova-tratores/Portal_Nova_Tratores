@@ -121,7 +121,7 @@ export async function obterProdutoDados(
       console.error(`[produto-dados] histórico vendas (${codigoProduto}/${conta}): ${(e as Error).message}`);
       return [] as VendaItem[];
     }),
-    buscarComprasLista(codigoProduto, conta, 1).catch((e) => {
+    buscarComprasLista(codigoProduto, conta, 1, codigo || undefined).catch((e) => {
       console.error(`[produto-dados] última entrada (${codigoProduto}/${conta}): ${(e as Error).message}`);
       return [] as CompraItem[];
     }),
