@@ -441,7 +441,7 @@ export default function TicketDetalhe({ id, onFechar, onMudou }: Props) {
   return (
     <div style={{ padding: onFechar ? 0 : isMobile ? '14px 12px' : 20, maxWidth: 1320, margin: '0 auto' }}>
       {!onFechar && (
-        <button onClick={() => router.push(ehSC ? '/tickets/compras' : '/tickets/quadros')}
+        <button onClick={() => router.push(ehSC ? '/propostas?aba=compras' : '/tickets/quadros')}
           style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 14, border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--portal-text-muted,#888)' }}>
           <ArrowLeft size={15} /> {ehSC ? 'Solicitações de Compras' : 'Quadros'}
         </button>

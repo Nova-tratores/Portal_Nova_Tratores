@@ -47,6 +47,19 @@ export async function aplicarMudancaFase(
   await supabase.from(TBL_OS).update({ Status: newStatus }).eq("Id_Ordem", idOs);
   // orçamento e de "Enviado Para Omie" em diante: alimentação sai do PDF (o usuário religa se quiser)
   await import("@/lib/pos/alimentacao-os").then((m) => m.desligarAlimentacaoNoPdfAoEntrar(idOs, statusAnterior, newStatus)).catch(() => {});
+  // Alimentação acompanha a fase em TODO caminho (quadro, Lousa, botão de fase, cancelar,
+  // faturamento): concluiu → as despesas vão para o financeiro; cancelou → as em aberto vão
+  // para a lixeira. Antes só o "Salvar" da janela fazia isso (OS-0814: concluída no quadro,
+  // requisição #6825 parada em "pedido"). As duas funções são idempotentes.
+  if (newStatus === "Concluída" || newStatus === "Cancelada") {
+    try {
+      const m = await import("@/lib/pos/alimentacao-os");
+      if (newStatus === "Concluída") await m.registrarAlimentacaoOS(idOs);
+      else await m.sincronizarAlimentacaoOS(idOs);
+    } catch (e) {
+      console.error(`[alimentacao-os] OS ${idOs} ao ir para ${newStatus} (ignorado):`, e instanceof Error ? e.message : e);
+    }
+  }
 
   // Registrar log
   const agora = new Date();

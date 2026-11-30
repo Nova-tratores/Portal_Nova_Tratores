@@ -254,9 +254,18 @@ export function planejarPendencias(d: DadosSync): PlanoPendencias {
     const ultimoPorPlaca = ultimoChecklistPorPlaca(d.checklists);
     const infoPorId = new Map([...ultimoPorPlaca.values()].map((c) => [c.id, c]));
     const problemasPorPlaca = new Map<string, Map<string, ItemChecklistSync & { mes: string }>>();
+    // itens respondidos OK no último checklist: só eles fecham pendência. Item em branco
+    // (checklist recém-aberto ou pela metade) não diz nada e não pode fechar.
+    const okPorPlaca = new Map<string, Set<string>>();
     for (const i of d.itensChecklist) {
       const c = infoPorId.get(i.checklist_id);
       if (!c) continue;
+      if (String(i.resposta || '') === 'ok') {
+        const ok = okPorPlaca.get(c.placa) || new Set<string>();
+        ok.add(i.item_key);
+        okPorPlaca.set(c.placa, ok);
+        continue;
+      }
       if (String(i.resposta || '') !== 'problema') continue;
       const m = problemasPorPlaca.get(c.placa) || new Map();
       m.set(i.item_key, { ...i, mes: c.mes });
@@ -278,9 +287,11 @@ export function planejarPendencias(d: DadosSync): PlanoPendencias {
         });
       }
       // item veio OK num checklist mais novo → fecha sozinho
+      const respondidosOk = okPorPlaca.get(placa) || new Set<string>();
       for (const r of d.pendencias) {
         if (r.placa !== placa || r.origem !== 'checklist' || r.status !== 'aberta' || !r.origem_ref) continue;
         if (problemas.has(r.origem_ref)) continue;
+        if (!respondidosOk.has(r.origem_ref)) continue; // sem resposta: continua aberta
         const mesRow = (r.data_ocorrencia || '').slice(0, 7);
         if (mesRow && chk.mes > mesRow) {
           fechar({ id: r.id, resolucao: `Item veio OK no checklist de ${chk.mes.slice(5, 7)}/${chk.mes.slice(0, 4)}.` });
