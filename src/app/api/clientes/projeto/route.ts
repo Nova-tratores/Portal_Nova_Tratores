@@ -105,8 +105,9 @@ export async function GET(req: NextRequest) {
       if (nums.length) {
         const { data } = await supabase.from("portal_nt_clientes_pv").select("*").in("num_pedido", nums);
         const ja = new Set(pvs.map((p: any) => `${p.num_pedido}|${p.empresa}`));
+        const idPorNum = new Map(meus.map((m: any) => [String(m.pedido_omie).replace(/^0+/, ""), m.id_pedido]));
         for (const pv of data || []) {
-          if (norm(pv.empresa) === norm(empresa) && !ja.has(`${pv.num_pedido}|${pv.empresa}`)) { pvs.push(pv); ja.add(`${pv.num_pedido}|${pv.empresa}`); }
+          if (norm(pv.empresa) === norm(empresa) && !ja.has(`${pv.num_pedido}|${pv.empresa}`)) { pvs.push({ ...pv, pvm: idPorNum.get(String(pv.num_pedido)) || null }); ja.add(`${pv.num_pedido}|${pv.empresa}`); }
         }
         // ainda não espelhado (webhook/sync) mas já faturado pelo portal
         for (const m of meus) {
@@ -227,9 +228,21 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // ─── PECAS: itens dos PVs ───
+    // ─── PECAS: itens dos PVs (sem os cancelados; a venda da máquina (PVM) vai à parte) ───
     const pecasLista: any[] = [];
+    const maquinasVendidas: any[] = [];
     for (const pv of pvs) {
+      if (pv.cancelado) continue;
+      if (pv.pvm) {
+        const its = typeof pv.itens === 'string' ? JSON.parse(pv.itens) : (pv.itens || []);
+        maquinasVendidas.push({
+          pvm: pv.pvm, num_pv: pv.num_pedido, numero_nf: pv.numero_nf || (String(pv.link_nf || '').match(/danfe_0*(\d+)/) || [])[1] || '',
+          link_nf: pv.link_nf || '', valor: pv.valor_total || 0, data: pv.data_previsao || pv.data_inclusao || '',
+          desc: its.map((i: any) => i.descricao || i.desc || '').filter(Boolean).join(' · '),
+          cliente: clienteMap.get(pv.cod_cli)?.nome_fantasia || clienteMap.get(pv.cod_cli)?.razao_social || '',
+        });
+        continue;
+      }
       const itens = typeof pv.itens === 'string' ? JSON.parse(pv.itens) : (pv.itens || []);
       for (const it of itens) {
         pecasLista.push({
@@ -283,8 +296,10 @@ export async function GET(req: NextRequest) {
     }
 
     const ultimoCliente = osDoProj[0] ? clienteMap.get(osDoProj[0].cod_cli) : null;
-    const valorTotalOS = osDoProj.reduce((s, o) => s + (o.valor_total || 0), 0);
-    const valorTotalPV = pvs.reduce((s: number, p: any) => s + (p.valor_total || 0), 0);
+    // cancelados não somam; a venda da máquina (PVM) não é "peça"
+    const valorTotalOS = osDoProj.filter((o) => !o.cancelada).reduce((s, o) => s + (o.valor_total || 0), 0);
+    const valorTotalPV = pvs.filter((p: any) => !p.cancelado && !p.pvm).reduce((s: number, p: any) => s + (p.valor_total || 0), 0);
+    const valorMaquinas = maquinasVendidas.reduce((s: number, m: any) => s + (m.valor || 0), 0);
 
     return NextResponse.json({
       projeto: nome,
@@ -299,14 +314,16 @@ export async function GET(req: NextRequest) {
       donos,
       servicos: servicosLista,
       pecas: pecasLista,
+      maquinas_vendidas: maquinasVendidas,
       requisicoes,
       revisoes,
       resumo: {
         total_os: osDoProj.length,
         os_faturadas: osDoProj.filter(o => o.faturada).length,
         valor_total_os: valorTotalOS,
-        total_pv: pvs.length,
+        total_pv: pvs.filter((p: any) => !p.cancelado && !p.pvm).length,
         valor_total_pv: valorTotalPV,
+        valor_maquinas: valorMaquinas,
         total_requisicoes: requisicoes.length,
         total_revisoes: revisoes.length,
       },
