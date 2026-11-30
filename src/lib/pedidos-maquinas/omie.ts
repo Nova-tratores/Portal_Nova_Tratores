@@ -301,7 +301,7 @@ export async function cancelarPedidoMaquina(id: number | string, motivo: string,
  * no portal (volta para "Em montagem", sem pedido Omie) para corrigir e enviar/faturar de novo.
  * Se a Omie recusar, a pessoa cancela a nota na Omie e usa o mesmo botão: o portal só confere e destrava.
  */
-export async function cancelarNfePedidoMaquina(id: number | string, motivo: string, usuario: string) {
+export async function cancelarNfePedidoMaquina(id: number | string, motivo: string, usuario: string, opts: { soConferir?: boolean } = {}) {
   const { pedido } = await lerCompleto(id);
   if (!pedido.faturado_omie_em && !pedido.nf_numero) throw new ErroPedido(409, 'Este pedido não tem NF-e emitida.');
   if (pedido.status === 'cancelado') throw new ErroPedido(409, 'Pedido cancelado.');
@@ -318,6 +318,7 @@ export async function cancelarNfePedidoMaquina(id: number | string, motivo: stri
   };
   let ok = cancelado(ped) || await nfCancelada();
   let pedidoAgora = false;
+  if (!ok && opts.soConferir) return { naoCancelada: true as const };
   if (!ok) {
     const horas = pedido.faturado_omie_em ? (Date.now() - Date.parse(pedido.faturado_omie_em)) / 3_600_000 : 0;
     if (horas > 24) {
@@ -351,9 +352,31 @@ export async function cancelarNfePedidoMaquina(id: number | string, motivo: stri
     faturado_omie_em: null, faturado_por: null, nf_numero: null, faturando_desde: null,
   }).eq('id', pedido.id);
   if (error) throw error;
+  // a trava do banco (tg_pedidos_maquinas_faturado) segura o vínculo se a migration nova faltar
+  const { data: depois } = await supabaseAdmin.from(T.pedidos).select('pedido_omie').eq('id', pedido.id).single();
+  if ((depois as { pedido_omie: string | null } | null)?.pedido_omie) {
+    throw new ErroPedido(503, 'A NF-e está cancelada na Omie, mas o banco ainda segura o pedido antigo: falta aplicar sql/pedidos-maquinas-cancelar-nfe.sql.');
+  }
   await supabaseAdmin.from('notas_fiscais_docs').update({ cancelada: true })
     .eq('conta_omie', /castro/i.test(pedido.empresa || '') ? 'CASTRO' : 'NOVA').eq('tipo', 'saida_produto').eq('pedido_cod', nCodPed);
   await log(pedido.id, `NF-e ${nf || ''} cancelada (pedido Omie ${pedido.pedido_omie} cancelado${pedidoAgora ? ' pelo portal' : ' na Omie'}): ${motivo}`, usuario,
     { nf, pedido_omie: pedido.pedido_omie, motivo, avisoPedido: avisoPedido || undefined });
   return { ok: true, nf, aviso: avisoPedido || undefined };
+}
+
+/** Ao abrir um pedido faturado: se a NF-e foi cancelada DIRETO na Omie, libera o pedido sozinho
+ *  (mesmo caminho do botão Cancelar NF-e). No máximo uma consulta a cada 2 min por pedido. */
+const conferidoEm = new Map<number, number>();
+export async function conferirCancelamentoNaOmie(pedido: PedidoMaquina): Promise<boolean> {
+  if (pedido.status !== 'faturado' || !pedido.omie_codigo_pedido) return false;
+  const ult = conferidoEm.get(pedido.id) || 0;
+  if (Date.now() - ult < 2 * 60_000) return false;
+  conferidoEm.set(pedido.id, Date.now());
+  try {
+    const r = await cancelarNfePedidoMaquina(pedido.id, 'NF-e cancelada direto na Omie', 'Portal (conferência com a Omie)', { soConferir: true });
+    return !!(r as { ok?: boolean }).ok;
+  } catch (e) {
+    console.error(`[pedidos-maquinas] conferir cancelamento ${pedido.id_pedido}: ${(e as Error).message}`);
+    return false;
+  }
 }
