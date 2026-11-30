@@ -1,7 +1,7 @@
 'use client';
 // Janela do Pedido de Máquinas: proposta · cliente/vendedor · máquinas · pagamento · Omie · histórico.
 // Grava campo a campo (ao sair do campo). Depois de enviado à Omie, só observação e previsão mudam.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   X, FileText, Unlink, Search, Plus, Trash2, Wand2, Send, Receipt, Ban, History, ExternalLink, Save, Eye,
 } from 'lucide-react';
@@ -71,6 +71,33 @@ function DadosCliente({ c }: { c: CadastroCli }) {
   );
 }
 
+/** Cor da linha do histórico pelo tipo do registro. */
+function corDoLog(acao: string): React.CSSProperties {
+  const a = String(acao || '');
+  if (/cancelad/i.test(a)) return { background: 'var(--portal-red-bg, #fee2e2)', color: 'var(--portal-red-fg, #991b1b)', fontWeight: 600 };
+  if (/^faturado/i.test(a)) return { background: 'var(--portal-green-bg, #dcfce7)', color: 'var(--portal-green-fg, #166534)', fontWeight: 600 };
+  if (/enviado à omie|atualizado na omie/i.test(a)) return { background: 'var(--portal-blue-bg, #e0f2fe)', color: 'var(--portal-blue-fg, #075985)' };
+  if (/erro|recus|não deixa|ainda não/i.test(a)) return { background: 'var(--portal-amber-bg, #fef3c7)', color: 'var(--portal-amber-fg, #92400e)' };
+  if (/retirado/i.test(a)) return { borderLeft: '3px solid #f87171' };
+  if (/incluído/i.test(a)) return { borderLeft: '3px solid #4ade80' };
+  return {};
+}
+
+/** PDF oficial do pedido de venda na Omie (abre numa aba). */
+async function abrirPdfPedidoOmie(p: Pedido) {
+  if (!p.omie_codigo_pedido) throw new Error('Pedido ainda sem código na Omie.');
+  const aba = window.open('', '_blank');
+  try {
+    const r = await fetchAuth(`/api/clientes/print?tipo=pv&cod=${p.omie_codigo_pedido}&empresa=${encodeURIComponent(p.empresa || 'Nova Tratores')}&embed=1`);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `Erro ${r.status}`); }
+    const tipo = r.headers.get('Content-Type') || '';
+    const blob = tipo.includes('pdf') ? await r.blob() : new Blob([await r.text()], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    if (aba) aba.location.href = url; else window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) { aba?.close(); throw e; }
+}
+
 /** Baixa a NF-e do pedido (PDF abre numa aba, XML baixa). */
 async function baixarNota(pedidoId: number, tipo: 'pdf' | 'xml') {
   const aba = tipo === 'pdf' ? window.open('', '_blank') : null;
@@ -137,14 +164,28 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
   const p = d?.pedido;
   const enviado = !!p?.pedido_omie;
   const encerrado = p?.status === 'faturado' || p?.status === 'cancelado';
-  const podeEditar = pode(M, 'editar') && !encerrado; // já na Omie: muda aqui e clica em "Atualizar na Omie"
+  const podeEditar = pode(M, 'editar') && !encerrado && !ocupado; // trava enquanto grava; já na Omie: muda aqui e clica em "Atualizar na Omie"
 
+  // Uma ação por vez: clique repetido enquanto grava é ignorado (o log mostrava a mesma
+  // alteração 3 vezes — a pessoa não via reação e clicava de novo). O cabeçalho mostra "Salvando…".
+  const emAndamento = useRef(false);
+  const [salvoEm, setSalvoEm] = useState(0);
   const acao = async (rotulo: string, fn: () => Promise<unknown>, ok?: string) => {
+    if (emAndamento.current) return;
+    emAndamento.current = true;
     setOcupado(rotulo); setErro(''); setMsg('');
-    try { await fn(); if (ok) setMsg(ok); await carregar(); onMudou(); }
+    try { await fn(); if (ok) setMsg(ok); await carregar(); onMudou(); setSalvoEm(Date.now()); }
     catch (e) { setErro((e as Error).message); }
-    finally { setOcupado(''); }
+    finally { setOcupado(''); emAndamento.current = false; }
   };
+  const [agora, setAgora] = useState(0);
+  useEffect(() => {
+    if (!salvoEm) return;
+    setAgora(Date.now());
+    const t = setTimeout(() => setAgora(Date.now()), 2500);
+    return () => clearTimeout(t);
+  }, [salvoEm]);
+  const mostrarSalvo = !!salvoEm && agora - salvoEm < 2500;
 
   const salvarCampo = (campo: string, valor: unknown) => {
     if (!p || JSON.stringify(p[campo] ?? null) === JSON.stringify(valor ?? null)) return;
@@ -169,8 +210,20 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface)', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 18, fontWeight: 800 }}>{p.id_pedido}</span>
           <span className="pm-selo" style={{ background: `${fase.cor}22`, color: fase.cor }}>{fase.rotulo}</span>
-          {enviado && <span className="pm-selo" style={{ background: '#e0f2fe', color: '#075985' }}>Omie nº {p.pedido_omie}</span>}
-          {p.nf_numero && <span className="pm-selo" style={{ background: '#dcfce7', color: '#166534' }}>NF-e {p.nf_numero}</span>}
+          {enviado && (
+            <button className="pm-selo" title="Abrir o PDF do pedido de venda (Omie)" style={{ background: '#e0f2fe', color: '#075985', border: 'none', cursor: 'pointer', minHeight: 28 }}
+              onClick={() => { setErro(''); abrirPdfPedidoOmie(p).catch((e) => setErro((e as Error).message)); }}>
+              Omie nº {p.pedido_omie} ↗
+            </button>
+          )}
+          {p.nf_numero && (
+            <button className="pm-selo" title="Abrir a NF-e (DANFE)" style={{ background: '#dcfce7', color: '#166534', border: 'none', cursor: 'pointer', minHeight: 28 }}
+              onClick={() => { setErro(''); baixarNota(p.id, 'pdf').catch((e) => setErro((e as Error).message)); }}>
+              NF-e {p.nf_numero} ↗
+            </button>
+          )}
+          {ocupado && <span className="pm-selo" style={{ background: '#fef3c7', color: '#92400e' }}>Salvando…</span>}
+          {!ocupado && mostrarSalvo && <span className="pm-selo" style={{ background: '#dcfce7', color: '#166534' }}>Salvo ✓</span>}
           <span style={{ marginLeft: 'auto', fontSize: 18, fontWeight: 800, color: '#dc2626' }}>{brl(total)}</span>
           <button className="pm-btn" onClick={onFechar} aria-label="Fechar"><X size={18} /></button>
         </div>
@@ -334,7 +387,7 @@ export default function PedidoDrawer({ id, onFechar, onMudou }: { id: string | n
             <div className="pm-sec-tit"><History size={15} /> Histórico</div>
             <div className="pm-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
               {d.logs.map((l) => (
-                <div key={l.id} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <div key={l.id} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '4px 8px', borderRadius: 6, ...corDoLog(l.acao) }}>
                   <span style={{ color: 'var(--text-light)', whiteSpace: 'nowrap' }}>{new Date(l.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
                   <span style={{ fontWeight: 600 }}>{l.usuario || '—'}</span>
                   <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{l.acao}</span>

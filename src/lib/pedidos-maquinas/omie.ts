@@ -67,6 +67,20 @@ export async function montarPayload(id: number | string, opts: { atualizar?: boo
   if (chassis.length) refs.unshift(`Chassi: ${chassis.join(', ')}`);
   // Vendedor e pagamento também na observação (o vendedor nem sempre é achado no cadastro da Omie)
   if (vendedor?.nome) refs.unshift(`Vendedor: ${vendedor.nome}`);
+  // Pedido refeito depois de NF-e cancelada: o pedido anterior, a NF e o motivo vão na observação
+  {
+    const { data: cancs } = await supabaseAdmin.from(T.logs).select('acao, detalhes, criado_em')
+      .eq('pedido_id', pedido.id).ilike('acao', 'NF-e%cancelada%').order('criado_em');
+    const vistos = new Set<string>();
+    for (const c of (cancs || []) as { acao: string; detalhes: { nf?: string | null; pedido_omie?: string | null; motivo?: string } | null; criado_em: string }[]) {
+      const ped = String(c.detalhes?.pedido_omie || '').replace(/^0+/, '');
+      if (!ped || vistos.has(ped)) continue;
+      vistos.add(ped);
+      const quando = new Date(c.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+      const nf = c.detalhes?.nf ? `NF-e ${c.detalhes.nf} ` : 'NF-e ';
+      refs.push(`Substitui o pedido ${ped} (${nf}cancelada em ${quando}${c.detalhes?.motivo ? `: ${String(c.detalhes.motivo).slice(0, 150)}` : ''})`);
+    }
+  }
   const pg = parcelas.filter((x) => Number(x.valor) > 0);
   if (pg.length) {
     const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
