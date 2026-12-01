@@ -13,6 +13,7 @@ import { tempoRelativo } from '@/lib/ajustes/tempo-relativo';
 import { RECORTES, RECORTE_PADRAO, ehRecorte, aplicarRecorte, resumir, type Recorte } from '@/lib/ajustes/baixa-contas-recorte';
 import { baixaAntecipadaSuspeita } from '@/lib/ajustes/boletos-fornecedor';
 import PainelBoletosBaixa from '@/components/ajustes/PainelBoletosBaixa';
+import VisualizadorDocumento, { type DocumentoVisualizavel } from '@/components/comum/VisualizadorDocumento';
 import { PaginaFin, CampoFin, Segmentado, BotaoFin, ChipSituacao, Chip, RodapeGrade, JanelaFin, ThOrdena, TEAL } from '@/components/ajustes/omie-fin';
 
 const LS_RECORTE = 'baixa-contas-recorte';
@@ -28,6 +29,7 @@ interface Titulo {
   valorAberto: number; dataEmissao?: string; vencimento?: string; previsao?: string | null; numeroDoc?: string;
   parcela?: string; status?: string; contraparte?: string; categoria?: string;
   codigoFornecedor?: number | null; observacao?: string | null; idOrigem?: string | null; // COMP = duplicata da NF
+  chaveNfe?: string | null; // chave da NF-e que gerou o título → abre a nota
 }
 interface AbertosPayload { titulos?: Titulo[]; total?: number; erro?: string; sincronizadoEm?: string | null }
 interface ContaCorrente { codigo: string | number; descricao: string; tipo?: string; banco?: string }
@@ -94,6 +96,16 @@ export default function BaixaContasPage() {
   const [filtros, setFiltros] = useState<Record<string, string>>({});
   const [modalTitulo, setModalTitulo] = useState<Titulo | null>(null);
   const [versaoBoletos, setVersaoBoletos] = useState(0);
+  const [docNota, setDocNota] = useState<DocumentoVisualizavel | null>(null);
+  const abrirNota = useCallback((l: Titulo) => {
+    if (!l.chaveNfe) return;
+    const num = String(l.numeroDoc || '').split('/')[0].replace(/^0+/, '') || l.chaveNfe.slice(25, 34).replace(/^0+/, '');
+    setDocNota({
+      titulo: `NF ${num} · ${l.contraparte || ''}`,
+      url: `/api/financeiro/contas/nota?chave=${l.chaveNfe}&conta=${encodeURIComponent(String(l.conta || conta || '').toUpperCase())}`,
+      nome: `NF-${num}-${String(l.conta || conta || '').toUpperCase()}`,
+    });
+  }, [conta]);
 
   const buscar = useCallback(async () => {
     if (!conta) { setTitulos([]); return; }
@@ -232,7 +244,14 @@ export default function BaixaContasPage() {
                         <td className="nowrap" style={{ color: prevDif ? '#b45309' : '#6b7a89', fontWeight: prevDif ? 600 : 400, fontSize: 12 }} title={prevDif ? 'previsão diferente do vencimento' : undefined}>{fmtData(l.previsao || l.vencimento) || '-'}</td>
                         <td><ChipSituacao s={l.status} /></td>
                         <td>{l.contraparte || '-'}</td>
-                        <td className="apagado nowrap">{l.numeroDoc || '-'}</td>
+                        <td className="apagado nowrap">
+                          {l.chaveNfe ? (
+                            <button type="button" onClick={() => abrirNota(l)} title="Abrir a nota fiscal deste título"
+                              style={{ background: 'none', border: 0, padding: '6px 0', minHeight: 40, cursor: 'pointer', color: TEAL, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 2, display: 'inline-flex', alignItems: 'center', gap: 5, font: 'inherit' }}>
+                              <i className="fas fa-file-invoice" style={{ fontSize: 12 }} />{l.numeroDoc || 'Ver nota'}
+                            </button>
+                          ) : (l.numeroDoc || '-')}
+                        </td>
                         <td className="apagado nowrap">{l.parcela || '-'}</td>
                         <td className="apagado">{l.categoria || '-'}</td>
                         <td className="num" style={{ fontWeight: 600 }}>
@@ -250,6 +269,8 @@ export default function BaixaContasPage() {
           </div>
         </>
       )}
+
+      {docNota && <VisualizadorDocumento key={docNota.url} doc={docNota} onClose={() => setDocNota(null)} />}
 
       {modalTitulo && (
         <ModalBaixa titulo={modalTitulo} tipo={tipo} conta={conta}
