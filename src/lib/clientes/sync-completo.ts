@@ -8,6 +8,7 @@ import { omie } from "@/lib/omie/porta";
 import { resolverNfseDaOS, OR_OS_SEM_PDF_NFSE } from "@/lib/clientes/nfse-omie";
 import { paginar } from "@/lib/db/paginar";
 import { comMidia } from '@/lib/midia';
+import { camposEnderecoExtra, upsertCadastroOmie } from "@/lib/clientes/cadastro-colunas";
 
 const supabase = comMidia(createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || "",
@@ -145,6 +146,7 @@ async function syncClientes(acc: OmieAccount) {
         bairro: c.bairro || "",
         cep: c.cep || "",
         inscricao_estadual: c.inscricao_estadual || "",
+        ...camposEnderecoExtra(c),
         inativo: c.inativo || "N",
         tags: c.tags || "",
         updated_at: new Date().toISOString(),
@@ -157,9 +159,7 @@ async function syncClientes(acc: OmieAccount) {
 
   for (let i = 0; i < clientes.length; i += 200) {
     const batch = clientes.slice(i, i + 200);
-    const { error } = await supabase
-      .from("portal_nt_clientes_cadastro_omie")
-      .upsert(batch, { onConflict: "cod_cli,empresa" });
+    const { error } = await upsertCadastroOmie(supabase, batch);
     if (error) throw new Error(`Erro upsert clientes ${acc.name}: ${error.message}`);
   }
 

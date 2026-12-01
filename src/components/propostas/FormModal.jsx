@@ -10,6 +10,7 @@ import AcompanhamentoProposta from './AcompanhamentoProposta'
 import { resumoCondicoes, PAGAMENTO_VAZIO } from '@/lib/propostas/pagamento'
 import { itemVazio, itemDoCatalogo, cabecalhoDosItens, salvarItens, conferirItens, totaisItens, formatBRL } from '@/lib/propostas/itens'
 import { gerarPdfProposta } from '@/lib/propostas/pdf-proposta'
+import { cadastroTemNumero, clientesDoCadastro } from '@/lib/propostas/clientes-omie'
 
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 function Sec({ n, children }) {
@@ -88,8 +89,18 @@ export default function FormModal({ onClose, onSaved, initialData, pedido = null
           }
           return allData
         }
+        // Clientes da Omie: o cadastro que o portal sincroniza (NOVA + CASTRO). Enquanto ele
+        // não tiver o número do endereço (sql/clientes-cadastro-endereco-numero.sql + 1 sync),
+        // segue na tabela antiga Clientes_Omie, que não recebe mais clientes novos.
+        const carregarClientesOmie = async () => {
+          try {
+            const cad = await fetchAll('portal_nt_clientes_cadastro_omie')
+            if (cadastroTemNumero(cad)) return clientesDoCadastro(cad)
+          } catch { /* cai na tabela antiga */ }
+          return fetchAll('Clientes_Omie')
+        }
         const [dataOmie, dataManual, dataVend, dataTags] = await Promise.all([
-          fetchAll('Clientes_Omie'),
+          carregarClientesOmie(),
           fetchAll('Cliente_Manual'),
           supabase.from('vendedores').select('id,nome').eq('ativo', true).order('nome'),
           supabase.from('proposta_tags').select('*').order('nome'),

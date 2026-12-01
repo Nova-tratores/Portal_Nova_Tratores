@@ -5,6 +5,7 @@ import { contaOmie } from "@/lib/omie/contas";
 import { omie, comPrioridade } from "@/lib/omie/porta";
 import { resolverNfseDaOS, resolverReciboDaOS } from "@/lib/clientes/nfse-omie";
 import { comMidia } from '@/lib/midia';
+import { camposEnderecoExtra, upsertCadastroOmie } from "@/lib/clientes/cadastro-colunas";
 
 const supabase = comMidia(createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || "",
@@ -398,7 +399,7 @@ async function tratarWebhook(origem: string, body: any): Promise<NextResponse> {
       if (codCli) {
         try {
           const cli: any = await omieCall("/geral/clientes/", "ConsultarCliente", { codigo_cliente_omie: codCli }, acc);
-          await supabase.from("portal_nt_clientes_cadastro_omie").upsert({
+          await upsertCadastroOmie(supabase, [{
             cod_cli: cli.codigo_cliente_omie,
             empresa: acc.name,
             razao_social: cli.razao_social || "",
@@ -412,9 +413,10 @@ async function tratarWebhook(origem: string, body: any): Promise<NextResponse> {
             bairro: cli.bairro || "",
             cep: cli.cep || "",
             inscricao_estadual: cli.inscricao_estadual || "",
+            ...camposEnderecoExtra(cli),
             inativo: cli.inativo || "N",
             updated_at: new Date().toISOString(),
-          }, { onConflict: "cod_cli,empresa" });
+          }]);
           console.log(`[webhook] Cliente ${codCli} atualizado`);
         } catch {}
         return NextResponse.json({ ok: true, tipo: "cliente", cod_cli: codCli });
