@@ -77,6 +77,7 @@ export const MODULOS: ModuloDash[] = [
   { id: 'mecanicos', nome: 'Gestão Pós Vendas', nomeAntigo: 'Painel dos Técnicos', frase: 'Jornada, resultado e comissão dos técnicos', href: '/mecanicos', icon: Users, setor: 'posvendas', modulo: 'mecanicos' },
   { id: 'sat', nome: 'SAT Digital', nomeAntigo: 'Chamados (SAT)', frase: 'Pedidos de atendimento que chegam dos clientes', href: '/sat', icon: Headset, setor: 'posvendas' },
   { id: 'mapa-geral', nome: 'Mapa Técnico', nomeAntigo: 'Mapa dos Técnicos', frase: 'Onde está cada técnico agora', href: '/mapa-geral', icon: Map, setor: 'posvendas', modulo: 'mapa', alternativas: ['frota'] },
+  { id: 'boletins', nome: 'Boletins das fábricas', frase: 'Boletins da Mahindra e das outras marcas, e os tratores de cada campanha', href: '/boletins', icon: FileText, setor: 'posvendas', modulo: 'boletins', alternativas: ['pos', 'garantias', 'revisoes', 'ppv', 'mecanicos'] }, // ver = lib/boletins/acesso.ts
   { id: 'fotos-tecnicos', nome: 'Fotos dos Técnicos', nomeAntigo: 'Fotos das OS', frase: 'O que os técnicos fotografaram em campo', href: '/fotos-tecnicos', icon: Camera, setor: 'posvendas', modulo: 'fotos-tecnicos' },
 
   // ── Peças

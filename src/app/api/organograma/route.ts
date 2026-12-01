@@ -7,7 +7,7 @@ import { autenticar } from '@/lib/auth/server';
 import { supabaseAdmin } from '@/lib/server/supabase-admin';
 import { registrarAuditLog } from '@/lib/server/audit-notify';
 import { criaCiclo, type VinculoOrg } from '@/lib/organograma/arvore';
-import { gravarVinculo, lerAcessos, lerOrganograma, lerVinculos, telasParaMarcar } from '@/lib/organograma/server';
+import { gravarPosicoes, gravarVinculo, lerAcessos, limparPosicoes, lerOrganograma, lerVinculos, telasParaMarcar } from '@/lib/organograma/server';
 import { esquecerPapeis } from '@/lib/organograma/papeis';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +35,27 @@ export async function PATCH(req: NextRequest) {
   if (!auth.isAdmin) return NextResponse.json({ error: 'Só administrador edita o organograma' }, { status: 403 });
 
   const b = await req.json().catch(() => null) as Record<string, unknown> | null;
+
+  // Modo Livre: posição dos cartões (várias de uma vez) ou "arrumar de novo" (apaga todas).
+  if (b && (Array.isArray(b.posicoes) || b.limparPosicoes === true)) {
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000 ? Math.round(v) : null);
+    const itens = Array.isArray(b.posicoes) ? (b.posicoes as Array<Record<string, unknown>>).slice(0, 500).map((p) => ({
+      pessoa_chave: typeof p?.pessoa_chave === 'string' ? p.pessoa_chave : '', x: num(p?.x), y: num(p?.y),
+    })) : [];
+    if (itens.some((i) => !CHAVE.test(i.pessoa_chave) || i.x == null || i.y == null)) return NextResponse.json({ error: 'Posição inválida' }, { status: 400 });
+    try {
+      if (b.limparPosicoes === true) await limparPosicoes(); else await gravarPosicoes(itens, auth.userId);
+      if (b.limparPosicoes === true) {
+        const { data: eu } = await supabaseAdmin.from('financeiro_usu').select('nome').eq('id', auth.userId).maybeSingle();
+        await registrarAuditLog({ userId: auth.userId, userName: eu?.nome || auth.email || 'admin', sistema: 'organograma', acao: 'arrumar_automatico', entidade: 'organograma', entidadeId: 'posicoes', entidadeLabel: 'Organograma', detalhes: {} }).catch(() => {});
+      }
+      return NextResponse.json({ ok: true });
+    } catch (e) {
+      if ((e as { faltando?: boolean }).faltando) return NextResponse.json({ error: 'Falta aplicar sql/organograma-posicao-livre.sql no Supabase para salvar a posição dos cartões.', migracaoFaltando: true }, { status: 503 });
+      return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    }
+  }
+
   const pessoa = typeof b?.pessoa_chave === 'string' ? b.pessoa_chave : '';
   if (!CHAVE.test(pessoa)) return NextResponse.json({ error: 'Pessoa inválida' }, { status: 400 });
   if (b?.gestor_chave != null && (typeof b.gestor_chave !== 'string' || !CHAVE.test(b.gestor_chave))) {

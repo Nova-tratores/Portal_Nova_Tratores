@@ -25,6 +25,7 @@ const ABAS: { modulo: string; label: string; href: string; livre?: boolean; alte
   // Mapa: mesma regra da tela (mapa OU frota). Antes pedia 'mapa-geral', chave que ninguém usa.
   { modulo: 'mapa', alternativas: ['frota'], label: 'Mapa Técnico', href: '/mapa-geral' },
   { modulo: 'fotos-tecnicos', label: 'Fotos Técnicos', href: '/fotos-tecnicos' },
+  { modulo: 'boletins', label: 'Boletins', href: '/boletins', alternativas: ['pos', 'garantias', 'revisoes', 'ppv', 'mecanicos'] }, // = lib/boletins/acesso.ts
 ];
 
 export default function ServicosNav() {

@@ -112,6 +112,35 @@ export interface DadosOrganograma {
   tarefasFaltando: boolean;
   /** sql/organograma-tarefa-telas.sql ainda não aplicada */
   telasFaltando: boolean;
+  /** sql/organograma-posicao-livre.sql ainda não aplicada (modo Livre não salva) */
+  posicaoFaltando: boolean;
+}
+
+const CAMPOS_VINC = 'pessoa_chave,gestor_chave,topo,fora,cargo,ordem';
+
+/** Lê os vínculos com a posição livre; sem a coluna, lê sem ela. */
+async function lerVinculosComPosicao(): Promise<{ vinculos: VinculoOrg[]; posicaoFaltando: boolean; erro: { message: string; code?: string } | null }> {
+  const r = await supabaseAdmin.from('org_pessoas').select(`${CAMPOS_VINC},pos_x,pos_y`);
+  if (!r.error) return { vinculos: (r.data || []) as VinculoOrg[], posicaoFaltando: false, erro: null };
+  if (!/pos_[xy]/.test(r.error.message) || !faltando(r.error)) return { vinculos: [], posicaoFaltando: false, erro: r.error };
+  const s = await supabaseAdmin.from('org_pessoas').select(CAMPOS_VINC);
+  return { vinculos: (s.data || []) as VinculoOrg[], posicaoFaltando: true, erro: s.error };
+}
+
+/** Grava a posição livre de vários cartões numa ida (só pos_x/pos_y; null = volta ao automático). */
+export async function gravarPosicoes(itens: Array<{ pessoa_chave: string; x: number | null; y: number | null }>, userId: string): Promise<void> {
+  if (!itens.length) return;
+  const agora = new Date().toISOString();
+  const { error } = await supabaseAdmin.from('org_pessoas').upsert(
+    itens.map((i) => ({ pessoa_chave: i.pessoa_chave, pos_x: i.x, pos_y: i.y, atualizado_em: agora, atualizado_por: userId })),
+    { onConflict: 'pessoa_chave' });
+  if (error) throw Object.assign(new Error(error.message), { code: error.code, faltando: faltando(error) });
+}
+
+/** Apaga todas as posições livres (todo mundo volta ao desenho automático). */
+export async function limparPosicoes(): Promise<void> {
+  const { error } = await supabaseAdmin.from('org_pessoas').update({ pos_x: null, pos_y: null }).not('pos_x', 'is', null);
+  if (error) throw Object.assign(new Error(error.message), { code: error.code, faltando: faltando(error) });
 }
 
 const CAMPOS_TAREFA = 'id,origem,ordem,numero,assunto,acao,onde,quando,frequencia,quem,justificativa,destinatario,areas';
@@ -220,10 +249,10 @@ export async function lerOrganograma(): Promise<DadosOrganograma> {
     lerTarefas(),
   ]);
   let migracaoFaltando = false;
-  const { data: vinc, error } = await supabaseAdmin.from('org_pessoas').select('pessoa_chave,gestor_chave,topo,fora,cargo,ordem');
+  const { vinculos: vinc, posicaoFaltando, erro: error } = await lerVinculosComPosicao();
   if (error) { if (faltando(error)) migracaoFaltando = true; else throw new Error(error.message); }
   const pessoas = juntarPessoas(usuarios, rh).map((p) => ({ ...p, papeis: papeis.get(p.chave) || [], pratica: pratica.get(p.chave) || [] }));
-  return { pessoas, vinculos: (vinc || []) as VinculoOrg[], migracaoFaltando, rhConfigurado: rhConfigurado(), ...trf };
+  return { pessoas, vinculos: vinc, migracaoFaltando, posicaoFaltando, rhConfigurado: rhConfigurado(), ...trf };
 }
 
 export async function lerVinculos(): Promise<VinculoOrg[]> {

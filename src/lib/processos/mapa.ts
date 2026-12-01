@@ -10,27 +10,35 @@ export type SetorMapa = 'Comercial' | 'Pós-venda' | 'Financeiro' | 'Geral';
 export interface NoMapa { id: ProcessoId; setor: SetorMapa; x: number; y: number }
 
 /** Tamanho do desenho e dos cartões (coordenadas do SVG). */
-export const MAPA = { W: 1120, H: 720, NO_W: 260, NO_H: 124 };
+export const MAPA = { W: 1180, H: 810, NO_W: 280, NO_H: 112 };
 
 export const SETORES_MAPA: Array<{ setor: SetorMapa; x: number; y: number; w: number; h: number; cor: string }> = [
-  { setor: 'Comercial', x: 20, y: 20, w: 330, h: 540, cor: '#b91c1c' },
-  { setor: 'Pós-venda', x: 395, y: 20, w: 330, h: 540, cor: '#0369a1' },
-  { setor: 'Financeiro', x: 770, y: 20, w: 330, h: 540, cor: '#15803d' },
-  { setor: 'Geral', x: 395, y: 575, w: 705, h: 130, cor: '#6d28d9' },
+  { setor: 'Comercial', x: 20, y: 16, w: 340, h: 580, cor: '#b91c1c' },
+  { setor: 'Pós-venda', x: 420, y: 16, w: 340, h: 580, cor: '#0369a1' },
+  { setor: 'Financeiro', x: 820, y: 16, w: 340, h: 580, cor: '#15803d' },
+  { setor: 'Geral', x: 420, y: 626, w: 340, h: 176, cor: '#6d28d9' },
 ];
 
 export const NOS_MAPA: NoMapa[] = [
-  { id: 'propostas', setor: 'Comercial', x: 55, y: 60 },
-  { id: 'sc', setor: 'Comercial', x: 55, y: 245 },
-  { id: 'pedidos-maquinas', setor: 'Comercial', x: 55, y: 420 },
-  { id: 'os', setor: 'Pós-venda', x: 430, y: 60 },
-  { id: 'ppv', setor: 'Pós-venda', x: 430, y: 245 },
-  { id: 'garantias', setor: 'Pós-venda', x: 430, y: 420 },
-  { id: 'requisicoes', setor: 'Financeiro', x: 805, y: 60 },
-  { id: 'financeiro-pagar', setor: 'Financeiro', x: 805, y: 245 },
-  { id: 'financeiro-receber', setor: 'Financeiro', x: 805, y: 420 },
-  { id: 'tickets', setor: 'Geral', x: 430, y: 590 },
+  { id: 'propostas', setor: 'Comercial', x: 50, y: 64 },
+  { id: 'sc', setor: 'Comercial', x: 50, y: 264 },
+  { id: 'pedidos-maquinas', setor: 'Comercial', x: 50, y: 464 },
+  { id: 'os', setor: 'Pós-venda', x: 450, y: 64 },
+  { id: 'ppv', setor: 'Pós-venda', x: 450, y: 264 },
+  { id: 'garantias', setor: 'Pós-venda', x: 450, y: 464 },
+  { id: 'requisicoes', setor: 'Financeiro', x: 850, y: 64 },
+  { id: 'financeiro-pagar', setor: 'Financeiro', x: 850, y: 264 },
+  { id: 'financeiro-receber', setor: 'Financeiro', x: 850, y: 464 },
+  { id: 'tickets', setor: 'Geral', x: 450, y: 674 },
 ];
+
+/** Nome curto no cartão do mapa (o completo fica no fluxograma). */
+export const NOME_NO_MAPA: Record<string, string> = {
+  propostas: 'Propostas', sc: 'Solicitação de Compras', 'pedidos-maquinas': 'Pedidos de Máquinas',
+  os: 'Ordens de Serviço (OS)', ppv: 'Pedidos de peças (PPV)', garantias: 'Garantias',
+  requisicoes: 'Requisições', 'financeiro-pagar': 'Contas a pagar', 'financeiro-receber': 'Cobranças (a receber)',
+  tickets: 'Tickets',
+};
 
 export interface ResumoNo {
   id: ProcessoId;
@@ -125,28 +133,61 @@ export function contarLigacoes(d: DadosLigacoes): ArestaMapa[] {
   return out;
 }
 
-/** Ponto de saída/chegada da seta entre dois cartões e o caminho (curva) do SVG. */
-export function caminhoAresta(a: NoMapa, b: NoMapa): { d: string; lx: number; ly: number } {
+/** Ponto de saída/chegada da seta entre dois cartões e o caminho (curva) do SVG.
+ * `dy0`/`dy1` afastam as pontas quando várias setas saem/chegam no mesmo lado do cartão. */
+export function caminhoAresta(a: NoMapa, b: NoMapa, dy0 = 0, dy1 = 0): { d: string; lx: number; ly: number } {
   const { NO_W: w, NO_H: h } = MAPA;
   if (a.x === b.x) {
     // mesma coluna: adjacentes descem pelo meio; pulando um cartão, contorna pela esquerda
     const desce = b.y > a.y;
-    const pula = Math.abs(b.y - a.y) > 200;
+    const pula = Math.abs(b.y - a.y) > 250;
     if (!pula) {
       const x = a.x + w / 2, y0 = desce ? a.y + h : a.y, y1 = desce ? b.y : b.y + h;
-      return { d: `M${x},${y0} L${x},${y1}`, lx: x + 10, ly: (y0 + y1) / 2 + 4 };
+      return { d: `M${x},${y0} L${x},${y1}`, lx: x + 22, ly: (y0 + y1) / 2 + 4 };
     }
     const x0 = a.x, y0 = a.y + h / 2, y1 = b.y + h / 2, bojo = -32;
-    return { d: `M${x0},${y0} C${x0 + bojo},${y0} ${x0 + bojo},${y1} ${x0},${y1}`, lx: x0 + bojo * 0.75 - 4, ly: (y0 + y1) / 2 };
+    return { d: `M${x0},${y0} C${x0 + bojo},${y0} ${x0 + bojo},${y1} ${x0},${y1}`, lx: x0 + bojo * 0.75 - 10, ly: (y0 + y1) / 2 };
   }
   const direita = b.x > a.x;
   const x0 = direita ? a.x + w : a.x, x1 = direita ? b.x : b.x + w;
-  const y0 = a.y + h / 2, y1 = b.y + h / 2;
+  const y0 = a.y + h / 2 + dy0, y1 = b.y + h / 2 + dy1;
   if (Math.abs(b.x - a.x) > 500) {
     // atravessa o setor do meio: passa por baixo dos cartões
-    const yb = Math.max(a.y, b.y) + h + 22;
-    return { d: `M${a.x + w / 2},${a.y + h} C${a.x + w / 2},${yb} ${b.x + w / 2},${yb} ${b.x + w / 2},${b.y + h}`, lx: (a.x + b.x + w) / 2, ly: yb - 2 };
+    const yb = Math.max(a.y, b.y) + h + 34;
+    return { d: `M${a.x + w / 2},${a.y + h} C${a.x + w / 2},${yb} ${b.x + w / 2},${yb} ${b.x + w / 2},${b.y + h}`, lx: (a.x + b.x + w) / 2, ly: yb - 4 };
   }
   const mx = (x0 + x1) / 2;
-  return { d: `M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}`, lx: mx, ly: (y0 + y1) / 2 - 6 };
+  // seta longa (muita diferença de altura): rótulo perto do destino, para não cruzar com outros
+  const t = Math.abs(y1 - y0) > 300 ? 0.78 : 0.5;
+  const u = 1 - t;
+  const bx = u * u * u * x0 + 3 * u * u * t * mx + 3 * u * t * t * mx + t * t * t * x1;
+  const by = u * u * u * y0 + 3 * u * u * t * y0 + 3 * u * t * t * y1 + t * t * t * y1;
+  return { d: `M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}`, lx: bx, ly: by - 6 };
+}
+
+/** Afasta as pontas das setas que saem/chegam no mesmo lado de um cartão (16 px entre elas). */
+export function deslocamentos(arestas: Array<{ de: string; para: string }>): Map<string, { dy0: number; dy1: number }> {
+  const pos = new Map(NOS_MAPA.map((n) => [n.id as string, n]));
+  const lados = new Map<string, string[]>();
+  const marca = (k: string, chave: string) => { const l = lados.get(k) || []; l.push(chave); lados.set(k, l); };
+  for (const a of arestas) {
+    const na = pos.get(a.de), nb = pos.get(a.para);
+    if (!na || !nb || na.x === nb.x || Math.abs(nb.x - na.x) > 500) continue;
+    const ch = `${a.de}>${a.para}`;
+    marca(`s:${a.de}:${nb.x > na.x ? 'd' : 'e'}`, ch);
+    marca(`c:${a.para}:${nb.x > na.x ? 'e' : 'd'}`, ch);
+  }
+  const out = new Map<string, { dy0: number; dy1: number }>();
+  for (const a of arestas) out.set(`${a.de}>${a.para}`, { dy0: 0, dy1: 0 });
+  for (const [k, l] of lados) {
+    // ordena pela altura do outro cartão, para as setas não se cruzarem na ponta
+    const outro = (ch: string) => pos.get(k.startsWith('s:') ? ch.split('>')[1] : ch.split('>')[0])!.y;
+    l.sort((p, q) => outro(p) - outro(q));
+    l.forEach((ch, i) => {
+      const d = (i - (l.length - 1) / 2) * 16;
+      const o = out.get(ch)!;
+      if (k.startsWith('s:')) o.dy0 = d; else o.dy1 = d;
+    });
+  }
+  return out;
 }

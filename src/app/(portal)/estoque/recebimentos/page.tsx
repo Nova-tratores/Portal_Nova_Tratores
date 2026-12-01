@@ -1894,7 +1894,8 @@ function ModalEntrada({ r, conta, criadoPor, userId, userNome, onClose, onConclu
                     <td style={{ ...mTd, fontFamily: 'monospace' }}>{it.cfop || ''}</td>
                     <td style={{ ...mTd, fontFamily: 'monospace', color: '#64748b' }}>{it.cfopEntrada || '(ao processar)'}</td>
                     <td style={mTd}>
-                      <input type="text" value={cfops[i] ?? ''} disabled={ignorado}
+                      <input type="text" value={cfops[i] ?? ''}
+                        title={ignorado ? 'A Omie exige o CFOP de entrada até no item ignorado' : undefined}
                         onChange={(e) => { setCfops((s) => ({ ...s, [i]: e.target.value })); setCfopDeMapa((m) => { if (!m.has(i)) return m; const n = new Set(m); n.delete(i); return n; }); }}
                         placeholder={it.cfopEntradaSugerido || cfopEntradaEquiv(it.cfop) || '1.949'}
                         style={{ border: '1px solid #cbd5e1', borderRadius: 4, padding: '2px 6px', width: 90, fontFamily: 'monospace', fontSize: '.72rem' }} />
