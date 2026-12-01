@@ -59,8 +59,9 @@ function GarantiasPageInner() {
     const sp = new URLSearchParams(window.location.search);
     const id = sp.get('id');
     if (id) setDrawerId(id);
-    if (sp.get('aba') === 'cliente') setAba('cliente');
-    if (sp.get('aba') === 'faturar') setAba('faturar');
+    // qualquer aba pela URL (a busca do dashboard abre direto: ?aba=finalizadas, relatorio, montadoras… — 01/12/2026)
+    const abaUrl = sp.get('aba') as Aba | null;
+    if (abaUrl && (['pipeline', 'finalizadas', 'relatorio', 'buscar', 'montadoras', 'cliente', 'faturar'] as Aba[]).includes(abaUrl)) setAba(abaUrl);
   }, []);
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 "use client";
-import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
+import { useRotaInterna, rotaNova } from '@/lib/rotas/useRotaInterna'
 // Feedbacks → Clientes (refeita 23/10/2026; antes "Histórico de atendimentos"). Achar um cliente e ver
 // tudo dele: (1) a busca no cadastro Omie abre o histórico completo (serviços, máquinas e revisões,
 // compras, requisições — ModalHistoricoCliente), mesmo de quem nunca foi atendido; (2) a lista de quem
@@ -154,7 +154,7 @@ function Clientes() {
   const infoSel = selKey ? infoPorKey.get(selKey) ?? null : null;
   const totais = useMemo(() => ({ clientes: agregados.length, abertos: agregados.filter((c) => c.abertos).length, atendimentos: registros.length }), [agregados, registros]);
 
-  const trocarVer = (v: "atendidos" | "contatos") => router.replace(v === "atendidos" ? pathname : `${pathname}?ver=contatos`, { scroll: false });
+  const trocarVer = (v: "atendidos" | "contatos") => router.replace(v === "atendidos" ? rotaNova(pathname) : `${rotaNova(pathname)}?ver=contatos`, { scroll: false });
 
   const equipamentos = useMemo(() => {
     if (!sel) return [];

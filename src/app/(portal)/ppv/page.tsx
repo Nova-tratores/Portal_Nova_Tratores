@@ -1,5 +1,5 @@
 "use client";
-import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
+import { useRotaInterna, rotaNova } from '@/lib/rotas/useRotaInterna'
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
@@ -66,7 +66,7 @@ function PPVApp() {
       : "kanbanTab"
   );
   useEffect(() => {
-    const alvo = activeTab === "catalogoTab" ? "/ppv/catalogo" : "/ppv";
+    const alvo = rotaNova(activeTab === "catalogoTab" ? "/ppv/catalogo" : "/ppv"); // endereço novo: /pecas/ppv (01/12/2026)
     const sp = new URLSearchParams(window.location.search);
     sp.delete("tab");
     if (activeTab === "etiquetasTab") sp.set("tab", "etiquetas");

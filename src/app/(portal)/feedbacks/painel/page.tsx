@@ -1,5 +1,5 @@
 "use client";
-import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
+import { useRotaInterna, rotaNova } from '@/lib/rotas/useRotaInterna'
 // Feedbacks → Painel (23/10/2026, substitui /feedbacks/relatorios): o gerente vê a equipe.
 //   Ao vivo     = quem está em ligação, feitos hoje, notas baixas, coisas paradas, fila por motivo,
 //                 conversão da semana (AbaPainel, relê a cada 60 s e ao voltar para a aba).
@@ -25,7 +25,7 @@ function Painel() {
   const router = useRouter();
   const pathname = useRotaInterna();
   const ver = sp.get("ver") === "desempenho" ? "desempenho" : "vivo";
-  const trocar = (v: "vivo" | "desempenho") => router.replace(v === "vivo" ? pathname : `${pathname}?ver=desempenho`, { scroll: false });
+  const trocar = (v: "vivo" | "desempenho") => router.replace(v === "vivo" ? rotaNova(pathname) : `${rotaNova(pathname)}?ver=desempenho`, { scroll: false });
 
   return (
     <Casca>

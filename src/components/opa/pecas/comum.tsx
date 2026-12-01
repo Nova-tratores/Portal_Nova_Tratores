@@ -1,5 +1,5 @@
 'use client'
-import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
+import { useRotaInterna, rotaNova } from '@/lib/rotas/useRotaInterna'
 // Peças Não Identificadas (aba do Opa) — peças comuns às telas: abas do Opa,
 // sub-navegação, selos, carregamento base (permissão + cadastros) e miniaturas.
 
@@ -108,8 +108,8 @@ function useVoltar(pathname: string) {
   return () => {
     let anterior = ''
     try { anterior = (JSON.parse(sessionStorage.getItem(CHAVE_NAV) || '{}') as { anterior?: string }).anterior || '' } catch { /* idem */ }
-    if (anterior && anterior.startsWith('/opa/pecas') && anterior !== pathname + window.location.search) router.push(anterior)
-    else router.push('/opa/pecas')
+    if (anterior && anterior.startsWith('/opa/pecas') && anterior !== pathname + window.location.search) router.push(rotaNova(anterior))
+    else router.push(rotaNova('/opa/pecas'))
   }
 }
 

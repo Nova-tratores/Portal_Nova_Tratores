@@ -8,6 +8,7 @@ import { PAGINAS_AJUSTES } from '@/app/(portal)/ajustes/paginas'
 import { CHAVES_ABAS_FINANCEIRO } from '@/components/financeiro/areasFinanceiro'
 import { PAGINAS_FROTA } from '@/app/(portal)/frota/paginas'
 import { PAGINAS_MARKETING, ABAS_MARKETING } from '@/app/(portal)/marketing/paginas'
+import { PAGINAS_IV } from '@/app/(portal)/inteligencia-vendas/paginas'
 
 export interface Tela {
   nome: string
@@ -35,6 +36,10 @@ export const TELAS: Tela[] = [
   ...t('Pós-Vendas','lousa', 'lousa', [['Lousa Virtual', '/lousa', ['agenda semanal']]]),
   ...t('Pós-Vendas','garantias', 'garantias', [
     ['Garantias', '/garantias'],
+    ['Garantias finalizadas', '/garantias?aba=finalizadas'],
+    ['Faturar reembolso (garantias)', '/garantias?aba=faturar', ['reembolso', 'nf de retorno'], 'finalizar'],
+    ['Relatório de garantias', '/garantias?aba=relatorio'],
+    ['Montadoras (garantias)', '/garantias?aba=montadoras', ['montadora'], 'montadoras'],
     ['Página do cliente (QR da garantia)', '/garantias?aba=cliente', ['qr code', 'adesivo']],
   ]),
   ...t('Pós-Vendas','controle-revisao', 'revisoes', [
@@ -43,8 +48,14 @@ export const TELAS: Tela[] = [
     // Fase 4 (01/12/2026): o Radar saiu do Feedbacks e mora aqui
     ['Radar Tratores (vendidos e ligações 30/60/90)', '/revisoes/radar', ['trator novo', 'tratores vendidos', 'previsão de revisão', 'entrega técnica', 'radar']],
   ]),
-  ...t('Pós-Vendas','mecanicos', 'mecanicos', [['Gestão Pós Vendas', '/mecanicos', ['técnicos', 'gps', 'mecânicos', 'janela mecânicos']]]),
+  ...t('Pós-Vendas','mecanicos', 'mecanicos', [
+    ['Gestão Pós Vendas', '/mecanicos', ['técnicos', 'gps', 'mecânicos', 'janela mecânicos', 'resultados']],
+    ['Equipe: metas, comissões e ocorrências', '/mecanicos?aba=ocorrencias', ['comissão dos técnicos', 'metas', 'tribunal', 'fantasmas', 'liga']],
+    ['Pódio dos técnicos', '/mecanicos?aba=podio', ['pódio', 'vencedor do mês']],
+  ]),
   ...t('Pós-Vendas','sat', 'sat', [['SAT Digital', '/sat']]),
+  // painel do técnico (agenda do dia, viagens, OS) — só chegava por notificação até 01/12/2026
+  ...t('Pós-Vendas', 'mecanicos', undefined, [['Meu painel (técnico)', '/meu-painel', ['meu dia', 'minha agenda', 'painel do técnico']]]),
   ...t('Pós-Vendas','mapa-geral', 'mapa', [['Mapeamento Técnico', '/mapa-geral', ['mapa']]]),
   ...t('Pós-Vendas','fotos-tecnicos', 'fotos-tecnicos', [['Fotos Técnicos', '/fotos-tecnicos']]),
   // ── Peças
@@ -91,14 +102,26 @@ export const TELAS: Tela[] = [
     ['Monitor financeiro', '/dre-financeiro/monitor'],
   ]),
   // ── Comercial
-  ...t('Comercial', 'proposta-comercial', 'propostas', [['Proposta Comercial', '/propostas', ['proposta']]]),
+  ...t('Comercial', 'proposta-comercial', 'propostas', [
+    ['Proposta Comercial', '/propostas', ['proposta']],
+    ['Propostas Cliente', '/propostas?aba=clientes', ['proposta do cliente']],
+    ['Pedidos Fábrica', '/propostas?aba=fabrica', ['pedido à fábrica', 'mahindra']],
+    ['Pedidos dos vendedores', '/propostas?aba=pedidos-vendedores', ['app de vendas', 'pedido do vendedor']],
+  ]),
+  ...t('Comercial', 'proposta-comercial', 'remessas', [['Demonstrações de máquina', '/propostas?aba=demos', ['demonstração', 'nota de demonstração', 'renovar demonstração']]]),
+  // Inteligência de Vendas: as telas da faixa (paginas.ts), cada uma com a sua chave
+  ...PAGINAS_IV.map((p) => ({ nome: `${p.label} (Inteligência de Vendas)`, href: p.href, area: 'Comercial', sistema: 'inteligencia-vendas', modulo: 'inteligencia-vendas', acao: p.key.slice('inteligencia-vendas:'.length) })),
   ...t('Feedbacks & CRM', 'feedbacks', 'feedbacks', [
     ['Ligações do dia (feedbacks)', '/feedbacks', ['ligar', 'fila', 'atendimento', 'crm', 'rfm', 'pós-serviço', 'reativação']],
     ['Retornos combinados', '/feedbacks?motivo=retorno', ['agenda de retornos']],
     ['Painel do atendimento', '/feedbacks/painel', ['relatórios', 'performance dos atendentes'], 'relatorios'],
     ['Robô de oportunidades', '/feedbacks/robo', ['oportunidades'], 'oportunidades'],
   ]),
-  ...t('Clientes', 'clientes', 'clientes', [['Pastas Clientes', '/clientes', ['cliente', 'pasta']]]),
+  ...t('Clientes', 'clientes', 'clientes', [
+    ['Pastas Clientes', '/clientes', ['cliente', 'pasta']],
+    ['Projetos dos clientes', '/clientes/projetos', ['projeto']],
+    ['Relatórios (faturamento por técnico, sem nota)', '/clientes/relatorios', ['faturamento semanal', 'sem nota fiscal']],
+  ]),
   ...t('Comercial', 'supervisor-vendas', 'supervisor-vendas', [['Supervisor Vendas', '/supervisor-vendas', ['visitas']]]),
   // CRM Vendas é aba do Supervisor Vendas (Fase 4, 01/12/2026)
   ...t('Comercial', 'supervisor-vendas', 'crm-vendas', [['CRM Vendas (app completo)', '/crm-vendas', ['crm', 'app de vendas', 'vendedores']]]),
@@ -139,7 +162,13 @@ export const TELAS: Tela[] = [
   ...PAGINAS_FROTA.map((p) => ({ nome: p.href === '/frota' ? 'Frota — Hoje' : p.href === '/frota/veiculos' ? 'Frota — Veículos' : p.label, href: p.href, area: 'Frota', sistema: 'frota', modulo: 'frota', acao: p.key.slice('frota:'.length) })),
   ...t('Frota', 'pendencias', 'pendencias', [['Pendências da frota', '/pendencias', ['pendência do carro', 'pendências frota']]]),
   // ── Outros
+  // abas da Central (CentralNav) — faltavam na busca até 01/12/2026 (José: "cadê a fila da central?")
   ...t('Central de Trabalho', 'tarefas', 'tickets', [
+    ['Minha fila', '/fila', ['fila', 'central de trabalho', 'meus tickets', 'minhas tarefas']],
+    ['Esperando (o que pedi a outros)', '/fila/esperando', ['esperando', 'pedi', 'cobrar']],
+    ['Minha equipe (carga de cada um)', '/fila/equipe', ['equipe', 'carga']],
+    ['Todos (lista, quadro, Gantt e calendário)', '/cronograma', ['todos', 'gantt', 'cronograma']],
+    ['Visão geral da Central', '/tickets', ['visão geral', 'gerencial']],
     ['Quadros (Central de Trabalho)', '/tickets/quadros', ['tickets', 'blocos', 'ticket']],
     ['Cronograma', '/cronograma', ['agenda', 'gantt']],
     ['Pendências (tarefas)', '/tarefas', ['tarefas']],
@@ -150,9 +179,14 @@ export const TELAS: Tela[] = [
   ]),
   ...t('Outros', 'agenda', undefined, [['Agenda coletiva', '/agenda', ['agenda', 'calendário', 'compromisso', 'google agenda', 'setor', 'técnicos']]]),
   ...t('Outros', 'salas', undefined, [['Sala de reunião (agenda)', '/salas', ['sala', 'reservar sala', 'agenda da sala', 'reserva']]]),
-  ...t('Outros', 'opa', 'opa', [['Opa', '/opa']]),
+  // Opa é de todo logado (o card não tem trava) — antes pedia 'opa', que não é permissão de ninguém
+  ...t('Outros', 'opa', undefined, [
+    ['Opa', '/opa', ['ocorrência', 'algo fora do lugar']],
+    ['Mapa da loja (Opa)', '/opa/mapa', ['planta da loja', 'andar', 'território']],
+  ]),
+  ...t('Peças', 'opa', 'ajustes', [['Guardar peças (Opa)', '/opa/guardar', ['guardar', 'prateleira', 'alocar'], 'caracteristicas']]),
   // ganharam card próprio (Peças e Administrativo) em 01/12/2026; as telas seguem dentro do Opa
-  ...t('Peças', 'opa-pecas', 'opa', [['Peças S/Estoque', '/opa/pecas', ['peça não identificada', 'pni']]]),
+  ...t('Peças', 'opa-pecas', undefined, [['Peças S/Estoque', '/opa/pecas', ['peça não identificada', 'pni']]]),
   ...t('Administrativo', 'patrimonio', 'patrimonio', [['Patrimônio Loja', '/opa/patrimonio', ['patrimônio', 'bens da loja', 'ferramentas', 'inventário de bens']]]),
   ...t('Outros', 'avisos', 'avisos', [['Avisos', '/avisos']]),
   ...t('Outros', 'dashboard-agro', 'dashboard-agro', [
@@ -160,8 +194,29 @@ export const TELAS: Tela[] = [
     ['Prospecção por CAR', '/dashboard-agro?tab=prospeccao', ['car', 'imóvel rural']],
     ['Mapa dos imóveis (CAR)', '/dashboard-agro?tab=mapa'],
   ]),
-  ...t('Outros', 'conhecimento', undefined, [['Base de conhecimento', '/conhecimento', ['ajuda', 'manual']]]),
-  ...t('Outros', 'configuracoes', 'admin', [['Administração', '/admin', ['usuários', 'permissões']]]),
+  ...t('Outros', 'conhecimento', undefined, [
+    ['Base de conhecimento', '/conhecimento', ['ajuda', 'manual']],
+    ['Novidades do portal', '/conhecimento/novidades', ['novidades', 'o que mudou']],
+  ]),
+  ...t('Treinamento', 'treinamento', undefined, [
+    ['Minhas trilhas', '/treinamento', ['treinamento', 'prova', 'curso']],
+    ['Trilhas (montar e editar)', '/treinamento/trilhas', ['trilha']],
+    ['Equipe no treinamento', '/treinamento/equipe', ['quem está atrasado']],
+  ]),
+  ...t('Procedimentos (POP)', 'pops', undefined, [
+    ['Mapa de processos (POP)', '/pops', ['pop', 'procedimento', 'processo']],
+    ['Minha fila de POPs', '/pops/minhas', ['checklist', 'aprovar pop', 'ciência']],
+    ['Fora do POP', '/pops/fora', ['fora do pop']],
+    ['Roteiros na OS (POP)', '/pops/roteiros', ['roteiro', 'checklist da os']],
+    ['Painel dos POPs', '/pops/painel', ['painel pop']],
+  ]),
+  ...t('Outros', 'configuracoes', 'admin', [
+    ['Administração', '/admin', ['usuários', 'permissões']],
+    ['Permissões (departamentos e pacotes)', '/admin/permissoes', ['permissão', 'pacote', 'departamento']],
+  ]),
+  // abas do Configurações admin (Fase 4) — só admin (as chaves não são de ninguém; admin passa sempre)
+  ...t('Configurações admin', 'configuracoes', 'agendamentos', [['Robôs (agendamentos)', '/agendamentos', ['robô', 'cron', 'agendador', 'casa de máquinas']]]),
+  ...t('Configurações admin', 'configuracoes', 'tratorilson', [['Tratorilson (assistente)', '/tratorilson', ['ia', 'assistente', 'ensinar']]]),
   ...t('Administrativo', 'curriculos', 'curriculos', [['Currículos', '/admin/curriculos', ['currículo', 'candidatos', 'vagas', 'rh', 'contratação']]]),
 ]
 
