@@ -13,7 +13,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { registrarAuditLog } from '@/lib/server/audit-notify'
-import { atorDe, erro, erroBanco, rpc, usuarioAtivo } from '@/lib/pops/server'
+import { atorDe, erro, erroBanco, rotinasDosPops, rpc, usuarioAtivo } from '@/lib/pops/server'
 import { ehAdminPops, normalizarPassos, podeCriarNaArea, uuidValido } from '@/lib/pops/regras'
 import { cabecalhoDe, sugestaoPara } from '@/lib/pops/rascunhos-sugeridos'
 import { atrasado, podeEditarProcesso, resumir, situacaoDoProcesso, validarEdicao } from '@/lib/pops/processos'
@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
     const popPor = new Map((pops.data || []).map((p: Row) => [p.id, p]))
     const modeloPor = new Map((mods.data || []).map((m: Row) => [m.codigo, m.id]))
     const siglaPor = new Map((areas.data || []).map((a: Row) => [a.id as string, a.sigla as string]))
+    const rotinas = await rotinasDosPops(popIds)
     const hoje = hojeSP()
     const lista = processos.map((p) => {
       const pop = p.pop_id ? popPor.get(p.pop_id) || null : null
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
         pode_editar: podeEditarProcesso(ator, p.area_id),
         pode_criar_pop: podeCriarNaArea(ator, p.area_id),
         sugestao: !p.pop_id && !!sugestaoPara(siglaPor.get(p.area_id), p.titulo),
+        rotina: p.pop_id ? rotinas[p.pop_id] || null : null,
       }
     })
     return NextResponse.json({

@@ -10,7 +10,7 @@ import { migrationFaltou } from '@/lib/marketing/erros'
 import { filtrarDestinatarios, type PrefsDestinatario } from '@/lib/notif/prefs'
 import type { Autenticado } from '@/lib/auth/server'
 import { gestoresDoSetor, type LinhaOrg, type PermUsuario } from '@/lib/avisos/destino'
-import { temModuloPops, type Ator, type EstadoVersao, type PopRef } from './regras'
+import { descreverRecorrencia, temModuloPops, type Ator, type EstadoVersao, type PopRef } from './regras'
 
 export const BUCKET_MIDIA = 'pops-midia'
 export const BUCKET_EXECUCAO = 'pops-execucao'
@@ -265,4 +265,19 @@ export async function respostasDaExecucao(ticketId: string) {
     .eq('ticket_id', ticketId).order('respondido_em', { ascending: true })
   if (error) throw error
   return data || []
+}
+
+// Texto da repetição de cada POP ("A cada 6 meses (semestral), no dia 10"), para as listas do Mapa.
+// Só agendamentos ativos; mais de um vira "Toda segunda-feira · Todo dia 5".
+export async function rotinasDosPops(popIds: string[]): Promise<Record<string, string>> {
+  if (!popIds.length) return {}
+  const { data, error } = await supabaseAdmin.from('pops_agendamentos')
+    .select('pop_id, recorrencia, dia_semana, dia_mes, intervalo_meses').in('pop_id', popIds).eq('ativo', true)
+  if (error) return {}
+  const out: Record<string, string> = {}
+  for (const a of (data || []) as (Parameters<typeof descreverRecorrencia>[0] & { pop_id: string })[]) {
+    const t = descreverRecorrencia(a)
+    out[a.pop_id] = out[a.pop_id] ? `${out[a.pop_id]} · ${t}` : t
+  }
+  return out
 }

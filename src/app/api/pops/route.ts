@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auditarPop } from '@/lib/pops/auditoria'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
-import { atorDe, erro, erroBanco, rpc, usuarioAtivo, usuariosMin, type PopRow } from '@/lib/pops/server'
+import { atorDe, erro, erroBanco, rotinasDosPops, rpc, usuarioAtivo, usuariosMin, type PopRow } from '@/lib/pops/server'
 import { ehAdminPops, podeCriarNaArea, podeVerRascunho, uuidValido } from '@/lib/pops/regras'
 import { hojeSP } from '@/lib/trabalho/cronograma-server'
 
@@ -43,6 +43,7 @@ export async function GET(req: NextRequest) {
           .in('pop_id', ids).in('estado', ['publicado', 'rascunho', 'em_revisao']).order('numero')).data || []
       : []
     const hoje = hojeSP()
+    const rotinas = await rotinasDosPops(ids)
     const lista = pops.flatMap((p) => {
       const vs = versoes.filter((v) => v.pop_id === p.id)
       const publicada = vs.find((v) => v.estado === 'publicado') || null
@@ -54,6 +55,7 @@ export async function GET(req: NextRequest) {
         publicada: publicada && { id: publicada.id, numero: publicada.numero },
         edicao: edicao && { id: edicao.id, numero: edicao.numero, estado: edicao.estado },
         revisao_vencida: !!publicada && !!p.proxima_revisao_em && p.proxima_revisao_em < hoje,
+        rotina: rotinas[p.id] || null, // "A cada 6 meses (semestral), no dia 10" (agendamentos ativos)
       }]
     })
     const usuarios = await usuariosMin(lista.map((p) => p.dono_id))

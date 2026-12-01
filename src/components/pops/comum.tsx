@@ -15,6 +15,7 @@ export interface UsuarioMapa { [id: string]: { id: string; nome: string; avatar_
 
 export interface PopLista {
   id: string
+  rotina?: string | null
   codigo: string
   titulo: string
   area_id: string

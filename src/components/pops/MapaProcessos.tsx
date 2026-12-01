@@ -20,6 +20,7 @@ interface Processo {
   modelo: { id: string; codigo: string } | null
   modelo_codigo: string | null
   pode_editar: boolean; pode_criar_pop: boolean
+  rotina?: string | null // repetição do POP ligado ("Todo dia 10")
   sugestao?: boolean // tem rascunho sugerido pronto para criar (lib/pops/rascunhos-sugeridos)
 }
 interface Area { id: string; sigla: string; nome: string }
@@ -248,6 +249,7 @@ Nada passa a valer: cada um precisa ser revisado e aprovado antes.`)) return
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: 14.5, fontWeight: 500 }}>{p.titulo}</span>
                     <span style={{ fontSize: 12.5 }}>{p.tela || 'sem tela'}{p.prioridade === 'alta' ? ' · prioridade alta' : ''}</span>
+                    {p.rotina && <span style={{ ...chip(COR_POPS, `${COR_POPS}14`), marginLeft: 6 }}>{p.rotina.split(',')[0]}</span>}
                   </span>
                   <span className="mp-col"><Situ s={p.situacao} /></span>
                   <span className="mp-col" style={{ fontSize: 13.5, color: dono ? undefined : '#b45309' }}>{dono?.nome || 'sem dono'}</span>
@@ -273,6 +275,7 @@ Nada passa a valer: cada um precisa ser revisado e aprovado antes.`)) return
               <span style={{ color: COR_POPS, fontWeight: 500 }}>{p.codigo}</span>
               <span>{p.titulo}</span>
               <span style={{ display: 'flex', gap: 6 }}>
+                {p.rotina && <span style={chip(COR_POPS, `${COR_POPS}14`)} title={p.rotina}>{p.rotina.split(',')[0]}</span>}
                 {p.publicada && <EstadoChip estado="publicado" numero={p.publicada.numero} />}
                 {p.edicao && <EstadoChip estado={p.edicao.estado} numero={p.edicao.numero} />}
               </span>
@@ -286,7 +289,7 @@ Nada passa a valer: cada um precisa ser revisado e aprovado antes.`)) return
       {procAberto && <Gaveta p={procAberto} area={areaPor.get(procAberto.area_id)} usuarios={d.usuarios} onFechar={() => setAberto(null)}
         onSalvo={async (msg) => { if (msg) setAviso(msg); await carregar() }} />}
       {incluirEm && <ModalIncluir area={incluirEm} onFechar={() => setIncluirEm(null)} onSalvo={async () => { setIncluirEm(null); await carregar() }} />}
-      {novo && areasPop && <ModalNovoPop areas={posso} admin={areasPop.eu.admin} onFechar={() => setNovo(false)} />}
+      {novo && areasPop && <ModalNovoPop areas={posso} admin={areasPop.eu.admin} usuarios={d.usuarios} onFechar={() => setNovo(false)} />}
     </div>
   )
 }
