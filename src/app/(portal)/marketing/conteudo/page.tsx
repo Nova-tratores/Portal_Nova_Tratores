@@ -10,7 +10,7 @@ import { Aviso, tela } from '@/components/marketing/redes/ui';
 import SubAbas from '@/components/marketing/redes/SubAbas';
 import { ABAS_CONTEUDO } from '@/components/marketing/redes/abasConteudo';
 import { ArtesDasRedes, EscolherRedes, IconeRede, LegendaRedes } from '@/components/marketing/redes/Artes';
-import { REDE, STATUS_POST, faltas, type Arte, type Midia, type RedeId, type StatusPost } from '@/lib/marketing/redes/redes';
+import { REDE, STATUS_POST, STORIES, chaveStories, storiesDe, faltas, type Arte, type ChaveStories, type Midia, type RedeId, type RedeStories, type StatusPost } from '@/lib/marketing/redes/redes';
 import { COR_PRIOR, NOME_PRIOR, DATAS_AGRO, datasDoDia, guiaDe, temporadasDoMes, type DataAgro } from '@/lib/marketing/redes/datasAgro';
 import { ATENCAO, AZUL, BOM, Campo, MARCA, NEUTRO, SUP2, Secao, T1, T2, T3, Voltar, bt, campoNP, cartaoNP, grade, ic } from '@/components/marketing/redes/np';
 import ReferenciasDaData from '@/components/marketing/redes/ReferenciasDaData';
@@ -39,7 +39,7 @@ const ESTILO_CAL = `
 const ehVideo = (u: string) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u);
 const NOME_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
-type Resultado = Partial<Record<RedeId, { ok: boolean; link?: string | null; em?: string; manual?: boolean; erro?: string | null }>>;
+type Resultado = Partial<Record<RedeId | ChaveStories, { ok: boolean; link?: string | null; em?: string; manual?: boolean; erro?: string | null }>>;
 type Post = {
   id: string; titulo: string; legenda: string | null; redes: RedeId[]; formato: string; midia: Midia; quando: string | null
   status: StatusPost; promocao_id: string | null; resultado: Resultado; notas: string | null; criado_por: string | null; atualizado_por: string | null
@@ -86,10 +86,12 @@ function textoDaRede(r: Pick<Rascunho, 'legenda' | 'textos' | 'hashtags'>, rede:
 }
 
 function statusDe(r: Pick<Rascunho, 'data' | 'redes' | 'midia' | 'resultado'>): StatusPost {
-  const saiu = r.redes.filter((x) => r.resultado[x]?.ok).length;
-  if (saiu && saiu === r.redes.length) return 'publicado';
+  // 01/12/2026: os Stories escolhidos contam como destinos também
+  const alvos: (RedeId | ChaveStories)[] = [...r.redes, ...storiesDe(r.midia).map(chaveStories)];
+  const saiu = alvos.filter((x) => r.resultado[x]?.ok).length;
+  if (saiu && saiu === alvos.length) return 'publicado';
   if (saiu) return 'parcial';
-  if (!r.data || !r.redes.length || faltas(r.redes, r.midia).length) return 'ideia';
+  if (!r.data || !alvos.length || faltas(r.redes, r.midia).length) return 'ideia';
   return 'pronto';
 }
 
@@ -267,10 +269,11 @@ export default function CalendarioRedes() {
   }
   /** 30/11/2026 (José: "deixa um botão para postar imediatamente"): grava o que está na tela e publica na hora pela
    *  conta da Meta ligada (lib/marketing/redes/publicar.ts). */
-  const [postando, setPostando] = useState<RedeId | null>(null);
-  async function postarAgora(rede: RedeId) {
+  const [postando, setPostando] = useState<RedeId | ChaveStories | null>(null);
+  async function postarAgora(rede: RedeId | ChaveStories) {
     if (!r || postando) return;
-    if (!confirm(`Postar agora no ${REDE[rede].nome}? Sai na hora, na conta da Nova.`)) return;
+    const nomeAlvo = rede.endsWith('_stories') ? `Stories do ${REDE[rede.replace('_stories', '') as RedeId].nome}` : REDE[rede as RedeId].nome;
+    if (!confirm(`Postar agora no ${nomeAlvo}? Sai na hora, na conta da Nova.`)) return;
     setPostando(rede); setErroForm('');
     try {
       const salvo = await salvar(false);
@@ -279,7 +282,7 @@ export default function CalendarioRedes() {
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok) { setErroForm(j.erro || 'Não consegui postar.'); return; }
       const rs = j.resultado?.[rede];
-      if (rs && !rs.ok) setErroForm(`O ${REDE[rede].nome} recusou: ${rs.erro || 'erro desconhecido'}`);
+      if (rs && !rs.ok) setErroForm(`O ${nomeAlvo} recusou: ${rs.erro || 'erro desconhecido'}`);
       setR((x) => (x ? { ...x, id: salvo.id, resultado: j.resultado || x.resultado, status: j.status || x.status } : x));
       carregar();
     } finally { setPostando(null); }
@@ -594,6 +597,23 @@ export default function CalendarioRedes() {
 
         <Secao icone="fa-share-nodes" titulo="Onde vai sair" sub="Toque para ligar ou desligar cada rede. Pode ser uma só ou todas">
           <EscolherRedes so={SOCIAIS} valor={r.redes} onChange={(v) => setR({ ...r, redes: v })} />
+          {/* 01/12/2026 (José: "escolher Stories e Feed junto"): Stories usam a arte em pé, sem texto */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
+            <span style={{ fontSize: 13, color: T2, minWidth: 60 }}>Stories:</span>
+            {STORIES.map((s: RedeStories) => {
+              const lista = storiesDe(r.midia), on = lista.includes(s), cor = REDE[s].cor;
+              return (
+                <button key={s} type="button" aria-pressed={on}
+                  onClick={() => setR({ ...r, midia: { ...r.midia, stories: (on ? lista.filter((x) => x !== s) : [...lista, s]).join(',') || null } })}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '7px 14px', borderRadius: 999, font: 'inherit', fontSize: 14, cursor: 'pointer',
+                    border: `1px solid ${on ? cor : 'var(--border)'}`, background: on ? `color-mix(in srgb, ${cor} 10%, var(--surface))` : 'var(--surface)', color: on ? T1 : T3 }}>
+                  <i className={REDE[s].icone} style={{ color: on ? cor : T3 }} />
+                  Stories do {REDE[s].nome}
+                  {on && <i className="fa-solid fa-check" style={{ fontWeight: 900, fontSize: 11, color: cor }} />}
+                </button>
+              );
+            })}
+          </div>
         </Secao>
 
         {/* 26/11/2026: post do robô vem em camadas (cena + texto + cor) e dá para editar aqui */}
@@ -823,6 +843,43 @@ export default function CalendarioRedes() {
                           <button type="button" style={bt(NEUTRO)} onClick={() => marcar(id, true)}>Sem link</button>
                         </span>
                       </div>
+                    )}
+                  </div>
+                );
+              })}
+              {/* 01/12/2026: Stories escolhidos, um cartão curto cada (sai junto, na mesma hora, com a arte em pé) */}
+              {storiesDe(r.midia).map((s) => {
+                const k = chaveStories(s), rs = r.resultado[k], cor = REDE[s].cor;
+                const espera = r.etiqueta_tipo === 'promocao' && !r.aprovado_em;
+                const semArte = !r.midia.vertical && !r.midia.video && !r.midia.feed;
+                const sozinho = !!conta(s);
+                const quando = (iso?: string) => new Date(iso || '').toLocaleString('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                const [rotulo, corRot] = rs?.ok ? ['Postado', BOM] : semArte ? ['Falta a arte em pé', ATENCAO] : espera ? ['Espera aprovação', ATENCAO] : rs?.erro ? ['Deu erro', ATENCAO] : sozinho ? ['Sai sozinho', AZUL] : ['Conta não ligada', ATENCAO];
+                return (
+                  <div key={k} style={{ display: 'grid', gap: 10, padding: '12px 14px', borderRadius: 14,
+                    border: `1px solid ${rs?.ok ? 'color-mix(in srgb, var(--nt-bom, #2E7D4F) 35%, var(--border))' : 'var(--border)'}`,
+                    background: rs?.ok ? 'color-mix(in srgb, var(--nt-bom, #2E7D4F) 6%, var(--surface))' : 'var(--surface)' }}>
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                      <IconeRede id={s} tam={22} />
+                      <span style={{ fontSize: 15, fontWeight: 500, flex: 1, minWidth: 0 }}>Stories do {REDE[s].nome}</span>
+                      <span style={{ fontSize: 12, padding: '3px 10px', borderRadius: 999, color: corRot, background: `color-mix(in srgb, ${corRot} 11%, transparent)`, whiteSpace: 'nowrap' }}>{rotulo}</span>
+                    </div>
+                    {rs?.ok ? (
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 13, color: BOM, flex: '1 1 180px' }}>{ic('fa-circle-check')} Saiu em {quando(rs.em)} (fica 24 horas)</span>
+                        {rs.link && <a href={rs.link} target="_blank" rel="noreferrer" style={{ ...bt(BOM), minHeight: 36 }}>{ic('fa-arrow-up-right-from-square')}Ver</a>}
+                      </div>
+                    ) : (
+                      <>
+                        {sozinho && podeEditar && !semArte && !espera && (
+                          <button type="button" disabled={!!postando} onClick={() => postarAgora(k)}
+                            style={{ ...bt(cor, true), minHeight: 44, fontSize: 14.5, width: '100%', justifyContent: 'center' }}>
+                            {ic(postando === k ? 'fa-spinner fa-spin' : 'fa-bolt')}{postando === k ? 'Postando…' : `Postar agora nos Stories do ${REDE[s].nome}`}
+                          </button>
+                        )}
+                        {rs?.erro && <span style={{ fontSize: 12.5, color: ATENCAO }}>{ic('fa-circle-exclamation')} Última tentativa: {rs.erro}</span>}
+                        <span style={{ fontSize: 12.5, color: T3, lineHeight: 1.45 }}>Usa a arte em pé (story), sem texto. Com o post <b style={{ fontWeight: 500 }}>Pronto</b>, sai junto com o feed no dia e hora marcados.</span>
+                      </>
                     )}
                   </div>
                 );

@@ -4,7 +4,7 @@
 // POST cria · PATCH muda · DELETE ?id= apaga (o que já saiu nas redes não é apagado lá).
 import { NextResponse } from 'next/server'
 import { guardarSite, sb, SITE_URL } from '@/lib/marketing/redes/server'
-import { STATUS_POST, ehRede, type Arte } from '@/lib/marketing/redes/redes'
+import { STATUS_POST, ehRede, ehChaveStories, storiesDe, type Arte, type Midia } from '@/lib/marketing/redes/redes'
 import { TIPOS_POST, FORMATOS_POST, GANCHOS, etiquetasFaltando, gerarCodigo, numeroWhats } from '@/lib/marketing/redes/etiquetas'
 
 /** Fase 4 (23/11/2026): post que sai (não é mais ideia) precisa das etiquetas — é o que permite comparar depois. */
@@ -87,7 +87,8 @@ function limpar(b: Linha): { ok: true; v: Linha } | { ok: false; erro: string } 
       if (u && !/^https:\/\//.test(u)) return { ok: false, erro: 'Arquivo inválido' }
       if (u) out[a] = u
     }
-    v.midia = out
+    const st = storiesDe(m as Midia)   // 01/12/2026: Stories escolhidos ('instagram,facebook')
+    v.midia = st.length ? { ...out, stories: st.join(',') } : out
   }
   if ('quando' in b) {
     if (!b.quando) v.quando = null
@@ -100,7 +101,7 @@ function limpar(b: Linha): { ok: true; v: Linha } | { ok: false; erro: string } 
     const r = (b.resultado || {}) as Linha
     const out: Linha = {}
     for (const [k, x] of Object.entries(r)) {
-      if (!ehRede(k) || !x || typeof x !== 'object') continue
+      if (!(ehRede(k) || ehChaveStories(k)) || !x || typeof x !== 'object') continue
       const o = x as Linha
       const link = t(o.link, 600)
       out[k] = { ok: o.ok === true, link: link && /^https:\/\//.test(link) ? link : null, em: t(o.em, 40) || new Date().toISOString(), manual: o.manual === true, erro: t(o.erro, 500),

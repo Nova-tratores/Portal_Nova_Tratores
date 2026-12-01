@@ -33,7 +33,17 @@ export const ARTES: Record<Arte, { nome: string; w: number; h: number; ajuda: st
   video: { nome: 'Vídeo em pé', w: 1080, h: 1920, ajuda: 'MP4 em pé, até 60 s. TikTok, Shorts e Reels.' },
 }
 
-export type Midia = Partial<Record<Arte, string | null>>
+// 01/12/2026 (José: "escolher Stories e Feed junto"): Stories do Instagram/Facebook. A escolha fica em midia.stories
+// ('instagram,facebook'), sem coluna nova; o resultado fica em resultado['instagram_stories'|'facebook_stories'].
+export type Midia = Partial<Record<Arte, string | null>> & { stories?: string | null }
+export const STORIES = ['instagram', 'facebook'] as const
+export type RedeStories = typeof STORIES[number]
+export type ChaveStories = `${RedeStories}_stories`
+export const chaveStories = (r: RedeStories): ChaveStories => `${r}_stories`
+export const ehChaveStories = (x: unknown): x is ChaveStories => x === 'instagram_stories' || x === 'facebook_stories'
+/** Em quais Stories o post vai sair. */
+export const storiesDe = (m: Midia | null | undefined): RedeStories[] =>
+  String(m?.stories || '').split(',').filter((x): x is RedeStories => (STORIES as readonly string[]).includes(x))
 
 /** O que falta para o post sair em cada rede escolhida (vazio = pronto). */
 export function faltas(redes: RedeId[], midia: Midia): { rede: RedeId; falta: string }[] {
