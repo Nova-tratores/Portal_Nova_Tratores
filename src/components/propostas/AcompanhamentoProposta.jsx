@@ -16,7 +16,7 @@ const hojeISO = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0,
 export default function AcompanhamentoProposta({ dados, onChange, vendedores, tags }) {
   const set = (patch) => onChange({ ...dados, ...patch })
   const input = 'w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-[14px] text-zinc-900 outline-none focus:border-red-400 focus:ring-2 focus:ring-red-500/15'
-  const label = 'text-[11px] font-semibold text-zinc-500'
+  const label = 'text-[11px] font-semibold text-zinc-800'
   const atrasado = dados.proximo_contato && dados.proximo_contato < hojeISO()
   return (
     <div className="flex flex-col gap-3">
@@ -51,7 +51,7 @@ export default function AcompanhamentoProposta({ dados, onChange, vendedores, ta
             <div className="inline-flex bg-white border border-zinc-200 rounded-lg p-0.5 gap-0.5">
               {TIPOS_CONTATO.map(t => (
                 <button type="button" key={t.v} onClick={() => set({ proximo_contato_tipo: t.v })}
-                  className={`flex-1 px-2 py-1.5 rounded-md text-[12px] font-semibold cursor-pointer ${(dados.proximo_contato_tipo || 'visita') === t.v ? 'bg-red-600 text-white' : 'text-zinc-500 hover:text-zinc-800'}`}>{t.l}</button>
+                  className={`flex-1 px-2 py-1.5 rounded-md text-[12px] font-semibold cursor-pointer ${(dados.proximo_contato_tipo || 'visita') === t.v ? 'bg-red-600 text-white' : 'text-zinc-800 hover:text-zinc-800'}`}>{t.l}</button>
               ))}
             </div>
           </div>
@@ -59,7 +59,7 @@ export default function AcompanhamentoProposta({ dados, onChange, vendedores, ta
             <input value={dados.proximo_contato_obs || ''} onChange={e => set({ proximo_contato_obs: e.target.value })} placeholder="Ex.: levar folder do JIVO, falar com o filho" className={input} />
           </label>
         </div>
-        <p className="text-[11.5px] text-zinc-500 mt-2">Ao salvar, o vendedor recebe o aviso no app de vendas e é lembrado na véspera e no dia.</p>
+        <p className="text-[11.5px] text-zinc-800 mt-2">Ao salvar, o vendedor recebe o aviso no app de vendas e é lembrado na véspera e no dia.</p>
       </div>
     </div>
   )

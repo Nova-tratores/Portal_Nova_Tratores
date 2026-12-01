@@ -23,7 +23,7 @@ interface Ficha {
 }
 const brl = (n: number) => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const quando = (s: string) => new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-const COR_EVENTO: Record<string, string> = { erro: '#dc2626', devolvida: '#15803d', faturada: '#0284c7', renovada: '#7c3aed', virou_venda: '#0f766e', aviso_prazo: '#d97706', prazo: '#d97706' };
+const COR_EVENTO: Record<string, string> = { erro: '#dc2626', devolvida: '#15803d', faturada: '#0284c7', renovada: '#dc2626', virou_venda: '#0f766e', aviso_prazo: '#d97706', prazo: '#d97706' };
 
 export default function FichaRemessa({ chave, onFechar, onMudou, onAbrir }: { chave: string; onFechar: () => void; onMudou: () => void; onAbrir: (k: string) => void }) {
   const { userProfile } = useAuth();
@@ -86,7 +86,7 @@ export default function FichaRemessa({ chave, onFechar, onMudou, onAbrir }: { ch
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                 <span className="rm-selo" style={{ background: `${TIPOS[l.tipo].cor}1f`, color: TIPOS[l.tipo].cor }}>{TIPOS[l.tipo].rotulo} · {l.cfop}</span>
                 <span className="rm-selo" style={{ background: `${SITUACOES[l.situacao].cor}1f`, color: SITUACOES[l.situacao].cor }}>{SITUACOES[l.situacao].rotulo}</span>
-                {l.origemPortal && <span className="rm-selo" style={{ background: 'var(--mx-p-violet, #ede9fe)', color: 'var(--mx-fg-violet, #5b21b6)' }}>emitida pelo portal</span>}
+                {l.origemPortal && <span className="rm-selo" style={{ background: 'var(--mx-p-red, #fee2e2)', color: 'var(--mx-fg-red, #b91c1c)' }}>emitida pelo portal</span>}
               </div>
             )}
           </div>
@@ -110,7 +110,7 @@ export default function FichaRemessa({ chave, onFechar, onMudou, onAbrir }: { ch
                 {f.nf ? (
                   <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <span>nº <b>{f.nf.numero}</b></span>
-                    {f.nf.danfe && <a href={f.nf.danfe} target="_blank" rel="noreferrer" style={{ color: 'var(--mx-fg-violet, #7c3aed)', display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><FileText size={13} /> DANFE</a>}
+                    {f.nf.danfe && <a href={f.nf.danfe} target="_blank" rel="noreferrer" style={{ color: 'var(--mx-fg-red, #b91c1c)', display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><FileText size={13} /> DANFE</a>}
                   </span>
                 ) : <span style={{ color: 'var(--text-light)' }}>{f.omieErro ? `Omie fora: ${f.omieErro}` : 'ainda não emitida'}</span>}
               </div>
@@ -118,7 +118,7 @@ export default function FichaRemessa({ chave, onFechar, onMudou, onAbrir }: { ch
 
             {(l.renovadaDe || l.renovadaPara) && (
               <div className="rm-card" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', fontSize: 13.5 }}>
-                <Link2 size={15} color="#7c3aed" />
+                <Link2 size={15} color="#dc2626" />
                 {l.renovadaDe && <button className="rm-btn peq" onClick={() => onAbrir(`${l.conta}-${l.renovadaDe}`)}>← Renovação de uma remessa anterior</button>}
                 {l.renovadaPara && <button className="rm-btn peq" onClick={() => onAbrir(`${l.conta}-${l.renovadaPara}`)}>Renovada pela remessa nova →</button>}
               </div>
@@ -149,7 +149,7 @@ export default function FichaRemessa({ chave, onFechar, onMudou, onAbrir }: { ch
                 <div className="rm-sec">Venda no cliente (a máquina ficou com ele)</div>
                 <div style={{ fontSize: 13.5 }}>
                   {ETAPAS_VENDA[vc.etapa].rotulo} · proposta #{vc.proposta_id}{vc.user_nome ? ` · por ${vc.user_nome}` : ''}
-                  {vc.pedido && <> · pedido <a href={`/propostas?aba=pedidos&pvm=${encodeURIComponent(vc.pedido.id_pedido)}`} style={{ color: 'var(--mx-fg-violet, #7c3aed)', fontWeight: 700 }}>{vc.pedido.id_pedido}</a></>}
+                  {vc.pedido && <> · pedido <a href={`/propostas?aba=pedidos&pvm=${encodeURIComponent(vc.pedido.id_pedido)}`} style={{ color: 'var(--mx-fg-red, #b91c1c)', fontWeight: 700 }}>{vc.pedido.id_pedido}</a></>}
                   {vc.erro && vc.etapa !== 'concluida' && <div style={{ fontSize: 12.5, color: 'var(--mx-fg-red, #dc2626)', marginTop: 4 }}>{vc.erro}</div>}
                 </div>
                 {vc.etapa !== 'concluida' && podeVenderCliente && painel !== 'cliente' && (
@@ -248,7 +248,7 @@ export default function FichaRemessa({ chave, onFechar, onMudou, onAbrir }: { ch
               {f.eventos.length === 0 ? <div style={{ fontSize: 13, color: 'var(--text-light)' }}>Nada registrado pelo portal ainda.</div> : (
                 <div className="rm-tempo">
                   {f.eventos.map((e) => (
-                    <div key={e.id} style={{ ['--cor' as string]: COR_EVENTO[e.tipo] || '#7c3aed' }}>
+                    <div key={e.id} style={{ ['--cor' as string]: COR_EVENTO[e.tipo] || '#dc2626' }}>
                       <div>{e.detalhe}</div>
                       <div style={{ fontSize: 11.5, color: 'var(--text-light)' }}>{quando(e.criado_em)}{e.user_nome ? ` · ${e.user_nome}` : ''}</div>
                     </div>

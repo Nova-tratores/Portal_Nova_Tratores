@@ -187,7 +187,7 @@ export default function FormModal({ onClose, onSaved, initialData, pedido = null
   }
 
   const inputStyle = 'w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-[14px] text-zinc-900 outline-none transition-all placeholder:text-zinc-400 focus:border-red-400 focus:ring-2 focus:ring-red-500/15'
-  const labelStyle = 'text-[11px] font-semibold text-zinc-500'
+  const labelStyle = 'text-[11px] font-semibold text-zinc-800'
   const fieldCls = 'flex flex-col gap-1'
   const campo = (label, chave, extra = '') => (
     <div className={fieldCls} key={chave}>
@@ -203,9 +203,9 @@ export default function FormModal({ onClose, onSaved, initialData, pedido = null
         <div className="px-4 md:px-7 py-4 bg-white border-b border-zinc-200 flex justify-between items-center gap-4">
           <div>
             <h2 className="text-[17px] font-bold text-zinc-900">Nova proposta comercial</h2>
-            <p className="text-[12.5px] text-zinc-500 mt-0.5">Cliente, itens, condições e quem acompanha</p>
+            <p className="text-[12.5px] text-zinc-800 mt-0.5">Cliente, itens, condições e quem acompanha</p>
           </div>
-          <button onClick={onClose} title="Fechar" className="w-9 h-9 flex items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-500 hover:text-red-600 hover:bg-zinc-100 transition-colors cursor-pointer shrink-0">
+          <button onClick={onClose} title="Fechar" className="w-9 h-9 flex items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-800 hover:text-red-600 hover:bg-zinc-100 transition-colors cursor-pointer shrink-0">
             <X size={18} />
           </button>
         </div>
@@ -215,16 +215,16 @@ export default function FormModal({ onClose, onSaved, initialData, pedido = null
             {pedido && (
               <div className="mb-2 border border-amber-200 bg-amber-50/70 rounded-xl px-4 py-3 text-[13px] text-zinc-700">
                 <b>Pedido do vendedor</b> · {pedido.cliente_nome}{pedido.cliente_telefone ? ` · ${pedido.cliente_telefone}` : ''} · {pedido.qtd > 1 ? `${pedido.qtd}× ` : ''}{[pedido.item_marca, pedido.item_modelo].filter(Boolean).join(' ')}
-                {pedido.obs && <div className="mt-1 text-zinc-600">“{pedido.obs}”</div>}
-                <div className="mt-1 text-[12px] text-zinc-500">Ao criar, o vendedor recebe o aviso e o PDF no app.</div>
+                {pedido.obs && <div className="mt-1 text-zinc-800">“{pedido.obs}”</div>}
+                <div className="mt-1 text-[12px] text-zinc-800">Ao criar, o vendedor recebe o aviso e o PDF no app.</div>
               </div>
             )}
             {/* I. CLIENTE */}
             <Sec n="1">Cliente</Sec>
             <div className="mb-3">
-              <label className="block text-[12px] font-semibold text-zinc-600 mb-1.5">Buscar cliente <span className="text-zinc-400 font-normal">(Omie + manual)</span></label>
+              <label className="block text-[12px] font-semibold text-zinc-800 mb-1.5">Buscar cliente <span className="text-zinc-700 font-normal">(Omie + manual)</span></label>
               <div className="relative" ref={cliRef}>
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-700 pointer-events-none" />
                 <input className={`${inputStyle} pl-9`} value={buscaCli} onFocus={() => setShowCli(true)} onChange={e => { setBuscaCli(e.target.value); setShowCli(true) }} placeholder="Nome ou CPF/CNPJ…" />
                 {showCli && (
                   <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-zinc-200 z-[100] max-h-[300px] overflow-y-auto rounded-xl shadow-xl">
@@ -234,7 +234,7 @@ export default function FormModal({ onClose, onSaved, initialData, pedido = null
                     }).slice(0, 100).map((c, idx) => (
                       <div key={`${c.origem}-${c.id}-${idx}`} className="px-3 py-2.5 cursor-pointer border-b border-zinc-100 text-zinc-800 text-[13px] hover:bg-red-50" onClick={() => handleSelecionarCliente(c)}>
                         <div className="font-semibold">{c.nome}</div>
-                        <div className="text-[11px] text-zinc-500">{c['cpf/cnpj'] || c.cppf_cnpj} · <span className={`font-semibold ${c.origem === 'OMIE' ? 'text-red-600' : 'text-emerald-600'}`}>{c.origem}</span></div>
+                        <div className="text-[11px] text-zinc-800">{c['cpf/cnpj'] || c.cppf_cnpj} · <span className={`font-semibold ${c.origem === 'OMIE' ? 'text-red-600' : 'text-emerald-600'}`}>{c.origem}</span></div>
                       </div>
                     ))}
                   </div>
@@ -274,7 +274,7 @@ export default function FormModal({ onClose, onSaved, initialData, pedido = null
                 <div className={fieldCls}><span className={labelStyle}>Validade (dias)</span>
                   {temValidade
                     ? <input type="number" value={formData.validade} onChange={e => set({ validade: e.target.value })} placeholder="Dias" className={inputStyle} />
-                    : <div className="text-zinc-400 text-[13px] py-2">Sem validade</div>}
+                    : <div className="text-zinc-700 text-[13px] py-2">Sem validade</div>}
                 </div>
               </div>
               <div className={`${fieldCls} md:col-span-3`}>

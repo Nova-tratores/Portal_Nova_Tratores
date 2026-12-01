@@ -51,14 +51,14 @@ export default function ClientEditModal({ onClose }) {
         <div className="p-4 md:p-6 overflow-y-auto">
           {!selectedClient ? (
             <div className="p-2.5">
-              <label className="text-[11px] font-extrabold text-zinc-600">PESQUISAR CLIENTE</label>
+              <label className="text-[11px] font-extrabold text-zinc-800">PESQUISAR CLIENTE</label>
               <input className={inputStyle} placeholder="Busque por nome ou CPF..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
               <div className="mt-5">
                 {clientes.map(c => (
                   <div key={c.id} onClick={() => setSelectedClient(c)} className="p-4 bg-white border border-zinc-200 rounded-xl cursor-pointer flex items-center gap-4 mb-2.5 hover:border-red-300 transition-colors">
                     <div className="flex flex-col">
                       <strong className="text-base">{c.nome}</strong>
-                      <span className="text-xs text-zinc-500">{c.cidade} | CPF/CNPJ: {c.cppf_cnpj} | IE: {c.inscricao || 'N/A'}</span>
+                      <span className="text-xs text-zinc-800">{c.cidade} | CPF/CNPJ: {c.cppf_cnpj} | IE: {c.inscricao || 'N/A'}</span>
                     </div>
                   </div>
                 ))}
@@ -67,14 +67,14 @@ export default function ClientEditModal({ onClose }) {
           ) : (
             <form onSubmit={handleUpdate} className="p-2.5">
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-5">
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">NOME / RAZAO SOCIAL</label><input value={selectedClient.nome || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, nome: e.target.value })} /></div>
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">CPF / CNPJ</label><input value={selectedClient.cppf_cnpj || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, cppf_cnpj: e.target.value })} /></div>
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">INSCRICAO ESTADUAL / MUN.</label><input value={selectedClient.inscricao || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, inscricao: e.target.value })} /></div>
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">CIDADE</label><input value={selectedClient.cidade || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, cidade: e.target.value })} /></div>
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">TELEFONE</label><input value={selectedClient.num_telefone || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, num_telefone: e.target.value })} /></div>
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">ENDERECO</label><input value={selectedClient.endereco || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, endereco: e.target.value })} /></div>
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">BAIRRO</label><input value={selectedClient.bairro || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, bairro: e.target.value })} /></div>
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">EMAIL</label><input value={selectedClient.email || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, email: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">NOME / RAZAO SOCIAL</label><input value={selectedClient.nome || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, nome: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">CPF / CNPJ</label><input value={selectedClient.cppf_cnpj || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, cppf_cnpj: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">INSCRICAO ESTADUAL / MUN.</label><input value={selectedClient.inscricao || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, inscricao: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">CIDADE</label><input value={selectedClient.cidade || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, cidade: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">TELEFONE</label><input value={selectedClient.num_telefone || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, num_telefone: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">ENDERECO</label><input value={selectedClient.endereco || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, endereco: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">BAIRRO</label><input value={selectedClient.bairro || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, bairro: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">EMAIL</label><input value={selectedClient.email || ''} className={inputStyle} onChange={e => setSelectedClient({ ...selectedClient, email: e.target.value })} /></div>
               </div>
               <button type="submit" disabled={loading} className="w-full mt-5 py-4 bg-red-600 text-white border-none rounded-xl font-bold text-base cursor-pointer hover:bg-red-700 transition-colors">{loading ? 'PROCESSANDO...' : 'SALVAR ALTERACOES'}</button>
               <button type="button" onClick={() => setSelectedClient(null)} className="w-full mt-2.5 py-4 bg-zinc-500 text-white border-none rounded-xl font-bold text-base cursor-pointer hover:bg-zinc-600 transition-colors">VOLTAR PARA LISTA</button>

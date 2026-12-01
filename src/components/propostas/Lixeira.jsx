@@ -46,7 +46,7 @@ export default function Lixeira({ onClose, embed = false }) {
             <span className="text-2xl">&#128465;</span>
             <h2 className="font-black text-zinc-900">LIXEIRA DO SISTEMA</h2>
           </div>
-          {!embed && <button onClick={onClose} className="font-black text-zinc-500 hover:text-red-600 bg-transparent border-none cursor-pointer">FECHAR [X]</button>}
+          {!embed && <button onClick={onClose} className="font-black text-zinc-800 hover:text-red-600 bg-transparent border-none cursor-pointer">FECHAR [X]</button>}
         </div>
 
         <div className="px-4 md:px-8 py-4 bg-zinc-50 border-b border-zinc-200">
@@ -56,9 +56,9 @@ export default function Lixeira({ onClose, embed = false }) {
 
         <div className="p-3 md:p-5 overflow-auto flex-1">
           {loading ? (
-            <div className="text-center font-black mt-12 text-zinc-400">CARREGANDO...</div>
+            <div className="text-center font-black mt-12 text-zinc-700">CARREGANDO...</div>
           ) : listaFiltrada.length === 0 ? (
-            <div className="text-center text-zinc-400 mt-12 font-black">NENHUM ITEM ENCONTRADO</div>
+            <div className="text-center text-zinc-700 mt-12 font-black">NENHUM ITEM ENCONTRADO</div>
           ) : (
             <table className="w-full min-w-[560px] border-collapse bg-white rounded-xl overflow-hidden border border-zinc-200">
               <thead>

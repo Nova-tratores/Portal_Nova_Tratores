@@ -84,7 +84,7 @@ export default function NovaDemonstracao({ onCriada }: { onCriada: (r: { conta: 
         {cliente ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <b>{cliente.nome}</b><span style={{ color: 'var(--text-light)', fontSize: 13 }}>{cliente.doc} · {cliente.cidade}</span>
-            <span className="rm-selo" style={{ background: 'var(--mx-p-violet, #ede9fe)', color: 'var(--mx-fg-violet, #5b21b6)' }}>CFOP {cfopDemo(cliente.uf)}</span>
+            <span className="rm-selo" style={{ background: 'var(--mx-p-red, #fee2e2)', color: 'var(--mx-fg-red, #b91c1c)' }}>CFOP {cfopDemo(cliente.uf)}</span>
             <button className="rm-btn peq" onClick={() => { setCliente(null); setQCli(''); }}>Trocar</button>
           </div>
         ) : (

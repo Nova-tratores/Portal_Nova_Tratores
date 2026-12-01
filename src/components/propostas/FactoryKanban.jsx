@@ -25,7 +25,7 @@ const FASES_ABERTAS = ['Proposta solicitada', 'Proposta Recebida', 'Pedido Feito
 
 // Aging "hoje" / "N dias" com cor por atraso.
 const agingTexto = (d) => { const n = Number(d); return (!Number.isFinite(n) || n <= 0) ? 'hoje' : `${n} dia${n !== 1 ? 's' : ''}` }
-const agingCor = (d) => { const n = Number(d); return n > 15 ? 'text-red-600 font-bold' : n > 7 ? 'text-amber-600 font-semibold' : 'text-zinc-400' }
+const agingCor = (d) => { const n = Number(d); return n > 15 ? 'text-red-600 font-bold' : n > 7 ? 'text-amber-600 font-semibold' : 'text-zinc-700' }
 
 const fmtR$ = (v) => (v == null || v === '') ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const FRETE_LABEL = { incluso: 'Incluso', nao_incluso: 'Não incluso' }
@@ -73,7 +73,7 @@ function colTexto(o, k) {
   }
 }
 
-export default function FactoryKanban({ onCardClick }) {
+export default function FactoryKanban({ onCardClick, acoes = null }) {
   const { log } = useAuditLog()
   const [orders, setOrders] = useState([])
   const [busca, setBusca] = useState('')
@@ -148,34 +148,33 @@ export default function FactoryKanban({ onCardClick }) {
 
   const getStatusStyle = (status) => {
     const fase = FASES.find(f => f.nome === status)
-    return fase?.cor || 'bg-zinc-100 text-zinc-600'
+    return fase?.cor || 'bg-zinc-100 text-zinc-800'
   }
 
   const filterInputStyle = "w-full bg-zinc-100/50 text-zinc-700 text-base rounded-lg px-3 py-2.5 outline-none focus:ring-2 focus:ring-red-500/40 transition-all placeholder:text-zinc-400 border border-zinc-200"
 
   return (
     <div className="w-full">
-      {/* FILTROS */}
-      <div className="bg-white border border-zinc-200 rounded-xl p-4 mb-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto] gap-3 items-center">
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-red-600 pointer-events-none" />
-            <input type="text" placeholder="Buscar por cliente, modelo ou ID..." value={busca} onChange={e => setBusca(e.target.value)} className={`${filterInputStyle} pl-9`} />
-          </div>
-          <select value={filtroFase} onChange={e => setFiltroFase(e.target.value)} className={filterInputStyle}>
-            <option value="">Todas as fases</option>
-            {FASES.map(f => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
-          </select>
-          {(busca || filtroFase || temFiltroCol) ? (
-            <button onClick={() => { setBusca(''); setFiltroFase(''); setFiltrosCol({}) }} className="h-full px-4 py-2.5 rounded-lg bg-red-50 text-red-400 hover:bg-red-100 text-xs font-bold uppercase tracking-wide transition-colors flex items-center gap-2">
-              <X size={14} /> Limpar
-            </button>
-          ) : <span />}
-          <button onClick={imprimirLista} disabled={gerando} title="Gera um PDF com a relação exatamente como está na tela (busca, fase e filtros do cabeçalho)"
-            className="h-full px-4 py-2.5 rounded-lg bg-zinc-800 text-white hover:bg-zinc-900 text-xs font-bold uppercase tracking-wide transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-            <Printer size={14} className={gerando ? 'animate-pulse' : ''} /> {gerando ? 'Gerando...' : 'Imprimir'}
-          </button>
+      {/* FILTROS — busca · fase · imprimir · Menu · Novo pedido numa linha só */}
+      <div className="bg-white border border-zinc-200 rounded-xl p-2.5 mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-700 pointer-events-none" />
+          <input type="text" placeholder="Buscar por cliente, modelo ou nº…" value={busca} onChange={e => setBusca(e.target.value)} className={`${filterInputStyle} pl-9`} />
         </div>
+        <select value={filtroFase} onChange={e => setFiltroFase(e.target.value)} className={`${filterInputStyle} !w-auto min-w-[190px]`}>
+          <option value="">Todas as fases</option>
+          {FASES.map(f => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
+        </select>
+        {(busca || filtroFase || temFiltroCol) && (
+          <button onClick={() => { setBusca(''); setFiltroFase(''); setFiltrosCol({}) }} className="px-3 py-2.5 rounded-lg text-red-600 hover:bg-red-50 text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+            <X size={14} /> Limpar filtros
+          </button>
+        )}
+        <button onClick={imprimirLista} disabled={gerando} title="PDF com a lista exatamente como está na tela"
+          className="px-3 py-2.5 rounded-lg border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 text-[13px] font-medium flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+          <Printer size={15} className={gerando ? 'animate-pulse' : ''} /> {gerando ? 'Gerando…' : 'Imprimir'}
+        </button>
+        {acoes}
       </div>
 
       {/* CONTADORES */}
@@ -184,12 +183,12 @@ export default function FactoryKanban({ onCardClick }) {
           const count = orders.filter(o => o.status === fase.nome).length
           return (
             <button key={fase.nome} onClick={() => setFiltroFase(filtroFase === fase.nome ? '' : fase.nome)}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wide transition-all border ${filtroFase === fase.nome ? 'border-red-300 bg-red-50 text-red-700' : 'border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-50'}`}>
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wide transition-all border ${filtroFase === fase.nome ? 'border-red-300 bg-red-50 text-red-700' : 'border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50'}`}>
               {fase.nome} <span className="ml-1 font-black">({count})</span>
             </button>
           )
         })}
-        <div className="ml-auto text-sm text-zinc-500">Em aberto: <strong className="text-red-600">{emAberto.length}</strong> pedidos</div>
+        <div className="ml-auto text-sm text-zinc-800">Em aberto: <strong className="text-red-600">{emAberto.length}</strong> pedidos</div>
       </div>
 
       {/* TABELA */}
@@ -197,16 +196,16 @@ export default function FactoryKanban({ onCardClick }) {
         <table className="w-full min-w-[1000px] border-collapse">
           <thead>
             <tr className="border-b border-zinc-200">
-              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-400 uppercase tracking-widest">ID</th>
-              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Cliente</th>
-              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Vendedor</th>
-              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Marca / Modelo</th>
-              <th className="text-right px-5 py-3.5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Custo</th>
-              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Frete</th>
-              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Status</th>
-              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Chegada prevista</th>
-              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Parado há</th>
-              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-400 uppercase tracking-widest w-[220px]">Alterar Fase</th>
+              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-700 uppercase tracking-widest">ID</th>
+              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-700 uppercase tracking-widest">Cliente</th>
+              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-700 uppercase tracking-widest">Vendedor</th>
+              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-700 uppercase tracking-widest">Marca / Modelo</th>
+              <th className="text-right px-5 py-3.5 text-xs font-bold text-zinc-700 uppercase tracking-widest">Custo</th>
+              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-700 uppercase tracking-widest">Frete</th>
+              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-700 uppercase tracking-widest">Status</th>
+              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-700 uppercase tracking-widest">Chegada prevista</th>
+              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-700 uppercase tracking-widest">Parado há</th>
+              <th className="text-left px-5 py-3.5 text-xs font-bold text-zinc-700 uppercase tracking-widest w-[220px]">Alterar Fase</th>
             </tr>
             {/* 2ª linha: filtro por coluna (AND) — mesmo padrão de /ajustes/alertas */}
             <tr className="border-b border-zinc-200 bg-zinc-50/60">
@@ -222,7 +221,7 @@ export default function FactoryKanban({ onCardClick }) {
           </thead>
           <tbody>
             {filtradas.length === 0 ? (
-              <tr><td colSpan={10}className="text-center py-12 text-zinc-400 text-base font-medium">Nenhum pedido encontrado</td></tr>
+              <tr><td colSpan={10}className="text-center py-12 text-zinc-700 text-base font-medium">Nenhum pedido encontrado</td></tr>
             ) : (
               filtradas.map(order => (
                 <tr key={order.id} onClick={() => onCardClick(order)} className="border-b border-zinc-100 hover:bg-red-50/50 cursor-pointer transition-colors group">
@@ -236,16 +235,16 @@ export default function FactoryKanban({ onCardClick }) {
                     <span className="text-base font-semibold text-zinc-800 group-hover:text-red-600 transition-colors">{order.cliente || '---'}</span>
                   </td>
                   <td className="px-5 py-3.5">
-                    <span className="text-sm text-zinc-500">{order.vendedor_fab || '---'}</span>
+                    <span className="text-sm text-zinc-800">{order.vendedor_fab || '---'}</span>
                   </td>
                   <td className="px-5 py-3.5">
-                    <span className="text-sm text-zinc-600">{order.marca} {order.modelo}</span>
+                    <span className="text-sm text-zinc-800">{order.marca} {order.modelo}</span>
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     <span className="text-sm font-semibold text-zinc-700">{fmtR$(order.custo)}</span>
                   </td>
                   <td className="px-5 py-3.5">
-                    <span className="text-sm text-zinc-500">{freteTexto(order)}</span>
+                    <span className="text-sm text-zinc-800">{freteTexto(order)}</span>
                   </td>
                   <td className="px-5 py-3.5">
                     <span className="inline-flex items-center gap-2">
@@ -254,7 +253,7 @@ export default function FactoryKanban({ onCardClick }) {
                     </span>
                   </td>
                   <td className="px-5 py-3.5">
-                    <span className={`text-sm whitespace-nowrap ${Number(order.dias_atraso_eta) > 0 ? 'text-red-600 font-bold' : order.eta_fabrica ? 'text-zinc-700' : 'text-zinc-400'}`}>{chegadaTexto(order)}</span>
+                    <span className={`text-sm whitespace-nowrap ${Number(order.dias_atraso_eta) > 0 ? 'text-red-600 font-bold' : order.eta_fabrica ? 'text-zinc-700' : 'text-zinc-700'}`}>{chegadaTexto(order)}</span>
                   </td>
                   <td className="px-5 py-3.5">
                     <span className={`text-sm ${agingCor(order.dias_na_fase)}`}>{agingTexto(order.dias_na_fase)}</span>
@@ -263,7 +262,7 @@ export default function FactoryKanban({ onCardClick }) {
                     <select
                       value={order.status}
                       onChange={(e) => handleStatusChange(e, order.id)}
-                      className="w-full bg-zinc-50 border border-zinc-200 text-zinc-600 text-xs font-bold p-2 rounded-md outline-none cursor-pointer focus:ring-2 focus:ring-red-500/40"
+                      className="w-full bg-zinc-50 border border-zinc-200 text-zinc-800 text-xs font-bold p-2 rounded-md outline-none cursor-pointer focus:ring-2 focus:ring-red-500/40"
                     >
                       {FASES.map(f => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
                     </select>
@@ -275,7 +274,7 @@ export default function FactoryKanban({ onCardClick }) {
         </table>
       </div>
 
-      <div className="mt-3 text-right text-sm text-zinc-400 font-medium">{filtradas.length} pedido{filtradas.length !== 1 ? 's' : ''}</div>
+      <div className="mt-3 text-right text-sm text-zinc-700 font-medium">{filtradas.length} pedido{filtradas.length !== 1 ? 's' : ''}</div>
     </div>
   )
 }

@@ -65,7 +65,7 @@ export default function EquipamentoEditModal({ onClose }) {
         <div className="p-4 md:p-6 overflow-y-auto">
           {!selectedItem ? (
             <div className="p-2.5">
-              <label className="text-[11px] font-extrabold text-zinc-600 uppercase">PESQUISAR OU SELECIONAR DA LISTA</label>
+              <label className="text-[11px] font-extrabold text-zinc-800 uppercase">PESQUISAR OU SELECIONAR DA LISTA</label>
               <input className={inputStyle} placeholder="Busque por modelo ou marca..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
               <div className="mt-5">
                 {results.map(eq => (
@@ -73,7 +73,7 @@ export default function EquipamentoEditModal({ onClose }) {
                     <img src={eq.imagem} className="w-[60px] h-[45px] object-cover rounded border border-zinc-200" alt="" />
                     <div className="flex flex-col">
                       <span className="font-black text-[15px]">{eq.marca} {eq.modelo}</span>
-                      <span className="text-[11px] text-zinc-500">ANO: {eq.ano} | ID: {eq.id}</span>
+                      <span className="text-[11px] text-zinc-800">ANO: {eq.ano} | ID: {eq.id}</span>
                     </div>
                   </div>
                 ))}
@@ -82,7 +82,7 @@ export default function EquipamentoEditModal({ onClose }) {
           ) : (
             <form onSubmit={handleUpdate} className="p-2.5">
               <div className="mb-6 bg-white p-4 rounded-xl border border-zinc-200">
-                <label className="text-[11px] font-extrabold text-zinc-600 uppercase">FOTO DO EQUIPAMENTO</label>
+                <label className="text-[11px] font-extrabold text-zinc-800 uppercase">FOTO DO EQUIPAMENTO</label>
                 <div className="flex items-center gap-5 mt-2.5">
                   <img src={localPreview || selectedItem.imagem} className="w-[150px] h-[110px] object-cover rounded-lg border-2 border-zinc-300" alt="Preview" />
                   <div className="relative overflow-hidden inline-block">
@@ -94,13 +94,13 @@ export default function EquipamentoEditModal({ onClose }) {
               </div>
 
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-5">
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">MARCA</label><input value={selectedItem.marca || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, marca: e.target.value })} /></div>
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">MODELO</label><input value={selectedItem.modelo || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, modelo: e.target.value })} /></div>
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">ANO</label><select value={selectedItem.ano || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, ano: e.target.value })}>{anosRecentes.map(ano => <option key={ano} value={ano}>{ano}</option>)}</select></div>
-                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600">FINAME / NCM</label><input value={selectedItem.finame || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, finame: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">MARCA</label><input value={selectedItem.marca || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, marca: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">MODELO</label><input value={selectedItem.modelo || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, modelo: e.target.value })} /></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">ANO</label><select value={selectedItem.ano || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, ano: e.target.value })}>{anosRecentes.map(ano => <option key={ano} value={ano}>{ano}</option>)}</select></div>
+                <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800">FINAME / NCM</label><input value={selectedItem.finame || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, finame: e.target.value })} /></div>
               </div>
-              <div className="flex flex-col gap-2 mt-5"><label className="text-[11px] font-extrabold text-zinc-600">DESCRICAO CURTA</label><input value={selectedItem.descricao || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, descricao: e.target.value })} /></div>
-              <div className="flex flex-col gap-2 mt-5"><label className="text-[11px] font-extrabold text-zinc-600">CONFIGURACAO DETALHADA</label><textarea rows="6" value={selectedItem.configuracao || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, configuracao: e.target.value })} /></div>
+              <div className="flex flex-col gap-2 mt-5"><label className="text-[11px] font-extrabold text-zinc-800">DESCRICAO CURTA</label><input value={selectedItem.descricao || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, descricao: e.target.value })} /></div>
+              <div className="flex flex-col gap-2 mt-5"><label className="text-[11px] font-extrabold text-zinc-800">CONFIGURACAO DETALHADA</label><textarea rows="6" value={selectedItem.configuracao || ''} className={inputStyle} onChange={e => setSelectedItem({ ...selectedItem, configuracao: e.target.value })} /></div>
               <button type="submit" disabled={loading} className="w-full mt-5 py-4 bg-red-600 text-white border-none rounded-xl font-bold text-base cursor-pointer hover:bg-red-700 transition-colors">{loading ? 'PROCESSANDO...' : 'SALVAR TODAS AS ALTERACOES'}</button>
               <button type="button" onClick={() => setSelectedItem(null)} className="w-full mt-2.5 py-4 bg-zinc-500 text-white border-none rounded-xl font-bold text-base cursor-pointer hover:bg-zinc-600 transition-colors">VOLTAR PARA LISTA</button>
             </form>

@@ -12,7 +12,7 @@ const TABELA_CAT = { trator: 'cad_trator', implemento: 'Equipamentos', autoprope
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 const cx = {
-  label: 'text-[11px] font-semibold text-zinc-500',
+  label: 'text-[11px] font-semibold text-zinc-800',
   input: 'w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-[14px] text-zinc-900 outline-none focus:border-red-400 focus:ring-2 focus:ring-red-500/15',
 }
 
@@ -33,7 +33,7 @@ function BuscaCatalogo({ tipo, catalogo, onEscolher }) {
   const lista = (catalogo[tipo] || []).filter(e => !termo || semAcento(`${e.marca} ${e.modelo}`).includes(termo)).slice(0, 40)
   return (
     <div className="relative flex-1 min-w-[200px]" ref={ref}>
-      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
+      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-700 pointer-events-none" />
       <input className={`${cx.input} pl-9`} value={q} onFocus={() => setAberto(true)} onChange={e => { setQ(e.target.value); setAberto(true) }}
         placeholder={`Buscar ${nomeTipo(tipo).toLowerCase()} no cadastro…`} />
       {aberto && (
@@ -44,7 +44,7 @@ function BuscaCatalogo({ tipo, catalogo, onEscolher }) {
               <span className="font-semibold">{e.marca}</span> {e.modelo}
             </button>
           ))}
-          {!lista.length && <div className="px-3 py-3 text-sm text-zinc-400">Nada encontrado. Preencha à mão ou cadastre pelo Menu.</div>}
+          {!lista.length && <div className="px-3 py-3 text-sm text-zinc-700">Nada encontrado. Preencha à mão ou cadastre pelo Menu.</div>}
         </div>
       )}
     </div>
@@ -84,19 +84,19 @@ export default function ItensProposta({ itens, onChange }) {
               <div className="inline-flex bg-white border border-zinc-200 rounded-lg p-0.5 gap-0.5">
                 {TIPOS_ITEM.map(tp => (
                   <button type="button" key={tp.v} onClick={() => tp.v !== it.tipo && mudar(i, { ...itemVazio(tp.v), _k: it._k, qtd: it.qtd, valor_unit: it.valor_unit, desconto_unit: it.desconto_unit, custo_unit: it.custo_unit })}
-                    className={`px-2.5 py-1 rounded-md text-[12px] font-semibold cursor-pointer ${it.tipo === tp.v ? 'bg-red-600 text-white' : 'text-zinc-500 hover:text-zinc-800'}`}>{tp.l}</button>
+                    className={`px-2.5 py-1 rounded-md text-[12px] font-semibold cursor-pointer ${it.tipo === tp.v ? 'bg-red-600 text-white' : 'text-zinc-800 hover:text-zinc-800'}`}>{tp.l}</button>
                 ))}
               </div>
               <BuscaCatalogo tipo={it.tipo} catalogo={catalogo} onEscolher={(cad) => mudar(i, itemDoCatalogo(it.tipo, cad, it))} />
               <button type="button" onClick={() => remover(i)} disabled={itens.length === 1} title={itens.length === 1 ? 'A proposta precisa de pelo menos 1 item' : 'Tirar este item'}
-                className="w-9 h-9 flex items-center justify-center rounded-lg text-zinc-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"><Trash2 size={16} /></button>
+                className="w-9 h-9 flex items-center justify-center rounded-lg text-zinc-700 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"><Trash2 size={16} /></button>
             </div>
 
             <div className="p-3 flex flex-col gap-3">
               <div className="flex gap-3 items-start">
                 {it.imagem
                   ? <img src={it.imagem} alt="" className="w-[88px] h-[66px] object-contain rounded-lg border border-zinc-200 bg-white shrink-0" />
-                  : <div className="w-[88px] h-[66px] rounded-lg border border-dashed border-zinc-200 text-[10px] text-zinc-400 flex items-center justify-center text-center shrink-0">sem foto</div>}
+                  : <div className="w-[88px] h-[66px] rounded-lg border border-dashed border-zinc-200 text-[10px] text-zinc-700 flex items-center justify-center text-center shrink-0">sem foto</div>}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 flex-1">
                   <Campo label="Marca"><input className={cx.input} value={it.marca} onChange={e => mudar(i, { marca: e.target.value })} /></Campo>
                   <Campo label="Modelo *"><input className={cx.input} value={it.modelo} onChange={e => mudar(i, { modelo: e.target.value })} /></Campo>
@@ -109,7 +109,7 @@ export default function ItensProposta({ itens, onChange }) {
               {specs.length > 0 ? (
                 <div>
                   <button type="button" onClick={() => setFichaAberta(f => ({ ...f, [it._k]: !aberta }))}
-                    className="flex items-center gap-1.5 text-[12px] font-semibold text-zinc-600 hover:text-zinc-900 cursor-pointer">
+                    className="flex items-center gap-1.5 text-[12px] font-semibold text-zinc-800 hover:text-zinc-900 cursor-pointer">
                     <ChevronDown size={14} className={`transition-transform ${aberta ? 'rotate-180' : ''}`} />
                     Ficha técnica ({specs.filter(s => it.specs?.[s.chave]).length}/{specs.length} preenchidos)
                   </button>
@@ -132,7 +132,7 @@ export default function ItensProposta({ itens, onChange }) {
                 <Campo label="Quantidade"><input type="number" min="1" className={cx.input} value={it.qtd} onChange={e => mudar(i, { qtd: e.target.value })} /></Campo>
                 <Campo label="Valor unitário (R$) *"><input type="number" step="0.01" min="0" className={`${cx.input} font-semibold`} value={it.valor_unit || ''} onChange={e => mudar(i, { valor_unit: e.target.value })} /></Campo>
                 <Campo label="Desconto por unidade (R$)"><input type="number" step="0.01" min="0" className={cx.input} value={it.desconto_unit || ''} onChange={e => mudar(i, { desconto_unit: e.target.value })} /></Campo>
-                <Campo label="Custo por unidade (interno)"><input type="number" step="0.01" min="0" className={`${cx.input} text-zinc-500`} value={it.custo_unit ?? ''} placeholder="não sai no PDF" onChange={e => mudar(i, { custo_unit: e.target.value === '' ? null : e.target.value })} /></Campo>
+                <Campo label="Custo por unidade (interno)"><input type="number" step="0.01" min="0" className={`${cx.input} text-zinc-800`} value={it.custo_unit ?? ''} placeholder="não sai no PDF" onChange={e => mudar(i, { custo_unit: e.target.value === '' ? null : e.target.value })} /></Campo>
                 <div className="flex flex-col gap-1">
                   <span className={cx.label}>Total do item</span>
                   <span className="text-[15px] font-bold text-zinc-900 tabular-nums py-2">R$ {formatBRL(totalItem(it))}</span>
@@ -144,12 +144,12 @@ export default function ItensProposta({ itens, onChange }) {
       })}
 
       <button type="button" onClick={() => onChange([...itens, itemVazio('implemento')])}
-        className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-zinc-300 text-sm font-semibold text-zinc-600 hover:border-red-400 hover:text-red-600 cursor-pointer">
+        className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-zinc-300 text-sm font-semibold text-zinc-800 hover:border-red-400 hover:text-red-600 cursor-pointer">
         <Plus size={16} /> Adicionar outro item
       </button>
 
       {/* totais */}
-      <div className="flex flex-wrap justify-end gap-x-6 gap-y-1 text-[13px] text-zinc-600 px-1 tabular-nums">
+      <div className="flex flex-wrap justify-end gap-x-6 gap-y-1 text-[13px] text-zinc-800 px-1 tabular-nums">
         {t.desconto > 0 && <span>Preço cheio: <b className="text-zinc-800">R$ {formatBRL(t.bruto)}</b></span>}
         {t.desconto > 0 && <span>Desconto: <b className="text-amber-700">− R$ {formatBRL(t.desconto)}</b> ({t.bruto ? ((t.desconto / t.bruto) * 100).toFixed(1).replace('.', ',') : 0}%)</span>}
         {t.margem != null && <span>Margem prevista: <b className={t.margem >= 0 ? 'text-emerald-700' : 'text-red-600'}>R$ {formatBRL(t.margem)}</b>{t.liquido ? ` (${((t.margem / t.liquido) * 100).toFixed(1).replace('.', ',')}%)` : ''}</span>}

@@ -1,12 +1,22 @@
 'use client'
-import { useEffect, useState, useMemo } from 'react'
+// Resumo e estatísticas das propostas — janela aberta pelo Menu (antes era uma aba).
+// Refeito em 01/12/2026:
+//  - VENDAS e PERDAS contam pela data em que FECHARAM (status_desde), não pela criação
+//  - "em negociação" = em aberto que andou nos últimos 30 dias (mesma régua da lista)
+//  - conversão, ticket médio, desconto médio, tempo até vender, funil, evolução por mês e por vendedor
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { Users, Tag, Package, MapPin } from 'lucide-react'
+import { X, Users, Tag, Package, MapPin } from 'lucide-react'
 
-// Strings REAIS de status (bater caractere a caractere).
 const STATUS_ABERTO = ['Enviar Proposta', 'AGUARDANDO RESPOSTA CLIENTE', 'AGUARDANDO RESPOSTA BANCO']
 const STATUS_VENDIDO = 'Concluida-Vendido'
 const STATUS_PERDIDO = 'Concluida- Não vendido.'
+const FASES = [
+  { nome: 'Enviar Proposta', label: 'Enviar proposta', cor: '#b91c1c' },
+  { nome: 'AGUARDANDO RESPOSTA CLIENTE', label: 'Aguardando cliente', cor: '#b45309' },
+  { nome: 'AGUARDANDO RESPOSTA BANCO', label: 'Aguardando banco', cor: '#6d28d9' },
+]
+const DIAS_ATIVA = 30
 
 function parseValor(val) {
   if (val == null || val === '') return 0
@@ -15,15 +25,24 @@ function parseValor(val) {
   if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.')
   else if (s.includes(',')) s = s.replace(',', '.')
   const n = parseFloat(s)
-  return isNaN(n) ? 0 : n
+  return Number.isNaN(n) ? 0 : n
 }
-const formatBRL = (v) => parseValor(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-// Chance de fechar (0-100): termômetro manual, ou probabilidade da fase quando não definido.
+const brl = (v) => `R$ ${parseValor(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+const brlCurto = (v) => {
+  const n = parseValor(v)
+  if (n >= 1e6) return `R$ ${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`
+  if (n >= 1e3) return `R$ ${(n / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} mil`
+  return brl(n)
+}
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : null)
 const termoValor = (c) => (c.termometro != null && c.termometro !== '') ? Number(c.termometro) : Math.round((Number(c.probabilidade) || 0) * 100)
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const mesDe = (iso) => String(iso || '').slice(0, 7)
 
 const JANELAS = [
-  { k: '30', label: 'Últimos 30 dias', dias: 30 },
-  { k: '90', label: 'Últimos 90 dias', dias: 90 },
+  { k: '30', label: '30 dias', dias: 30 },
+  { k: '90', label: '90 dias', dias: 90 },
+  { k: '365', label: '12 meses', dias: 365 },
   { k: 'all', label: 'Tudo', dias: null },
 ]
 const DIMS = [
@@ -33,169 +52,248 @@ const DIMS = [
   { k: 'Cidade', label: 'Cidade', Icon: MapPin },
 ]
 
-export default function ResumoPropostas() {
-  const [cards, setCards] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [janela, setJanela] = useState('30')
-  const [dim, setDim] = useState('vendedor_nome')
-  const [sort, setSort] = useState({ key: 'valor', dir: 'desc' })
-
-  useEffect(() => {
-    (async () => {
-      setLoading(true)
-      const { data } = await supabase.from('v_formulario')
-        .select('id,criado_em,vendedor_nome,Marca,Modelo,Cidade,status,Valor_Total,fabrica_pedido_id,termometro,probabilidade')
-        .is('deleted_at', null)
-      setCards(data || [])
-      setLoading(false)
-    })()
-  }, [])
-
-  const filtrados = useMemo(() => {
-    const j = JANELAS.find(x => x.k === janela)
-    if (!j?.dias) return cards
-    const limite = Date.now() - j.dias * 86400000
-    return cards.filter(c => c.criado_em && new Date(c.criado_em).getTime() >= limite)
-  }, [cards, janela])
-
-  const grupos = useMemo(() => {
-    const map = new Map()
-    for (const c of filtrados) {
-      const chave = (c[dim] ?? '').toString().trim() || '(vazio)'
-      let g = map.get(chave)
-      if (!g) { g = { chave, n: 0, valor: 0, aberto: 0, vendido: 0, perdido: 0 }; map.set(chave, g) }
-      g.n++
-      g.valor += parseValor(c.Valor_Total)
-      if (STATUS_ABERTO.includes(c.status)) g.aberto++
-      else if (c.status === STATUS_VENDIDO) g.vendido++
-      else if (c.status === STATUS_PERDIDO) g.perdido++
-    }
-    return [...map.values()]
-  }, [filtrados, dim])
-
-  const ordenados = useMemo(() => {
-    const getters = { chave: g => g.chave.toLowerCase(), n: g => g.n, valor: g => g.valor, aberto: g => g.aberto, vendido: g => g.vendido, perdido: g => g.perdido }
-    const get = getters[sort.key] || (() => 0)
-    return [...grupos].sort((a, b) => {
-      const va = get(a), vb = get(b)
-      const cmp = typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb), 'pt-BR')
-      return sort.dir === 'asc' ? cmp : -cmp
-    })
-  }, [grupos, sort])
-
-  // KPIs do período (independem do agrupamento). "Feito em fábrica" = proposta com pedido vinculado.
-  const kpis = useMemo(() => {
-    const a = { totN: 0, totV: 0, vendN: 0, vendV: 0, fabN: 0, fabV: 0, perdN: 0, perdV: 0, prevV: 0 }
-    for (const c of filtrados) {
-      const v = parseValor(c.Valor_Total)
-      a.totN++; a.totV += v
-      if (c.status === STATUS_VENDIDO) { a.vendN++; a.vendV += v }
-      if (c.status === STATUS_PERDIDO) { a.perdN++; a.perdV += v }
-      if (c.fabrica_pedido_id != null) { a.fabN++; a.fabV += v }
-      if (STATUS_ABERTO.includes(c.status)) a.prevV += v * (termoValor(c) / 100)  // previsão ponderada
-    }
-    return a
-  }, [filtrados])
-
-  const tot = useMemo(() => grupos.reduce((t, g) => ({
-    n: t.n + g.n, valor: t.valor + g.valor, aberto: t.aberto + g.aberto, vendido: t.vendido + g.vendido, perdido: t.perdido + g.perdido,
-  }), { n: 0, valor: 0, aberto: 0, vendido: 0, perdido: 0 }), [grupos])
-
-  const toggleSort = (k) => setSort(s => s.key === k ? { key: k, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: k, dir: 'desc' })
-  const dimLabel = DIMS.find(d => d.k === dim)?.label
-
-  const Th = ({ k, label, align = 'left' }) => {
-    const active = sort.key === k
-    return (
-      <th onClick={() => toggleSort(k)} className={`${align === 'right' ? 'text-right' : 'text-left'} px-4 py-3 text-xs font-bold uppercase tracking-wide cursor-pointer select-none ${active ? 'text-red-600' : 'text-zinc-400 hover:text-zinc-600'}`}>
-        <span className={`inline-flex items-center gap-1 ${align === 'right' ? 'flex-row-reverse' : ''}`}>{label}{active && <span className="text-[9px]">{sort.dir === 'asc' ? '▲' : '▼'}</span>}</span>
-      </th>
-    )
-  }
-
-  const btn = (active) => `px-4 py-2 rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${active ? 'bg-red-600 text-white border-red-600' : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'}`
-
-  const Card = ({ titulo, n, valor, cor, bg }) => (
-    <div className={`border border-zinc-200 rounded-xl p-4 ${bg}`}>
-      <div className="text-[11px] font-bold text-zinc-400 uppercase tracking-wide">{titulo}</div>
-      <div className={`text-2xl font-bold mt-1 ${cor}`}>R$ {formatBRL(valor)}</div>
-      <div className="text-xs text-zinc-500 mt-0.5">{n} proposta{n !== 1 ? 's' : ''}</div>
+function Kpi({ titulo, valor, sub, cor = 'text-zinc-900' }) {
+  return (
+    <div className="bg-white border border-zinc-200 rounded-xl px-4 py-3">
+      <div className={`text-[22px] font-bold tabular-nums leading-tight ${cor}`}>{valor}</div>
+      <div className="text-[13px] font-semibold text-zinc-800 mt-0.5">{titulo}</div>
+      <div className="text-[12px] text-zinc-700 leading-snug">{sub}</div>
     </div>
   )
+}
+
+function Painel({ titulo, sub, children, className = '' }) {
+  return (
+    <div className={`bg-white border border-zinc-200 rounded-xl p-4 min-w-0 ${className}`}>
+      <div className="text-[14px] font-semibold text-zinc-900">{titulo}</div>
+      {sub && <div className="text-[12px] text-zinc-700 mb-3">{sub}</div>}
+      {children}
+    </div>
+  )
+}
+
+/** Evolução por mês: criadas (barra clara) x vendidas (barra vermelha), lado a lado. */
+function GraficoMeses({ meses }) {
+  const max = Math.max(1, ...meses.flatMap(m => [m.criadas, m.vendidas]))
+  return (
+    <div>
+      <div className="flex items-center gap-4 text-[12px] text-zinc-800 mb-2">
+        <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-red-200 inline-block" /> Criadas</span>
+        <span className="inline-flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-red-600 inline-block" /> Vendidas</span>
+      </div>
+      <div className="flex items-end gap-1.5 h-[150px] border-b border-zinc-200">
+        {meses.map(m => (
+          <div key={m.mes} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full group"
+            title={`${m.rotulo}: ${m.criadas} criada(s) · ${m.vendidas} vendida(s) · ${brl(m.valorVendido)} vendido`}>
+            <div className="flex items-end gap-[2px] w-full justify-center h-full">
+              <div className="w-[42%] max-w-[18px] bg-red-200 rounded-t-[4px] transition-all group-hover:bg-red-300" style={{ height: `${(m.criadas / max) * 100}%`, minHeight: m.criadas ? 3 : 0 }} />
+              <div className="w-[42%] max-w-[18px] bg-red-600 rounded-t-[4px] transition-all group-hover:bg-red-700" style={{ height: `${(m.vendidas / max) * 100}%`, minHeight: m.vendidas ? 3 : 0 }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-1.5 mt-1">
+        {meses.map(m => <div key={m.mes} className="flex-1 min-w-0 text-center text-[11px] text-zinc-800">{m.rotulo}</div>)}
+      </div>
+    </div>
+  )
+}
+
+function BarrasH({ linhas, cor = '#dc2626', formato = (n) => n, vazio = 'Sem dados.' }) {
+  const max = Math.max(1, ...linhas.map(l => l.v))
+  if (!linhas.length) return <div className="text-[13px] text-zinc-700 py-4 text-center">{vazio}</div>
+  return (
+    <div className="flex flex-col gap-1.5">
+      {linhas.map(l => (
+        <div key={l.rotulo} title={l.dica || `${l.rotulo}: ${formato(l.v)}`} className="grid grid-cols-[minmax(0,1fr)_120px_auto] items-center gap-2.5">
+          <span className="text-[12.5px] text-zinc-800 truncate">{l.rotulo}</span>
+          <span className="h-3.5 bg-zinc-100 rounded-sm overflow-hidden">
+            <span className="block h-full rounded-r-[4px]" style={{ width: `${Math.max(3, (l.v / max) * 100)}%`, background: l.cor || cor }} />
+          </span>
+          <span className="text-[12.5px] font-semibold text-zinc-900 tabular-nums text-right min-w-[64px]">{formato(l.v)}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export default function ResumoPropostas({ onClose }) {
+  const [cards, setCards] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [janela, setJanela] = useState('90')
+  const [dim, setDim] = useState('vendedor_nome')
+  const [agora] = useState(() => Date.now())   // "hoje" da janela (fixo enquanto ela está aberta)
+
+  useEffect(() => {
+    let vivo = true
+    supabase.from('v_formulario')
+      .select('id,criado_em,status_desde,dias_na_fase,vendedor_nome,Marca,Modelo,Cidade,status,Valor_Total,valor_bruto,desconto_total,termometro,probabilidade,motivo_perda_id')
+      .is('deleted_at', null)
+      .then(({ data }) => { if (vivo) { setCards(data || []); setLoading(false) } })
+    return () => { vivo = false }
+  }, [])
+
+  useEffect(() => {
+    const esc = (e) => { if (e.key === 'Escape') onClose?.() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onClose])
+
+  const est = useMemo(() => {
+    const j = JANELAS.find(x => x.k === janela)
+    const desde = j?.dias ? agora - j.dias * 86400000 : -Infinity
+    const noPeriodo = (iso) => iso && new Date(iso).getTime() >= desde
+
+    const criadas = cards.filter(c => noPeriodo(c.criado_em))
+    const vendidas = cards.filter(c => c.status === STATUS_VENDIDO && noPeriodo(c.status_desde))
+    const perdidas = cards.filter(c => c.status === STATUS_PERDIDO && noPeriodo(c.status_desde))
+    const abertas = cards.filter(c => STATUS_ABERTO.includes(c.status))
+    const ativas = abertas.filter(c => Number(c.dias_na_fase) <= DIAS_ATIVA)
+    const soma = (l) => l.reduce((s, c) => s + parseValor(c.Valor_Total), 0)
+
+    const valorVendido = soma(vendidas)
+    const bruto = vendidas.reduce((s, c) => s + (Number(c.valor_bruto) || 0), 0)
+    const desc = vendidas.reduce((s, c) => s + (Number(c.desconto_total) || 0), 0)
+    const diasAteVender = vendidas.filter(c => c.criado_em && c.status_desde)
+      .map(c => Math.max(0, (new Date(c.status_desde) - new Date(c.criado_em)) / 86400000))
+    const mediaDias = diasAteVender.length ? Math.round(diasAteVender.reduce((a, b) => a + b, 0) / diasAteVender.length) : null
+
+    // funil: em aberto por fase (quantidade e valor)
+    const funil = FASES.map(f => {
+      const l = abertas.filter(c => c.status === f.nome)
+      return { rotulo: f.label, v: soma(l), n: l.length, cor: f.cor, dica: `${f.label}: ${l.length} proposta(s) · ${brl(soma(l))}` }
+    })
+
+    // evolução: últimos 12 meses (criadas por criado_em, vendidas por status_desde)
+    const meses = []
+    const base = new Date(agora)
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(base.getFullYear(), base.getMonth() - i, 1)
+      const mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+      meses.push({ mes, rotulo: MESES[d.getMonth()], criadas: 0, vendidas: 0, valorVendido: 0 })
+    }
+    const idx = Object.fromEntries(meses.map((m, i) => [m.mes, i]))
+    for (const c of cards) {
+      const ic = idx[mesDe(c.criado_em)]; if (ic != null) meses[ic].criadas++
+      if (c.status === STATUS_VENDIDO) { const iv = idx[mesDe(c.status_desde)]; if (iv != null) { meses[iv].vendidas++; meses[iv].valorVendido += parseValor(c.Valor_Total) } }
+    }
+
+    // agrupamento escolhido (vendedor/marca/modelo/cidade)
+    const grupos = new Map()
+    const g = (c) => { const k = (c[dim] ?? '').toString().trim() || 'Sem informação'; if (!grupos.has(k)) grupos.set(k, { chave: k, criadas: 0, vendidas: 0, perdidas: 0, valorVendido: 0, ativas: 0, paradas: 0 }); return grupos.get(k) }
+    for (const c of criadas) g(c).criadas++
+    for (const c of vendidas) { const x = g(c); x.vendidas++; x.valorVendido += parseValor(c.Valor_Total) }
+    for (const c of perdidas) g(c).perdidas++
+    for (const c of abertas) { const x = g(c); if (Number(c.dias_na_fase) <= DIAS_ATIVA) x.ativas++; else x.paradas++ }
+    const tabela = [...grupos.values()].sort((a, b) => b.valorVendido - a.valorVendido || b.criadas - a.criadas)
+
+    return {
+      criadas: criadas.length, valorCriado: soma(criadas),
+      vendidas: vendidas.length, valorVendido,
+      perdidas: perdidas.length,
+      conversao: pct(vendidas.length, vendidas.length + perdidas.length),
+      ticket: vendidas.length ? valorVendido / vendidas.length : 0,
+      descontoPct: bruto ? (desc / bruto) * 100 : null,
+      mediaDias,
+      ativas: ativas.length, valorAtivas: soma(ativas),
+      previsao: ativas.reduce((s, c) => s + parseValor(c.Valor_Total) * (termoValor(c) / 100), 0),
+      paradas: abertas.length - ativas.length,
+      funil, meses, tabela,
+    }
+  }, [cards, janela, dim, agora])
+
+  const chip = (on) => `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium border transition-all cursor-pointer whitespace-nowrap active:scale-95 ${on ? 'bg-red-600 text-white border-red-600' : 'bg-white text-zinc-800 border-zinc-200 hover:border-red-300 hover:bg-red-50'}`
+  const dimLabel = DIMS.find(d => d.k === dim)?.label || ''
+  const maxVend = Math.max(1, ...est.tabela.map(t => t.valorVendido))
 
   return (
-    <div className="w-full">
-      {/* PRÉ-CONFIGURAÇÕES */}
-      <div className="bg-white border border-zinc-200 rounded-xl p-4 mb-4 flex flex-wrap items-center gap-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-zinc-400 uppercase tracking-wide mr-1">Período:</span>
-          {JANELAS.map(j => <button key={j.k} onClick={() => setJanela(j.k)} className={btn(janela === j.k)}>{j.label}</button>)}
+    <div className="fixed inset-0 bg-black/55 z-[3000] flex items-center justify-center p-2 md:p-5" onClick={e => { if (e.target === e.currentTarget) onClose?.() }}>
+      <div className="bg-zinc-50 w-full max-w-[1180px] h-[94vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        {/* topo */}
+        <div className="px-5 py-3.5 bg-white border-b border-zinc-200 flex flex-wrap items-center gap-3">
+          <div className="mr-auto">
+            <h2 className="text-[17px] font-bold text-zinc-900">Resumo das propostas</h2>
+            <p className="text-[12.5px] text-zinc-700">Vendas e perdas contam pela data em que fecharam · em negociação = andou nos últimos {DIAS_ATIVA} dias</p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {JANELAS.map(j => <button key={j.k} onClick={() => setJanela(j.k)} className={chip(janela === j.k)}>{j.label}</button>)}
+          </div>
+          <button onClick={onClose} className="w-9 h-9 rounded-lg text-zinc-800 hover:bg-zinc-100 hover:text-red-600 flex items-center justify-center cursor-pointer" aria-label="Fechar"><X size={20} /></button>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-zinc-400 uppercase tracking-wide mr-1">Agrupar por:</span>
-          {DIMS.map(d => <button key={d.k} onClick={() => setDim(d.k)} className={`${btn(dim === d.k)} inline-flex items-center gap-1.5`}><d.Icon size={14} /> {d.label}</button>)}
-        </div>
-      </div>
 
-      {/* PREVISÃO DE FATURAMENTO (ponderada pelo termômetro) */}
-      <div className="border border-red-200 rounded-xl p-4 bg-red-50/40 mb-3 flex items-baseline justify-between flex-wrap gap-2">
-        <div>
-          <div className="text-[11px] font-bold text-red-400 uppercase tracking-wide">Previsão de faturamento</div>
-          <div className="text-xs text-zinc-500">propostas em aberto, ponderadas pelo termômetro (ou probabilidade da fase)</div>
-        </div>
-        <div className="text-2xl font-bold text-red-600">R$ {formatBRL(kpis.prevV)}</div>
-      </div>
+        <div className="flex-1 overflow-y-auto p-4 md:p-5 flex flex-col gap-4">
+          {loading ? <div className="py-20 text-center text-zinc-800">Carregando…</div> : (
+            <>
+              {/* números principais */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <Kpi titulo="Vendido no período" valor={brl(est.valorVendido)} sub={`${est.vendidas} proposta${est.vendidas !== 1 ? 's' : ''} fechada${est.vendidas !== 1 ? 's' : ''}`} cor="text-emerald-700" />
+                <Kpi titulo="Taxa de conversão" valor={est.conversao == null ? '—' : `${est.conversao}%`} sub={`${est.vendidas} vendida(s) de ${est.vendidas + est.perdidas} decidida(s)`} cor={est.conversao != null && est.conversao < 30 ? 'text-red-600' : 'text-zinc-900'} />
+                <Kpi titulo="Ticket médio" valor={est.vendidas ? brl(est.ticket) : '—'} sub="valor médio de cada venda" />
+                <Kpi titulo="Tempo até vender" valor={est.mediaDias == null ? '—' : `${est.mediaDias} dias`} sub="da criação ao fechamento (média)" />
+                <Kpi titulo="Em negociação agora" valor={brl(est.valorAtivas)} sub={`${est.ativas} proposta(s) que andaram em ${DIAS_ATIVA} dias`} />
+                <Kpi titulo="Previsão de faturamento" valor={brl(est.previsao)} sub="das em negociação, pela chance de fechar" cor="text-red-600" />
+                <Kpi titulo="Paradas há +30 dias" valor={String(est.paradas)} sub="em aberto sem mudar de fase · cobrar ou encerrar" cor={est.paradas ? 'text-amber-600' : 'text-zinc-900'} />
+                <Kpi titulo="Desconto médio" valor={est.descontoPct == null ? '—' : `${est.descontoPct.toFixed(1).replace('.', ',')}%`} sub={est.descontoPct == null ? 'só aparece em propostas com itens e desconto' : 'sobre o preço cheio das vendidas'} />
+              </div>
 
-      {/* KPIs DO PERÍODO */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        <Card titulo="No período" n={kpis.totN} valor={kpis.totV} cor="text-zinc-800" bg="bg-white" />
-        <Card titulo="Concluído (vendido)" n={kpis.vendN} valor={kpis.vendV} cor="text-emerald-600" bg="bg-emerald-50/50" />
-        <Card titulo="Feito em fábrica" n={kpis.fabN} valor={kpis.fabV} cor="text-blue-600" bg="bg-blue-50/50" />
-        <Card titulo="Concluído sem sucesso" n={kpis.perdN} valor={kpis.perdV} cor="text-zinc-500" bg="bg-zinc-50" />
-      </div>
+              <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4">
+                <Painel titulo="Evolução nos últimos 12 meses" sub="Propostas criadas e vendidas por mês · passe o mouse para ver o valor">
+                  <GraficoMeses meses={est.meses} />
+                </Painel>
+                <Painel titulo="Funil em aberto" sub="Valor parado em cada fase agora">
+                  <BarrasH linhas={est.funil} formato={brlCurto} vazio="Nenhuma proposta em aberto." />
+                  <div className="mt-3 text-[12px] text-zinc-800">{est.funil.map(f => `${f.rotulo}: ${f.n}`).join(' · ')}</div>
+                </Painel>
+              </div>
 
-      {/* TABELA AGREGADA */}
-      <div className="bg-white border border-zinc-200 rounded-xl overflow-x-auto">
-        <table className="w-full min-w-[620px] border-collapse">
-          <thead>
-            <tr className="border-b-2 border-zinc-200">
-              <Th k="chave" label={dimLabel} />
-              <Th k="n" label="Propostas" align="right" />
-              <Th k="valor" label="Valor total" align="right" />
-              <Th k="aberto" label="Em aberto" align="right" />
-              <Th k="vendido" label="Vendidas" align="right" />
-              <Th k="perdido" label="Perdidas" align="right" />
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={6} className="text-center py-12 text-zinc-400">Carregando...</td></tr>
-            ) : ordenados.length === 0 ? (
-              <tr><td colSpan={6} className="text-center py-12 text-zinc-400">Nenhuma proposta no período</td></tr>
-            ) : ordenados.map(g => (
-              <tr key={g.chave} className="border-b border-zinc-100 hover:bg-red-50/40">
-                <td className="px-4 py-3 text-sm font-semibold text-zinc-800">{g.chave}</td>
-                <td className="px-4 py-3 text-sm text-right font-bold text-zinc-700">{g.n}</td>
-                <td className="px-4 py-3 text-sm text-right font-bold text-red-600">R$ {formatBRL(g.valor)}</td>
-                <td className="px-4 py-3 text-sm text-right text-amber-600">{g.aberto}</td>
-                <td className="px-4 py-3 text-sm text-right text-emerald-600">{g.vendido}</td>
-                <td className="px-4 py-3 text-sm text-right text-zinc-400">{g.perdido}</td>
-              </tr>
-            ))}
-          </tbody>
-          {!loading && ordenados.length > 0 && (
-            <tfoot>
-              <tr className="border-t-2 border-zinc-200 bg-zinc-50 font-bold">
-                <td className="px-4 py-3 text-sm text-zinc-800">TOTAL ({ordenados.length} {dimLabel?.toLowerCase()}s)</td>
-                <td className="px-4 py-3 text-sm text-right text-zinc-800">{tot.n}</td>
-                <td className="px-4 py-3 text-sm text-right text-red-600">R$ {formatBRL(tot.valor)}</td>
-                <td className="px-4 py-3 text-sm text-right text-amber-600">{tot.aberto}</td>
-                <td className="px-4 py-3 text-sm text-right text-emerald-600">{tot.vendido}</td>
-                <td className="px-4 py-3 text-sm text-right text-zinc-400">{tot.perdido}</td>
-              </tr>
-            </tfoot>
+              {/* por vendedor / marca / modelo / cidade */}
+              <Painel titulo={`Por ${dimLabel.toLowerCase()}`} sub="Criadas e decididas no período · em negociação e paradas são de agora">
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  {DIMS.map(d => <button key={d.k} onClick={() => setDim(d.k)} className={chip(dim === d.k)}><d.Icon size={14} /> {d.label}</button>)}
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[760px] border-collapse text-[13px]">
+                    <thead>
+                      <tr className="border-b border-zinc-200 text-left text-zinc-800">
+                        <th className="py-2 pr-3 font-semibold">{dimLabel}</th>
+                        <th className="py-2 px-3 font-semibold">Vendido</th>
+                        <th className="py-2 px-3 font-semibold text-right">Criadas</th>
+                        <th className="py-2 px-3 font-semibold text-right">Vendidas</th>
+                        <th className="py-2 px-3 font-semibold text-right">Perdidas</th>
+                        <th className="py-2 px-3 font-semibold text-right">Conversão</th>
+                        <th className="py-2 px-3 font-semibold text-right">Negociando</th>
+                        <th className="py-2 pl-3 font-semibold text-right">Paradas</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {est.tabela.slice(0, 40).map(t => {
+                        const conv = pct(t.vendidas, t.vendidas + t.perdidas)
+                        return (
+                          <tr key={t.chave} className="border-b border-zinc-100 hover:bg-red-50/40">
+                            <td className="py-2 pr-3 font-medium text-zinc-900 max-w-[220px] truncate">{t.chave}</td>
+                            <td className="py-2 px-3 w-[220px]">
+                              <div className="flex items-center gap-2">
+                                <span className="flex-1 h-2.5 bg-zinc-100 rounded-sm overflow-hidden"><span className="block h-full bg-emerald-600 rounded-r-[3px]" style={{ width: `${(t.valorVendido / maxVend) * 100}%` }} /></span>
+                                <span className="tabular-nums text-zinc-900 font-semibold w-[78px] text-right">{brlCurto(t.valorVendido)}</span>
+                              </div>
+                            </td>
+                            <td className="py-2 px-3 text-right tabular-nums">{t.criadas}</td>
+                            <td className="py-2 px-3 text-right tabular-nums text-emerald-700 font-semibold">{t.vendidas}</td>
+                            <td className="py-2 px-3 text-right tabular-nums">{t.perdidas}</td>
+                            <td className={`py-2 px-3 text-right tabular-nums font-semibold ${conv == null ? 'text-zinc-700' : conv < 30 ? 'text-red-600' : 'text-zinc-900'}`}>{conv == null ? '—' : `${conv}%`}</td>
+                            <td className="py-2 px-3 text-right tabular-nums">{t.ativas}</td>
+                            <td className={`py-2 pl-3 text-right tabular-nums ${t.paradas ? 'text-amber-700 font-semibold' : ''}`}>{t.paradas}</td>
+                          </tr>
+                        )
+                      })}
+                      {!est.tabela.length && <tr><td colSpan={8} className="py-8 text-center text-zinc-800">Nada no período.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </Painel>
+            </>
           )}
-        </table>
+        </div>
       </div>
     </div>
   )

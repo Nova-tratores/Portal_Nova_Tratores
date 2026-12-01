@@ -56,21 +56,21 @@ export default function HistoricoProposta({ propostaId, onClose }) {
             <div className="w-10 h-10 rounded-xl bg-zinc-900 text-white flex items-center justify-center"><History size={18} /></div>
             <div>
               <h2 className="text-lg font-medium text-zinc-900">Histórico da proposta <span className="text-red-600">#{propostaId}</span></h2>
-              <p className="text-xs text-zinc-400">Quem alterou, o que mudou e quando</p>
+              <p className="text-xs text-zinc-700">Quem alterou, o que mudou e quando</p>
             </div>
           </div>
-          <button onClick={onClose} className="w-9 h-9 rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-red-600 flex items-center justify-center transition-colors"><X size={18} /></button>
+          <button onClick={onClose} className="w-9 h-9 rounded-lg text-zinc-700 hover:bg-zinc-100 hover:text-red-600 flex items-center justify-center transition-colors"><X size={18} /></button>
         </div>
 
         <div className="p-5 overflow-y-auto flex-1">
           {loading ? (
-            <div className="text-center text-zinc-400 py-12">Carregando...</div>
+            <div className="text-center text-zinc-700 py-12">Carregando...</div>
           ) : eventos.length === 0 ? (
-            <div className="text-center text-zinc-400 py-12">Nenhuma alteração registrada ainda.</div>
+            <div className="text-center text-zinc-700 py-12">Nenhuma alteração registrada ainda.</div>
           ) : (
             <div className="flex flex-col">
               {eventos.map((ev, i) => {
-                const meta = META[ev.acao] || { titulo: ev.acao, Icon: Pencil, cor: 'text-zinc-600', bg: 'bg-zinc-100' }
+                const meta = META[ev.acao] || { titulo: ev.acao, Icon: Pencil, cor: 'text-zinc-800', bg: 'bg-zinc-100' }
                 const Icon = meta.Icon
                 const det = ev.detalhes || {}
                 const alteracoes = Array.isArray(det.alteracoes) ? det.alteracoes : []
@@ -83,25 +83,25 @@ export default function HistoricoProposta({ propostaId, onClose }) {
                     <div className="flex-1 min-w-0 pb-1">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="text-[15px] font-medium text-zinc-800">{meta.titulo}</span>
-                        <span className="text-xs text-zinc-400 whitespace-nowrap">{fmtData(ev.created_at)}</span>
+                        <span className="text-xs text-zinc-700 whitespace-nowrap">{fmtData(ev.created_at)}</span>
                       </div>
-                      <div className="text-sm text-zinc-500 mt-0.5">por {ev.user_nome || '—'}</div>
+                      <div className="text-sm text-zinc-800 mt-0.5">por {ev.user_nome || '—'}</div>
 
                       {ev.acao === 'mover_status' && (det.de || det.para) && (
                         <div className="mt-1.5 text-sm text-zinc-700">
-                          <span className="text-zinc-500">{det.de || '—'}</span> <span className="text-zinc-400">→</span> <span className="font-medium">{det.para || '—'}</span>
+                          <span className="text-zinc-800">{det.de || '—'}</span> <span className="text-zinc-700">→</span> <span className="font-medium">{det.para || '—'}</span>
                         </div>
                       )}
                       {ev.acao === 'criar' && det.origem && (
-                        <div className="mt-1.5 text-sm text-zinc-500">Duplicada da proposta #{det.origem}</div>
+                        <div className="mt-1.5 text-sm text-zinc-800">Duplicada da proposta #{det.origem}</div>
                       )}
                       {alteracoes.length > 0 && (
                         <div className="mt-2 flex flex-col gap-1.5">
                           {alteracoes.map((a, j) => (
                             <div key={j} className="text-sm bg-zinc-50 border border-zinc-100 rounded-lg px-3 py-2">
                               <span className="font-medium text-zinc-700">{rotulo(a.campo)}: </span>
-                              <span className="text-zinc-400 line-through">{a.de || '(vazio)'}</span>
-                              <span className="text-zinc-400"> → </span>
+                              <span className="text-zinc-700 line-through">{a.de || '(vazio)'}</span>
+                              <span className="text-zinc-700"> → </span>
                               <span className="text-zinc-800">{a.para || '(vazio)'}</span>
                             </div>
                           ))}

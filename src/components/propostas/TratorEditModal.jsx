@@ -67,14 +67,14 @@ export default function TratorEditModal({ onClose }) {
   }
 
   const inputStyle = "w-full border-none outline-none text-sm font-bold bg-transparent"
-  const labelStyle = "text-[9px] font-black text-zinc-500 uppercase mb-1 block"
+  const labelStyle = "text-[9px] font-black text-zinc-800 uppercase mb-1 block"
 
   return (
     <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex justify-center items-center z-[6000]">
       <div className="bg-white w-[95%] max-w-[1000px] h-[90vh] rounded-2xl flex flex-col border border-zinc-200 shadow-2xl overflow-hidden">
         <div className="px-4 md:px-8 py-5 bg-white border-b border-zinc-200 flex justify-between items-center">
           <h2 className="font-black text-zinc-900">EDICAO DE TRATORES</h2>
-          <button onClick={onClose} className="font-black text-zinc-500 hover:text-red-600 bg-transparent border-none cursor-pointer">FECHAR [X]</button>
+          <button onClick={onClose} className="font-black text-zinc-800 hover:text-red-600 bg-transparent border-none cursor-pointer">FECHAR [X]</button>
         </div>
 
         <div className="px-4 md:px-8 py-6 overflow-y-auto flex-1">

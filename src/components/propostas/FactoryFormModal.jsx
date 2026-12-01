@@ -67,12 +67,12 @@ export default function FactoryFormModal({ onClose }) {
       <div className="bg-white w-full max-w-[500px] rounded-xl border border-zinc-200 shadow-2xl overflow-hidden">
         <div className="px-5 py-4 flex justify-between items-center border-b border-zinc-200">
           <h2 className="text-sm font-black">NOVA SOLICITACAO FABRICA</h2>
-          <button onClick={onClose} className="font-bold text-zinc-500 hover:text-red-600 bg-transparent border-none cursor-pointer">X</button>
+          <button onClick={onClose} className="font-bold text-zinc-800 hover:text-red-600 bg-transparent border-none cursor-pointer">X</button>
         </div>
         <form onSubmit={handleSave} className="p-5">
           <div className="flex flex-col gap-4">
             <div className="relative">
-              <label className="text-[10px] font-black text-zinc-500 uppercase">CLIENTE</label>
+              <label className="text-[10px] font-black text-zinc-800 uppercase">CLIENTE</label>
               <input className={inputStyle} value={buscaCli} onChange={e => { setBuscaCli(e.target.value); setShowCli(true) }} placeholder="Pesquisar..." />
               {showCli && buscaCli && (
                 <div className="absolute top-[65px] left-0 w-full bg-white border border-zinc-300 z-[100] max-h-[150px] overflow-y-auto rounded-lg shadow-lg">
@@ -83,7 +83,7 @@ export default function FactoryFormModal({ onClose }) {
               )}
             </div>
             <div className="relative">
-              <label className="text-[10px] font-black text-zinc-500 uppercase">MAQUINA DO ESTOQUE</label>
+              <label className="text-[10px] font-black text-zinc-800 uppercase">MAQUINA DO ESTOQUE</label>
               <input className={inputStyle} value={buscaEq} onChange={e => { setBuscaEq(e.target.value); setShowEq(true) }} placeholder="Pesquisar..." />
               {showEq && buscaEq && (
                 <div className="absolute top-[65px] left-0 w-full bg-white border border-zinc-300 z-[100] max-h-[150px] overflow-y-auto rounded-lg shadow-lg">
@@ -94,11 +94,11 @@ export default function FactoryFormModal({ onClose }) {
               )}
             </div>
             <div>
-              <label className="text-[10px] font-black text-zinc-500 uppercase">VENDEDOR</label>
+              <label className="text-[10px] font-black text-zinc-800 uppercase">VENDEDOR</label>
               <input className={inputStyle} onChange={e => setFormData({ ...formData, vendedor_fab: e.target.value })} />
             </div>
             <div>
-              <label className="text-[10px] font-black text-zinc-500 uppercase">PREVISÃO DE CHEGADA (opcional)</label>
+              <label className="text-[10px] font-black text-zinc-800 uppercase">PREVISÃO DE CHEGADA (opcional)</label>
               <input type="date" className={inputStyle} value={formData.eta_fabrica} onChange={e => setFormData({ ...formData, eta_fabrica: e.target.value })} />
             </div>
           </div>

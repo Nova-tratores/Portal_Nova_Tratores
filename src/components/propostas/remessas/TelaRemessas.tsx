@@ -35,18 +35,25 @@ function textoCol(x: LinhaRemessa, col: Col): string {
 }
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-// Mora dentro da Proposta Comercial desde 01/12/2026 (/remessas redireciona):
-//   /propostas?aba=remessas[&rm=demos|historico|nova]  -> tela completa
-//   /propostas?aba=demos[&rm=nova]                     -> soDemos: só demonstrações
-// A sub-aba vai em ?rm= porque o ?aba= é da página de propostas.
-export default function TelaRemessas({ soDemos = false }: { soDemos?: boolean } = {}) {
+// Remessas em dois lugares, cada um com o seu assunto (01/12/2026):
+//   escopo 'maquinas' -> Proposta Comercial › Demonstrações (/propostas?aba=demos[&rm=nova|abertas|historico])
+//                        só demonstração e retorno ao fornecedor (máquina)
+//   escopo 'pecas'    -> /remessas, na barra de Peças do PPV (?rm=historico): garantia, OS, conserto, outras
+// A sub-aba vai em ?rm= (o ?aba= é da página de propostas). ?ficha=<conta>-<id> abre a ficha.
+const TIPOS_MAQUINA: TipoRemessa[] = ['demonstracao', 'retorno_forn'];
+export type EscopoRemessas = 'maquinas' | 'pecas';
+
+export default function TelaRemessas({ escopo = 'maquinas' }: { escopo?: EscopoRemessas } = {}) {
+  const maquinas = escopo === 'maquinas';
   const { userProfile } = useAuth();
   const { temAcesso, pode, loading } = usePermissoes(userProfile?.id);
   const router = useRouter();
-  const pathname = usePathname() || '/propostas';
+  const pathname = usePathname() || (maquinas ? '/propostas' : '/remessas');
   const sp = useSearchParams();
   const rm = sp.get('rm') as Aba | null;
-  const [aba, setAba] = useState<Aba>(soDemos ? (rm === 'nova' ? 'nova' : 'demos') : (rm || 'abertas'));
+  const abaPadrao: Aba = maquinas ? 'demos' : 'abertas';
+  const abasDoEscopo: Aba[] = maquinas ? ['demos', 'nova', 'abertas', 'historico'] : ['abertas', 'historico'];
+  const [aba, setAba] = useState<Aba>(rm && abasDoEscopo.includes(rm) ? rm : abaPadrao);
   const [linhas, setLinhas] = useState<LinhaRemessa[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -74,10 +81,11 @@ export default function TelaRemessas({ soDemos = false }: { soDemos?: boolean } 
       const r = await fetchAuth('/api/remessas');
       const j = await r.json();
       if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
-      setLinhas(j.linhas || []); setMigracao(!!j.migracaoFaltando); setErro('');
+      const todas: LinhaRemessa[] = j.linhas || [];
+      setLinhas(todas.filter((l) => TIPOS_MAQUINA.includes(l.tipo) === maquinas)); setMigracao(!!j.migracaoFaltando); setErro('');
     } catch (e) { setErro((e as Error).message); }
     finally { setCarregando(false); }
-  }, []);
+  }, [maquinas]);
   useEffect(() => { if (!loading && podeVer) carregar(); }, [loading, podeVer, carregar]);
 
   const trocarUrl = useCallback((patch: Record<string, string | null>) => {
@@ -85,7 +93,7 @@ export default function TelaRemessas({ soDemos = false }: { soDemos?: boolean } 
     for (const [k, v] of Object.entries(patch)) { if (v) u.set(k, v); else u.delete(k); }
     router.replace(`${pathname}${u.toString() ? `?${u}` : ''}`, { scroll: false });
   }, [router, sp, pathname]);
-  const irAba = (a: Aba) => { setAba(a); trocarUrl({ rm: a === (soDemos ? 'demos' : 'abertas') ? null : a }); };
+  const irAba = (a: Aba) => { setAba(a); trocarUrl({ rm: a === abaPadrao ? null : a }); };
   const abrir = (l: { conta: string; idRemessa: number } | null) => {
     const k = l ? `${l.conta}-${l.idRemessa}` : null;
     setFicha(k); trocarUrl({ ficha: k });
@@ -150,13 +158,14 @@ export default function TelaRemessas({ soDemos = false }: { soDemos?: boolean } 
   const sitsPresentes = [...new Set((aba === 'historico' ? base : abertas).map((l) => l.situacao))];
 
   return (
-    <div className="rm-tela">
+    <div className={`rm-tela ${maquinas ? '' : 'rm-pecas'}`}>
       <style>{CSS_RM}</style>
+      {!maquinas && <div className="rm-card" style={{ fontSize: 13, marginBottom: 12 }}>Aqui ficam as remessas de <b>peças</b> (garantia, OS, conserto). Demonstração e remessa de máquina ficam em <a href="/propostas?aba=demos" style={{ color: '#ea580c', fontWeight: 600 }}>Proposta Comercial › Demonstrações</a>.</div>}
       <div className="rm-faixa print:hidden">
-        {!soDemos && <button className={`rm-guia ${aba === 'abertas' ? 'on' : ''}`} onClick={() => irAba('abertas')}><ListChecks size={16} /> Em aberto <span className="rm-n">{abertas.length}</span></button>}
-        <button className={`rm-guia ${aba === 'demos' ? 'on' : ''}`} onClick={() => irAba('demos')}><Clock size={16} /> {soDemos ? 'Máquinas em demonstração' : 'Demonstrações'} <span className={`rm-n ${atrasadas ? 'alerta' : ''}`}>{demos.length}</span></button>
-        {!soDemos && <button className={`rm-guia ${aba === 'historico' ? 'on' : ''}`} onClick={() => irAba('historico')}><History size={16} /> Histórico</button>}
-        {podeEmitir && <button className={`rm-guia ${aba === 'nova' ? 'on' : ''}`} onClick={() => irAba('nova')}><Plus size={16} /> Nova demonstração</button>}
+        {maquinas && <button className={`rm-guia ${aba === 'demos' ? 'on' : ''}`} onClick={() => irAba('demos')}><Clock size={16} /> Máquinas em demonstração <span className={`rm-n ${atrasadas ? 'alerta' : ''}`}>{demos.length}</span></button>}
+        {maquinas && podeEmitir && <button className={`rm-guia ${aba === 'nova' ? 'on' : ''}`} onClick={() => irAba('nova')}><Plus size={16} /> Nova demonstração</button>}
+        <button className={`rm-guia ${aba === 'abertas' ? 'on' : ''}`} onClick={() => irAba('abertas')}><ListChecks size={16} /> {maquinas ? 'Remessas de máquina em aberto' : 'Remessas de peças em aberto'} <span className="rm-n">{abertas.length}</span></button>
+        <button className={`rm-guia ${aba === 'historico' ? 'on' : ''}`} onClick={() => irAba('historico')}><History size={16} /> Histórico</button>
         <div className="rm-faixa-dir">
           <button className="rm-btn branco" onClick={() => setAjuda((a) => !a)} aria-label="Como ler esta tela"><HelpCircle size={16} /><span className="rm-txt-longo">Como ler</span></button>
         </div>
@@ -170,7 +179,7 @@ export default function TelaRemessas({ soDemos = false }: { soDemos?: boolean } 
             <br /><b>Em aberto</b>: o que ainda está fora (demonstrações) ou sem nota emitida. <b>Demonstrações</b>: cada máquina na rua com o prazo de volta — padrão de 30 dias, verde em dia, âmbar a 5 dias, vermelho vencida.
             Na ficha dá para <b>renovar</b> (nota de volta + remessa nova, como já se fazia à mão), <b>registrar a volta</b> ou marcar que <b>virou venda</b>. <b>Histórico</b>: todas as remessas desde 2022, com filtro por período, tipo e situação.
             <br />As remessas vêm da Omie duas vezes por dia (03:15 e 13:15); o que é emitido aqui aparece na hora. O sino avisa quem acompanha a demonstração quando faltam 5 dias e quando vence.
-            Remessas de OS em aberto também podem ser devolvidas em lote em <a href="/ajustes/remessas" style={{ color: 'var(--mx-fg-violet, #7c3aed)' }}>Ajustes › Remessas em aberto</a>.
+            Remessas de OS em aberto também podem ser devolvidas em lote em <a href="/ajustes/remessas" style={{ color: 'var(--mx-fg-red, #b91c1c)' }}>Ajustes › Remessas em aberto</a>.
           </div>
         )}
         {migracao && <div className="rm-aviso">O módulo ainda não foi ativado no banco: falta aplicar <b>sql/remessas-modulo.sql</b>. A lista funciona; prazo, histórico e emissão ficam travados.</div>}
@@ -274,7 +283,7 @@ export default function TelaRemessas({ soDemos = false }: { soDemos?: boolean } 
                     <tbody>
                       {tabela.slice(0, 600).map((l) => (
                         <tr key={`${l.conta}-${l.idRemessa}`} onClick={() => abrir(l)}>
-                          <td style={{ whiteSpace: 'nowrap' }}><b>{l.numero || '—'}</b> <span style={{ fontSize: 11, color: 'var(--text-light)' }}>{l.conta.toUpperCase()}</span>{l.origemPortal && <span className="rm-selo" style={{ marginLeft: 4, background: 'var(--mx-p-violet, #ede9fe)', color: 'var(--mx-fg-violet, #5b21b6)' }}>portal</span>}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}><b>{l.numero || '—'}</b> <span style={{ fontSize: 11, color: 'var(--text-light)' }}>{l.conta.toUpperCase()}</span>{l.origemPortal && <span className="rm-selo" style={{ marginLeft: 4, background: 'var(--mx-p-red, #fee2e2)', color: 'var(--mx-fg-red, #b91c1c)' }}>portal</span>}</td>
                           <td style={{ whiteSpace: 'nowrap' }}>{dataBR(l.emissao)}</td>
                           <td><span className="rm-selo" style={{ background: `${TIPOS[l.tipo].cor}1f`, color: TIPOS[l.tipo].cor }}>{TIPOS[l.tipo].rotulo}</span></td>
                           <td><span className="rm-selo" style={{ background: `${SITUACOES[l.situacao].cor}1f`, color: SITUACOES[l.situacao].cor }}>{SITUACOES[l.situacao].rotulo}</span></td>
@@ -299,25 +308,38 @@ export default function TelaRemessas({ soDemos = false }: { soDemos?: boolean } 
   );
 }
 
+// Nome em CAIXA ALTA (como vem da Omie) -> "Luiz Carlos da Silva" só para mostrar
+const MINUSC = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'ltda', 'me', 'sa']);
+function nomeBonito(s: string) {
+  const t = (s || '').trim();
+  if (!t || t !== t.toUpperCase()) return t;
+  return t.toLowerCase().split(/s+/).map((w, i) => (w === 'ltda' || w === 'me' || w === 'sa') ? w.toUpperCase() : (i > 0 && MINUSC.has(w)) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
 function CartaoDemo({ d, onAbrir }: { d: LinhaRemessa; onAbrir: () => void }) {
   const s = SITUACOES[d.situacao];
   const dias = d.diasPrazo;
   const pct = dias == null ? 0 : Math.max(4, Math.min(100, ((30 - dias) / 30) * 100));
+  const vencida = dias != null && dias < 0;
   return (
-    <button className="rm-card rm-demo" style={{ ['--cor' as string]: s.cor }} onClick={onAbrir}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, width: '100%' }}>
-        <Truck size={16} color={s.cor} style={{ flexShrink: 0, marginTop: 3 }} />
-        <b style={{ flex: 1, minWidth: 0 }}>{d.destinatario || '—'}</b>
-        <span className="rm-selo" style={{ background: `${s.cor}1f`, color: s.cor }}>{s.rotulo}</span>
+    <button className={`rm-card rm-demo ${vencida ? 'vencida' : ''}`} style={{ ['--cor' as string]: s.cor }} onClick={onAbrir}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <span className="rm-selo" style={{ background: `${s.cor}1f`, color: s.cor, marginBottom: 6, display: 'inline-flex' }}>{s.rotulo}</span>
+          <div className="rm-demo-nome">{nomeBonito(d.destinatario) || '—'}</div>
+        </div>
+        {dias != null && (
+          <div className="rm-demo-dias" title={vencida ? 'dias de atraso' : 'dias até a volta'}>
+            <b>{Math.abs(dias)}</b>
+            <span>{vencida ? 'dias vencida' : dias === 0 ? 'vence hoje' : dias === 1 ? 'dia restante' : 'dias restantes'}</span>
+          </div>
+        )}
       </div>
-      <div style={{ fontSize: 13 }}>{d.itens[0] || 'Máquina'}{d.itens.length > 1 ? ` +${d.itens.length - 1}` : ''}</div>
+      <div className="rm-demo-item">{d.itens[0] || 'Máquina'}{d.itens.length > 1 ? ` +${d.itens.length - 1}` : ''}</div>
       <div className="rm-barra"><i style={{ width: `${pct}%`, background: s.cor }} /></div>
-      <div style={{ display: 'flex', fontSize: 12.5, color: 'var(--text-light)', gap: 8, flexWrap: 'wrap' }}>
-        <span>Nº {d.numero} · {d.conta.toUpperCase()}</span>
-        <span>saiu {dataBR(d.emissao)}</span>
-        <span style={{ marginLeft: 'auto', fontWeight: 700, color: s.cor }}>
-          {dias == null ? '' : dias < 0 ? `vencida há ${-dias} dia(s)` : dias === 0 ? 'vence hoje' : `faltam ${dias} dia(s)`}
-        </span>
+      <div style={{ display: 'flex', fontSize: 12.5, gap: 8, flexWrap: 'wrap' }}>
+        <span><b>Nº {d.numero}</b> · {d.conta.toUpperCase()}</span>
+        <span style={{ marginLeft: 'auto' }}>saiu {dataBR(d.emissao)}</span>
       </div>
     </button>
   );

@@ -115,7 +115,7 @@ export default function VendaNoCliente({ conta, idRemessa, onFeito, onFechar }: 
           : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {prev.propostas.map((p) => (
-                <label key={p.id} className="rm-opcao" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', minHeight: 44, borderRadius: 8, border: `1px solid ${propostaId === p.id ? '#7c3aed' : 'var(--border)'}`, cursor: proc ? 'default' : 'pointer', opacity: proc && proc.proposta_id !== p.id ? 0.5 : 1 }}>
+                <label key={p.id} className="rm-opcao" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', minHeight: 44, borderRadius: 8, border: `1px solid ${propostaId === p.id ? '#dc2626' : 'var(--border)'}`, cursor: proc ? 'default' : 'pointer', opacity: proc && proc.proposta_id !== p.id ? 0.5 : 1 }}>
                   <input type="radio" name="proposta" disabled={!!proc} checked={propostaId === p.id} onChange={() => escolher(p.id)} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <b>#{p.id}</b> · {p.cliente} · {brl(p.valor)}

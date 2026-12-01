@@ -20,13 +20,13 @@ const CHAVE_ABERTO = 'propostas.graficos.aberto'
 
 function Barras({ linhas, cor, vazio, onClicar, sufixo = '' }) {
   const max = Math.max(1, ...linhas.map(l => l.n))
-  if (!linhas.length) return <div className="text-[13px] text-zinc-400 py-6 text-center">{vazio}</div>
+  if (!linhas.length) return <div className="text-[13px] text-zinc-700 py-6 text-center">{vazio}</div>
   return (
     <div className="flex flex-col gap-1.5">
       {linhas.map(l => (
         <button key={l.rotulo} type="button" onClick={onClicar ? () => onClicar(l) : undefined}
           title={`${l.rotulo}: ${l.n}${sufixo}${l.dica ? ` · ${l.dica}` : ''}`}
-          className={`grid grid-cols-[minmax(90px,38%)_1fr_auto] items-center gap-2 text-left rounded-md px-1 py-0.5 ${onClicar ? 'hover:bg-zinc-50 cursor-pointer' : 'cursor-default'}`}>
+          className={`grid grid-cols-[minmax(0,1fr)_110px_30px] items-center gap-2.5 text-left rounded-md px-1 py-0.5 ${onClicar ? 'hover:bg-zinc-50 cursor-pointer' : 'cursor-default'}`}>
           <span className="text-[12.5px] text-zinc-700 truncate">{l.rotulo}</span>
           <span className="h-3.5 bg-zinc-100 rounded-sm overflow-hidden">
             <span className="block h-full rounded-r-[4px]" style={{ width: `${Math.max(3, (l.n / max) * 100)}%`, background: l.cor || cor }} />
@@ -38,19 +38,20 @@ function Barras({ linhas, cor, vazio, onClicar, sufixo = '' }) {
   )
 }
 
-function Painel({ titulo, sub, children }) {
+function Painel({ titulo, sub, alerta = false, children }) {
   return (
-    <div className="bg-white border border-zinc-200 rounded-xl p-3.5 flex flex-col gap-2 min-w-0">
+    <div className={`bg-white border rounded-xl p-3.5 flex flex-col gap-2 min-w-0 ${alerta ? 'pulso-problema border-red-200' : 'border-zinc-200'}`}>
       <div>
         <div className="text-[13.5px] font-semibold text-zinc-800">{titulo}</div>
-        <div className="text-[12px] text-zinc-500">{sub}</div>
+        <div className="text-[12px] text-zinc-800">{sub}</div>
       </div>
       {children}
     </div>
   )
 }
 
-export default function GraficosProblemas({ propostas, onFiltrarVendedor, onFiltrarParadas }) {
+// onAbrir({ titulo, propostas, filtrar? }): clique numa barra abre a janela com aquelas propostas
+export default function GraficosProblemas({ propostas, onAbrir, onFiltrarVendedor, onFiltrarParadas }) {
   const [motivos, setMotivos] = useState({})
   const [aberto, setAberto] = useState(() => { try { return localStorage.getItem(CHAVE_ABERTO) !== '0' } catch { return true } })
   useEffect(() => {
@@ -60,25 +61,25 @@ export default function GraficosProblemas({ propostas, onFiltrarVendedor, onFilt
 
   const dados = useMemo(() => {
     const abertas = propostas.filter(p => STATUS_ABERTO.includes(p.status))
-    const faixas = FAIXAS.map(f => ({ ...f, n: 0 }))
+    const faixas = FAIXAS.map(f => ({ ...f, n: 0, itens: [] }))
     for (const p of abertas) {
       const d = Number(p.dias_na_fase) || 0
-      faixas.find(f => d <= f.ate).n++
+      const f = faixas.find(x => d <= x.ate); f.n++; f.itens.push(p)
     }
     const porVend = new Map()
     for (const p of abertas) {
       if (!(Number(p.dias_na_fase) > 30)) continue
       const nome = p.vendedor_nome || 'Sem vendedor'
-      porVend.set(nome, (porVend.get(nome) || 0) + 1)
+      porVend.set(nome, [...(porVend.get(nome) || []), p])
     }
-    const vendedores = [...porVend].map(([rotulo, n]) => ({ rotulo, n })).sort((a, b) => b.n - a.n).slice(0, 8)
+    const vendedores = [...porVend].map(([rotulo, itens]) => ({ rotulo, n: itens.length, itens })).sort((a, b) => b.n - a.n).slice(0, 8)
     const perdidas = propostas.filter(p => p.status === STATUS_PERDIDO)
     const porMotivo = new Map()
     for (const p of perdidas) {
       const nome = p.motivo_perda_id ? (motivos[p.motivo_perda_id] || `Motivo ${p.motivo_perda_id}`) : 'Sem motivo registrado'
-      porMotivo.set(nome, (porMotivo.get(nome) || 0) + 1)
+      porMotivo.set(nome, [...(porMotivo.get(nome) || []), p])
     }
-    const perdas = [...porMotivo].map(([rotulo, n]) => ({ rotulo, n, cor: rotulo.startsWith('Sem motivo') ? '#a1a1aa' : undefined })).sort((a, b) => b.n - a.n).slice(0, 8)
+    const perdas = [...porMotivo].map(([rotulo, itens]) => ({ rotulo, n: itens.length, itens, cor: rotulo.startsWith('Sem motivo') ? '#a1a1aa' : undefined })).sort((a, b) => b.n - a.n).slice(0, 8)
     return { abertas: abertas.length, faixas, vendedores, perdas, perdidas: perdidas.length }
   }, [propostas, motivos])
 
@@ -88,21 +89,26 @@ export default function GraficosProblemas({ propostas, onFiltrarVendedor, onFilt
     <div className="mb-3">
       <button type="button" onClick={alternar} className="flex items-center gap-1.5 text-[13px] font-semibold text-zinc-700 hover:text-zinc-900 mb-2 cursor-pointer">
         <ChevronDown size={15} className={`transition-transform ${aberto ? '' : '-rotate-90'}`} />
+        <span className="relative flex w-2.5 h-2.5">
+          {paradas30 > 0 && <span className="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-60 animate-ping" />}
+          <span className={`relative inline-flex rounded-full w-2.5 h-2.5 ${paradas30 > 0 ? 'bg-red-600' : 'bg-emerald-500'}`} />
+        </span>
         Problemas das propostas
         {!aberto && paradas30 > 0 && <span className="text-[12px] font-normal text-amber-700">· {paradas30} paradas há +30 dias</span>}
       </button>
       {aberto && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-          <Painel titulo="Há quanto tempo estão paradas" sub={`${dados.abertas} em aberto, pelo tempo sem mudar de fase`}>
+          <Painel alerta={paradas30 > 0} titulo="Há quanto tempo estão paradas" sub={`${dados.abertas} em aberto, pelo tempo sem mudar de fase`}>
             <Barras linhas={dados.faixas} vazio="Nenhuma proposta em aberto." sufixo=" propostas"
-              onClicar={onFiltrarParadas ? (l) => onFiltrarParadas(l.ate > 30) : undefined} />
+              onClicar={onAbrir ? (l) => onAbrir({ titulo: `Paradas ${l.rotulo}`, propostas: l.itens, filtrar: l.ate > 30 && onFiltrarParadas ? () => onFiltrarParadas(true) : null }) : undefined} />
           </Painel>
-          <Painel titulo="Paradas há +30 dias, por vendedor" sub="Quem precisa cobrar ou encerrar · clique para filtrar">
+          <Painel alerta={dados.vendedores.length > 0} titulo="Paradas há +30 dias, por vendedor" sub="Quem precisa cobrar ou encerrar · clique para ver">
             <Barras linhas={dados.vendedores} cor="#b45309" vazio="Nenhuma proposta parada." sufixo=" paradas"
-              onClicar={onFiltrarVendedor ? (l) => onFiltrarVendedor(l.rotulo === 'Sem vendedor' ? '' : l.rotulo) : undefined} />
+              onClicar={onAbrir ? (l) => onAbrir({ titulo: `${l.rotulo}: paradas há +30 dias`, propostas: l.itens, filtrar: l.rotulo !== 'Sem vendedor' && onFiltrarVendedor ? () => onFiltrarVendedor(l.rotulo) : null }) : undefined} />
           </Painel>
-          <Painel titulo="Por que perdemos" sub={`${dados.perdidas} proposta${dados.perdidas !== 1 ? 's' : ''} perdida${dados.perdidas !== 1 ? 's' : ''}, por motivo`}>
-            <Barras linhas={dados.perdas} cor="#52525b" vazio="Nenhuma proposta perdida neste filtro." sufixo=" perdas" />
+          <Painel alerta={dados.perdas.some(l => l.rotulo.startsWith('Sem motivo'))} titulo="Por que perdemos" sub={`${dados.perdidas} proposta${dados.perdidas !== 1 ? 's' : ''} perdida${dados.perdidas !== 1 ? 's' : ''}, por motivo`}>
+            <Barras linhas={dados.perdas} cor="#52525b" vazio="Nenhuma proposta perdida neste filtro." sufixo=" perdas"
+              onClicar={onAbrir ? (l) => onAbrir({ titulo: `Perdidas: ${l.rotulo}`, propostas: l.itens }) : undefined} />
           </Painel>
         </div>
       )}

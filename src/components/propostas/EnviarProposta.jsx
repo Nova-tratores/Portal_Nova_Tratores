@@ -67,16 +67,16 @@ export default function EnviarProposta({ proposta, itens, obsPagamento, onClose,
         <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between">
           <div>
             <h2 className="text-[16px] font-bold text-zinc-900">Enviar proposta #{proposta.id}</h2>
-            <p className="text-[12.5px] text-zinc-500">{proposta.Cliente} · R$ {formatBRL(total)}</p>
+            <p className="text-[12.5px] text-zinc-800">{proposta.Cliente} · R$ {formatBRL(total)}</p>
           </div>
-          <button onClick={onClose} disabled={!!ocupado} className="w-8 h-8 rounded-lg text-zinc-400 hover:bg-zinc-100 flex items-center justify-center cursor-pointer"><X size={18} /></button>
+          <button onClick={onClose} disabled={!!ocupado} className="w-8 h-8 rounded-lg text-zinc-700 hover:bg-zinc-100 flex items-center justify-center cursor-pointer"><X size={18} /></button>
         </div>
         <div className="p-5 flex flex-col gap-3">
-          <label className="flex flex-col gap-1"><span className="text-[12px] font-semibold text-zinc-600">WhatsApp do cliente</span>
+          <label className="flex flex-col gap-1"><span className="text-[12px] font-semibold text-zinc-800">WhatsApp do cliente</span>
             <input className={input} value={telefone} onChange={e => setTelefone(e.target.value)} placeholder={carregando ? 'buscando no cadastro…' : '(14) 99999-9999'} /></label>
-          <label className="flex flex-col gap-1"><span className="text-[12px] font-semibold text-zinc-600">E-mail do cliente</span>
+          <label className="flex flex-col gap-1"><span className="text-[12px] font-semibold text-zinc-800">E-mail do cliente</span>
             <input className={input} value={email} onChange={e => setEmail(e.target.value)} placeholder={carregando ? 'buscando no cadastro…' : 'cliente@email.com'} /></label>
-          <p className="text-[12px] text-zinc-500">O cliente recebe um link do PDF (vale 60 dias). Se a proposta estiver em “Enviar proposta”, ela passa para “Aguardando resposta cliente”.</p>
+          <p className="text-[12px] text-zinc-800">O cliente recebe um link do PDF (vale 60 dias). Se a proposta estiver em “Enviar proposta”, ela passa para “Aguardando resposta cliente”.</p>
           {erro && <div className="text-[13px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 whitespace-pre-line">{erro}</div>}
         </div>
         <div className="px-5 py-4 border-t border-zinc-200 flex flex-wrap gap-2 justify-end">

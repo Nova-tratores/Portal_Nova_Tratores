@@ -45,7 +45,7 @@ interface Props {
 }
 
 const cx = {
-  label: 'text-[11px] font-medium text-zinc-500 uppercase tracking-wide',
+  label: 'text-[11px] font-medium text-zinc-800 uppercase tracking-wide',
   input: 'w-full bg-white border border-zinc-200 rounded-lg px-2.5 py-2 text-[15px] text-zinc-900 outline-none focus:ring-2 focus:ring-red-500/30 min-h-[40px]',
 };
 
@@ -159,7 +159,7 @@ export default function PagamentoProposta({ valor, onChange, valorTotal, migraca
       {p.parcelas.length > 0 && (
         <div className="overflow-x-auto border border-zinc-200 rounded-lg">
           <table className="w-full text-sm min-w-[520px]">
-            <thead className="bg-zinc-50 text-zinc-500 text-[11px] uppercase">
+            <thead className="bg-zinc-50 text-zinc-800 text-[11px] uppercase">
               <tr>
                 <th className="px-2 py-2 text-left w-10">Nº</th>
                 <th className="px-2 py-2 text-left">Vencimento</th>
@@ -172,18 +172,18 @@ export default function PagamentoProposta({ valor, onChange, valorTotal, migraca
             <tbody>
               {p.parcelas.map((x, i) => (
                 <tr key={i} className="border-t border-zinc-100">
-                  <td className="px-2 py-1 text-zinc-500">{i + 1}</td>
+                  <td className="px-2 py-1 text-zinc-800">{i + 1}</td>
                   <td className="px-2 py-1"><input type="date" className={cx.input} value={x.vencimento} onChange={(e) => editarParcela(i, { vencimento: e.target.value })} /></td>
                   <td className="px-2 py-1"><input className={cx.input} inputMode="decimal" defaultValue={x.valor.toFixed(2).replace('.', ',')} key={`${i}-${x.valor}`}
                     onBlur={(e) => editarParcela(i, { valor: numeroBR(e.target.value) })} /></td>
-                  <td className="px-2 py-1 text-zinc-500">{x.percentual.toLocaleString('pt-BR')}</td>
+                  <td className="px-2 py-1 text-zinc-800">{x.percentual.toLocaleString('pt-BR')}</td>
                   <td className="px-2 py-1">
                     <select className={cx.input} value={x.meio} onChange={(e) => editarParcela(i, { meio: e.target.value as ParcelaProposta['meio'] })}>
                       {MEIOS.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
                     </select>
                   </td>
                   <td className="px-1 py-1">
-                    <button type="button" onClick={() => tirarParcela(i)} title="Tirar parcela" className="w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-red-600 cursor-pointer"><Trash2 size={16} /></button>
+                    <button type="button" onClick={() => tirarParcela(i)} title="Tirar parcela" className="w-10 h-10 flex items-center justify-center text-zinc-700 hover:text-red-600 cursor-pointer"><Trash2 size={16} /></button>
                   </td>
                 </tr>
               ))}

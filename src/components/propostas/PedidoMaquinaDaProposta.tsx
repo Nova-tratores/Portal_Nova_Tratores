@@ -30,7 +30,7 @@ export default function PedidoMaquinaDaProposta({ propostaId }: { propostaId: nu
   return (
     <div className="border border-zinc-200 rounded-xl bg-white p-3 flex flex-wrap items-center gap-2">
       <Tractor size={16} className="text-red-600" />
-      <span className="text-[11px] font-medium text-zinc-500 uppercase tracking-wide">Pedido de máquina</span>
+      <span className="text-[11px] font-medium text-zinc-800 uppercase tracking-wide">Pedido de máquina</span>
       {pedidos.map((p) => (
         abre
           ? <a key={p.id} href={`/propostas?aba=pedidos&pvm=${p.id_pedido}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 px-3 min-h-[40px] rounded-lg bg-red-50 text-red-700 border border-red-200 text-sm font-semibold">
@@ -44,7 +44,7 @@ export default function PedidoMaquinaDaProposta({ propostaId }: { propostaId: nu
           <Tractor size={15} /> Gerar pedido de máquina
         </a>
       )}
-      {!pedidos.length && <span className="text-xs text-zinc-500">Salve o pagamento antes: o pedido importa a entrada e as parcelas.</span>}
+      {!pedidos.length && <span className="text-xs text-zinc-800">Salve o pagamento antes: o pedido importa a entrada e as parcelas.</span>}
     </div>
   );
 }

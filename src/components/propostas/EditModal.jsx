@@ -24,7 +24,7 @@ const dataHora = (iso) => { try { return new Intl.DateTimeFormat('pt-BR', { time
 const CANAL = { whatsapp: 'WhatsApp', email: 'e-mail', pdf: 'PDF baixado' }
 // Fora do componente: declarado dentro, o React remontaria o input a cada letra (perde o foco).
 function Campo({ l, children, className = '' }) {
-  return <label className={`flex flex-col gap-1 ${className}`}><span className="text-[11px] font-semibold text-zinc-500">{l}</span>{children}</label>
+  return <label className={`flex flex-col gap-1 ${className}`}><span className="text-[11px] font-semibold text-zinc-800">{l}</span>{children}</label>
 }
 function Sec({ n, children }) {
   return (
@@ -251,7 +251,7 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
   if (soPdf) return null
 
   const input = 'w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-[14px] text-zinc-900 outline-none focus:border-red-400 focus:ring-2 focus:ring-red-500/15'
-  const label = 'text-[11px] font-semibold text-zinc-500'
+  const label = 'text-[11px] font-semibold text-zinc-800'
   const txt = (chave) => <input value={formData[chave] || ''} onChange={e => setFormData({ ...formData, [chave]: e.target.value })} className={input} />
   const total = itens ? totaisItens(itens).liquido : 0
   const termo = formData.termometro != null && formData.termometro !== '' ? Number(formData.termometro) : Math.round((Number(formData.probabilidade) || 0) * 100)
@@ -263,7 +263,7 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
         <div className="px-4 md:px-8 py-4 bg-white border-b border-zinc-200 flex flex-wrap justify-between items-center gap-3">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-zinc-900">Proposta <span className="text-red-600">#{formData.id}</span> · <span className="font-normal">{formData.Cliente}</span></h2>
-            <p className="text-[12.5px] text-zinc-500">
+            <p className="text-[12.5px] text-zinc-800">
               {formData.enviada_em ? `Enviada em ${dataHora(formData.enviada_em)} por ${CANAL[formData.enviada_canal] || formData.enviada_canal}` : 'Ainda não enviada ao cliente pelo portal'}
             </p>
           </div>
@@ -273,7 +273,7 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
             <button onClick={handleTrash} className={`${btn} bg-zinc-50 text-red-600 border-zinc-200 hover:bg-red-50`}><Trash2 size={15} /> Lixeira</button>
             <button onClick={handlePrint} className={`${btn} bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100`}><FileDown size={15} /> PDF</button>
             <button onClick={() => itens && setShowEnviar(true)} className={`${btn} bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700`}><Send size={15} /> Enviar ao cliente</button>
-            <button onClick={onClose} title="Fechar" className="flex items-center justify-center w-9 h-9 rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-red-600 cursor-pointer"><X size={20} /></button>
+            <button onClick={onClose} title="Fechar" className="flex items-center justify-center w-9 h-9 rounded-lg text-zinc-700 hover:bg-zinc-100 hover:text-red-600 cursor-pointer"><X size={20} /></button>
           </div>
         </div>
 
@@ -285,7 +285,7 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
               onChange={e => setFormData({ ...formData, termometro: Number(e.target.value) })}
               className={`flex-1 ${termo >= 60 ? 'accent-emerald-600' : termo >= 30 ? 'accent-amber-500' : 'accent-sky-500'} cursor-pointer`} />
             <span className="text-lg font-bold text-zinc-800 w-14 text-right">{termo}%</span>
-            {formData.termometro == null && <span className="text-[11px] text-zinc-400">(padrão da fase)</span>}
+            {formData.termometro == null && <span className="text-[11px] text-zinc-700">(padrão da fase)</span>}
           </div>
 
           {outras.length > 0 && (
@@ -294,7 +294,7 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
               {outras.map((o, i) => (
                 <span key={o.id}>{i > 0 && ' · '}
                   <button type="button" onClick={() => onAbrir?.(o)} className="text-red-700 font-semibold hover:underline cursor-pointer">#{o.id}</button>
-                  {' '}{o.Modelo || ''} <span className="text-zinc-500">(R$ {formatBRL(o.Valor_Total)}, {o.status === 'Concluida-Vendido' ? 'vendida' : o.status === STATUS_PERDIDO ? 'perdida' : 'em aberto'})</span>
+                  {' '}{o.Modelo || ''} <span className="text-zinc-800">(R$ {formatBRL(o.Valor_Total)}, {o.status === 'Concluida-Vendido' ? 'vendida' : o.status === STATUS_PERDIDO ? 'perdida' : 'em aberto'})</span>
                 </span>
               ))}
             </div>
@@ -312,7 +312,7 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
           </div>
 
           <Sec n="2">Itens da proposta</Sec>
-          {itens ? <ItensProposta itens={itens} onChange={setItens} /> : <div className="text-sm text-zinc-400 py-6 text-center">Carregando itens…</div>}
+          {itens ? <ItensProposta itens={itens} onChange={setItens} /> : <div className="text-sm text-zinc-700 py-6 text-center">Carregando itens…</div>}
 
           <Sec n="3">Condições</Sec>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -327,7 +327,7 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
               <input value={formData.Condicoes || ''} onChange={e => setFormData({ ...formData, Condicoes: e.target.value })} className={input} placeholder="Preenchido sozinho pelo bloco Pagamento abaixo" />
             </Campo>
           </div>
-          <div className="text-[12px] font-medium text-zinc-500 mt-3 mb-1">Pagamento (entrada e parcelas) — o Pedido de Máquinas importa daqui</div>
+          <div className="text-[12px] font-medium text-zinc-800 mt-3 mb-1">Pagamento (entrada e parcelas) — o Pedido de Máquinas importa daqui</div>
           <PagamentoProposta valor={pagamento} onChange={setPagamento} valorTotal={total} migracaoFaltando={pagMigracao} />
           <PedidoMaquinaDaProposta propostaId={proposal.id} />
 
@@ -341,7 +341,7 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
                 <div className="flex items-center gap-2 text-sm text-zinc-700">
                   <Link2 size={16} className="text-emerald-600 shrink-0" />
                   Vinculada ao pedido <span className="font-bold">#{pedidoVinculado.id}</span>
-                  <span className="text-zinc-500">— {pedidoVinculado.cliente} · {pedidoVinculado.marca} {pedidoVinculado.modelo}</span>
+                  <span className="text-zinc-800">— {pedidoVinculado.cliente} · {pedidoVinculado.marca} {pedidoVinculado.modelo}</span>
                 </div>
                 <button onClick={desvincularPedido} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 text-red-600 border border-red-200 text-xs font-semibold hover:bg-red-100 cursor-pointer"><Unlink size={14} /> Desvincular</button>
               </div>
@@ -349,7 +349,7 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
               <div className="relative" ref={pedRef}>
                 <span className={label}>Vincular a um pedido de fábrica existente</span>
                 <div className="relative mt-1">
-                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
+                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-700 pointer-events-none" />
                   <input className={`${input} pl-9`} value={buscaPed} onFocus={() => setShowPed(true)} onChange={e => { setBuscaPed(e.target.value); setShowPed(true) }} placeholder="Buscar pedido por cliente, modelo ou #ID…" />
                 </div>
                 {showPed && (
@@ -357,10 +357,10 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
                     {listaPedidos.filter(p => { const t = semAcento(buscaPed); return !t || semAcento(p.cliente).includes(t) || semAcento(p.modelo).includes(t) || semAcento(p.marca).includes(t) || String(p.id).includes(t) }).slice(0, 50).map(p => (
                       <div key={p.id} className="px-3 py-2.5 cursor-pointer border-b border-zinc-100 hover:bg-red-50 text-sm" onClick={() => vincularPedido(p)}>
                         <span className="font-bold text-zinc-700">#{p.id}</span> <span className="text-zinc-800">{p.cliente || 'sem cliente'}</span>
-                        <div className="text-[11px] text-zinc-500">{p.marca} {p.modelo} · {p.status}</div>
+                        <div className="text-[11px] text-zinc-800">{p.marca} {p.modelo} · {p.status}</div>
                       </div>
                     ))}
-                    {listaPedidos.length === 0 && <div className="px-3 py-3 text-sm text-zinc-400">Nenhum pedido de fábrica.</div>}
+                    {listaPedidos.length === 0 && <div className="px-3 py-3 text-sm text-zinc-700">Nenhum pedido de fábrica.</div>}
                   </div>
                 )}
               </div>

@@ -6,7 +6,7 @@ import SemPermissao from '@/components/SemPermissao'
 import { useAuditLog } from '@/hooks/useAuditLog'
 import { supabase } from '@/lib/supabase'
 import { fetchAuth } from '@/lib/auth/client'
-import { Plus, Trash2, RefreshCw, Factory, Users, FileDown, Menu, ChevronDown, List, LayoutGrid, Check, BarChart3, Tag, Tractor, ShoppingCart, Truck, Send, Inbox } from 'lucide-react'
+import { Plus, Trash2, RefreshCw, Factory, Users, FileDown, ChevronDown, List, LayoutGrid, Check, BarChart3, Tag, Tractor, ShoppingCart, Truck, Inbox } from 'lucide-react'
 import { MSG_SEM_PERMISSAO } from '@/lib/permissoes/ui'
 import dynamic from 'next/dynamic'
 
@@ -71,6 +71,7 @@ function PropostaComercialPageInner() {
   const [view, setViewEstado] = useState(() => {
     if (typeof window === 'undefined') return 'clientes'
     const aba = new URLSearchParams(window.location.search).get('aba')
+    if (aba === 'remessas') return 'demos' // Remessas entrou dentro de Demonstrações
     return ABAS_NA_URL.includes(aba) ? aba : 'clientes'
   })
   // a aba vai na URL (?aba=pedidos | compras | demos | remessas) para os links abrirem direto nela
@@ -105,6 +106,7 @@ function PropostaComercialPageInner() {
   const [menuEnt, setMenuEnt] = useState(null) // entidade expandida no menu (cliente/trator/implemento)
   const [modoVisao, setModoVisao] = useState('tabela') // 'tabela' | 'kanban' (só na aba de propostas cliente)
   const [showTags, setShowTags] = useState(false)
+  const [showResumo, setShowResumo] = useState(false) // Resumo e estatísticas (janela, pelo Menu)
   const [versao, setVersao] = useState(0) // muda -> a lista recarrega (sem recarregar a página)
   const recarregarLista = () => setVersao(v => v + 1)
   const [pedidoMontar, setPedidoMontar] = useState(null) // pedido do vendedor virando proposta
@@ -295,146 +297,134 @@ function PropostaComercialPageInner() {
       { id: 'pedidos-vendedores', label: 'Pedidos dos vendedores', icon: <Inbox size={14} /> },
     ] : []),
     ...(veCompras ? [{ id: 'compras', label: 'Solicitação de Compras', icon: <ShoppingCart size={14} /> }] : []),
-    ...(vePedidos ? [{ id: 'pedidos', label: 'Pedidos de Máquinas', icon: <Tractor size={10} /> }] : []),
+    ...(vePedidos ? [{ id: 'pedidos', label: 'Pedido de Venda', icon: <Tractor size={14} /> }] : []),
     ...(veRemessas ? [
       { id: 'demos', label: 'Demonstrações', icon: <Truck size={14} /> },
-      { id: 'remessas', label: 'Remessas', icon: <Send size={14} /> },
     ] : []),
-    ...(vePropostas ? [{ id: 'resumo', label: 'Resumo', icon: <BarChart3 size={10} /> }] : []),
     ...(vePropostas && podeExcluir ? [{ id: 'lixeira', label: 'Lixeira', icon: <Trash2 size={14} /> }] : []),
   ]
+
+  // Menu (cadastros + utilitários) e botão principal: na linha da busca (Propostas Cliente) ou na barra do Pedidos Fábrica.
+  const menuPropostas = (
+      <div className="relative" ref={menuRef}>
+        <button onClick={() => setMenuOpen((o) => !o)}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-zinc-50 text-zinc-700 text-sm font-semibold border border-zinc-200 hover:bg-zinc-100 cursor-pointer transition-all">
+          Menu
+        </button>
+        {menuOpen && (
+          <div className="absolute right-0 top-full mt-2 z-50 w-[300px] bg-white border border-zinc-200 rounded-xl shadow-xl p-2">
+            {[
+              { key: 'cliente', label: 'Cadastrar / editar Cliente', novo: 'client', editar: 'searchEditClient' },
+              { key: 'trator', label: 'Cadastrar / editar Trator', novo: 'trator', editar: 'searchEditTrator' },
+              { key: 'implemento', label: 'Cadastrar / editar Implemento', novo: 'equip', editar: 'searchEditEquip' },
+              { key: 'autopropelido', label: 'Cadastrar / editar Autopropelido', novo: 'autopropelido', editar: 'searchEditAuto' },
+            ].map((ent) => (
+              <div key={ent.key}>
+                <button onClick={() => setMenuEnt(menuEnt === ent.key ? null : ent.key)}
+                  className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-lg text-[15px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer transition-all whitespace-nowrap">
+                  {ent.label}
+                  <ChevronDown size={16} className={`shrink-0 text-zinc-700 transition-transform ${menuEnt === ent.key ? 'rotate-180' : ''}`} />
+                </button>
+                {menuEnt === ent.key && (
+                  <div className="ml-3 pl-2 border-l border-zinc-200 flex flex-col mb-1">
+                    <button onClick={() => { setModals({ ...modals, [ent.novo]: true }); fecharMenu() }} disabled={!podeCriar} title={!podeCriar ? MSG_SEM_PERMISSAO : undefined}
+                      className="w-full text-left px-3 py-2 rounded-lg text-[14px] text-zinc-800 hover:bg-zinc-100 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed">Cadastrar</button>
+                    <button onClick={() => { setModals({ ...modals, [ent.editar]: true }); fecharMenu() }} disabled={!podeEditar} title={!podeEditar ? MSG_SEM_PERMISSAO : undefined}
+                      className="w-full text-left px-3 py-2 rounded-lg text-[14px] text-zinc-800 hover:bg-zinc-100 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed">Editar</button>
+                  </div>
+                )}
+              </div>
+            ))}
+            <div className="my-1.5 border-t border-zinc-100" />
+            <button onClick={() => { setShowResumo(true); fecharMenu() }}
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-semibold text-red-700 hover:bg-red-50 cursor-pointer transition-all">
+            <BarChart3 size={15} /> Resumo e estatísticas
+          </button>
+          <button onClick={() => { handleSyncOmie(); fecharMenu() }} disabled={syncing || !podeSincronizar} title={!podeSincronizar ? MSG_SEM_PERMISSAO : undefined}
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+              <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Sincronizando...' : 'Sync Omie'}
+            </button>
+            <button onClick={() => { handleRelatorio(); fecharMenu() }} disabled={gerando}
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer transition-all disabled:opacity-50">
+              <FileDown size={15} className={gerando ? 'animate-bounce' : ''} /> {gerando ? 'Gerando...' : 'Relatório em aberto (PDF)'}
+            </button>
+            <button onClick={() => { setShowTags(true); fecharMenu() }} disabled={!podeEditar} title={!podeEditar ? MSG_SEM_PERMISSAO : undefined}
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+              <Tag size={15} /> Gerenciar Tags
+            </button>
+            {view === 'clientes' && (
+              <>
+                <div className="my-1.5 border-t border-zinc-100" />
+                <div className="px-3 py-1 text-[11px] font-bold text-zinc-700 tracking-wider">Visualização</div>
+                <button onClick={() => { setModoVisao('tabela'); fecharMenu() }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium hover:bg-zinc-100 cursor-pointer transition-all ${modoVisao === 'tabela' ? 'text-red-600' : 'text-zinc-700'}`}>
+                  <List size={15} /> Em lista {modoVisao === 'tabela' && <Check size={15} className="ml-auto text-red-600" />}
+                </button>
+                <button onClick={() => { setModoVisao('kanban'); fecharMenu() }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium hover:bg-zinc-100 cursor-pointer transition-all ${modoVisao === 'kanban' ? 'text-red-600' : 'text-zinc-700'}`}>
+                  <LayoutGrid size={15} /> Em kanban {modoVisao === 'kanban' && <Check size={15} className="ml-auto text-red-600" />}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+  )
+  const botaoNovo = (
+    <button onClick={() => view === 'fabrica' ? setModals({ ...modals, newFab: true }) : setModals({ ...modals, newCli: true })}
+      disabled={!podeCriar} title={!podeCriar ? MSG_SEM_PERMISSAO : undefined}
+      className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 text-white text-sm font-semibold border-none hover:bg-red-700 cursor-pointer transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
+      <Plus size={15} /> {view === 'fabrica' ? 'Novo pedido' : 'Nova proposta'}
+    </button>
+  )
 
   return (
     <div className="prop-pagina w-full bg-zinc-50 min-h-screen pb-20">
       {/* celular: nas janelas (proposta, trator, implemento…) os campos ficam lado a lado
           com flex-1 e cortavam nome, CPF/CNPJ e I.E. — a linha quebra e cada campo tem largura mínima */}
       <style>{`
+        /* Sem letra cinza no módulo (01/12/2026): as abas embutidas (Compras, Pedido de Venda, Remessas)
+           usam estas variáveis para o texto secundário — aqui dentro elas ficam escuras. */
+        .prop-pagina { --portal-text-secondary: #27272a; --portal-text-muted: #3f3f46; }
+        [data-theme="dark"] .prop-pagina { --portal-text-secondary: #e4e4e7; --portal-text-muted: #d4d4d8; }
+        /* sub-abas do Pedido de Venda (Quadro · Relação · Painel) no estilo das fases: pílula, escolhida em vermelho */
+        .prop-pagina .pm-faixa.leve .pm-guia { border-radius: 999px; border: 1px solid #e4e4e7; background: #fff; color: #27272a; min-height: 36px; padding: 7px 16px; }
+        .prop-pagina .pm-faixa.leve .pm-guia:hover:not(.on) { border-color: #fca5a5; background: #fef2f2; }
+        .prop-pagina .pm-faixa.leve .pm-guia.on { background: #dc2626; border-color: #dc2626; color: #fff; }
         @media (max-width: 640px) {
           .prop-pagina .flex:has(> .flex-1.p-3) { flex-wrap: wrap; }
           .prop-pagina .flex:has(> .flex-1.p-3) > .p-3 { min-width: 140px; }
         }
       `}</style>
       <style jsx>{`
-        .chrome-tabs { display: flex; align-items: flex-end; gap: 4px; padding: 0 10px; }
-        .chrome-tab {
-          position: relative; padding: 11px 24px 12px; border: none; cursor: pointer;
-          background: #e9ecef; color: #5f6368; font-family: inherit; font-size: 14.5px; font-weight: 600;
-          border-radius: 12px 12px 0 0; display: flex; align-items: center; gap: 8px; line-height: 1;
-          transition: background .15s, color .15s;
-        }
-        .chrome-tab:hover:not(.chrome-tab-active) { background: #dfe3e8; color: #202124; }
-        .chrome-tab-active { background: #ffffff; color: #dc2626; z-index: 3; }
-        .chrome-tab-active::before, .chrome-tab-active::after {
-          content: ""; position: absolute; bottom: 0; width: 12px; height: 12px; background: transparent; pointer-events: none;
-        }
-        .chrome-tab-active::before { left: -12px; border-bottom-right-radius: 12px; box-shadow: 6px 6px 0 6px #ffffff; }
-        .chrome-tab-active::after  { right: -12px; border-bottom-left-radius: 12px; box-shadow: -6px 6px 0 6px #ffffff; }
-        .chrome-tabs-base { height: 10px; background: #ffffff; border-radius: 10px 10px 0 0; position: relative; z-index: 2; }
-        /* modo escuro: a faixa e a aba ativa viram cinza-escuro, as outras abas um tom abaixo */
-        :global([data-theme="dark"]) .chrome-tab { background: var(--portal-bg-card, #1a1a1a); color: var(--portal-text-secondary, #a3a3a3); }
-        :global([data-theme="dark"]) .chrome-tab:hover:not(.chrome-tab-active) { background: #202020; color: var(--portal-text, #f5f5f5); }
-        :global([data-theme="dark"]) .chrome-tab-active { background: var(--portal-bg-secondary, #262626); color: var(--portal-red-fg, #f87171); }
-        :global([data-theme="dark"]) .chrome-tab-active::before { box-shadow: 6px 6px 0 6px var(--portal-bg-secondary, #262626); }
-        :global([data-theme="dark"]) .chrome-tab-active::after { box-shadow: -6px 6px 0 6px var(--portal-bg-secondary, #262626); }
-        :global([data-theme="dark"]) .chrome-tabs-base { background: var(--portal-bg-secondary, #262626); }
-        /* Responsivo: abaixo de 900px as guias rolam na horizontal dentro da faixa */
-        @media (max-width: 900px) {
-          .chrome-tabs { overflow-x: auto; overflow-y: hidden; flex-shrink: 0; padding: 0 12px; scrollbar-width: none; }
-          .chrome-tabs::-webkit-scrollbar { display: none; }
-          .chrome-tab { flex-shrink: 0; padding: 10px 14px 11px; font-size: 13.5px; white-space: nowrap; }
-        }
+        /* Faixa vermelha com abas estilo janela do Chrome — o mesmo modelo do PPV/Pós (globals .ppv-topbar), em vermelho */
+        .pr-faixa { display: flex; align-items: flex-end; gap: 3px; padding: 8px 20px 0; min-height: 52px;
+          background: linear-gradient(135deg, #ef4444, #b91c1c); box-shadow: 0 2px 8px rgba(0,0,0,.12);
+          overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+        .pr-faixa::-webkit-scrollbar { display: none; }
+        .pr-aba { position: relative; flex-shrink: 0; white-space: nowrap; padding: 12px 20px; border: none; border-radius: 12px 12px 0 0;
+          background: rgba(255,255,255,0.22); color: #111827; font-family: inherit; font-size: 14.5px; font-weight: 500; cursor: pointer;
+          transition: background .15s, color .15s; }
+        .pr-aba:hover:not(.on) { background: rgba(255,255,255,0.38); color: #000; }
+        .pr-aba.on { background: #fafafa; color: #b91c1c; font-weight: 600; z-index: 3; }
+        /* cantos côncavos ligando a aba ativa ao conteúdo */
+        .pr-aba.on::before, .pr-aba.on::after { content: ""; position: absolute; bottom: 0; width: 11px; height: 11px; background: transparent; pointer-events: none; }
+        .pr-aba.on::before { left: -11px; border-bottom-right-radius: 11px; box-shadow: 5.5px 5.5px 0 5.5px #fafafa; }
+        .pr-aba.on::after { right: -11px; border-bottom-left-radius: 11px; box-shadow: -5.5px 5.5px 0 5.5px #fafafa; }
+        :global([data-theme="dark"]) .pr-aba:not(.on) { background: rgba(0,0,0,0.25); color: #f5f5f5; }
+        :global([data-theme="dark"]) .pr-aba.on { background: var(--portal-bg-secondary, #262626); color: #fca5a5; }
+        :global([data-theme="dark"]) .pr-aba.on::before { box-shadow: 5.5px 5.5px 0 5.5px var(--portal-bg-secondary, #262626); }
+        :global([data-theme="dark"]) .pr-aba.on::after { box-shadow: -5.5px 5.5px 0 5.5px var(--portal-bg-secondary, #262626); }
+        @media (max-width: 1100px) { .pr-faixa { padding: 8px 14px 0; } .pr-aba { padding: 11px 14px; font-size: 13.5px; } }
       `}</style>
-      {/* HEADER */}
-      <div className="w-full px-3 pt-3 pb-2 md:px-6 md:pt-6">
-        <div className="w-full">
-          {/* TABS — estilo Chrome (folder tabs) */}
-          <div className="mb-4">
-            <div className="chrome-tabs">
-              {tabs.map(tab => (
-                <button key={tab.id} onClick={() => setView(tab.id)}
-                  className={`chrome-tab ${view === tab.id ? 'chrome-tab-active' : ''}`}>
-                  {tab.icon} {tab.label}
-                </button>
-              ))}
-            </div>
-            <div className="chrome-tabs-base" />
-          </div>
-
-          {/* BARRA DE ACOES */}
-          {(view === 'clientes' || view === 'fabrica') && (
-          <div className="bg-white border border-zinc-200 p-3 rounded-xl">
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* MENU (Cadastrar/Editar + utilitários) */}
-              <div className="relative" ref={menuRef}>
-                <button onClick={() => setMenuOpen((o) => !o)}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-zinc-50 text-zinc-700 text-sm font-semibold border border-zinc-200 hover:bg-zinc-100 cursor-pointer transition-all">
-                  <Menu size={18} /> Menu
-                </button>
-                {menuOpen && (
-                  <div className="absolute left-0 top-full mt-2 z-50 w-[300px] bg-white border border-zinc-200 rounded-xl shadow-xl p-2">
-                    {[
-                      { key: 'cliente', label: 'Cadastrar / editar Cliente', novo: 'client', editar: 'searchEditClient' },
-                      { key: 'trator', label: 'Cadastrar / editar Trator', novo: 'trator', editar: 'searchEditTrator' },
-                      { key: 'implemento', label: 'Cadastrar / editar Implemento', novo: 'equip', editar: 'searchEditEquip' },
-                      { key: 'autopropelido', label: 'Cadastrar / editar Autopropelido', novo: 'autopropelido', editar: 'searchEditAuto' },
-                    ].map((ent) => (
-                      <div key={ent.key}>
-                        <button onClick={() => setMenuEnt(menuEnt === ent.key ? null : ent.key)}
-                          className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-lg text-[15px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer transition-all whitespace-nowrap">
-                          {ent.label}
-                          <ChevronDown size={16} className={`shrink-0 text-zinc-400 transition-transform ${menuEnt === ent.key ? 'rotate-180' : ''}`} />
-                        </button>
-                        {menuEnt === ent.key && (
-                          <div className="ml-3 pl-2 border-l border-zinc-200 flex flex-col mb-1">
-                            <button onClick={() => { setModals({ ...modals, [ent.novo]: true }); fecharMenu() }} disabled={!podeCriar} title={!podeCriar ? MSG_SEM_PERMISSAO : undefined}
-                              className="w-full text-left px-3 py-2 rounded-lg text-[14px] text-zinc-600 hover:bg-zinc-100 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed">Cadastrar</button>
-                            <button onClick={() => { setModals({ ...modals, [ent.editar]: true }); fecharMenu() }} disabled={!podeEditar} title={!podeEditar ? MSG_SEM_PERMISSAO : undefined}
-                              className="w-full text-left px-3 py-2 rounded-lg text-[14px] text-zinc-600 hover:bg-zinc-100 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed">Editar</button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                    <div className="my-1.5 border-t border-zinc-100" />
-                    <button onClick={() => { handleSyncOmie(); fecharMenu() }} disabled={syncing || !podeSincronizar} title={!podeSincronizar ? MSG_SEM_PERMISSAO : undefined}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                      <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Sincronizando...' : 'Sync Omie'}
-                    </button>
-                    <button onClick={() => { handleRelatorio(); fecharMenu() }} disabled={gerando}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer transition-all disabled:opacity-50">
-                      <FileDown size={15} className={gerando ? 'animate-bounce' : ''} /> {gerando ? 'Gerando...' : 'Relatório em aberto (PDF)'}
-                    </button>
-                    <button onClick={() => { setShowTags(true); fecharMenu() }} disabled={!podeEditar} title={!podeEditar ? MSG_SEM_PERMISSAO : undefined}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                      <Tag size={15} /> Gerenciar Tags
-                    </button>
-                    {view === 'clientes' && (
-                      <>
-                        <div className="my-1.5 border-t border-zinc-100" />
-                        <div className="px-3 py-1 text-[11px] font-bold text-zinc-400 tracking-wider">Visualização</div>
-                        <button onClick={() => { setModoVisao('tabela'); fecharMenu() }}
-                          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium hover:bg-zinc-100 cursor-pointer transition-all ${modoVisao === 'tabela' ? 'text-red-600' : 'text-zinc-700'}`}>
-                          <List size={15} /> Em lista {modoVisao === 'tabela' && <Check size={15} className="ml-auto text-red-600" />}
-                        </button>
-                        <button onClick={() => { setModoVisao('kanban'); fecharMenu() }}
-                          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[15px] font-medium hover:bg-zinc-100 cursor-pointer transition-all ${modoVisao === 'kanban' ? 'text-red-600' : 'text-zinc-700'}`}>
-                          <LayoutGrid size={15} /> Em kanban {modoVisao === 'kanban' && <Check size={15} className="ml-auto text-red-600" />}
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* BOTAO PRINCIPAL */}
-              <button onClick={() => view === 'fabrica' ? setModals({ ...modals, newFab: true }) : setModals({ ...modals, newCli: true })}
-                disabled={!podeCriar} title={!podeCriar ? MSG_SEM_PERMISSAO : undefined}
-                className="ml-auto flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold border-none hover:bg-red-700 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                <Plus size={14} /> {view === 'fabrica' ? 'Novo Pedido' : 'Nova Proposta'}
-              </button>
-            </div>
-          </div>
-          )}
-        </div>
+      {/* ABAS — faixa vermelha, abas tipo janela do Chrome (como PPV e Pós) */}
+      <div className="pr-faixa" role="tablist">
+        {tabs.map(tab => (
+          <button key={tab.id} role="tab" aria-selected={view === tab.id} onClick={() => setView(tab.id)}
+            className={`pr-aba ${view === tab.id ? 'on' : ''}`}>
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* CONTEUDO */}
@@ -442,23 +432,22 @@ function PropostaComercialPageInner() {
         {view === 'pedidos-vendedores' ? (
           <PedidosVendedores versao={versao} podeCriar={podeCriar} onMontar={setPedidoMontar} onAbrirProposta={abrirProposta} />
         ) : view === 'demos' || view === 'remessas' ? (
-          <Suspense fallback={<div className="p-6 text-zinc-400">Carregando…</div>}><TelaRemessas key={view} soDemos={view === 'demos'} /></Suspense>
+          <Suspense fallback={<div className="p-6 text-zinc-700">Carregando…</div>}><TelaRemessas /></Suspense>
         ) : view === 'compras' ? (
           <PipelineCompras embutida />
         ) : view === 'pedidos' ? (
           <Suspense fallback={null}><TelaPedidosMaquinas embutida /></Suspense>
         ) : view === 'lixeira' ? (
           <Lixeira embed />
-        ) : view === 'resumo' ? (
-          <ResumoPropostas />
         ) : view === 'fabrica' ? (
-          <FactoryKanban onCardClick={(p) => handleCardClick(p, 'fab')} />
+          <FactoryKanban onCardClick={(p) => handleCardClick(p, 'fab')} acoes={<>{menuPropostas}{botaoNovo}</>} />
         ) : (
-          <Kanban onCardClick={(p) => handleCardClick(p, 'cli')} modo={modoVisao} versao={versao} />
+          <Kanban onCardClick={(p) => handleCardClick(p, 'cli')} modo={modoVisao} versao={versao} depoisDaBusca={<>{menuPropostas}{botaoNovo}</>} />
         )}
       </div>
 
       {/* MODAIS */}
+      {showResumo && <ResumoPropostas onClose={() => setShowResumo(false)} />}
       {showTags && <ModalTags open={showTags} onClose={() => setShowTags(false)} />}
       {modals.newFab && <FactoryFormModal onClose={() => setModals({ ...modals, newFab: false })} />}
       {modals.editFab && <FactoryEditModal order={selected} onClose={() => setModals({ ...modals, editFab: false })} onConvert={convertToCli} />}

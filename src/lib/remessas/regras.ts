@@ -20,7 +20,7 @@ export const CATEGORIA_RETORNO = '2.09.01';
 export const CATEGORIA_DEMO = '1.01.98';
 
 export const TIPOS: Record<TipoRemessa, { rotulo: string; cor: string }> = {
-  demonstracao: { rotulo: 'Demonstração', cor: '#7c3aed' },
+  demonstracao: { rotulo: 'Demonstração', cor: '#b91c1c' },
   retorno_forn: { rotulo: 'Retorno ao fornecedor', cor: '#0f766e' },
   garantia_fabrica: { rotulo: 'Garantia → fábrica', cor: '#b45309' },
   garantia_cliente: { rotulo: 'Garantia → cliente', cor: '#ca8a04' },

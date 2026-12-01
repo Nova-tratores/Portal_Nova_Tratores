@@ -35,14 +35,14 @@ export default function ClientModal({ onClose }) {
         <form onSubmit={handleSave} className="flex-1 flex flex-col overflow-hidden">
           <div className="p-4 md:p-8 overflow-y-auto">
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-5">
-              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600 tracking-wide">NOME / RAZAO SOCIAL</label><input name="nome" required className={inputStyle} onChange={handleChange} placeholder="Nome do cliente" /></div>
-              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600 tracking-wide">CPF / CNPJ</label><input name="cppf_cnpj" className={inputStyle} onChange={handleChange} placeholder="000.000.000-00" /></div>
-              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600 tracking-wide">INSCRICAO ESTADUAL / MUN.</label><input name="inscricao" className={inputStyle} onChange={handleChange} placeholder="Isento ou Numero" /></div>
-              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600 tracking-wide">CIDADE</label><input name="cidade" className={inputStyle} onChange={handleChange} placeholder="Ex: Piraju" /></div>
-              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600 tracking-wide">ENDERECO</label><input name="endereco" className={inputStyle} onChange={handleChange} placeholder="Rua, numero" /></div>
-              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600 tracking-wide">BAIRRO</label><input name="bairro" className={inputStyle} onChange={handleChange} placeholder="Bairro" /></div>
-              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600 tracking-wide">TELEFONE</label><input name="num_telefone" className={inputStyle} onChange={handleChange} placeholder="(00) 00000-0000" /></div>
-              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-600 tracking-wide">EMAIL</label><input name="email" type="email" className={inputStyle} onChange={handleChange} placeholder="email@exemplo.com" /></div>
+              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800 tracking-wide">NOME / RAZAO SOCIAL</label><input name="nome" required className={inputStyle} onChange={handleChange} placeholder="Nome do cliente" /></div>
+              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800 tracking-wide">CPF / CNPJ</label><input name="cppf_cnpj" className={inputStyle} onChange={handleChange} placeholder="000.000.000-00" /></div>
+              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800 tracking-wide">INSCRICAO ESTADUAL / MUN.</label><input name="inscricao" className={inputStyle} onChange={handleChange} placeholder="Isento ou Numero" /></div>
+              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800 tracking-wide">CIDADE</label><input name="cidade" className={inputStyle} onChange={handleChange} placeholder="Ex: Piraju" /></div>
+              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800 tracking-wide">ENDERECO</label><input name="endereco" className={inputStyle} onChange={handleChange} placeholder="Rua, numero" /></div>
+              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800 tracking-wide">BAIRRO</label><input name="bairro" className={inputStyle} onChange={handleChange} placeholder="Bairro" /></div>
+              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800 tracking-wide">TELEFONE</label><input name="num_telefone" className={inputStyle} onChange={handleChange} placeholder="(00) 00000-0000" /></div>
+              <div className="flex flex-col gap-2"><label className="text-[11px] font-extrabold text-zinc-800 tracking-wide">EMAIL</label><input name="email" type="email" className={inputStyle} onChange={handleChange} placeholder="email@exemplo.com" /></div>
             </div>
           </div>
           <div className="px-4 md:px-8 py-5 border-t border-zinc-200 bg-white">

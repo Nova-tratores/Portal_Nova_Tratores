@@ -78,20 +78,20 @@ export default function FactoryEditModal({ order, onClose, onConvert }) {
         <div className={`px-10 py-8 overflow-y-auto ${isLocked ? 'bg-green-50' : 'bg-zinc-50'}`}>
           <div className="flex flex-col gap-6">
             <section className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
-              <div className="px-4 py-2.5 bg-zinc-50 text-[9px] font-extrabold text-zinc-400 border-b border-zinc-200">LOGISTICA FABRICA</div>
+              <div className="px-4 py-2.5 bg-zinc-50 text-[9px] font-extrabold text-zinc-700 border-b border-zinc-200">LOGISTICA FABRICA</div>
               <div className="flex flex-wrap">
                 <div className="flex-1 p-4 border-r border-zinc-100 flex flex-col gap-1">
-                  <label className="text-[8px] font-bold text-zinc-400">VENDEDOR FABRICA</label>
+                  <label className="text-[8px] font-bold text-zinc-700">VENDEDOR FABRICA</label>
                   <input value={formData.vendedor_fab || ''} disabled={isLocked} onChange={e => setFormData({ ...formData, vendedor_fab: e.target.value })} className={inputStyle} />
                 </div>
                 <div className="flex-1 p-4 flex flex-col gap-1">
-                  <label className="text-[8px] font-bold text-zinc-400">CLIENTE INTERESSADO</label>
+                  <label className="text-[8px] font-bold text-zinc-700">CLIENTE INTERESSADO</label>
                   <input value={formData.cliente || ''} readOnly className={inputStyle} />
                 </div>
               </div>
               <div className="flex flex-wrap border-t border-zinc-100">
                 <div className="flex-1 p-4 flex flex-col gap-1">
-                  <label className="text-[8px] font-bold text-zinc-400">PREVISÃO DE CHEGADA DA MÁQUINA</label>
+                  <label className="text-[8px] font-bold text-zinc-700">PREVISÃO DE CHEGADA DA MÁQUINA</label>
                   <input type="date" value={formData.eta_fabrica ? String(formData.eta_fabrica).slice(0, 10) : ''} onChange={e => setFormData({ ...formData, eta_fabrica: e.target.value })} className={`${inputStyle} cursor-pointer`} />
                   {Number(order.dias_atraso_eta) > 0 && <span className="text-[11px] font-bold text-red-600">Atrasada {order.dias_atraso_eta} dia{Number(order.dias_atraso_eta) !== 1 ? 's' : ''}</span>}
                 </div>
@@ -99,28 +99,28 @@ export default function FactoryEditModal({ order, onClose, onConvert }) {
             </section>
 
             <section className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
-              <div className="px-4 py-2.5 bg-zinc-50 text-[9px] font-extrabold text-zinc-400 border-b border-zinc-200">FASE E VALOR</div>
+              <div className="px-4 py-2.5 bg-zinc-50 text-[9px] font-extrabold text-zinc-700 border-b border-zinc-200">FASE E VALOR</div>
               <div className="flex flex-wrap">
                 <div className="flex-1 p-4 border-r border-zinc-100 flex flex-col gap-1">
-                  <label className="text-[8px] font-bold text-zinc-400">VALOR FINAL (R$)</label>
+                  <label className="text-[8px] font-bold text-zinc-700">VALOR FINAL (R$)</label>
                   <input type="number" value={formData.valor_final || ''} disabled={isLocked} onChange={e => setFormData({ ...formData, valor_final: e.target.value })} className={inputStyle} />
                 </div>
                 <div className="flex-1 p-4 flex flex-col gap-1">
-                  <label className="text-[8px] font-bold text-zinc-400">FASE ATUAL</label>
+                  <label className="text-[8px] font-bold text-zinc-700">FASE ATUAL</label>
                   <input value={formData.status || ''} disabled={isLocked} className={inputStyle} />
                 </div>
               </div>
             </section>
 
             <section className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
-              <div className="px-4 py-2.5 bg-zinc-50 text-[9px] font-extrabold text-zinc-400 border-b border-zinc-200">CUSTO E FRETE</div>
+              <div className="px-4 py-2.5 bg-zinc-50 text-[9px] font-extrabold text-zinc-700 border-b border-zinc-200">CUSTO E FRETE</div>
               <div className="flex flex-wrap border-b border-zinc-100">
                 <div className="flex-1 p-4 border-r border-zinc-100 flex flex-col gap-1">
-                  <label className="text-[8px] font-bold text-zinc-400">CUSTO (R$)</label>
+                  <label className="text-[8px] font-bold text-zinc-700">CUSTO (R$)</label>
                   <input type="number" value={formData.custo ?? ''} onChange={e => setFormData({ ...formData, custo: e.target.value })} className={inputStyle} />
                 </div>
                 <div className="flex-1 p-4 flex flex-col gap-1">
-                  <label className="text-[8px] font-bold text-zinc-400">MODALIDADE DE FRETE</label>
+                  <label className="text-[8px] font-bold text-zinc-700">MODALIDADE DE FRETE</label>
                   <select value={formData.frete_modalidade ?? ''} onChange={e => setFormData({ ...formData, frete_modalidade: e.target.value })} className={`${inputStyle} cursor-pointer`}>
                     <option value="">— não definido —</option>
                     <option value="incluso">Incluso</option>
@@ -130,15 +130,15 @@ export default function FactoryEditModal({ order, onClose, onConvert }) {
               </div>
               <div className="flex flex-wrap">
                 <div className="flex-1 p-4 flex flex-col gap-1">
-                  <label className="text-[8px] font-bold text-zinc-400">VALOR DO FRETE (R$)</label>
+                  <label className="text-[8px] font-bold text-zinc-700">VALOR DO FRETE (R$)</label>
                   <input type="number" value={formData.frete_valor ?? ''} onChange={e => setFormData({ ...formData, frete_valor: e.target.value })} className={inputStyle} />
                 </div>
               </div>
-              <div className="px-4 pb-3 text-[10px] text-zinc-400">Custo, frete e previsão de chegada podem ser editados mesmo após a conversão.</div>
+              <div className="px-4 pb-3 text-[10px] text-zinc-700">Custo, frete e previsão de chegada podem ser editados mesmo após a conversão.</div>
             </section>
 
             <section className="bg-white rounded-xl border border-zinc-200 overflow-visible">
-              <div className="px-4 py-2.5 bg-zinc-50 text-[9px] font-extrabold text-zinc-400 border-b border-zinc-200">PROPOSTA DE CLIENTE VINCULADA</div>
+              <div className="px-4 py-2.5 bg-zinc-50 text-[9px] font-extrabold text-zinc-700 border-b border-zinc-200">PROPOSTA DE CLIENTE VINCULADA</div>
               <div className="p-4">
                 {propVinc ? (
                   <div className="flex items-center gap-2 text-sm text-zinc-700">
@@ -147,9 +147,9 @@ export default function FactoryEditModal({ order, onClose, onConvert }) {
                   </div>
                 ) : (
                   <div className="relative" ref={propRef}>
-                    <label className="text-[8px] font-bold text-zinc-400">VINCULAR A UMA PROPOSTA DE CLIENTE EXISTENTE (SEM PEDIDO)</label>
+                    <label className="text-[8px] font-bold text-zinc-700">VINCULAR A UMA PROPOSTA DE CLIENTE EXISTENTE (SEM PEDIDO)</label>
                     <div className="relative mt-1">
-                      <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
+                      <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-700 pointer-events-none" />
                       <input className="w-full bg-zinc-50 border border-zinc-200 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-red-500/30" value={buscaProp} onFocus={() => setShowProp(true)} onChange={e => { setBuscaProp(e.target.value); setShowProp(true) }} placeholder="Buscar por cliente, modelo ou #ID..." />
                     </div>
                     {showProp && (
@@ -157,10 +157,10 @@ export default function FactoryEditModal({ order, onClose, onConvert }) {
                         {listaProp.filter(p => { const t = buscaProp.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); return !buscaProp || (p.Cliente || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(t) || (p.Modelo || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(t) || (p.Marca || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(t) || String(p.id).includes(t) }).slice(0, 50).map(p => (
                           <div key={p.id} className="px-3 py-2.5 cursor-pointer border-b border-zinc-100 hover:bg-red-50 text-sm" onClick={() => vincularProposta(p)}>
                             <span className="font-bold text-zinc-700">#{p.id}</span> <span className="text-zinc-800">{p.Cliente || 'sem nome'}</span>
-                            <div className="text-[11px] text-zinc-500">{p.Marca} {p.Modelo} · {p.status}</div>
+                            <div className="text-[11px] text-zinc-800">{p.Marca} {p.Modelo} · {p.status}</div>
                           </div>
                         ))}
-                        {listaProp.length === 0 && <div className="px-3 py-3 text-sm text-zinc-400">Nenhuma proposta livre para vincular.</div>}
+                        {listaProp.length === 0 && <div className="px-3 py-3 text-sm text-zinc-700">Nenhuma proposta livre para vincular.</div>}
                       </div>
                     )}
                   </div>
@@ -169,10 +169,10 @@ export default function FactoryEditModal({ order, onClose, onConvert }) {
             </section>
 
             <section className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
-              <div className="px-4 py-2.5 bg-zinc-50 text-[9px] font-extrabold text-zinc-400 border-b border-zinc-200">SOLICITAÇÃO DE COMPRA</div>
+              <div className="px-4 py-2.5 bg-zinc-50 text-[9px] font-extrabold text-zinc-700 border-b border-zinc-200">SOLICITAÇÃO DE COMPRA</div>
               <div className="p-4">
                 {sc === undefined ? (
-                  <div className="text-sm text-zinc-400">Carregando…</div>
+                  <div className="text-sm text-zinc-700">Carregando…</div>
                 ) : sc && sc.sc_etapa !== 'cancelada' ? (
                   <a href={`/tickets/${sc.id}`} className="flex items-center gap-2 text-sm text-zinc-700 no-underline hover:underline">
                     <ShoppingCart size={16} className="text-blue-700 shrink-0" />
@@ -180,7 +180,7 @@ export default function FactoryEditModal({ order, onClose, onConvert }) {
                   </a>
                 ) : (
                   <div className="flex flex-col gap-2">
-                    <div className="text-[12px] text-zinc-500">
+                    <div className="text-[12px] text-zinc-800">
                       Com a proposta da fábrica em mãos, abra a solicitação de compra já preenchida com a máquina, o custo e o cliente deste pedido.
                       Quando o comprador emitir o PC, este pedido passa sozinho para &quot;Pedido Feito / Aguardando Maq&quot;.
                       {sc && <> A solicitação #{sc.numero} foi cancelada.</>}

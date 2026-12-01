@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
-import { Search, X, Printer } from 'lucide-react'
+import { Search, X, Printer, AlertTriangle } from 'lucide-react'
 import { gerarPdfLista, hojeISO } from '@/lib/propostas/pdf-lista'
 import { useAuditLog } from '@/hooks/useAuditLog'
 import MotivoPerdaModal, { STATUS_PERDIDO } from './MotivoPerdaModal'
@@ -14,7 +14,7 @@ const COLUNAS = [
   { nome: 'AGUARDANDO RESPOSTA CLIENTE', label: 'Aguardando resposta cliente', cor: 'kb-st bg-amber-100 text-amber-700', pdf: { fill: [254, 243, 199], text: [180, 83, 9], linha: [255, 251, 235] } },
   { nome: 'AGUARDANDO RESPOSTA BANCO', label: 'Aguardando resposta banco', cor: 'kb-st bg-violet-100 text-violet-700', pdf: { fill: [237, 233, 254], text: [109, 40, 217], linha: [245, 243, 255] } },
   { nome: 'Concluida-Vendido', label: 'Concluída - vendido', cor: 'kb-st bg-emerald-100 text-emerald-700', pdf: { fill: [209, 250, 229], text: [4, 120, 87], linha: [236, 253, 245] } },
-  { nome: 'Concluida- Não vendido.', label: 'Concluída - não vendido', cor: 'kb-st bg-zinc-100 text-zinc-600', pdf: { fill: [244, 244, 245], text: [82, 82, 91], linha: [250, 250, 250] } }
+  { nome: 'Concluida- Não vendido.', label: 'Concluída - não vendido', cor: 'kb-st bg-zinc-100 text-zinc-800', pdf: { fill: [244, 244, 245], text: [82, 82, 91], linha: [250, 250, 250] } }
 ]
 
 const statusLabel = (nome) => COLUNAS.find(c => c.nome === nome)?.label || nome
@@ -73,7 +73,7 @@ function agingCor(dias) {
   const d = Number(dias)
   if (d > 15) return 'text-red-600 font-bold'
   if (d > 7) return 'text-amber-600 font-semibold'
-  return 'text-zinc-400'
+  return 'text-zinc-700'
 }
 
 // Termômetro (0-100). Se o usuário não definiu (null), usa a probabilidade da fase como padrão.
@@ -99,7 +99,7 @@ function TermoBar({ v }) {
       <div className="flex-1 h-2 rounded-full bg-zinc-100 overflow-hidden">
         <div className={`h-full ${termoCor(v)}`} style={{ width: `${Math.max(0, Math.min(100, v))}%` }} />
       </div>
-      <span className="text-xs font-semibold text-zinc-500 w-8 text-right">{v}%</span>
+      <span className="text-xs font-semibold text-zinc-800 w-8 text-right">{v}%</span>
     </div>
   )
 }
@@ -114,17 +114,59 @@ const ROTULO_ALERTA = { parada30: 'Paradas +30 dias', semContato: 'Sem próximo 
 // Filtros dos números do topo (não aparecem como "precisa de atenção")
 const FILTRO_NUMERO = { ativa, parada30: parada, vend30: (c) => c.status === 'Concluida-Vendido' && Number(c.dias_na_fase) <= DIAS_ATIVA }
 
-const TH = 'text-left px-4 py-3 text-[12.5px] font-semibold text-zinc-500 whitespace-nowrap'
+// Janela com as propostas de uma barra dos gráficos: clicar numa abre a proposta.
+function JanelaLista({ janela, onFechar, onAbrir }) {
+  const lista = [...janela.propostas].sort((a, b) => (Number(b.dias_na_fase) || 0) - (Number(a.dias_na_fase) || 0))
+  const total = lista.reduce((s, c) => s + parseValor(c.Valor_Total), 0)
+  return (
+    <div className="fixed inset-0 bg-black/50 z-[3000] flex items-center justify-center p-3" onClick={e => { if (e.target === e.currentTarget) onFechar() }}>
+      <div className="bg-white w-full max-w-[760px] max-h-[85vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-zinc-200 flex items-center gap-3">
+          <div className="min-w-0">
+            <div className="text-[16px] font-semibold text-zinc-900 truncate">{janela.titulo}</div>
+            <div className="text-[12.5px] text-zinc-800">{lista.length} proposta{lista.length !== 1 ? 's' : ''} · R$ {formatBRL(total)} · clique numa para abrir</div>
+          </div>
+          {janela.filtrar && <button onClick={() => { janela.filtrar(); onFechar() }} className="ml-auto px-3 py-2 rounded-lg border border-zinc-200 text-[13px] text-zinc-700 hover:bg-zinc-50 whitespace-nowrap cursor-pointer">Filtrar a lista</button>}
+          <button onClick={onFechar} className={`${janela.filtrar ? '' : 'ml-auto'} w-9 h-9 rounded-lg text-zinc-700 hover:bg-zinc-100 hover:text-red-600 flex items-center justify-center cursor-pointer`} aria-label="Fechar"><X size={18} /></button>
+        </div>
+        <div className="overflow-y-auto divide-y divide-zinc-100">
+          {lista.map(c => (
+            <button key={c.id} onClick={() => onAbrir(c)} className="w-full text-left px-5 py-2.5 hover:bg-red-50/50 grid grid-cols-[52px_1fr_auto] gap-3 items-center cursor-pointer">
+              <span className="justify-self-start inline-flex items-center px-2 py-0.5 rounded-md bg-red-50 text-red-700 font-bold tabular-nums text-[13px]">{c.id}</span>
+              <span className="min-w-0">
+                <span className="block text-[14px] font-semibold text-zinc-900 truncate">{nomeBonito(c.Cliente) || 'Sem nome'}</span>
+                <span className="block text-[12px] text-zinc-800 truncate">{[`${c.Marca || ''} ${c.Modelo || ''}`.trim(), nomeBonito(c.vendedor_nome) || 'sem vendedor', statusLabel(c.status)].filter(Boolean).join(' · ')}</span>
+              </span>
+              <span className="text-right">
+                <span className="block text-[14px] font-semibold text-zinc-900 tabular-nums whitespace-nowrap">R$ {formatBRL(c.Valor_Total)}</span>
+                <span className={`block text-[12px] ${agingCor(c.dias_na_fase)}`}>parada há {agingTexto(c.dias_na_fase)}</span>
+              </span>
+            </button>
+          ))}
+          {!lista.length && <div className="p-8 text-center text-zinc-700 text-sm">Nenhuma proposta.</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const TH = 'text-left px-4 py-3 text-[12.5px] font-semibold text-zinc-800 whitespace-nowrap'
 
 // Um número do resumo: valor grande primeiro, rótulo e explicação embaixo.
 // Com onClick vira atalho de filtro (fica marcado quando ativo).
 function Numero({ titulo, valor, sub, destaque = false, alerta = false, ativo = false, onClick }) {
   const Tag = onClick ? 'button' : 'div'
   return (
-    <Tag onClick={onClick} className={`text-left px-4 py-3 ${onClick ? 'cursor-pointer hover:bg-zinc-50' : ''} ${ativo ? 'bg-zinc-50 shadow-[inset_0_-2px_0_#18181b]' : ''}`}>
+    <Tag onClick={onClick} aria-pressed={onClick ? ativo : undefined} title={onClick ? (ativo ? 'Clique para tirar o filtro' : 'Clique para ver estas propostas na lista') : undefined}
+      className={`group text-left bg-white border rounded-xl px-4 py-3.5 transition-all ${onClick ? 'cursor-pointer hover:border-zinc-300 hover:shadow-sm' : ''} ${ativo ? 'border-zinc-900 ring-1 ring-zinc-900' : 'border-zinc-200'}`}>
       <div className={`text-[22px] font-bold tabular-nums leading-tight ${destaque ? 'text-red-600' : alerta ? 'text-amber-600' : 'text-zinc-900'}`}>R$ {formatBRL(valor)}</div>
       <div className="text-[13px] font-semibold text-zinc-700 mt-0.5">{titulo}</div>
-      <div className="text-[12px] text-zinc-500 leading-snug">{sub}</div>
+      <div className="text-[12px] text-zinc-800 leading-snug">{sub}</div>
+      {onClick && (
+        <div className={`text-[12px] font-semibold mt-1.5 ${ativo ? 'text-zinc-900' : 'text-zinc-700 group-hover:text-zinc-800'}`}>
+          {ativo ? '✓ filtrando · tirar filtro' : 'ver na lista ›'}
+        </div>
+      )}
     </Tag>
   )
 }
@@ -147,7 +189,7 @@ const COLS_LISTA = [
 // Texto exibido em cada coluna — serve pro filtro do cabeçalho E pro PDF (bate com o que a tela mostra).
 function colTexto(c, k) {
   switch (k) {
-    case 'id': return `#${c.id}${c.fabrica_pedido_id != null ? ' FAB' : ''}`
+    case 'id': return `${c.id}${c.fabrica_pedido_id != null ? ' FAB' : ''}`
     case 'Cliente': return c.Cliente || 'Sem nome'
     case 'vendedor_nome': return c.vendedor_nome || ''
     case 'maquina': return `${c.Marca || ''} ${c.Modelo || ''}`.trim()
@@ -162,13 +204,14 @@ function colTexto(c, k) {
   }
 }
 
-export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
+export default function Kanban({ onCardClick, modo = 'tabela', versao = 0, antesDaBusca = null, depoisDaBusca = null }) {
   const { log } = useAuditLog()
   const [cards, setCards] = useState([])
   const [busca, setBusca] = useState('')
   const [filtroStatus, setFiltroStatus] = useState('')
   const [perda, setPerda] = useState(null)   // proposta sendo marcada como "não vendido"
   const [soFab, setSoFab] = useState(false)  // só propostas com pedido de fábrica (FAB)
+  const [janela, setJanela] = useState(null)  // { titulo, propostas, filtrar? } — clique nos gráficos
   const [alerta, setAlerta] = useState('')    // atalho de cobrança: parada30 | semContato | atrasado | semMotivo
   const [sort, setSort] = useState({ key: 'criado_em', dir: 'desc' })   // default: mais recente primeiro
   const [filtrosCol, setFiltrosCol] = useState({})   // filtro por coluna (2ª linha do cabeçalho, AND)
@@ -325,12 +368,14 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
 
   const getStatusStyle = (status) => {
     const col = COLUNAS.find(c => c.nome === status)
-    return col?.cor || 'kb-st bg-zinc-100 text-zinc-600'
+    return col?.cor || 'kb-st bg-zinc-100 text-zinc-800'
   }
 
   const filterInputStyle = "w-full bg-zinc-100/50 text-zinc-700 text-base rounded-lg px-3 py-2.5 outline-none focus:ring-2 focus:ring-red-500/40 transition-all placeholder:text-zinc-400 border border-zinc-200"
 
-  const chipCls = (active) => `px-3 py-1.5 rounded-full text-[12.5px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${active ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white text-zinc-600 border-zinc-200 hover:border-zinc-400'}`
+  const segCls = (on) => `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium border transition-all duration-150 cursor-pointer whitespace-nowrap active:scale-95 ${on ? 'bg-red-600 text-white border-red-600 shadow-sm' : 'bg-white text-zinc-800 border-zinc-200 hover:border-red-300 hover:bg-red-50'}`
+  const selo = (on) => `text-[11.5px] font-semibold px-1.5 rounded-full tabular-nums ${on ? 'bg-white/25 text-white' : 'bg-zinc-100 text-zinc-800'}`
+  const contFase = cards.reduce((m, c) => { m[c.status] = (m[c.status] || 0) + 1; return m }, {})
   const filtrando = !!(busca || filtroStatus || soFab || temFiltroCol || alerta)
   const toggleStatus = (s) => setFiltroStatus(filtroStatus === s ? '' : s)
 
@@ -343,19 +388,25 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
         [data-theme="dark"] .kb-st.bg-violet-100 { background-color: rgb(167 139 250 / .15) !important; color: #c4b5fd !important; }
         [data-theme="dark"] .kb-st.bg-emerald-100 { background-color: rgb(52 211 153 / .15) !important; color: #6ee7b7 !important; }
         [data-theme="dark"] .kb-st.bg-zinc-100 { background-color: rgb(163 163 163 / .15) !important; color: #d4d4d4 !important; }
+        @keyframes pulsoAlerta { 0%, 100% { box-shadow: 0 0 0 0 rgb(245 158 11 / .45); } 60% { box-shadow: 0 0 0 6px rgb(245 158 11 / 0); } }
+        .pulso-alerta { animation: pulsoAlerta 2s ease-out infinite; }
+        @keyframes pulsoProblema { 0%, 100% { box-shadow: 0 0 0 0 rgb(220 38 38 / .28); } 60% { box-shadow: 0 0 0 7px rgb(220 38 38 / 0); } }
+        .pulso-problema { animation: pulsoProblema 2.4s ease-out infinite; }
+        @media (prefers-reduced-motion: reduce) { .pulso-alerta, .pulso-problema { animation: none; } }
         [data-theme="dark"] .kb-tag { color: color-mix(in srgb, var(--tag-c) 50%, #ffffff) !important; }
       `}</style>
       {/* NÚMEROS — sempre sobre o que está na lista (respeitam a busca e os filtros) */}
-      <div className="bg-white border border-zinc-200 rounded-xl mb-3">
-        <div className="px-4 pt-3 text-[12.5px] text-zinc-500">
+      <div className="mb-3">
+        <div className="px-1 pb-2 text-[12.5px] text-zinc-800">
           {filtrando ? <>Números das <b className="text-zinc-800">{resumo.criN}</b> propostas filtradas</> : <>Números de todas as <b className="text-zinc-800">{resumo.criN}</b> propostas</>}
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 md:divide-x divide-zinc-100">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Numero titulo="Em negociação" valor={resumo.ativaV}
             sub={`${resumo.ativaN} proposta${resumo.ativaN !== 1 ? 's' : ''} que andaram nos últimos ${DIAS_ATIVA} dias`}
             ativo={alerta === 'ativa'} onClick={() => setAlerta(alerta === 'ativa' ? '' : 'ativa')} />
           <Numero titulo="Previsão de faturamento" valor={resumo.prevV} destaque
-            sub="das em negociação, pela chance de fechar" />
+            sub="das em negociação, pela chance de fechar"
+            ativo={alerta === 'ativa'} onClick={() => setAlerta(alerta === 'ativa' ? '' : 'ativa')} />
           <Numero titulo={`Paradas há +${DIAS_ATIVA} dias`} valor={resumo.paradaV} alerta={resumo.paradaN > 0}
             sub={`${resumo.paradaN} proposta${resumo.paradaN !== 1 ? 's' : ''} sem mudar de fase · cobrar ou encerrar`}
             ativo={alerta === 'parada30'} onClick={() => setAlerta(alerta === 'parada30' ? '' : 'parada30')} />
@@ -366,44 +417,51 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
       </div>
 
       {/* GRÁFICOS DOS PROBLEMAS — sobre o que está na lista */}
-      <GraficosProblemas propostas={filtradas}
-        onFiltrarVendedor={(nome) => setFiltrosCol(f => ({ ...f, vendedor_nome: f.vendedor_nome === nome ? '' : nome }))}
-        onFiltrarParadas={(sim) => setAlerta(sim ? (alerta === 'parada30' ? '' : 'parada30') : '')} />
+      <GraficosProblemas propostas={filtradas} onAbrir={setJanela}
+        onFiltrarVendedor={(nome) => setFiltrosCol(f => ({ ...f, vendedor_nome: nome }))}
+        onFiltrarParadas={() => setAlerta('parada30')} />
+      {janela && <JanelaLista janela={janela} onFechar={() => setJanela(null)} onAbrir={(c) => { setJanela(null); onCardClick(c) }} />}
 
-      {/* BUSCA + FILTROS — numa caixa só */}
-      <div className="bg-white border border-zinc-200 rounded-xl p-3 mb-4 flex flex-col gap-3">
+      {/* BUSCA + FILTROS — Menu · busca · imprimir · nova proposta numa linha; fases e "atenção" embaixo */}
+      <div className="bg-white border border-zinc-200 rounded-xl p-2.5 mb-4 flex flex-col gap-2.5">
         <div className="flex flex-wrap gap-2 items-center">
+          {antesDaBusca}
           <div className="relative flex-1 min-w-[220px]">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-700 pointer-events-none" />
             <input type="text" placeholder="Buscar por cliente, nº, máquina, cidade, valor ou vendedor…" value={busca} onChange={e => setBusca(e.target.value)} className={`${filterInputStyle} pl-9`} />
           </div>
           {filtrando && (
-            <button onClick={() => { setBusca(''); setFiltroStatus(''); setSoFab(false); setFiltrosCol({}); setAlerta('') }} className="px-3 py-2.5 rounded-lg text-zinc-600 hover:bg-zinc-100 text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+            <button onClick={() => { setBusca(''); setFiltroStatus(''); setSoFab(false); setFiltrosCol({}); setAlerta('') }} className="px-3 py-2.5 rounded-lg text-red-600 hover:bg-red-50 text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
               <X size={14} /> Limpar filtros
             </button>
           )}
           <button onClick={imprimirLista} disabled={gerando} title="PDF com a lista exatamente como está na tela"
-            className="px-3.5 py-2.5 rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 text-[13px] font-medium flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-            <Printer size={15} className={gerando ? 'animate-pulse' : ''} /> {gerando ? 'Gerando…' : 'Imprimir lista'}
+            className="px-3 py-2.5 rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 text-[13px] font-medium flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+            <Printer size={15} className={gerando ? 'animate-pulse' : ''} /> {gerando ? 'Gerando…' : 'Imprimir'}
           </button>
+          {depoisDaBusca}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="w-[130px] shrink-0 text-[12px] font-semibold text-zinc-500">Fase</span>
-          <button onClick={() => { setFiltroStatus(''); setSoFab(false) }} className={chipCls(!filtroStatus && !soFab)}>Todas</button>
-          {COLUNAS.map(c => <button key={c.nome} onClick={() => toggleStatus(c.nome)} className={chipCls(filtroStatus === c.nome)}>{c.label}</button>)}
-          <button onClick={() => setSoFab(v => !v)} className={chipCls(soFab)} title="Só as que têm pedido de fábrica">Com pedido de fábrica</button>
-        </div>
-        {Object.keys(FILTRO_ALERTA).some(k => contAlerta[k] > 0) && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="w-[130px] shrink-0 text-[12px] font-semibold text-amber-700">Precisa de atenção</span>
-            {Object.keys(FILTRO_ALERTA).map(k => contAlerta[k] > 0 && (
-              <button key={k} onClick={() => setAlerta(alerta === k ? '' : k)}
-                className={`px-3 py-1.5 rounded-full text-[12.5px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${alerta === k ? 'bg-amber-500 text-white border-amber-500' : 'bg-amber-50 text-amber-800 border-amber-200 hover:border-amber-400'}`}>
-                {ROTULO_ALERTA[k]} <b className="font-semibold">{contAlerta[k]}</b>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* fases: um seletor só (o escolhido fica branco com texto vermelho) */}
+          <div className="flex flex-wrap gap-1.5">
+            <button onClick={() => { setFiltroStatus(''); setSoFab(false) }} className={segCls(!filtroStatus && !soFab)}>
+              Todas <span className={selo(!filtroStatus && !soFab)}>{cards.length}</span>
+            </button>
+            {COLUNAS.map(c => (
+              <button key={c.nome} onClick={() => toggleStatus(c.nome)} className={segCls(filtroStatus === c.nome)}>
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: `rgb(${c.pdf.text.join(',')})` }} />
+                {c.label} <span className={selo(filtroStatus === c.nome)}>{contFase[c.nome] || 0}</span>
               </button>
             ))}
+            <button onClick={() => setSoFab(v => !v)} className={segCls(soFab)} title="Só as que têm pedido de fábrica">Com pedido de fábrica</button>
           </div>
-        )}
+          {Object.keys(FILTRO_ALERTA).map(k => contAlerta[k] > 0 && (
+            <button key={k} onClick={() => setAlerta(alerta === k ? '' : k)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium border transition-all cursor-pointer whitespace-nowrap active:scale-95 ${alerta === k ? 'bg-amber-500 text-white border-amber-500' : 'pulso-alerta bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'}`}>
+              <AlertTriangle size={13} /> {ROTULO_ALERTA[k]} <b className="font-semibold">{contAlerta[k]}</b>
+            </button>
+          ))}
+        </div>
       </div>
 
       {modo === 'kanban' ? (
@@ -415,32 +473,32 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
               <div key={col.nome} className="flex-1 min-w-[260px] snap-start">
                 <div className="flex items-center justify-between mb-2 px-1">
                   <span className={`text-sm font-semibold px-2.5 py-1 rounded-md ${col.cor}`}>{col.label}</span>
-                  <span className="text-sm font-bold text-zinc-400">{doStatus.length}</span>
+                  <span className="text-sm font-bold text-zinc-700">{doStatus.length}</span>
                 </div>
                 <div className="flex flex-col gap-2.5">
                   {doStatus.map(card => (
                     <div key={card.id} onClick={() => onCardClick(card)} className="bg-white border border-zinc-200 rounded-xl p-3.5 cursor-pointer hover:border-red-300 hover:shadow-sm transition-all">
                       <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-sm font-bold text-zinc-700 flex items-center gap-1.5">#{card.id}{card.fabrica_pedido_id != null && <span className="text-[9px] font-black bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">FAB</span>}</span>
+                        <span className="flex items-center gap-1.5"><span className="inline-flex items-center px-2 py-0.5 rounded-md bg-red-50 text-red-700 font-bold tabular-nums text-[14px]">{card.id}</span>{card.fabrica_pedido_id != null && <span className="text-[9px] font-black bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">FAB</span>}</span>
                         <span className="text-base font-bold text-red-600">R$ {formatBRL(card.Valor_Total)}</span>
                       </div>
                       <div className="text-base font-semibold text-zinc-800">{nomeBonito(card.Cliente) || 'Sem nome'}</div>
-                      <div className="text-sm text-zinc-600 mt-0.5">{card.Marca} {card.Modelo}</div>
-                      <div className="text-sm text-zinc-400">{card.Cidade || '---'}</div>
+                      <div className="text-sm text-zinc-800 mt-0.5">{card.Marca} {card.Modelo}</div>
+                      <div className="text-sm text-zinc-700">{card.Cidade || '---'}</div>
                       {card.tag_nome && <span className="kb-tag inline-block mt-1.5" style={{ '--tag-c': card.tag_cor || '#64748b', background: (card.tag_cor || '#64748b') + '22', color: card.tag_cor || '#64748b', padding: '2px 8px', borderRadius: 8, fontSize: 11, fontWeight: 700 }}>{card.tag_nome}</span>}
-                      {card.vendedor_nome && <div className="text-xs text-zinc-500 mt-0.5">Vendedor: {card.vendedor_nome}</div>}
+                      {card.vendedor_nome && <div className="text-xs text-zinc-800 mt-0.5">Vendedor: {card.vendedor_nome}</div>}
                       <div className="flex items-center justify-between mt-1">
                         <div className={`text-xs ${agingCor(card.dias_na_fase)}`}>parado há {agingTexto(card.dias_na_fase)}</div>
-                        <div className="text-[11px] text-zinc-400">{fmtData(card.criado_em)}</div>
+                        <div className="text-[11px] text-zinc-700">{fmtData(card.criado_em)}</div>
                       </div>
                       <div className="mt-1.5"><TermoBar v={termoValor(card)} /></div>
                       <select onClick={e => e.stopPropagation()} value={card.status} onChange={(e) => updateStatus(card.id, e.target.value, e)}
-                        className="mt-2.5 w-full bg-zinc-50 border border-zinc-200 text-zinc-600 text-sm font-semibold p-2 rounded-md outline-none cursor-pointer focus:ring-2 focus:ring-red-500/40">
+                        className="mt-2.5 w-full bg-zinc-50 border border-zinc-200 text-zinc-800 text-sm font-semibold p-2 rounded-md outline-none cursor-pointer focus:ring-2 focus:ring-red-500/40">
                         {COLUNAS.map(f => <option key={f.nome} value={f.nome}>{f.label}</option>)}
                       </select>
                     </div>
                   ))}
-                  {doStatus.length === 0 && <div className="text-center text-zinc-300 text-sm py-6 border border-dashed border-zinc-200 rounded-xl">Sem propostas</div>}
+                  {doStatus.length === 0 && <div className="text-center text-zinc-700 text-sm py-6 border border-dashed border-zinc-200 rounded-xl">Sem propostas</div>}
                 </div>
               </div>
             )
@@ -451,15 +509,15 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
         <>
         {/* celular: cartões (a tabela de 12 colunas espremia o nome do cliente em 5 linhas) */}
         <div className="md:hidden flex flex-col gap-2">
-          {ordenadas.length === 0 && <div className="text-center py-10 text-zinc-400 text-base font-medium bg-white border border-zinc-200 rounded-xl">Nenhuma proposta encontrada</div>}
+          {ordenadas.length === 0 && <div className="text-center py-10 text-zinc-700 text-base font-medium bg-white border border-zinc-200 rounded-xl">Nenhuma proposta encontrada</div>}
           {ordenadas.map(card => {
             const isFromFactory = card.fabrica_pedido_id != null
             return (
               <div key={card.id} onClick={() => onCardClick(card)} className="bg-white border border-zinc-200 rounded-xl p-3 active:bg-red-50/50 cursor-pointer">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-                      <span className="font-bold text-zinc-700">#{card.id}</span>
+                    <div className="flex items-center gap-1.5 text-xs text-zinc-800">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-red-50 text-red-700 font-bold tabular-nums text-[13px]">{card.id}</span>
                       {isFromFactory && <span className="text-[10px] font-black bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">FAB</span>}
                       <span>· {fmtData(card.criado_em)}</span>
                     </div>
@@ -467,11 +525,11 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
                   </div>
                   <div className="text-right shrink-0">
                     <div className="text-base font-bold text-red-600 whitespace-nowrap">R$ {formatBRL(card.Valor_Total)}</div>
-                    {isFromFactory && card.fabrica_custo != null && <div className="text-[11px] text-zinc-400 whitespace-nowrap">custo fáb: R$ {formatBRL(card.fabrica_custo)}</div>}
+                    {isFromFactory && card.fabrica_custo != null && <div className="text-[11px] text-zinc-700 whitespace-nowrap">custo fáb: R$ {formatBRL(card.fabrica_custo)}</div>}
                   </div>
                 </div>
-                <div className="text-sm text-zinc-600 mt-1">{[`${card.Marca || ''} ${card.Modelo || ''}`.trim(), card.Cidade].filter(Boolean).join(' · ') || '—'}</div>
-                <div className="text-xs text-zinc-500 mt-0.5">{card.vendedor_nome || 'sem vendedor'}</div>
+                <div className="text-sm text-zinc-800 mt-1">{[`${card.Marca || ''} ${card.Modelo || ''}`.trim(), card.Cidade].filter(Boolean).join(' · ') || '—'}</div>
+                <div className="text-xs text-zinc-800 mt-0.5">{card.vendedor_nome || 'sem vendedor'}</div>
                 <div className="flex flex-wrap items-center gap-1.5 mt-2">
                   <span className={`text-xs font-semibold px-2 py-0.5 rounded-md ${getStatusStyle(card.status)}`}>{statusLabel(card.status)}</span>
                   <span className={`text-xs ${agingCor(card.dias_na_fase)}`}>{agingTexto(card.dias_na_fase)}</span>
@@ -480,7 +538,7 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
                 <div className="mt-2"><TermoBar v={termoValor(card)} /></div>
                 <div className="mt-2" onClick={e => e.stopPropagation()}>
                   <select
-                    className="w-full bg-zinc-50 border border-zinc-200 text-zinc-600 text-sm font-semibold p-2.5 rounded-md outline-none cursor-pointer focus:ring-2 focus:ring-red-500/40"
+                    className="w-full bg-zinc-50 border border-zinc-200 text-zinc-800 text-sm font-semibold p-2.5 rounded-md outline-none cursor-pointer focus:ring-2 focus:ring-red-500/40"
                     value={card.status}
                     aria-label="Alterar fase"
                     onChange={(e) => updateStatus(card.id, e.target.value, e)}
@@ -523,7 +581,7 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
             </thead>
             <tbody>
               {filtradas.length === 0 ? (
-                <tr><td colSpan={12} className="text-center py-12 text-zinc-400 text-base font-medium">Nenhuma proposta encontrada</td></tr>
+                <tr><td colSpan={12} className="text-center py-12 text-zinc-700 text-base font-medium">Nenhuma proposta encontrada</td></tr>
               ) : (
                 ordenadas.map(card => {
                   const isFromFactory = card.fabrica_pedido_id != null
@@ -531,35 +589,35 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
                     <tr key={card.id} onClick={() => onCardClick(card)} className="border-b border-zinc-200 hover:bg-red-50/50 cursor-pointer transition-colors group">
                       <td className="px-4 py-3 align-top">
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
-                          <span className="text-[14px] font-semibold text-zinc-500 tabular-nums">#{card.id}</span>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-red-50 text-red-700 font-bold tabular-nums text-[15px]">{card.id}</span>
                           {isFromFactory && <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">FAB</span>}
                         </div>
                       </td>
                       <td className="px-4 py-3 align-top min-w-[200px]">
                         <div className="text-[15px] font-semibold text-zinc-900 leading-snug group-hover:text-red-600 transition-colors">{nomeBonito(card.Cliente) || 'Sem nome'}</div>
                         {card.proximo_contato && emAberto(card) && (
-                          <div className={`text-[12px] mt-0.5 ${contatoAtrasado(card) ? 'text-red-600 font-semibold' : 'text-zinc-500'}`}>
+                          <div className={`text-[12px] mt-0.5 ${contatoAtrasado(card) ? 'text-red-600 font-semibold' : 'text-zinc-800'}`}>
                             próx. contato {fmtDia(card.proximo_contato)}{contatoAtrasado(card) ? ' (atrasado)' : ''}
                           </div>
                         )}
                       </td>
                       <td className="px-4 py-3 align-top">
-                        <span className="text-[14px] text-zinc-600">{nomeBonito(card.vendedor_nome) || <span className="text-zinc-300">—</span>}</span>
+                        <span className="text-[14px] text-zinc-800">{nomeBonito(card.vendedor_nome) || <span className="text-zinc-700">—</span>}</span>
                       </td>
                       <td className="px-4 py-3 align-top">
                         <span className="text-[14px] text-zinc-700">{card.Marca} {card.Modelo}</span>
                       </td>
                       <td className="px-4 py-3 align-top">
-                        <span className="text-[14px] text-zinc-500">{nomeBonito(card.Cidade) || '—'}</span>
+                        <span className="text-[14px] text-zinc-800">{nomeBonito(card.Cidade) || '—'}</span>
                       </td>
                       <td className="px-4 py-3 align-top">
                         {card.tag_nome
                           ? <span className="kb-tag" style={{ '--tag-c': card.tag_cor || '#64748b', background: (card.tag_cor || '#64748b') + '22', color: card.tag_cor || '#64748b', padding: '2px 10px', borderRadius: 8, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{card.tag_nome}</span>
-                          : <span className="text-zinc-300">—</span>}
+                          : <span className="text-zinc-700">—</span>}
                       </td>
                       <td className="px-4 py-3 align-top text-right whitespace-nowrap">
                         <span className="text-[15px] font-semibold text-zinc-900 tabular-nums">R$ {formatBRL(card.Valor_Total)}</span>
-                        {isFromFactory && card.fabrica_custo != null && <div className="text-[11px] text-zinc-400">custo fáb: R$ {formatBRL(card.fabrica_custo)}</div>}
+                        {isFromFactory && card.fabrica_custo != null && <div className="text-[11px] text-zinc-700">custo fáb: R$ {formatBRL(card.fabrica_custo)}</div>}
                       </td>
                       <td className="px-4 py-3 align-top">
                         <span className={`text-[12.5px] font-semibold px-2 py-1 rounded-md whitespace-nowrap ${getStatusStyle(card.status)}`}>{statusLabel(card.status)}</span>
@@ -568,10 +626,10 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
                         <span className={`text-[13px] ${agingCor(card.dias_na_fase)}`}>{agingTexto(card.dias_na_fase)}</span>
                       </td>
                       <td className="px-4 py-3 align-top"><TermoBar v={termoValor(card)} /></td>
-                      <td className="px-4 py-3 align-top whitespace-nowrap"><span className="text-[13px] text-zinc-500">{fmtData(card.criado_em)}</span></td>
+                      <td className="px-4 py-3 align-top whitespace-nowrap"><span className="text-[13px] text-zinc-800">{fmtData(card.criado_em)}</span></td>
                       <td className="px-4 py-3 align-top" onClick={e => e.stopPropagation()}>
                         <select
-                          className="w-full bg-zinc-50 border border-zinc-200 text-zinc-600 text-[13px] font-medium p-2 rounded-md outline-none cursor-pointer focus:ring-2 focus:ring-red-500/40"
+                          className="w-full bg-zinc-50 border border-zinc-200 text-zinc-800 text-[13px] font-medium p-2 rounded-md outline-none cursor-pointer focus:ring-2 focus:ring-red-500/40"
                           value={card.status}
                           onChange={(e) => updateStatus(card.id, e.target.value, e)}
                         >
@@ -588,7 +646,7 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0 }) {
         </>
       )}
 
-      <div className="mt-3 text-right text-sm text-zinc-400 font-medium">{filtradas.length} proposta{filtradas.length !== 1 ? 's' : ''}</div>
+      <div className="mt-3 text-right text-sm text-zinc-700 font-medium">{filtradas.length} proposta{filtradas.length !== 1 ? 's' : ''}</div>
 
       {perda && <MotivoPerdaModal proposta={perda} onClose={() => setPerda(null)} onSaved={onPerdaSalva} />}
     </div>
