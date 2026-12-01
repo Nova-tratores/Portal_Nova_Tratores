@@ -3188,6 +3188,13 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                                   <i className="fas fa-file-pdf" style={{ width: 16, color: "#0369A1" }} /> Relatório técnico
                                 </button>
                               )}
+                              {/* paliativos com PDF: imprimem igual ao relatório final (José, 01/12/2026) */}
+                              {paliativos.map((p, i) => p.pdfUrl && (
+                                <button key={`pal-${p.id || i}`} className="os-printmenu-item" onClick={() => { setPrintMenu(false); window.open(p.pdfUrl!, "_blank", "noopener"); }} style={printMenuItem}
+                                  title={`Abre o relatório paliativo ${i + 1}${p.motivo ? ` (${p.motivo})` : ""} numa aba nova`}>
+                                  <i className="fas fa-file-pdf" style={{ width: 16, color: "#EA580C" }} /> Relatório paliativo {paliativos.length > 1 ? `${i + 1} ` : ""}· {(p.dataInicio || p.createdAt).slice(0, 10).split("-").reverse().join("/")}
+                                </button>
+                              ))}
                               {reqsOcultasPrint.size > 0 && (
                                 <div style={{ fontSize: 10.5, color: "#B45309", padding: "2px 10px 4px" }}>
                                   <i className="fas fa-eye-slash" style={{ marginRight: 4 }} />{reqsOcultasPrint.size} requisição(ões) fora da impressão (aba Requisições &amp; Alimentação)
