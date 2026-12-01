@@ -265,6 +265,25 @@ export default function CalendarioRedes() {
     else { setR({ ...r, id: j.post.id }); }
     return j.post as Post;
   }
+  /** 30/11/2026 (José: "deixa um botão para postar imediatamente"): grava o que está na tela e publica na hora pela
+   *  conta da Meta ligada (lib/marketing/redes/publicar.ts). */
+  const [postando, setPostando] = useState<RedeId | null>(null);
+  async function postarAgora(rede: RedeId) {
+    if (!r || postando) return;
+    if (!confirm(`Postar agora no ${REDE[rede].nome}? Sai na hora, na conta da Nova.`)) return;
+    setPostando(rede); setErroForm('');
+    try {
+      const salvo = await salvar(false);
+      if (!salvo) return;
+      const res = await fetchAuth('/api/marketing/posts/publicar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: salvo.id, redes: [rede] }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) { setErroForm(j.erro || 'Não consegui postar.'); return; }
+      const rs = j.resultado?.[rede];
+      if (rs && !rs.ok) setErroForm(`O ${REDE[rede].nome} recusou: ${rs.erro || 'erro desconhecido'}`);
+      setR((x) => (x ? { ...x, id: salvo.id, resultado: j.resultado || x.resultado, status: j.status || x.status } : x));
+      carregar();
+    } finally { setPostando(null); }
+  }
   async function apagar() {
     if (!r?.id || !confirm('Apagar este post do calendário? (O que já saiu nas redes continua lá.)')) return;
     if (await chamar('DELETE', undefined, `?id=${r.id}`)) { carregar(); fechar(); }
@@ -745,7 +764,8 @@ export default function CalendarioRedes() {
                 const sozinho = REDE[id].envio === 'automatico' && !!conta(id);
                 const cor = REDE[id].cor;
                 const quando = (iso?: string) => new Date(iso || '').toLocaleString('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-                const [rotulo, corRot] = rs?.ok ? ['Postado', BOM] : semArte ? [espera ? 'Espera aprovação' : 'Falta a arte', ATENCAO] : sozinho ? ['Sai sozinho', AZUL] : ['Pronto para postar', cor];
+                // 30/11/2026: "Sai sozinho" agora é de verdade (agendador 'marketing-postar-agendados') + botão "Postar agora"
+                const [rotulo, corRot] = rs?.ok ? ['Postado', BOM] : semArte ? [espera ? 'Espera aprovação' : 'Falta a arte', ATENCAO] : rs?.erro ? ['Deu erro', ATENCAO] : sozinho ? ['Sai sozinho', AZUL] : ['Pronto para postar', cor];
                 return (
                   <div key={id} style={{ display: 'grid', gap: 10, padding: '12px 14px', borderRadius: 14,
                     border: `1px solid ${rs?.ok ? 'color-mix(in srgb, var(--nt-bom, #2E7D4F) 35%, var(--border))' : 'var(--border)'}`,
@@ -769,14 +789,21 @@ export default function CalendarioRedes() {
                       </span>
                     ) : (
                       <>
-                        <button type="button" onClick={() => compartilhar(id)} title="Copia o texto e abre o compartilhar do celular com a arte"
+                        {sozinho && podeEditar && (
+                          <button type="button" disabled={!!postando} onClick={() => postarAgora(id)}
+                            style={{ ...bt(cor, true), minHeight: 48, fontSize: 15, width: '100%', justifyContent: 'center' }}>
+                            {ic(postando === id ? 'fa-spinner fa-spin' : 'fa-bolt')}{postando === id ? 'Postando…' : `Postar agora no ${REDE[id].nome}`}
+                          </button>
+                        )}
+                        {rs?.erro && <span style={{ fontSize: 12.5, color: ATENCAO }}>{ic('fa-circle-exclamation')} Última tentativa: {rs.erro}</span>}
+                        {!sozinho && <button type="button" onClick={() => compartilhar(id)} title="Copia o texto e abre o compartilhar do celular com a arte"
                           style={{ ...bt(cor, true), minHeight: 48, fontSize: 15, width: '100%', justifyContent: 'center' }}>
                           {ic(copiado === id ? 'fa-rotate-right' : 'fa-paper-plane')}{copiado === id ? `Abrir o ${REDE[id].nome} de novo` : `Postar no ${REDE[id].nome}`}
-                        </button>
+                        </button>}
                         <span style={{ fontSize: 12.5, color: copiado === id ? BOM : T3, lineHeight: 1.45 }}>
                           {copiado === id
                             ? <>{ic('fa-check')} Texto copiado. No app, é só colar. Quando terminar, toque em <b style={{ fontWeight: 500 }}>Já postei</b>.</>
-                            : sozinho ? 'Sai sozinho no dia e hora marcados. Se quiser postar antes, use o botão.'
+                            : sozinho ? <>Com o post <b style={{ fontWeight: 500 }}>Pronto</b>, sai sozinho no dia e hora marcados, pela conta da Nova. Para sair antes, toque no botão.</>
                             : <>1. Toque no botão: o texto é copiado e o app abre com a arte. 2. Cole o texto e publique. 3. Volte e toque em <b style={{ fontWeight: 500 }}>Já postei</b>.</>}
                         </span>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

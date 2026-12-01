@@ -99,7 +99,10 @@ function Topo({ c, logoBranco }: { c: Cores; logoBranco?: boolean }) {
       <div style={{ display: 'flex', width: 2, height: 44, background: cor, margin: '0 22px', opacity: 0.55 }} />
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <span style={{ fontSize: 17, color: cor, opacity: 0.85 }}>Concessionária autorizada</span>
-        <span style={{ fontFamily: 'Quantum Rise', fontSize: 24, color: cor, letterSpacing: 1 }}>MAHINDRA</span>
+        {/* 30/11/2026 (José: "a Mahindra exige que o logo dela seja padronizado"): logo oficial (Drive da Mahindra Brasil,
+            220812 Mahindra RGB Logo), recortado em public/marcas; antes era a palavra MAHINDRA digitada */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={dataUri(branco ? 'marcas/mahindra-branco.png' : 'marcas/mahindra-vermelho.png')} width={176} height={22} style={{ width: 176, height: 22, marginTop: 6 }} alt="" />
       </div>
     </div>
   )

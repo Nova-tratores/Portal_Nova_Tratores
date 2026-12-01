@@ -103,7 +103,8 @@ function limpar(b: Linha): { ok: true; v: Linha } | { ok: false; erro: string } 
       if (!ehRede(k) || !x || typeof x !== 'object') continue
       const o = x as Linha
       const link = t(o.link, 600)
-      out[k] = { ok: o.ok === true, link: link && /^https:\/\//.test(link) ? link : null, em: t(o.em, 40) || new Date().toISOString(), manual: o.manual === true, erro: t(o.erro, 500) }
+      out[k] = { ok: o.ok === true, link: link && /^https:\/\//.test(link) ? link : null, em: t(o.em, 40) || new Date().toISOString(), manual: o.manual === true, erro: t(o.erro, 500),
+        ...(t(o.id, 80) ? { id: t(o.id, 80) } : {}) }   // 30/11/2026: id do post na Meta (publicado pelo portal)
     }
     v.resultado = out
   }

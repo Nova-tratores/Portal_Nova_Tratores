@@ -186,6 +186,14 @@ export const TAREFAS: Record<string, Tarefa> = {
     return feitos.length ? { resumo: feitos.join(' | ') } : { pular: rs.map((r) => r.pulado).join(' · ') };
   },
 
+  // Marketing (30/11/2026, José: "deixei para as 17 horas mas não postou"): publica no Instagram/Facebook os posts
+  // "Pronto" cuja hora chegou (lib/marketing/redes/publicar.ts). MARKETING_POSTAR_AGENDADOS=off desliga.
+  'marketing-postar-agendados': async () => {
+    if (desligada('MARKETING_POSTAR_AGENDADOS')) return { pular: 'desligado (MARKETING_POSTAR_AGENDADOS=off)' };
+    const { postarAgendados } = await import('@/lib/marketing/redes/publicar');
+    return postarAgendados();
+  },
+
   // Marketing (26/11/2026): robô de posts — preenche o calendário 30 dias à frente (lib/marketing/robo/robo.ts).
   'marketing-robo-posts': async () => {
     if (desligada('MARKETING_ROBO_POSTS')) return { pular: 'desligado (MARKETING_ROBO_POSTS=off)' };
