@@ -36,6 +36,7 @@ import { podeVerAviso } from '@/lib/avisos/destino'
 import LembreteAlerta from './lembretes/LembreteAlerta'
 import AvisoTarefaConcluida from './trabalho/AvisoTarefaConcluida'
 import OrcamentoVencidoAlerta from './orcamentos/OrcamentoVencidoAlerta'
+import AtalhosTopo, { type ItemAtalho } from './topo/AtalhosTopo'
 import OpaLembrete from './opa/OpaLembrete'
 import SatLembrete from './sat/SatLembrete'
 import JornadaQuery from './uso/JornadaQuery'
@@ -771,10 +772,14 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     } catch { /* best-effort */ }
   }, [pathname, usoKey])
 
-  const maisUsados = useMemo(() => filteredNavItems
-    .filter(i => i.id !== 'dashboard' && (uso[i.id] || 0) > 0)
-    .sort((a, b) => (uso[b.id] || 0) - (uso[a.id] || 0))
-    .slice(0, 7), [filteredNavItems, uso])
+  // Itens que podem virar atalho no topo (mais usados ou favoritos — AtalhosTopo decide)
+  const itensAtalho = useMemo<ItemAtalho[]>(() => filteredNavItems
+    .filter(i => !i.external && i.id !== 'dashboard')
+    .map(i => ({
+      id: i.id, name: i.name, href: i.href, icon: i.icon,
+      cor: i.cor?.color || GROUP_CONFIG[i.group]?.color || '#dc2626',
+      curto: NOME_NOVO_POR_HREF[i.href] || i.name.replace(/\s*\(.*?\)\s*/g, '').trim(),
+    })), [filteredNavItems])
 
   const [navBusca, setNavBusca] = useState('')
   const groupedNav = useMemo(() => {
@@ -886,46 +891,17 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             />
           </Link>
 
-          {/* Apps mais usados — atalho direto, sem passar pelo dashboard.
-              Só aparecem os que CABEM: a faixa tem a altura de uma linha e a quebra
-              de linha fica escondida — o que não cabe some, do menos usado para
-              o mais usado, em qualquer largura de tela. */}
-          {/* Na dashboard os mesmos atalhos já aparecem em "Seus atalhos" — não repete no topo. */}
-          {maisUsados.length > 0 && pathname !== '/dashboard' && (
-            <div className="topbar-atalhos" style={{
-              display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap',
-              flex: 1, minWidth: 0, height: 38, overflow: 'hidden',
-              paddingLeft: 14, borderLeft: '1px solid var(--portal-border)',
-            }}>
-              {maisUsados.map(item => {
-                const ativo = pathname === item.href || pathname.startsWith(item.href + '/')
-                const cor = item.cor?.color || GROUP_CONFIG[item.group]?.color || '#dc2626'
-                const curto = NOME_NOVO_POR_HREF[item.href] || item.name.replace(/\s*\(.*?\)\s*/g, '').trim()
-                return (
-                  <Link
-                    key={item.id}
-                    href={item.href}
-                    title={`${item.name} — atalho (um dos seus mais usados)`}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 7, flex: 'none', height: 38, boxSizing: 'border-box',
-                      padding: '0 13px', borderRadius: 10, textDecoration: 'none',
-                      background: ativo ? `${cor}18` : 'transparent',
-                      color: ativo ? cor : 'var(--portal-text-secondary)',
-                      fontSize: 13.5, fontWeight: 400, whiteSpace: 'nowrap',
-                      transition: 'background .18s, color .18s',
-                    }}
-                    onMouseEnter={e => { e.currentTarget.style.background = `${cor}18`; e.currentTarget.style.color = cor }}
-                    onMouseLeave={e => {
-                      e.currentTarget.style.background = ativo ? `${cor}18` : 'transparent'
-                      e.currentTarget.style.color = ativo ? cor : 'var(--portal-text-secondary)'
-                    }}
-                  >
-                    <span style={{ display: 'flex', color: cor }}>{item.icon}</span>
-                    {curto}
-                  </Link>
-                )
-              })}
-            </div>
+          {/* Atalhos ao lado da logo: a pessoa escolhe no ★ entre os mais usados e os favoritos
+              dela (salvo no Supabase, components/topo/AtalhosTopo.tsx). Na dashboard os atalhos
+              já aparecem em "Seus atalhos" — não repete no topo. */}
+          {pathname !== '/dashboard' && userProfile?.id && (
+            <AtalhosTopo
+              itens={itensAtalho}
+              pathname={pathname}
+              userId={userProfile.id}
+              usoLocal={uso}
+              mostrarFaixa
+            />
           )}
         </div>
 
@@ -2176,7 +2152,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       <style>{`
         /* Atalhos da top bar: cabem quantos der (ver .topbar-atalhos); no
            celular a barra é só logo + sino + foto. */
-        @media (max-width: 640px) { .topbar-atalhos { display: none !important; } }
+        @media (max-width: 640px) { .topbar-atalhos, .topbar-atalhos-wrap { display: none !important; } }
         /* Tablet / notebook estreito: nome do usuário e rótulo "Menu" saem do
            topo pra caber tudo numa linha (acima de 900px nada muda). */
         @media (max-width: 900px) {

@@ -34,6 +34,7 @@ export interface LinhaDoc {
   os_cod?: number | null;
   maquina?: string | null;     // "MODELO CHASSI | CHASSI2"
   categoria?: string | null;   // sql/notas-fiscais-categoria.sql (ver Categoria)
+  categoria_omie?: string | null; // plano de contas da Omie ("2.01.97 · Compras…"), montado na rota (lib/notas/categoria-omie-server)
 }
 
 export const MAX_TENTATIVAS = 8;

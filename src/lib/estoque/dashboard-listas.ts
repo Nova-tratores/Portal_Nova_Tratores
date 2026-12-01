@@ -847,18 +847,22 @@ export async function montarTendencia(conta: ContaFiltro, incluirNaoComercial = 
   }
   const anos = [...new Set(meses.map((m) => m.ano))];
 
-  // Vendas (peças + máquinas) dos anos envolvidos.
+  // Vendas (peças + máquinas) dos anos envolvidos — sem a venda entre lojas
+  // (Nova ↔ Castro), como os cards e o histórico.
+  const { codigos: codigosIgnorar } = await getIgnorarFiltro(conta);
   let itens: TendItem[] = [];
   for (const ano of anos) {
     let offset = 0;
     while (true) {
-      const { data } = await filtroConta(
+      let q = filtroConta(
         supabase
           .from('vendas_itens')
           .select('mes,ano,tipo,familia,valor_total,cmc_unitario,quantidade,codigo_categoria,numero_pedido')
           .eq('ano', ano),
         conta,
-      )
+      );
+      if (codigosIgnorar.length > 0) q = (q as typeof q).not('codigo_cliente', 'in', '(' + codigosIgnorar.join(',') + ')');
+      const { data } = await q
         .order('mes', { ascending: true })
         .order('numero_pedido', { ascending: true })
         .range(offset, offset + 999);

@@ -12,9 +12,10 @@ import { enriquecerResponsaveis } from './recebimentos';
 import { prepararRecebimento, recebimentoDoEspelho, semZerosEsq, aplicarTransportadora, ehCte, cnpjEmitenteDaChave } from './recebimento-regras';
 import { paginar, emLotes } from '@/lib/db/paginar';
 import { sincronizarRecebimentosRecentes } from '@/lib/estoque/recebimentos';
+import { rotulosPorCodigo } from '@/lib/notas/categoria-omie-server';
 
 const COLS =
-  'id_receb,chave_nfe,numero_nfe,serie_nfe,emissao_nfe,etapa,status,id_fornecedor,fornecedor,fornecedor_razao,fornecedor_cnpj,total_nfe,maquinas,produtos,conta_omie,natureza:dados_raw->cabec->>cNaturezaOperacao';
+  'id_receb,chave_nfe,numero_nfe,serie_nfe,emissao_nfe,etapa,status,id_fornecedor,fornecedor,fornecedor_razao,fornecedor_cnpj,total_nfe,maquinas,produtos,conta_omie,natureza:dados_raw->cabec->>cNaturezaOperacao,categoria:dados_raw->infoAdicionais->>cCategCompra';
 
 // Tela única /estoque/recebimentos: quem tinha "Recebimentos" ou "Recebimentos (Omie)" entra.
 export const ACESSO_RECEBIMENTOS = [
@@ -43,9 +44,12 @@ async function montar(conta: Conta, linhas: any[]): Promise<any[]> {
   for (const m of (metas || []) as any[]) if (m.tipo_manual && m.tipo) tipoManual.set(Number(m.id_receb), m.tipo);
   const cfg = getConfig();
   const transportadoras = await nomesTransportadoras(linhas.map((l) => l.chave_nfe));
+  // categoria da Omie (código no recebimento → "2.01.97 · Compras de Peças para Revenda")
+  const categorias = await rotulosPorCodigo(linhas.map((l) => l.categoria));
   const recs = linhas.map((l) => ({
     ...prepararRecebimento(aplicarTransportadora(recebimentoDoEspelho(l), transportadoras), cfg, tipoManual.get(Number(l.id_receb)) || null),
     recebidoEm: l.recebido_em || null,
+    categoriaOmie: (l.categoria && categorias.get(l.categoria)) || null,
   }));
   await enriquecerResponsaveis(conta, recs);
   return recs;
