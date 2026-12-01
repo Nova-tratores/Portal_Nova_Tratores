@@ -9,7 +9,8 @@ import { FASES_PEDIDO_MAQUINA } from '@/lib/pedidos-maquinas/regras';
 
 export type ProcessoId =
   | 'os' | 'ppv' | 'garantias' | 'sc' | 'tickets' | 'pedidos-maquinas' | 'propostas'
-  | 'venda-maquina' | 'financeiro-receber' | 'financeiro-pagar' | 'requisicoes';
+  | 'venda-maquina' | 'financeiro-receber' | 'financeiro-pagar' | 'requisicoes'
+  | 'recebimentos' | 'pecas-sem-estoque' | 'remessas' | 'frota-pendencias' | 'feedbacks' | 'orcamentos' | 'opas' | 'crm-negocios';
 
 export interface FaseVisual { label: string; text: string; bg: string }
 
@@ -27,6 +28,23 @@ export interface ProcessoInfo {
   /** "volta" (retrabalho) ou "fora de ordem" (processo de marcos, onde andar para trás não é retrabalho). */
   rotuloVolta: string;
   visual: (fase: string) => FaseVisual;
+}
+
+/** Endereço que abre o registro de um caso (OS, PPV, garantia…), quando a tela aceita. */
+export function linkDoCaso(id: ProcessoId, caso: string): string | null {
+  const c = encodeURIComponent(caso);
+  switch (id) {
+    case 'os': return `/pos?id=${c}`;
+    case 'ppv': return `/ppv?id=${c}`;
+    case 'garantias': return `/garantias?id=${c}`;
+    case 'pedidos-maquinas': return `/pedidos-maquinas?id=${c}`;
+    case 'requisicoes': return `/requisicoes?req=${c}`;
+    case 'propostas': return `/propostas?id=${c}`;
+    case 'financeiro-receber': return `/financeiro/kanban-financeiro?id=${c}`;
+    case 'financeiro-pagar': return `/financeiro/kanban-financeiro?id=${c}&tipo=pagar`;
+    case 'sc': case 'tickets': return `/tickets/${c}`;
+    default: return null;
+  }
 }
 
 const PALETA = ['#0369A1', '#B45309', '#047857', '#7C3AED', '#BE185D', '#0891B2', '#C2410C', '#4D7C0F', '#475569', '#6D28D9'];
@@ -129,6 +147,43 @@ const REQ_MAPA: Record<string, Partial<FaseVisual>> = {
   recusada: { label: 'Não autorizada', text: '#7f1d1d' }, lixeira: { label: 'Lixeira', text: '#52525b' },
 };
 
+// ---------- Módulos por marcos (datas soltas) e com histórico novo por trigger ----------
+const REC_NF_ORDEM = ['emitida', 'recebida', 'cancelada'];
+const REC_NF_MAPA: Record<string, Partial<FaseVisual>> = {
+  emitida: { label: 'Nota emitida (aguardando entrada)', text: '#b45309' }, recebida: { label: 'Entrada dada', text: '#15803d' },
+  cancelada: { label: 'Cancelada', text: '#b91c1c' },
+};
+const PNI_ORDEM = ['captada', 'verificada', 'separada', 'encerrada'];
+const PNI_MAPA: Record<string, Partial<FaseVisual>> = {
+  captada: { label: 'Captada (aguardando verificação)', text: '#b45309' }, verificada: { label: 'Verificada (aguardando separação)', text: '#0369a1' },
+  separada: { label: 'Separada', text: '#6d28d9' }, encerrada: { label: 'Concluída', text: '#15803d' },
+};
+const REM_ORDEM = ['Aberta', 'Faturada', 'Retorno', 'Suspeita', 'Devolvida', 'Cancelada'];
+const REM_MAPA: Record<string, Partial<FaseVisual>> = {
+  Aberta: { label: 'Emitida' }, Faturada: { label: 'Faturada', text: '#0369a1' }, Retorno: { label: 'Retorno' },
+  Suspeita: { label: 'Conferir', text: '#b45309' }, Devolvida: { label: 'Devolvida', text: '#15803d' }, Cancelada: { label: 'Cancelada', text: '#b91c1c' },
+};
+const FP_ORDEM = ['aberta', 'resolvida'];
+const FP_MAPA: Record<string, Partial<FaseVisual>> = { aberta: { label: 'Aberta', text: '#b45309' }, resolvida: { label: 'Resolvida', text: '#15803d' } };
+const FB_ORDEM = ['aberto', 'em_atendimento', 'concluido', 'arquivado'];
+const FB_MAPA: Record<string, Partial<FaseVisual>> = {
+  aberto: { label: 'Na fila para ligar', text: '#b45309' }, em_atendimento: { label: 'Em atendimento (ligação feita)', text: '#0369a1' },
+  concluido: { label: 'Concluído', text: '#15803d' }, arquivado: { label: 'Arquivado', text: '#52525b' },
+};
+const ORC_ORDEM = ['em_aberto', 'enviado', 'aprovado', 'rejeitado', 'expirado'];
+const ORC_MAPA: Record<string, Partial<FaseVisual>> = {
+  em_aberto: { label: 'Criado', text: '#b45309' }, enviado: { label: 'Enviado ao cliente' }, aprovado: { label: 'Aprovado', text: '#15803d' },
+  rejeitado: { label: 'Rejeitado', text: '#b91c1c' }, expirado: { label: 'Expirado', text: '#52525b' },
+};
+const OPA_ORDEM = ['aberto', 'em_andamento', 'resolvido'];
+const OPA_MAPA: Record<string, Partial<FaseVisual>> = { aberto: { label: 'Aberta', text: '#b45309' }, em_andamento: { label: 'Em andamento' }, resolvido: { label: 'Resolvida', text: '#15803d' } };
+const NEG_ORDEM = ['prospeccao', 'apresentacao_proposta', 'andamento', 'fechamento_positivo', 'fechamento_negativo'];
+const NEG_MAPA: Record<string, Partial<FaseVisual>> = {
+  prospeccao: { label: 'Prospecção' }, apresentacao_proposta: { label: 'Apresentação de proposta' }, andamento: { label: 'Em negociação' },
+  fechamento_positivo: { label: 'Fechou (venda)', text: '#15803d' }, fechamento_negativo: { label: 'Perdido', text: '#52525b' },
+};
+const AVISO_TRIGGER = 'a partir da ligação do histórico (sql/processos-status-hist.sql) cada troca de fase é gravada; antes disso só a criação e a situação atual';
+
 export const PROCESSOS: ProcessoInfo[] = [
   { id: 'os', rotulo: 'OS do Pós-venda', grupo: 'Pós-venda', unidade: 'OS', fonte: 'trocas de fase gravadas nas OS (logs_ppo)', ordem: [], finais: ['Concluída', 'Cancelada'], rotuloVolta: 'volta', visual: (f) => faseOS(f) },
   { id: 'ppv', rotulo: 'Pedidos de peças (PPV)', grupo: 'Pós-venda', unidade: 'pedidos', fonte: 'histórico de fase dos pedidos (gravado desde 09/2026); quem fez vem do log do pedido', ordem: PPV_ORDEM, finais: ['Concluída', 'Cancelada'], rotuloVolta: 'volta', visual: porMapa(PPV_MAPA, PPV_ORDEM) },
@@ -140,6 +195,14 @@ export const PROCESSOS: ProcessoInfo[] = [
   { id: 'financeiro-receber', rotulo: 'Financeiro: cobranças (a receber)', grupo: 'Financeiro', unidade: 'cobranças', fonte: 'movimentos do quadro gravados no registro de atividades (e, depois do histórico ligado, toda troca de fase)', ordem: REC_ORDEM, finais: ['concluido'], rotuloVolta: 'volta', visual: porMapa(REC_MAPA, REC_ORDEM) },
   { id: 'financeiro-pagar', rotulo: 'Financeiro: contas a pagar', grupo: 'Financeiro', unidade: 'contas', fonte: 'movimentos do quadro gravados no registro de atividades (e, depois do histórico ligado, toda troca de fase)', ordem: PAG_ORDEM, finais: ['concluido'], rotuloVolta: 'volta', visual: porMapa(PAG_MAPA, PAG_ORDEM) },
   { id: 'requisicoes', rotulo: 'Requisições', grupo: 'Financeiro', unidade: 'requisições', fonte: 'histórico de fase das requisições (gravado a partir da ligação do histórico) + voltas da lixeira do registro de atividades', ordem: REQ_ORDEM, finais: ['financeiro', 'recusada', 'lixeira'], rotuloVolta: 'volta', visual: porMapa(REQ_MAPA, REQ_ORDEM) },
+  { id: 'feedbacks', rotulo: 'Atendimentos do pós-venda (CRM)', grupo: 'Pós-venda', unidade: 'atendimentos', fonte: 'datas de abertura e conclusão dos atendimentos + a 1ª ligação feita pelo cockpit', ordem: FB_ORDEM, finais: ['concluido', 'arquivado'], rotuloVolta: 'volta', visual: porMapa(FB_MAPA, FB_ORDEM) },
+  { id: 'orcamentos', rotulo: 'Orçamentos', grupo: 'Pós-venda', unidade: 'orçamentos', fonte: `criação e situação atual dos orçamentos; ${AVISO_TRIGGER}`, ordem: ORC_ORDEM, finais: ['aprovado', 'rejeitado', 'expirado'], rotuloVolta: 'volta', visual: porMapa(ORC_MAPA, ORC_ORDEM) },
+  { id: 'crm-negocios', rotulo: 'Negócios do CRM de vendas', grupo: 'Comercial', unidade: 'negócios', fonte: `negócios do app dos vendedores; ${AVISO_TRIGGER}`, ordem: NEG_ORDEM, finais: ['fechamento_positivo', 'fechamento_negativo'], rotuloVolta: 'volta', visual: porMapa(NEG_MAPA, NEG_ORDEM) },
+  { id: 'recebimentos', rotulo: 'Recebimentos de notas (entrada)', grupo: 'Estoque', unidade: 'notas', fonte: 'emissão da nota pelo fornecedor e data em que a entrada foi dada (espelho dos recebimentos da Omie)', ordem: REC_NF_ORDEM, finais: ['recebida', 'cancelada'], rotuloVolta: 'volta', visual: porMapa(REC_NF_MAPA, REC_NF_ORDEM) },
+  { id: 'pecas-sem-estoque', rotulo: 'Peças S/Estoque (Opa)', grupo: 'Estoque', unidade: 'peças', fonte: 'datas de captação, verificação, separação e conclusão de cada peça', ordem: PNI_ORDEM, finais: ['encerrada'], rotuloVolta: 'volta', visual: porMapa(PNI_MAPA, PNI_ORDEM) },
+  { id: 'remessas', rotulo: 'Remessas', grupo: 'Estoque', unidade: 'remessas', fonte: `emissão e situação atual das remessas da Omie; ${AVISO_TRIGGER}`, ordem: REM_ORDEM, finais: ['Faturada', 'Devolvida', 'Cancelada'], rotuloVolta: 'volta', visual: porMapa(REM_MAPA, REM_ORDEM) },
+  { id: 'frota-pendencias', rotulo: 'Pendências da Frota', grupo: 'Frota', unidade: 'pendências', fonte: 'datas de abertura e resolução das pendências dos carros', ordem: FP_ORDEM, finais: ['resolvida'], rotuloVolta: 'volta', visual: porMapa(FP_MAPA, FP_ORDEM) },
+  { id: 'opas', rotulo: 'Ocorrências (Opa)', grupo: 'Geral', unidade: 'ocorrências', fonte: `abertura e resolução das ocorrências; ${AVISO_TRIGGER}`, ordem: OPA_ORDEM, finais: ['resolvido'], rotuloVolta: 'volta', visual: porMapa(OPA_MAPA, OPA_ORDEM) },
   { id: 'tickets', rotulo: 'Tickets (Central de Trabalho)', grupo: 'Geral', unidade: 'tickets', fonte: 'linha do tempo dos tickets comuns (sem SC, reuniões e POPs)', ordem: TK_ORDEM, finais: ['fechado', 'cancelado'], rotuloVolta: 'volta', visual: porMapa(TK_MAPA, TK_ORDEM) },
 ];
 

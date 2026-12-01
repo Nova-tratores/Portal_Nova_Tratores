@@ -9,11 +9,18 @@ import {
   eventosDeHistorico, marcasLogPPV, marcasLogPVM, eventosDeAudit, marcasDeAudit, juntarSemRepetir, ladoHistGenerico,
   eventosSC, eventosTickets, eventosVendaMaquina, noPeriodo, type LinhaAudit, type LinhaEventoTicket,
 } from './adaptadores';
+import {
+  eventosDeMarcos, combinarComHistorico, marcosRecebimentos, marcosPecas, marcosRemessas, marcosFrota, marcosFeedbacks,
+  marcosCriacaoESituacao, marcosOpas,
+} from './marcos';
+import { atividadesDeAudit, atividadesDeTexto, categoriaTexto, resumirAtividades, type Atividade, type LinhaAuditAtividade, type ResumoAtividades } from './atividades';
 
 export interface ResultadoProcesso extends ResumoProcesso {
   processo: ProcessoId;
   linhasLidas: number;
   avisos: string[];
+  /** O que os logs registram além das trocas de fase (só quando pedido). */
+  atividades?: ResumoAtividades | null;
 }
 
 interface Ctx {
@@ -187,6 +194,64 @@ async function requisicoes(ctx: Ctx) {
   return { eventos: juntarSemRepetir(hist, eventosDeAudit(audit, ctx.nomes)) };
 }
 
+// ---------------- módulos por marcos (datas soltas) ----------------
+
+type Resposta<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
+// colunas montadas em texto: o tipo do Supabase não sabe o formato da linha, então a leitura diz qual é
+const ler = <T,>(ctx: Ctx, tabela: string, colunas: string, ordem: string, filtro?: (q: any) => any) => // eslint-disable-line @typescript-eslint/no-explicit-any
+  lerTudo<T>(tabela, (a, b) => {
+    let q = supabaseAdmin.from(tabela).select(colunas);
+    if (filtro) q = filtro(q);
+    return q.order(ordem).range(a, b) as unknown as Resposta<T>;
+  }, ctx);
+
+async function recebimentos(ctx: Ctx) {
+  const l = await ler<Parameters<typeof marcosRecebimentos>[0][number]>(ctx, 'recebimentos_nfe', 'id_receb,emissao_nfe,recebido_em,status,criado_em', 'id_receb');
+  return { eventos: eventosDeMarcos(marcosRecebimentos(l)) };
+}
+
+async function pecasSemEstoque(ctx: Ctx) {
+  const l = await ler<Parameters<typeof marcosPecas>[0][number]>(ctx, 'pni_itens', 'id,criado_em,criado_por,verificado_em,verificado_por,decidido_em,decidido_por,encerrado_em,encerrado_por', 'id', (q) => q.is('deleted_at', null));
+  return { eventos: eventosDeMarcos(marcosPecas(l, ctx.nomes, ctx.nomesPorId)) };
+}
+
+async function remessas(ctx: Ctx) {
+  const [l, hist] = await Promise.all([
+    ler<Parameters<typeof marcosRemessas>[0][number]>(ctx, 'remessas', 'id_remessa,conta_omie,emissao,status,atualizado_em', 'id_remessa'),
+    histGenerico('remessas', ctx),
+  ]);
+  return { eventos: combinarComHistorico(eventosDeMarcos(marcosRemessas(l)), hist) };
+}
+
+async function frotaPendencias(ctx: Ctx) {
+  const l = await ler<Parameters<typeof marcosFrota>[0][number]>(ctx, 'frota_pendencias', 'id,aberta_em,criado_em,aberta_por,status,resolvida_em,resolvida_por', 'id');
+  return { eventos: eventosDeMarcos(marcosFrota(l, ctx.nomes, ctx.nomesPorId)) };
+}
+
+async function feedbacks(ctx: Ctx) {
+  const [l, ch] = await Promise.all([
+    ler<Parameters<typeof marcosFeedbacks>[0][number]>(ctx, 'feedback_registros', 'id,aberto_em,criado_em,status_atendimento,concluido_em,atualizado_em,atendente_nome', 'id'),
+    ler<Parameters<typeof marcosFeedbacks>[1][number]>(ctx, 'feedback_chamada', 'feedback_id,iniciada_em,atendente_nome', 'id'),
+  ]);
+  return { eventos: eventosDeMarcos(marcosFeedbacks(l, ch, ctx.nomes)) };
+}
+
+async function criacaoESituacao(tabela: string, processo: string, faseInicial: string, colunas: string, ctx: Ctx) {
+  const [l, hist] = await Promise.all([
+    ler<Parameters<typeof marcosCriacaoESituacao>[0][number]>(ctx, tabela, colunas, 'id'),
+    histGenerico(processo, ctx),
+  ]);
+  return { eventos: combinarComHistorico(eventosDeMarcos(marcosCriacaoESituacao(l, faseInicial, ctx.nomes, ctx.nomesPorId)), hist) };
+}
+
+async function opas(ctx: Ctx) {
+  const [l, hist] = await Promise.all([
+    ler<Parameters<typeof marcosOpas>[0][number]>(ctx, 'portal_opas', 'id,created_at,criado_por_nome,status,resolvido_at,resolvido_por_nome', 'id'),
+    histGenerico('opas', ctx),
+  ]);
+  return { eventos: combinarComHistorico(eventosDeMarcos(marcosOpas(l, ctx.nomes)), hist) };
+}
+
 const CARREGADORES: Record<ProcessoId, (ctx: Ctx) => Promise<{ eventos: EventoProcesso[]; ordem?: string[]; fasesReais?: string[]; jaFiltrado?: boolean }>> = {
   os, ppv, garantias, sc, tickets, propostas,
   'pedidos-maquinas': pedidosMaquinas,
@@ -194,13 +259,130 @@ const CARREGADORES: Record<ProcessoId, (ctx: Ctx) => Promise<{ eventos: EventoPr
   'financeiro-receber': (ctx) => financeiro('Chamado_NF', 'financeiro-receber', ctx),
   'financeiro-pagar': (ctx) => financeiro('finan_pagar', 'financeiro-pagar', ctx),
   requisicoes,
+  recebimentos,
+  'pecas-sem-estoque': pecasSemEstoque,
+  remessas,
+  'frota-pendencias': frotaPendencias,
+  feedbacks,
+  orcamentos: (ctx) => criacaoESituacao('orcamentos', 'orcamentos', 'em_aberto', 'id,created_at,updated_at,status,criado_por', ctx),
+  'crm-negocios': (ctx) => criacaoESituacao('negocios', 'crm-negocios', 'prospeccao', 'id,created_at,updated_at,status', ctx),
+  opas,
 };
 
-export async function carregarProcesso(id: ProcessoId, filtro: { de: string | null; ate: string | null }): Promise<ResultadoProcesso> {
+// ---------------- atividades (o que os logs registram além das trocas de fase) ----------------
+
+async function auditDe(ctx: Ctx, sistema: string, entidade: string, so?: string[]): Promise<LinhaAuditAtividade[]> {
+  return lerTudo<LinhaAuditAtividade>(`audit_log ${sistema}`, (a, b) => {
+    let q = supabaseAdmin.from('audit_log').select('entidade_id,user_nome,acao,detalhes,created_at').eq('sistema', sistema).eq('entidade', entidade);
+    if (so) q = q.in('acao', so);
+    return q.order('id').range(a, b);
+  }, ctx);
+}
+
+const ROTULO_TICKET: Record<string, string> = {
+  comentario: 'Comentou', edicao: 'Editou', anexo: 'Anexou arquivo', transferencia: 'Transferiu para outra pessoa',
+  participante_adicionado: 'Incluiu participante', participante_removido: 'Tirou participante', pedido_atualizacao: 'Pediu atualização',
+  vinculo_adicionado: 'Ligou uma requisição', vinculo_removido: 'Desligou uma requisição',
+};
+const ROTULO_GARANTIA: Record<string, string> = {
+  checklist_salvo: 'Salvou o checklist', sincronizada_os: 'Atualizada a partir da OS', peca_forma: 'Definiu se a peça é reposta ou paga',
+  retorno_fabrica: 'Anexou o retorno da fábrica', nota_vinculada: 'Ligou nota fiscal', nota_descartada: 'Descartou nota sugerida',
+  nota_desfeita: 'Desfez a ligação da nota', sg_textos_formatados: 'Formatou os textos da SG', sg_enviado: 'Enviou a SG à fábrica',
+  cobranca_nao_cobrar: 'Marcou requisição como não cobrada', cobranca_definir: 'Definiu a cobrança da requisição',
+  pecas_importadas: 'Importou as peças da OS', localizacao: 'Registrou onde as peças estão', email_recebido: 'E-mail recebido', valores_recalculados: 'Recalculou os valores', anexo: 'Anexou arquivo',
+  comentario: 'Comentou', devolucao_baixada: 'Baixou a devolução de peças', guarda_descartada: 'Descartou as peças guardadas',
+};
+const FASE_TICKET = new Set(['criacao', 'status', 'sc_criada', 'qtd_alterada', 'parecer_financeiro', 'pc_emitido']);
+
+async function atividadesTickets(tipo: string, ctx: Ctx): Promise<Atividade[]> {
+  type L = { ticket_id: string; autor_id: string | null; tipo: string; created_at: string };
+  const l = await lerTudo<L>(`tickets_eventos ${tipo}`, (a, b) => supabaseAdmin.from('tickets_eventos')
+    .select('ticket_id,autor_id,tipo,created_at,tickets!inner(tipo)').eq('tickets.tipo', tipo).order('created_at').order('id').range(a, b), ctx);
+  return l.filter((e) => !FASE_TICKET.has(e.tipo)).map((e) => ({
+    caso: e.ticket_id, em: e.created_at, acao: ROTULO_TICKET[e.tipo] || categoriaTexto(e.tipo),
+    ...(e.autor_id ? { quem: ctx.nomesPorId[e.autor_id] || 'Usuário sem cadastro', tipo: 'pessoa' as const } : { quem: 'Automático do portal', tipo: 'robo' as const }),
+  }));
+}
+
+const ATIVIDADES: Partial<Record<ProcessoId, (ctx: Ctx) => Promise<Atividade[]>>> = {
+  os: async (ctx) => {
+    type L = { Id_ppo: string | null; acao: string | null; UsuEmail: string | null; Status_Anterior: string | null; Status_Atual: string | null; created_at: string };
+    const [logs, audit] = await Promise.all([
+      lerTudo<L>('logs_ppo (ações)', (a, b) => supabaseAdmin.from('logs_ppo').select('Id_ppo,acao,UsuEmail,Status_Anterior,Status_Atual,created_at').order('id').range(a, b), ctx),
+      auditDe(ctx, 'pos', 'ordem_servico', ['enviar_omie', 'pendencia_detectada']), // faturar já vem no log da OS
+    ]);
+    // linha que só muda de fase já está no fluxograma; "Ordem Criada" é a entrada na 1ª fase
+    const acoes = logs.filter((l) => !(l.Status_Atual && l.Status_Anterior && l.Status_Anterior !== l.Status_Atual) && !/^ordem criada/i.test(String(l.acao || '')));
+    return [...atividadesDeTexto(acoes.map((l) => ({ caso: l.Id_ppo, acao: l.acao, usuario: l.UsuEmail, em: l.created_at })), ctx.nomes), ...atividadesDeAudit(audit, ctx.nomes)];
+  },
+  ppv: async (ctx) => atividadesDeAudit(await auditDe(ctx, 'ppv', 'pedido'), ctx.nomes),
+  requisicoes: async (ctx) => atividadesDeAudit(await auditDe(ctx, 'requisicoes', 'requisicao'), ctx.nomes),
+  'financeiro-receber': async (ctx) => atividadesDeAudit(await auditDe(ctx, 'financeiro', 'Chamado_NF'), ctx.nomes),
+  'financeiro-pagar': async (ctx) => atividadesDeAudit(await auditDe(ctx, 'financeiro', 'finan_pagar'), ctx.nomes),
+  propostas: async (ctx) => atividadesDeAudit(await auditDe(ctx, 'Proposta Comercial', 'proposta'), ctx.nomes),
+  garantias: async (ctx) => {
+    type L = { garantia_id: string; tipo: string; ator: string | null; created_at: string };
+    const l = await lerTudo<L>('garantia_eventos (ações)', (a, b) => supabaseAdmin.from('garantia_eventos').select('garantia_id,tipo,ator,created_at').is('status_novo', null).order('created_at').order('id').range(a, b), ctx);
+    return atividadesDeTexto(l.map((e) => ({ caso: e.garantia_id, acao: ROTULO_GARANTIA[e.tipo] || e.tipo, usuario: e.ator, em: e.created_at })), ctx.nomes);
+  },
+  sc: (ctx) => atividadesTickets('compras', ctx),
+  tickets: (ctx) => atividadesTickets('generico', ctx),
+  'pedidos-maquinas': async (ctx) => {
+    type L = { pedido_id: number; acao: string | null; usuario: string | null; criado_em: string };
+    const l = await lerTudo<L>('pedidos_maquinas_logs (ações)', (a, b) => supabaseAdmin.from('pedidos_maquinas_logs').select('pedido_id,acao,usuario,criado_em').order('id').range(a, b), ctx);
+    return atividadesDeTexto(l.filter((x) => !/^fase:/i.test(String(x.acao || ''))).map((x) => ({ caso: x.pedido_id, acao: x.acao, usuario: x.usuario, em: x.criado_em })), ctx.nomes);
+  },
+  remessas: async (ctx) => {
+    type L = { id_remessa: number; tipo: string; user_nome: string | null; criado_em: string };
+    const l = await lerTudo<L>('remessas_eventos', (a, b) => supabaseAdmin.from('remessas_eventos').select('id_remessa,tipo,user_nome,criado_em').order('id').range(a, b), ctx);
+    return atividadesDeTexto(l.map((x) => ({ caso: x.id_remessa, acao: x.tipo, usuario: x.user_nome, em: x.criado_em })), ctx.nomes);
+  },
+  feedbacks: async (ctx) => {
+    type L = { feedback_id: string | null; desfecho: string | null; atendente_nome: string | null; iniciada_em: string | null };
+    const l = await lerTudo<L>('feedback_chamada (ligações)', (a, b) => supabaseAdmin.from('feedback_chamada').select('feedback_id,desfecho,atendente_nome,iniciada_em').order('id').range(a, b), ctx);
+    return atividadesDeTexto(l.map((x) => ({ caso: x.feedback_id, acao: x.desfecho ? `Ligação ${x.desfecho}` : 'Ligação sem desfecho', usuario: x.atendente_nome, em: x.iniciada_em })), ctx.nomes);
+  },
+};
+
+/** Nome legível dos casos que deram mais trabalho (GAR-0070, SC #12, PVM-0003…). */
+async function rotularCasos(id: ProcessoId, a: ResumoAtividades) {
+  const ids = a.maisTrabalhosos.map((x) => x.caso);
+  if (!ids.length) return;
+  const mapa = new Map<string, string>();
+  try {
+    if (id === 'garantias') {
+      const { data } = await supabaseAdmin.from('garantias').select('id,numero').in('id', ids);
+      for (const g of data || []) mapa.set(String(g.id), String(g.numero || ''));
+    } else if (id === 'sc' || id === 'tickets') {
+      const { data } = await supabaseAdmin.from('tickets').select('id,numero,titulo').in('id', ids);
+      for (const t of data || []) mapa.set(String(t.id), `${id === 'sc' ? 'SC' : 'Ticket'} #${t.numero}${t.titulo ? ` · ${String(t.titulo).slice(0, 40)}` : ''}`);
+    } else if (id === 'pedidos-maquinas') {
+      const { data } = await supabaseAdmin.from('pedidos_maquinas').select('id,id_pedido').in('id', ids.map(Number));
+      for (const p of data || []) mapa.set(String(p.id), String(p.id_pedido));
+    }
+  } catch { /* sem rótulo: fica o id */ }
+  for (const x of a.maisTrabalhosos) x.rotulo = mapa.get(x.caso) || (/^\d+$/.test(x.caso) ? `#${x.caso}` : x.caso);
+}
+
+export function temAtividades(id: ProcessoId): boolean { return !!ATIVIDADES[id]; }
+
+export async function carregarProcesso(id: ProcessoId, filtro: { de: string | null; ate: string | null }, opts: { atividades?: boolean } = {}): Promise<ResultadoProcesso> {
   const info = processoInfo(id);
   const ctx: Ctx = { ...filtro, ...(await carregarNomes()), avisos: [], lidas: 0 };
-  const r = await CARREGADORES[id](ctx);
+  const carregarAtiv = opts.atividades ? ATIVIDADES[id] : undefined;
+  const [r, ativ] = await Promise.all([
+    CARREGADORES[id](ctx),
+    carregarAtiv ? carregarAtiv(ctx).catch((e) => { ctx.avisos.push(`Atividades: ${(e as Error).message}`); return null; }) : Promise.resolve(null),
+  ]);
   const eventos = r.jaFiltrado ? r.eventos : noPeriodo(r.eventos, filtro.de, filtro.ate);
   const resumo = minerarProcesso(eventos, { ordem: r.ordem || info.ordem, finais: info.finais, maxCaminhos: 12, fasesReais: r.fasesReais });
-  return { processo: id, linhasLidas: ctx.lidas, avisos: ctx.avisos, ...resumo };
+  let atividades: ResumoAtividades | null = null;
+  if (ativ) {
+    const ini = filtro.de ? Date.parse(`${filtro.de}T00:00:00-03:00`) : -Infinity;
+    const fim = filtro.ate ? Date.parse(`${filtro.ate}T23:59:59.999-03:00`) : Infinity;
+    atividades = resumirAtividades(ativ.filter((a) => { const t = Date.parse(a.em); return t >= ini && t <= fim; }), eventos, info.finais);
+    await rotularCasos(id, atividades);
+  }
+  return { processo: id, linhasLidas: ctx.lidas, avisos: ctx.avisos, ...resumo, atividades };
 }
+

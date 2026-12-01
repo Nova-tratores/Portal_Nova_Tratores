@@ -1,8 +1,8 @@
 -- =====================================================================
 -- Histórico de fase genérico para o fluxograma de processos (/atividades?tab=processos)
 -- =====================================================================
--- Requisições e os quadros do Financeiro (cobranças = "Chamado_NF", contas a pagar =
--- finan_pagar) não guardavam QUANDO cada card mudou de fase — só o status atual. O
+-- Requisições, os quadros do Financeiro (cobranças = "Chamado_NF", contas a pagar =
+-- finan_pagar), Remessas, Orçamentos, Ocorrências do Opa e negócios do CRM não guardavam QUANDO cada card mudou de fase — só o status atual. O
 -- registro de atividades (audit_log) pega parte dos movimentos do Financeiro e quase nada
 -- das Requisições. Este trigger grava TODA troca de status, venha de onde vier (tela,
 -- rota do servidor, robô), com o usuário do login quando a gravação vem do navegador.
@@ -16,7 +16,7 @@
 
 CREATE TABLE IF NOT EXISTS public.processos_status_hist (
   id             bigserial PRIMARY KEY,
-  processo       text NOT NULL,          -- requisicoes | financeiro-receber | financeiro-pagar
+  processo       text NOT NULL,          -- requisicoes | financeiro-receber | financeiro-pagar | remessas | orcamentos | opas | crm-negocios
   caso           text NOT NULL,          -- id do registro (texto: cada tabela tem seu tipo)
   status_de      text,                   -- NULL = criação
   status_para    text NOT NULL,
@@ -88,6 +88,30 @@ DROP TRIGGER IF EXISTS tg_processos_hist_finan_pagar ON public.finan_pagar;
 CREATE TRIGGER tg_processos_hist_finan_pagar
   AFTER INSERT OR UPDATE OF status ON public.finan_pagar
   FOR EACH ROW EXECUTE FUNCTION public.processos_status_hist_trg('financeiro-pagar', 'id', 'status');
+
+-- Remessas (espelho da Omie: a troca vem do sync)
+DROP TRIGGER IF EXISTS tg_processos_hist_remessas ON public.remessas;
+CREATE TRIGGER tg_processos_hist_remessas
+  AFTER INSERT OR UPDATE OF status ON public.remessas
+  FOR EACH ROW EXECUTE FUNCTION public.processos_status_hist_trg('remessas', 'id_remessa', 'status');
+
+-- Orçamentos
+DROP TRIGGER IF EXISTS tg_processos_hist_orcamentos ON public.orcamentos;
+CREATE TRIGGER tg_processos_hist_orcamentos
+  AFTER INSERT OR UPDATE OF status ON public.orcamentos
+  FOR EACH ROW EXECUTE FUNCTION public.processos_status_hist_trg('orcamentos', 'id', 'status');
+
+-- Ocorrências do Opa
+DROP TRIGGER IF EXISTS tg_processos_hist_opas ON public.portal_opas;
+CREATE TRIGGER tg_processos_hist_opas
+  AFTER INSERT OR UPDATE OF status ON public.portal_opas
+  FOR EACH ROW EXECUTE FUNCTION public.processos_status_hist_trg('opas', 'id', 'status');
+
+-- Negócios do CRM de vendas (app dos vendedores)
+DROP TRIGGER IF EXISTS tg_processos_hist_negocios ON public.negocios;
+CREATE TRIGGER tg_processos_hist_negocios
+  AFTER INSERT OR UPDATE OF status ON public.negocios
+  FOR EACH ROW EXECUTE FUNCTION public.processos_status_hist_trg('crm-negocios', 'id', 'status');
 
 NOTIFY pgrst, 'reload schema';
 

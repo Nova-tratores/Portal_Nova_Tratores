@@ -18,6 +18,8 @@ export function paraISO(s: string | null | undefined): string {
     const ms = Date.parse(iso);
     return Number.isFinite(ms) ? new Date(ms).toISOString() : '';
   }
+  // só a data (AAAA-MM-DD): meio-dia em Brasília, para não cair no dia anterior
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return new Date(Date.parse(`${t}T12:00:00-03:00`)).toISOString();
   const ms = Date.parse(t);
   return Number.isFinite(ms) ? new Date(ms).toISOString() : '';
 }
