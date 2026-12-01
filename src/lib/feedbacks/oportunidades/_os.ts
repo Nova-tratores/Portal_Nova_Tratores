@@ -5,7 +5,7 @@
 // Sem isso, R1 e R2 enxergam só o subconjunto de OSs do Portal interno e
 // marcam erroneamente como "sem OS" clientes que têm histórico longo no Omie.
 
-import { supabase } from "@/lib/supabase";
+import { supabaseAdmin as supabase } from "@/lib/server/supabase-admin"; // segurança 01/12/2026: roda no servidor
 import { lerTudo } from "./_paginar";
 import { parseDataBR } from "./_pedidos";
 

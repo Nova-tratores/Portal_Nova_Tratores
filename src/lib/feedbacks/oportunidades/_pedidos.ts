@@ -10,7 +10,7 @@
 // "DD/MM/YYYY" (sem hora) ou "DD/MM/YYYY HH:MM". Comparação direta string
 // falha lexicograficamente. Use parseDataBR().
 
-import { supabase } from "@/lib/supabase";
+import { supabaseAdmin as supabase } from "@/lib/server/supabase-admin"; // segurança 01/12/2026: roda no servidor
 import { lerTudo } from "./_paginar";
 
 export function parseDataBR(s: string | null | undefined): Date | null {
