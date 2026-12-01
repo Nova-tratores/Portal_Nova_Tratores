@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search, Trash2, Truck } from 'lucide-react';
 import { fetchAuth } from '@/lib/auth/client';
+import { EscolherProposta, LinhaProposta, type PropostaDemo } from './PropostaDemo';
 import { PRAZO_PADRAO_DIAS, somarDias, hojeISO, cfopDemo, validarDemo, dataBR } from '@/lib/remessas/regras';
 
 interface Cliente { codCli: number; nome: string; doc: string | null; cidade: string | null; uf: string | null }
@@ -42,11 +43,13 @@ export default function NovaDemonstracao({ onCriada }: { onCriada: (r: { conta: 
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
   const [confirmar, setConfirmar] = useState(false);
+  const [proposta, setProposta] = useState<PropostaDemo | null>(null);
+  const [escolhendo, setEscolhendo] = useState(false);
 
   const cli = useBusca<Cliente>((q) => `/api/remessas?conta=${conta}&clientes=${encodeURIComponent(q)}`, 'clientes', cliente ? '' : qCli);
   const prod = useBusca<Produto>((q) => `/api/remessas?conta=${conta}&produtos=${encodeURIComponent(q)}`, 'produtos', qProd);
 
-  const trocarConta = (c: 'nova' | 'castro') => { setConta(c); setCliente(null); setQCli(''); setItens([]); };
+  const trocarConta = (c: 'nova' | 'castro') => { setConta(c); setCliente(null); setQCli(''); setItens([]); setProposta(null); };
   const erros = validarDemo({ nCodCli: cliente?.codCli, itens: itens.map((i) => ({ ...i })), prazoAte: prazo });
   const total = itens.reduce((s, i) => s + i.qtd * i.valorUnit, 0);
 
@@ -55,7 +58,7 @@ export default function NovaDemonstracao({ onCriada }: { onCriada: (r: { conta: 
     try {
       const r = await fetchAuth('/api/remessas', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ acao: 'demonstracao', conta, nCodCli: cliente?.codCli, prazoAte: prazo, obs, itens: itens.map((i) => ({ nCodProd: i.nCodProd, qtd: i.qtd, valorUnit: i.valorUnit, descricao: i.descricao })) }),
+        body: JSON.stringify({ acao: 'demonstracao', conta, nCodCli: cliente?.codCli, prazoAte: prazo, obs, propostaId: proposta?.id || null, itens: itens.map((i) => ({ nCodProd: i.nCodProd, qtd: i.qtd, valorUnit: i.valorUnit, descricao: i.descricao })) }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
@@ -85,7 +88,7 @@ export default function NovaDemonstracao({ onCriada }: { onCriada: (r: { conta: 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <b>{cliente.nome}</b><span style={{ color: 'var(--text-light)', fontSize: 13 }}>{cliente.doc} · {cliente.cidade}</span>
             <span className="rm-selo" style={{ background: 'var(--mx-p-red, #fee2e2)', color: 'var(--mx-fg-red, #b91c1c)' }}>CFOP {cfopDemo(cliente.uf)}</span>
-            <button className="rm-btn peq" onClick={() => { setCliente(null); setQCli(''); }}>Trocar</button>
+            <button className="rm-btn peq" onClick={() => { setCliente(null); setQCli(''); setProposta(null); }}>Trocar</button>
           </div>
         ) : (
           <>
@@ -106,6 +109,27 @@ export default function NovaDemonstracao({ onCriada }: { onCriada: (r: { conta: 
           </>
         )}
       </div>
+
+      {cliente && (
+        <div className="rm-campo">
+          <span className="rm-lbl">Proposta do negócio (opcional)</span>
+          {proposta && !escolhendo && (
+            <LinhaProposta p={proposta} extra={<button className="rm-btn peq" onClick={() => setProposta(null)}>Tirar</button>} />
+          )}
+          {!proposta && !escolhendo && (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button className="rm-btn" onClick={() => setEscolhendo(true)}>Ligar a uma proposta</button>
+              <span style={{ fontSize: 12, color: 'var(--text-light)' }}>Dá para ligar depois, na ficha.</span>
+            </div>
+          )}
+          {escolhendo && (
+            <>
+              <EscolherProposta doc={cliente.doc || ''} onEscolher={(p) => { setProposta(p); setEscolhendo(false); }} />
+              <button className="rm-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setEscolhendo(false)}>Cancelar</button>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="rm-campo" style={{ position: 'relative' }}>
         <span className="rm-lbl">Máquinas</span>
@@ -168,7 +192,7 @@ export default function NovaDemonstracao({ onCriada }: { onCriada: (r: { conta: 
         <div className="rm-aviso" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div>
             Vai criar na <b>{conta.toUpperCase()}</b> uma remessa para demonstração (CFOP {cfopDemo(cliente?.uf)}) para <b>{cliente?.nome}</b>:
-            {' '}{itens.map((i) => `${i.qtd}× ${i.descricao}`).join('; ')} — total {brl(total)}, volta até {dataBR(prazo)}.
+            {' '}{itens.map((i) => `${i.qtd}× ${i.descricao}`).join('; ')} — total {brl(total)}, volta até {dataBR(prazo)}{proposta ? `, ligada à proposta #${proposta.id}` : ''}.
             A NF-e ainda NÃO será emitida.
           </div>
           <div style={{ display: 'flex', gap: 8 }}>

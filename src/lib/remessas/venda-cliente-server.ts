@@ -98,8 +98,11 @@ export async function previaVendaCliente(conta: Low, idRemessa: number, proposta
     .some((e) => e.tipo === 'retorno' && !e.venda && e.status !== 'falhou' && e.status !== 'cancelada');
   const bloqueios = processo ? [] : bloqueiosRemessa({ tipo: l.tipo, situacaoAberta: SITUACOES[l.situacao].aberta, nfChave: ficha.nf?.chave, temVoltaViva: voltaViva });
   const itensRem = (ficha.itens as ItemRemessaVenda[]);
-  const [propostas, produtos] = await Promise.all([propostasDoCliente(l.cnpj, propostaId || processo?.proposta_id), produtosDaRemessa(conta, itensRem)]);
-  const escolhida = propostas.find((p) => p.id === (processo?.proposta_id || propostaId)) || null;
+  // a proposta já ligada à demonstração (ficha/renovação) vem marcada
+  const ligada = Number((ficha.controle as { proposta_id?: number | null } | null)?.proposta_id) || undefined;
+  const pid = processo?.proposta_id || propostaId || ligada;
+  const [propostas, produtos] = await Promise.all([propostasDoCliente(l.cnpj, pid), produtosDaRemessa(conta, itensRem)]);
+  const escolhida = propostas.find((p) => p.id === pid) || null;
   const pedido = itensDoPedido(itensRem, produtos, escolhida?.valor || 0);
   const oss = await osCandidatas(pedido.itens.map((i) => i.chassi || i.codigo), l.cnpj);
   return {

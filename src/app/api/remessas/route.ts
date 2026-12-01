@@ -4,7 +4,8 @@
 // GET ?clientes=q&conta=      → busca de cliente (nova demonstração)
 // GET ?produtos=q&conta=      → busca de máquina (nova demonstração)
 // GET ?venda=nova-123[&proposta=] → prévia da venda no cliente (demonstração que fica com ele)
-// POST {acao, ...}            → demonstracao | volta | renovar | emitir_nf | prazo | marcar | obs | responsavel
+// GET ?propostas=q&doc=       → propostas para ligar à demonstração (mesmo CPF/CNPJ primeiro)
+// POST {acao, ...}            → demonstracao | volta | renovar | emitir_nf | prazo | marcar | obs | responsavel | proposta
 //                                | venda_cliente | venda_cliente_cancelar (pedem remessas:emitir E pedidos-maquinas:faturar)
 // Ver: o módulo Remessas ou as chaves das telas antigas (Visual Estoque e Ajustes › Remessas).
 // Escrever na Omie: ações EXPLÍCITAS remessas:emitir / remessas:renovar / remessas:devolver.
@@ -13,7 +14,7 @@ import { protegerRota, autorDe, type OpcaoAcesso } from '@/lib/ajustes/permissao
 import { registrarAuditLog } from '@/lib/server/audit-notify';
 import {
   lerLista, lerFicha, buscarClientes, buscarProdutos, criarDemo, criarRetorno, emitirNF, renovar,
-  definirPrazo, marcar, anotar, definirResponsavel, ErroRemessa,
+  definirPrazo, marcar, anotar, definirResponsavel, ligarProposta, buscarPropostas, ErroRemessa,
 } from '@/lib/remessas/server';
 import { previaVendaCliente, executarVendaCliente, cancelarVendaCliente } from '@/lib/remessas/venda-cliente-server';
 import { podeVenderNoCliente } from '@/lib/remessas/venda-cliente';
@@ -33,6 +34,7 @@ const POR_ACAO: Record<string, OpcaoAcesso[]> = {
   prazo: [{ modulo: M, acao: 'acompanhar' }],
   obs: [{ modulo: M, acao: 'acompanhar' }],
   responsavel: [{ modulo: M, acao: 'acompanhar' }],
+  proposta: [{ modulo: M, acao: 'acompanhar' }, { modulo: M, acao: 'emitir' }],
   venda_cliente: [{ modulo: M, acao: 'emitir' }],
   venda_cliente_cancelar: [{ modulo: M, acao: 'emitir' }],
 };
@@ -71,6 +73,7 @@ export async function GET(req: NextRequest) {
     }
     const conta = contaLow(sp.get('conta')) || 'nova';
     if (sp.has('clientes')) return NextResponse.json({ clientes: await buscarClientes(conta, sp.get('clientes') || '') });
+    if (sp.has('propostas')) return NextResponse.json({ propostas: await buscarPropostas(sp.get('propostas') || '', sp.get('doc') || '') });
     if (sp.has('produtos')) return NextResponse.json({ produtos: await buscarProdutos(conta, sp.get('produtos') || '') });
     return NextResponse.json(await lerLista());
   } catch (e) {
@@ -97,6 +100,7 @@ export async function POST(req: NextRequest) {
         const itens = (Array.isArray(b.itens) ? b.itens : []) as Array<Record<string, unknown>>;
         resultado = await criarDemo({
           conta, nCodCli: Number(b.nCodCli) || 0, prazoAte: String(b.prazoAte || ''), obs: b.obs ? String(b.obs) : null, quem,
+          propostaId: Number(b.propostaId) || null,
           itens: itens.map((i) => ({ nCodProd: Number(i.nCodProd) || 0, qtd: Number(i.qtd) || 0, valorUnit: Number(i.valorUnit) || 0, descricao: i.descricao ? String(i.descricao) : null })),
         });
         break;
@@ -130,6 +134,7 @@ export async function POST(req: NextRequest) {
         break;
       }
       case 'obs': precisa(); await anotar(conta!, id, String(b.obs || ''), quem); resultado = { ok: true }; break;
+      case 'proposta': precisa(); resultado = await ligarProposta(conta!, id, Number(b.propostaId) || null, quem); break;
       case 'responsavel': precisa(); await definirResponsavel(conta!, id, b.userId ? String(b.userId) : null, quem); resultado = { ok: true }; break;
     }
     await registrarAuditLog({

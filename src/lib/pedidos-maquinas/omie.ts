@@ -19,6 +19,21 @@ import { T, ErroPedido, lerCompleto, log, type PedidoMaquina } from './server';
 import { parcelasParaOmie, validarParaOmie, totalItens, referenciaPedido, CONTA_PADRAO, planoItensOmie, divergenciaItens, cfopVenda, type DetPortal, type DetOmie } from './regras';
 import { comRobosPausados } from '@/lib/omie/porta';
 import { portalBase } from '@/lib/portal-url';
+import { demosAbertasComProdutos } from '@/lib/remessas/server';
+import { mensagemDemoAberta } from '@/lib/remessas/regras';
+
+/** Trava (30/11/2026): máquina do pedido que ainda está numa demonstração aberta (NF de demonstração sem
+ *  volta) não fatura — senão a mesma máquina sai duas vezes. A "Venda no cliente" das Remessas emite a
+ *  volta simbólica antes, então passa. Erro na leitura também trava (não fatura às cegas). */
+async function bloqueioDemonstracao(pedido: PedidoMaquina, itens: Array<{ codigo_produto?: unknown }>): Promise<string> {
+  const conta = /castro/i.test(String(pedido.empresa || '')) ? 'castro' : 'nova';
+  try {
+    return mensagemDemoAberta(await demosAbertasComProdutos(conta, itens.map((i) => (i.codigo_produto as number | string | null) ?? null)));
+  } catch (e) {
+    console.warn('[pedidos-maquinas] conferir demonstrações:', (e as Error).message);
+    return 'Não consegui conferir se a máquina ainda está em demonstração (Remessas). Tente de novo em instantes.';
+  }
+}
 
 const ETAPA_FATURADO = 60;
 const PORTAL = portalBase();
@@ -205,8 +220,12 @@ export async function simularFaturamento(id: number | string) {
   const totalOmie = Number(ped.total_pedido?.valor_total_pedido || 0);
   const totalPortal = totalItens(itens);
   const divergeItens = divergenciaItens(itens.map((i) => ({ codigo_produto: i.codigo_produto ? Number(i.codigo_produto) : null, qtde: Number(i.qtde) })), (ped.det || []) as DetOmie[]);
+  const jaFat = Number(ped.cabecalho?.etapa || 0) >= ETAPA_FATURADO;
+  const demo = jaFat ? '' : await bloqueioDemonstracao(pedido, itens);
+  const bloqueio = [divergeItens.length ? `Os produtos do pedido na Omie estão diferentes do portal. Clique em "Atualizar na Omie" antes de faturar. ${divergeItens.join(' ')}` : '', demo].filter(Boolean).join(' ');
   return {
-    ...(divergeItens.length ? { bloqueio: `Os produtos do pedido na Omie estão diferentes do portal. Clique em "Atualizar na Omie" antes de faturar. ${divergeItens.join(' ')}` } : {}),
+    ...(bloqueio ? { bloqueio } : {}),
+    demonstracaoAberta: demo || null,
     empresa: acc.name,
     numero: ped.cabecalho?.numero_pedido,
     etapa: ped.cabecalho?.etapa,
@@ -239,6 +258,11 @@ export async function faturarPedidoMaquina(id: number | string, usuario: string)
       const { itens } = await lerCompleto(id);
       const dif = divergenciaItens(itens.map((i) => ({ codigo_produto: i.codigo_produto ? Number(i.codigo_produto) : null, qtde: Number(i.qtde) })), (ped.det || []) as DetOmie[]);
       if (dif.length) throw new ErroPedido(409, `Os produtos do pedido na Omie estão diferentes do portal. Clique em "Atualizar na Omie" antes de faturar. ${dif.join(' ')}`);
+      const demo = await bloqueioDemonstracao(pedido, itens);
+      if (demo) {
+        await log(pedido.id, 'Faturamento travado: máquina ainda em demonstração', usuario, { motivo: demo });
+        throw new ErroPedido(409, demo);
+      }
     }
     const marcar = async (nf?: string) => {
       await supabaseAdmin.from(T.pedidos).update({
