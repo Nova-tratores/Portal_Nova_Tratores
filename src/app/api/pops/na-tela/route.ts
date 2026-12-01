@@ -3,6 +3,7 @@
 // uma vez e escolhe, no navegador, os processos da tela aberta. O conteúdo continua vindo do módulo:
 // a tela só ESPELHA o que está centralizado em /pops.
 // GET /api/pops/na-tela                  todo usuário logado: a lista (com a 1ª foto e o "para que serve")
+// GET /api/pops/na-tela?lider=1           os processos das áreas que eu lidero (modal do líder)
 // GET /api/pops/na-tela?processo=<uuid>  a explicação inteira de um processo, para mostrar ali mesmo
 //     (01/12/2026, José: "quando clicar explica ali mesmo, no lugar de jogar para o POP").
 //     Vale a versão publicada; sem publicada, o rascunho, marcado como "ainda não vale".
@@ -10,7 +11,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { BUCKET_MIDIA, atorDe, erro, erroBanco, urlsAssinadas } from '@/lib/pops/server'
-import { podeEditarPop, uuidValido, type PopRef } from '@/lib/pops/regras'
+import { podeColocarEmPratica, podeEditarPop, uuidValido, type PopRef } from '@/lib/pops/regras'
 import { situacaoDoProcesso, pronto } from '@/lib/pops/processos'
 
 export const runtime = 'nodejs'
@@ -32,8 +33,19 @@ export async function GET(req: NextRequest) {
     const processo = req.nextUrl.searchParams.get('processo')
     if (processo) return detalhe(processo, auth)
 
-    const { data: procs, error } = await sb.from('pops_processos')
-      .select('id, titulo, tela, dono_id, prazo, pop_id').eq('arquivado', false).not('tela', 'is', null).limit(1000)
+    // ?lider=1 → os processos das áreas que EU lidero (com ou sem tela): o modal do líder (PopsDoLider).
+    const lider = req.nextUrl.searchParams.get('lider') === '1'
+    let areasLider: { id: string; nome: string }[] = []
+    let q = sb.from('pops_processos').select('id, titulo, tela, dono_id, prazo, pop_id, area_id, prioridade').eq('arquivado', false).limit(1000)
+    if (lider) {
+      const ids = (await atorDe(auth)).lideraAreas || []
+      if (!ids.length) return NextResponse.json({ itens: [], areas: [] })
+      areasLider = ((await sb.from('pops_areas').select('id, nome').in('id', ids)).data || []) as { id: string; nome: string }[]
+      q = q.in('area_id', ids)
+    } else {
+      q = q.not('tela', 'is', null)
+    }
+    const { data: procs, error } = await q
     if (error) {
       if (error.code === 'PGRST205' || error.code === '42P01') return NextResponse.json({ itens: [] })
       return erroBanco(error)
@@ -76,14 +88,14 @@ export async function GET(req: NextRequest) {
       const v = p.pop_id ? mostrada.get(p.pop_id) : null
       const foto = v ? fotoDa.get(v.id) : null
       return {
-        processo_id: p.id, titulo: p.titulo, tela: String(p.tela).trim(), situacao, valendo: pronto(situacao),
+        processo_id: p.id, titulo: p.titulo, tela: String(p.tela || '').trim(), area_id: p.area_id, prioridade: p.prioridade, situacao, valendo: pronto(situacao),
         dono: p.dono_id ? donoPor.get(p.dono_id) || null : null, prazo: p.prazo,
         pop: pop ? { id: pop.id, codigo: pop.codigo, titulo: pop.titulo } : null,
         objetivo: (v?.objetivo as string) || '', passos: v ? nPassos.get(v.id) || 0 : 0,
         imagem: (p.pop_id && urls[capa(p.pop_id)]) || (foto ? urls[foto] || null : null),
       }
     })
-    return NextResponse.json({ itens })
+    return NextResponse.json(lider ? { itens, areas: areasLider } : { itens })
   } catch (e) {
     return erroBanco(e)
   }
@@ -102,9 +114,11 @@ async function detalhe(processoId: string, auth: NonNullable<Awaited<ReturnType<
   const { data: passos } = await sb.from('pops_passos').select('id, chave, tipo, titulo, ajuda, obrigatorio, config, midia_path').eq('versao_id', v.id).order('ordem')
   const urls = await urlsAssinadas(BUCKET_MIDIA, (passos || []).map((p: Row) => p.midia_path).filter(Boolean))
   // Quem edita (dev, admin, líder ou dono da área, dono do POP) mexe no passo a passo ali mesmo — só no rascunho.
-  const podeEditar = podeEditarPop(await atorDe(auth), pop as PopRef)
+  const ator = await atorDe(auth)
+  const podeEditar = podeEditarPop(ator, pop as PopRef)
   return NextResponse.json({
     pode_editar: podeEditar,
+    pode_publicar: podeColocarEmPratica(ator, pop as PopRef),
     pop: { id: pop.id, codigo: pop.codigo, titulo: pop.titulo }, versao: { id: v.id, numero: v.numero, estado: v.estado, objetivo: v.objetivo || '', escopo: v.escopo || '', materiais: v.materiais || '' },
     valendo: v.estado === 'publicado',
     passos: (passos || []).map((p: Row) => ({ id: p.id, chave: p.chave, config: p.config || {}, midia_path: p.midia_path || null, tipo: p.tipo, titulo: p.titulo, ajuda: p.ajuda || '', obrigatorio: p.obrigatorio, midia: p.midia_path ? urls[p.midia_path] || null : null })),

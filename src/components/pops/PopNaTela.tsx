@@ -13,17 +13,19 @@ import { chamar, chip, botao, botaoClaro, COR_POPS } from './comum'
 import type { Situacao } from '@/lib/pops/processos'
 import ModalExecutar from './ModalExecutar'
 
-interface Item {
+export interface Item {
   processo_id: string; titulo: string; tela: string; situacao: Situacao; valendo: boolean
   dono: string | null; prazo: string | null; pop: { id: string; codigo: string; titulo: string } | null
   objetivo: string; passos: number; imagem: string | null
+  area_id?: string; prioridade?: string
 }
 interface PassoDet {
   id: string; chave: string; tipo: string; titulo: string; ajuda: string; obrigatorio: boolean
   config: Record<string, unknown>; midia_path: string | null; midia: string | null
 }
-interface Detalhe {
+export interface Detalhe {
   pode_editar: boolean
+  pode_publicar: boolean
   pop: { id: string; codigo: string; titulo: string }
   versao: { id: string; numero: number; estado: string; objetivo: string; escopo: string; materiais: string }
   valendo: boolean
@@ -125,7 +127,9 @@ export default function PopNaTela({ pathname }: { pathname: string }) {
   )
 }
 
-function Janela({ itens, onFechar }: { itens: Item[]; onFechar: () => void }) {
+// A mesma janela serve ao ícone das telas e ao modal do líder (PopsDoLider): só muda o topo.
+export interface TopoJanela { rotulo: string; titulo: string; sub: string; fechar?: string }
+export function Janela({ itens, onFechar, topo, onMudou }: { itens: Item[]; onFechar: () => void; topo?: TopoJanela; onMudou?: () => void }) {
   const [escolhido, setEscolhido] = useState<Item | null>(itens.length === 1 && itens[0].pop ? itens[0] : null)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
@@ -142,16 +146,16 @@ function Janela({ itens, onFechar }: { itens: Item[]; onFechar: () => void }) {
             <button onClick={() => setEscolhido(null)} style={{ ...botaoClaro(), minHeight: 34, padding: '4px 12px' }}>Voltar</button>
           )}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13 }}>{escolhido ? `Procedimento · ${escolhido.pop?.codigo || ''}` : 'Procedimentos desta tela'}</div>
+            <div style={{ fontSize: 13 }}>{escolhido ? `Procedimento · ${escolhido.pop?.codigo || ''}` : topo?.rotulo || 'Procedimentos desta tela'}</div>
             <h2 style={{ margin: '2px 0 0', fontSize: 21, fontWeight: 500 }}>
-              {escolhido ? escolhido.titulo : `${itens.length} ${itens.length === 1 ? 'processo acontece' : 'processos acontecem'} aqui`}
+              {escolhido ? escolhido.titulo : topo?.titulo || `${itens.length} ${itens.length === 1 ? 'processo acontece' : 'processos acontecem'} aqui`}
             </h2>
-            {!escolhido && <div style={{ fontSize: 13.5, marginTop: 2 }}>{valendo ? `${valendo} já valendo. ` : 'Nenhum valendo ainda. '}Clique num cartão para ver o porquê e o passo a passo.</div>}
+            {!escolhido && <div style={{ fontSize: 13.5, marginTop: 2 }}>{topo?.sub || `${valendo ? `${valendo} já valendo. ` : 'Nenhum valendo ainda. '}Clique num cartão para ver o porquê e o passo a passo.`}</div>}
           </div>
-          <button onClick={onFechar} style={{ ...botaoClaro(), minHeight: 34, padding: '4px 14px' }}>Fechar</button>
+          <button onClick={onFechar} style={{ ...botaoClaro(), minHeight: 34, padding: '4px 14px' }}>{topo?.fechar || 'Fechar'}</button>
         </div>
         <div className="pnt-corpo">
-          {escolhido ? <Explicacao i={escolhido} /> : (
+          {escolhido ? <Explicacao i={escolhido} onMudou={onMudou} /> : (
             <div className="pnt-grade">
               {itens.map((i, k) => <Cartao key={i.processo_id} i={i} atraso={k * 0.04} onClick={() => setEscolhido(i)} />)}
             </div>
@@ -195,12 +199,14 @@ function Cartao({ i, atraso, onClick }: { i: Item; atraso: number; onClick: () =
   )
 }
 
-function Explicacao({ i }: { i: Item }) {
+function Explicacao({ i, onMudou }: { i: Item; onMudou?: () => void }) {
   const { userProfile } = useAuth()
   const [det, setDet] = useState<Detalhe | null>(null)
   const [erro, setErro] = useState('')
   const [executar, setExecutar] = useState(false)
   const [editando, setEditando] = useState(false)
+  const [publicando, setPublicando] = useState(false)
+  const [aviso, setAviso] = useState('')
   const [versaoCarga, setVersaoCarga] = useState(0) // muda depois de salvar: recarrega o detalhe
   useEffect(() => {
     chamar<Detalhe>(`/api/pops/na-tela?processo=${i.processo_id}`).then(setDet).catch((e) => setErro((e as Error).message))
@@ -208,14 +214,36 @@ function Explicacao({ i }: { i: Item }) {
   if (erro) return <div style={{ color: '#b91c1c', fontSize: 14 }}>{erro}</div>
   if (!det) return <div style={{ fontSize: 14 }}>Carregando…</div>
   const e = partesDoEscopo(det.versao.escopo)
+  const mudou = () => { setVersaoCarga((n) => n + 1); window.dispatchEvent(new Event('pops-mudou')); onMudou?.() }
+
+  // Líder do setor (ou admin/dev): rascunho → valendo na hora (José, 01/12/2026: "Líder publica direto").
+  const colocarEmPratica = async () => {
+    if (!window.confirm(`Colocar o ${det.pop.codigo} em prática?\n\nA partir de agora ele vale: a equipe passa a seguir este passo a passo.`)) return
+    setPublicando(true); setAviso('')
+    try {
+      await chamar(`/api/pops/${det.pop.id}/acoes`, { method: 'POST', json: { acao: 'colocar_em_pratica', versao_id: det.versao.id } })
+      setAviso(`${det.pop.codigo} está valendo.`)
+      mudou()
+    } catch (er) { setAviso((er as Error).message) } finally { setPublicando(false) }
+  }
+  const podePublicar = det.pode_publicar && !det.valendo && (det.versao.estado === 'rascunho' || det.versao.estado === 'em_revisao')
 
   return (
     <div className="pnt-det">
       <div>
+        {podePublicar && !editando && (
+          <div style={{ borderRadius: 16, padding: '14px 16px', marginBottom: 16, display: 'grid', gap: 8,
+            background: `color-mix(in srgb, ${COR_POPS} 8%, var(--portal-surface,#fefefe))`, border: `1px solid color-mix(in srgb, ${COR_POPS} 30%, transparent)` }}>
+            <span style={{ fontSize: 15, fontWeight: 500 }}>Você é o líder deste setor</span>
+            <span style={{ fontSize: 13.5, lineHeight: 1.5 }}>Leia o porquê e o passo a passo. Se precisar, clique em &quot;Editar passo a passo&quot; e ajuste. Quando estiver certo, coloque em prática: o POP passa a valer na hora.</span>
+            <button style={{ ...botao(COR_POPS), justifySelf: 'start' }} onClick={colocarEmPratica} disabled={publicando}>{publicando ? 'Colocando…' : 'Colocar em prática'}</button>
+          </div>
+        )}
+        {aviso && <div role="status" style={{ fontSize: 14, marginBottom: 12, color: det.valendo ? '#0b5e57' : '#b91c1c' }}>{aviso}</div>}
         <div className="pnt-sec">
           <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Etiqueta i={i} />
-            {!det.valendo && <span style={{ fontSize: 13 }}>Ainda está sendo escrito. Pode mudar até ser aprovado.</span>}
+            {det.valendo ? <span style={chip('#0b5e57', '#0b5e571a')}>Valendo</span> : <Etiqueta i={i} />}
+            {!det.valendo && <span style={{ fontSize: 13 }}>Ainda está sendo escrito. Pode mudar até ser colocado em prática.</span>}
           </span>
         </div>
         <div className="pnt-sec">
@@ -234,7 +262,7 @@ function Explicacao({ i }: { i: Item }) {
 
       {editando ? (
         <EditorPassos det={det} onCancelar={() => setEditando(false)}
-          onSalvo={() => { setEditando(false); setVersaoCarga((n) => n + 1); window.dispatchEvent(new Event('pops-mudou')) }} />
+          onSalvo={() => { setEditando(false); mudou() }} />
       ) : (
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>

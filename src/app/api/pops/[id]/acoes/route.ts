@@ -21,7 +21,7 @@ import {
   passosDaVersao, rpc, urlDeUpload, usuarioAtivo, usuarioEhAdminPops,
 } from '@/lib/pops/server'
 import {
-  ehAdminPops, normalizarPassos, podeCriarNaArea, podeEditarPop, uuidValido,
+  ehAdminPops, normalizarPassos, podeColocarEmPratica, podeCriarNaArea, podeEditarPop, uuidValido,
 } from '@/lib/pops/regras'
 import { hojeSP } from '@/lib/trabalho/cronograma-server'
 
@@ -82,6 +82,23 @@ async function tratar(req: NextRequest, { params }: { params: Promise<{ id: stri
         .update({ eh_template: virar, template_tipo: virar ? 'empresa' : null }).eq('id', id)
       if (error) return erroBanco(error)
       return NextResponse.json({ ok: true })
+    }
+
+    // ------------------------------------------------------------ colocar em prática (01/12/2026)
+    // José: "Líder publica direto". Admin/dev ou líder do setor da área: rascunho → valendo na hora.
+    // Usa as MESMAS funções do caminho normal (submeter + decidir), com a própria pessoa como aprovadora:
+    // a revisão fica registrada (ticket fechado na hora) e a versão anterior vira obsoleta.
+    if (acao === 'colocar_em_pratica') {
+      if (!podeColocarEmPratica(ator, pop)) return erro('Só o líder do setor desta área (ou o admin) coloca o POP em prática direto.', 403)
+      const v = await versaoDoCorpo()
+      if (!v) return erro('Versão não encontrada.', 404)
+      if (v.estado !== 'rascunho' && v.estado !== 'em_revisao') return erro(`Esta versão está ${v.estado}.`, 409)
+      const nota = String(body.nota || '').trim().slice(0, 500) || 'Colocado em prática pelo líder do setor.'
+      if (v.estado === 'rascunho') {
+        await rpc<string>('pops_submeter', { p_versao: v.id, p_autor: auth.userId, p_aprovador: auth.userId, p_changelog: nota })
+      }
+      await rpc('pops_decidir_revisao', { p_versao: v.id, p_aprovador: auth.userId, p_aprovar: true, p_parecer: nota })
+      return NextResponse.json({ ok: true, numero: v.numero })
     }
 
     if (!editar) return erro('Você não pode editar este POP.', 403)
@@ -219,6 +236,7 @@ const ACOES_AUDITADAS: Record<string, string> = {
   duplicar: 'duplicar_pop', promover_template: 'promover_modelo', nova_versao: 'nova_versao',
   salvar_rascunho: 'salvar_rascunho', submeter: 'enviar_para_aprovacao', descartar_rascunho: 'descartar_rascunho',
   excluir: 'excluir_pop', revisado: 'confirmar_revisao', exigir_ciencia: 'exigir_ciencia',
+  colocar_em_pratica: 'colocar_em_pratica',
 }
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {

@@ -229,6 +229,8 @@ export interface Ator {
   isAdmin: boolean
   modulos: string[]
   papeisArea: { area_id: string; papel: 'dono' | 'aprovador' }[]
+  /** Áreas em que a pessoa é LÍDER do setor (Organograma). Líder = dev no seu setor (01/12/2026). */
+  lideraAreas?: string[]
 }
 export interface PopRef { area_id: string; dono_id: string; template_tipo: string | null }
 
@@ -261,6 +263,13 @@ export function podeAprovar(a: Ator, p: PopRef): boolean {
   if (ehAdminPops(a)) return true
   if (p.template_tipo === 'sistema') return false
   return papelNaArea(a, p.area_id, 'aprovador')
+}
+
+// Colocar em prática direto (rascunho → valendo, sem esperar aprovação de outra pessoa).
+// José, 01/12/2026: "Líder publica direto". Vale para o admin/dev e para o líder do setor da área.
+export function podeColocarEmPratica(a: Ator, p: PopRef): boolean {
+  if (p.template_tipo === 'sistema') return ehAdminPops(a)
+  return ehAdminPops(a) || (a.lideraAreas || []).includes(p.area_id)
 }
 
 export function podeExecutar(a: Ator, p: PopRef): boolean {

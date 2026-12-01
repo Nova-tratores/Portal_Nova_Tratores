@@ -89,16 +89,20 @@ export async function atorDe(auth: Autenticado): Promise<Ator> {
     .from('pops_area_papeis').select('area_id, papel').eq('user_id', auth.userId)
   if (error && !migrationFaltou(error)) throw error
   const papeis = (data || []) as Ator['papeisArea']
-  // Líder de equipe (Organograma) edita os POPs da área do seu setor, como um dono (01/12/2026).
+  // Líder de equipe (Organograma) = dev no seu setor (01/12/2026): edita (dono), aprova o que outros
+  // mandarem (aprovador) e coloca em prática direto (lideraAreas → regras.podeColocarEmPratica).
   const lideradas = await areasQueLidera(auth.userId).catch(() => [] as string[])
   for (const a of lideradas) {
-    if (!papeis.some((p) => p.area_id === a && p.papel === 'dono')) papeis.push({ area_id: a, papel: 'dono' })
+    for (const papel of ['dono', 'aprovador'] as const) {
+      if (!papeis.some((p) => p.area_id === a && p.papel === papel)) papeis.push({ area_id: a, papel })
+    }
   }
   return {
     userId: auth.userId,
     isAdmin: auth.isAdmin, // dev já entra aqui (autenticar: is_dev conta como admin)
     modulos: auth.modulos,
     papeisArea: papeis,
+    lideraAreas: lideradas,
   }
 }
 
