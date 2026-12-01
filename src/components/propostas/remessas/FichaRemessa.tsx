@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { X, FileText, RefreshCcw, Undo2, BadgeDollarSign, CalendarClock, Send, UserCheck, Link2, Handshake } from 'lucide-react';
 import VendaNoCliente from './VendaNoCliente';
+import { EscolherProposta, LinhaProposta, type PropostaDemo } from './PropostaDemo';
 import { ETAPAS_VENDA, type EtapaVenda } from '@/lib/remessas/venda-cliente';
 import { fetchAuth } from '@/lib/auth/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -19,6 +20,7 @@ interface Ficha {
   omieErro: string | null; voltas: Array<{ numero: string; data: string; cfop: string; destinatario: string; total: number }>;
   itens: Array<{ nCodProd: number; descricao: string | null; qtd: number; valorUnit: number; cfop: string; cst: string | null; origem: string | null }>;
   dadosAdic: string | null; migracaoFaltando: boolean;
+  proposta: PropostaDemo | null;
   vendaCliente: { etapa: EtapaVenda; erro: string | null; proposta_id: number; user_nome: string | null; pedido: { id_pedido: string; status: string } | null } | null;
 }
 const brl = (n: number) => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -33,6 +35,7 @@ export default function FichaRemessa({ chave, onFechar, onMudou, onAbrir }: { ch
   const [msg, setMsg] = useState('');
   const [ocupado, setOcupado] = useState('');
   const [painel, setPainel] = useState<'' | 'renovar' | 'volta' | 'venda' | 'prazo' | 'cliente'>('');
+  const [trocarProposta, setTrocarProposta] = useState(false);
   const [prazo, setPrazo] = useState('');
   const [pedido, setPedido] = useState('');
   const [obs, setObs] = useState('');
@@ -74,6 +77,11 @@ export default function FichaRemessa({ chave, onFechar, onMudou, onAbrir }: { ch
   const podeEmitirNF = pode('remessas', 'emitir') || pode('remessas', 'renovar') || pode('remessas', 'devolver');
   const podeVenderCliente = pode('remessas', 'emitir') && pode('pedidos-maquinas', 'faturar');
   const vc = f?.vendaCliente || null;
+  const podeLigarProposta = pode('remessas', 'acompanhar') || pode('remessas', 'emitir');
+  const ligarProposta = async (propostaId: number | null) => {
+    const j = await acao({ acao: 'proposta', propostaId }, 'proposta', propostaId ? `Proposta #${propostaId} ligada à demonstração.` : 'Proposta desligada.');
+    if (j) setTrocarProposta(false);
+  };
 
   return (
     <div className="rm-modal-fundo" onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
@@ -121,6 +129,32 @@ export default function FichaRemessa({ chave, onFechar, onMudou, onAbrir }: { ch
                 <Link2 size={15} color="#dc2626" />
                 {l.renovadaDe && <button className="rm-btn peq" onClick={() => onAbrir(`${l.conta}-${l.renovadaDe}`)}>← Renovação de uma remessa anterior</button>}
                 {l.renovadaPara && <button className="rm-btn peq" onClick={() => onAbrir(`${l.conta}-${l.renovadaPara}`)}>Renovada pela remessa nova →</button>}
+              </div>
+            )}
+
+            {ehDemo && (
+              <div className="rm-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="rm-sec">Proposta do negócio</div>
+                {f.proposta && !trocarProposta && (
+                  <LinhaProposta p={f.proposta} extra={podeLigarProposta && !vc ? (
+                    <>
+                      <button className="rm-btn peq" disabled={!!ocupado} onClick={() => setTrocarProposta(true)}>Trocar</button>
+                      <button className="rm-btn peq" disabled={!!ocupado} onClick={() => ligarProposta(null)}>Desligar</button>
+                    </>
+                  ) : undefined} />
+                )}
+                {!f.proposta && !trocarProposta && (
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13.5, color: 'var(--text-light)' }}>
+                    <span style={{ flex: '1 1 220px' }}>Nenhuma proposta ligada. Ligue a proposta da máquina para a venda já sair dela e para o histórico juntar os dois.</span>
+                    {podeLigarProposta && <button className="rm-btn pri" disabled={!!ocupado} onClick={() => setTrocarProposta(true)}>Ligar proposta</button>}
+                  </div>
+                )}
+                {trocarProposta && (
+                  <>
+                    <EscolherProposta doc={l.cnpj} ocupado={!!ocupado} onEscolher={(p) => ligarProposta(p.id)} />
+                    <button className="rm-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setTrocarProposta(false)}>Cancelar</button>
+                  </>
+                )}
               </div>
             )}
 

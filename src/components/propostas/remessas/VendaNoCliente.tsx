@@ -37,7 +37,8 @@ export default function VendaNoCliente({ conta, idRemessa, onFeito, onFechar }: 
       setPrev(j); setErro('');
       if (j.processo) { setPropostaId(j.processo.proposta_id); setOsId(j.processo.os_id || ''); }
       else {
-        if (!pid && j.propostas.length === 1) { setPropostaId(j.propostas[0].id); carregar(j.propostas[0].id); }
+        if (!pid && j.proposta) setPropostaId(j.proposta.id); // a ligada à demonstração
+        else if (!pid && j.propostas.length === 1) { setPropostaId(j.propostas[0].id); carregar(j.propostas[0].id); }
         setOsId((o) => o || (j.oss.length === 1 ? j.oss[0].osId : ''));
       }
     } catch (e) { setErro((e as Error).message); }

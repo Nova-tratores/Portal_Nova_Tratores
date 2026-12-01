@@ -12,11 +12,12 @@
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin';
 import type { Conta } from '@/lib/ajustes/conta';
 import * as omie from './omie';
+import { propostaDaLinha, digitos } from './venda-cliente';
 import {
   tipoDaRemessa, situacaoDe, prazoDe, diasEntre, hojeISO, dataISO, dataBR, somarDias, cfopRetornoDemo, cfopDemo,
-  itemRetorno, itemDemo, validarDemo, textoDemo, textoRetorno, codDemo, codRetorno, avisoDevido, limparTexto,
+  itemRetorno, itemDemo, validarDemo, textoDemo, textoRetorno, codDemo, codRetorno, avisoDevido, limparTexto, demosQueSeguram,
   CATEGORIA_RETORNO, CATEGORIA_DEMO, PRAZO_PADRAO_DIAS, SITUACOES, TIPOS,
-  type LinhaRemessa, type ItemSimples,
+  type LinhaRemessa, type ItemSimples, type DemoComProdutos,
 } from './regras';
 
 type Json = omie.Json;
@@ -59,6 +60,7 @@ interface Espelho {
 interface Controle {
   conta_omie: Low; id_remessa: number; prazo_ate: string | null; situacao_manual: string | null; renovada_para: number | null;
   renovada_de: number | null; pedido_venda: string | null; responsavel_id: string | null; obs: string | null; aviso_nivel: number;
+  proposta_id?: number | null; proposta_em?: string | null; proposta_por?: string | null;
 }
 
 const itensDe = (e: Espelho) => {
@@ -103,7 +105,7 @@ function linha(e: Espelho, c: Controle | undefined, portal: Set<string>, hoje: s
     itens: itensDe(e).map((i: { cDescricao?: string }) => String(i.cDescricao || '')).filter(Boolean),
     prazoAte: prazo, diasPrazo: prazo && SITUACOES[situacao].aberta ? diasEntre(hoje, prazo) : null,
     obs: [c?.obs, e.natureza].filter(Boolean).join(' · '), origemPortal: portal.has(`${e.conta_omie}|${e.id_remessa}`),
-    renovadaDe: c?.renovada_de ?? null, renovadaPara: c?.renovada_para ?? null,
+    renovadaDe: c?.renovada_de ?? null, renovadaPara: c?.renovada_para ?? null, propostaId: c?.proposta_id ? Number(c.proposta_id) : null,
   };
 }
 
@@ -164,8 +166,9 @@ export async function lerFicha(conta: Low, idRemessa: number) {
     const { data: pv } = await sb.from('pedidos_maquinas').select('id_pedido,status').eq('id', vc.pedido_maquina_id).maybeSingle();
     vendaCliente = { ...vc, pedido: pv || null };
   }
+  const proposta = c?.proposta_id ? await resumoProposta(Number(c.proposta_id), l.cnpj) : null;
   return {
-    linha: l, controle: c || null, eventos: ev.data || [], emissoes: em.data || [], nf, omieErro, voltas, vendaCliente,
+    linha: l, controle: c || null, eventos: ev.data || [], emissoes: em.data || [], nf, omieErro, voltas, vendaCliente, proposta,
     itens: ((omieDoc?.produtos || []) as Json[]).map((p) => ({
       nCodProd: Number(p.nCodProd), descricao: (itensDe(e as Espelho).find((i: { nCodProduto?: string | number }) => String(i.nCodProduto) === String(p.nCodProd)) as { cDescricao?: string } | undefined)?.cDescricao || null,
       qtd: Number(p.nQtde), valorUnit: Number(p.nValUnit), cfop: p.cCFOP, cst: p.ICMS?.cSitTrib || null, origem: p.ICMS?.cOrigem ?? null,
@@ -244,7 +247,7 @@ export async function buscarProdutos(conta: Low, q: string) {
 // ── emitir demonstração ──────────────────────────────────────────────────────
 export interface DemoArgs {
   conta: Low; nCodCli: number; itens: ItemSimples[]; prazoAte: string; obs?: string | null;
-  renovacaoDe?: number | null; quem: Quem;
+  renovacaoDe?: number | null; quem: Quem; propostaId?: number | null;
 }
 
 export async function criarDemo(a: DemoArgs) {
@@ -290,6 +293,10 @@ export async function criarDemo(a: DemoArgs) {
     qtd_itens: a.itens.length,
   });
   await salvarControle(a.conta, r.id, { prazo_ate: a.prazoAte, responsavel_id: a.quem.id, renovada_de: a.renovacaoDe || null });
+  // a proposta (escolhida na tela ou herdada da demonstração renovada) — sem a migration, segue sem ela
+  let propostaId = a.propostaId || null;
+  if (!propostaId && a.renovacaoDe) propostaId = (await lerControles()).mapa.get(`${a.conta}|${a.renovacaoDe}`)?.proposta_id || null;
+  if (propostaId) await gravarProposta(a.conta, r.id, propostaId, a.quem).catch((e) => console.warn('[remessas] proposta da demonstração:', (e as Error).message));
   await evento(a.conta, r.id, 'emitida', `Remessa de demonstração criada na Omie pelo portal (nº ${numero || '?'}), retorno até ${dataBR(a.prazoAte)}`, a.quem, { cod, cfop });
   return { emissaoId: ficha.id as string, idRemessa: r.id, numero };
 }
@@ -424,6 +431,99 @@ export async function anotar(conta: Low, idRemessa: number, obs: string, quem: Q
 export async function definirResponsavel(conta: Low, idRemessa: number, userId: string | null, quem: Quem) {
   await salvarControle(conta, idRemessa, { responsavel_id: userId });
   await evento(conta, idRemessa, 'responsavel', userId ? 'Responsável pelo acompanhamento definido' : 'Responsável removido', quem, { userId });
+}
+
+// ── proposta ligada à demonstração (sql/remessas-proposta.sql) ──────────────
+export const MSG_MIGRACAO_PROPOSTA = 'Falta aplicar sql/remessas-proposta.sql no banco.';
+const COLS_PROP = 'id, "Cliente", "Cpf/Cpnj", "Cidade", "Marca", "Modelo", "Valor_Total", status, vendedor_nome, criado_em, deleted_at';
+
+export interface PropostaDemo {
+  id: number; cliente: string; documento: string; cidade: string; maquina: string; valor: number; status: string | null;
+  vendedor: string; criadoEm: string | null; deletada: boolean; mesmoCliente: boolean;
+}
+function propostaDemo(r: Record<string, unknown>, docRemessa: string): PropostaDemo {
+  const p = propostaDaLinha(r, []);
+  return {
+    id: p.id, cliente: p.cliente, documento: String(r['Cpf/Cpnj'] || ''), cidade: String(r.Cidade || ''),
+    maquina: [r.Marca, r.Modelo].filter(Boolean).join(' '), valor: p.valor, status: p.status, vendedor: String(r.vendedor_nome || ''),
+    criadoEm: (r.criado_em as string) || null, deletada: p.deletada, mesmoCliente: !!p.documento && p.documento === digitos(docRemessa),
+  };
+}
+async function resumoProposta(id: number, docRemessa: string): Promise<PropostaDemo | null> {
+  const { data } = await sb.from('v_formulario').select(COLS_PROP).eq('id', id).maybeSingle();
+  return data ? propostaDemo(data as Record<string, unknown>, docRemessa) : null;
+}
+
+/** Propostas para ligar: as do mesmo CPF/CNPJ da remessa primeiro; com busca, por nº, cliente ou máquina. */
+export async function buscarPropostas(q: string, docRemessa: string): Promise<PropostaDemo[]> {
+  const t = limparTexto(q).replace(/[%,()"]/g, ' ').trim();
+  const d = digitos(docRemessa);
+  const linhas: Record<string, unknown>[] = [];
+  const junta = (rs: unknown[] | null) => { for (const r of (rs || []) as Record<string, unknown>[]) if (!linhas.some((x) => x.id === r.id)) linhas.push(r); };
+  if (d.length >= 11) {
+    const { data } = await sb.from('v_formulario').select(COLS_PROP).ilike('"Cpf/Cpnj"', `%${d.split('').join('%')}%`)
+      .is('deleted_at', null).order('id', { ascending: false }).limit(30);
+    junta(((data || []) as Record<string, unknown>[]).filter((r) => digitos(r['Cpf/Cpnj']) === d));
+  }
+  if (t) {
+    const num = /^#?\d{1,7}$/.test(t) ? Number(t.replace('#', '')) : 0;
+    if (num) { const { data } = await sb.from('v_formulario').select(COLS_PROP).eq('id', num).is('deleted_at', null); junta(data); }
+    if (t.length >= 3) {
+      const like = `%${t.split(/\s+/).join('%')}%`;
+      const { data } = await sb.from('v_formulario').select(COLS_PROP).is('deleted_at', null)
+        .or(`Cliente.ilike.${like},Modelo.ilike.${like},"Cpf/Cpnj".ilike.${like}`).order('id', { ascending: false }).limit(25);
+      junta(data);
+    }
+  }
+  return linhas.map((r) => propostaDemo(r, docRemessa)).sort((a, b) => Number(b.mesmoCliente) - Number(a.mesmoCliente) || b.id - a.id);
+}
+
+async function gravarProposta(conta: Low, idRemessa: number, propostaId: number | null, quem: Quem) {
+  const { error } = await sb.from('remessas_controle').upsert({
+    conta_omie: conta, id_remessa: idRemessa, proposta_id: propostaId, proposta_em: propostaId ? agora() : null,
+    proposta_por: propostaId ? quem.nome : null, atualizado_em: agora(),
+  }, { onConflict: 'conta_omie,id_remessa' });
+  if (error) {
+    if (error.code === '42703' || /proposta_/.test(error.message || '')) throw new ErroRemessa(MSG_MIGRACAO_PROPOSTA, 503, true);
+    throw tabelaFaltando(error) ? new ErroRemessa(MSG_MIGRACAO, 503, true) : error;
+  }
+}
+
+/** Liga (ou desliga, com null) a proposta do negócio à demonstração. Não mexe na Omie. */
+export async function ligarProposta(conta: Low, idRemessa: number, propostaId: number | null, quem: Quem) {
+  const { data: e } = await sb.from('remessas').select('destinatario_cnpj').eq('conta_omie', conta).eq('id_remessa', idRemessa).maybeSingle();
+  if (!e) throw new ErroRemessa('Remessa não encontrada.', 404);
+  let p: PropostaDemo | null = null;
+  if (propostaId) {
+    p = await resumoProposta(propostaId, String(e.destinatario_cnpj || ''));
+    if (!p) throw new ErroRemessa(`Proposta #${propostaId} não encontrada.`, 404);
+    if (p.deletada) throw new ErroRemessa(`A proposta #${propostaId} está na lixeira.`);
+  }
+  await gravarProposta(conta, idRemessa, propostaId, quem);
+  await evento(conta, idRemessa, 'proposta', p
+    ? `Proposta ligada: #${p.id} · ${p.cliente}${p.maquina ? ` · ${p.maquina}` : ''}${p.mesmoCliente ? '' : ' (outro CPF/CNPJ)'}`
+    : 'Proposta desligada da demonstração', quem, { propostaId });
+  return { proposta: p };
+}
+
+// ── trava do faturamento do pedido de máquina ────────────────────────────────
+/** Demonstrações ABERTAS (NF emitida, sem volta) da empresa que levam algum destes produtos. */
+export async function demosAbertasComProdutos(conta: Low, codigos: Array<number | string | null | undefined>): Promise<DemoComProdutos[]> {
+  const alvo = codigos.map((c) => String(c ?? '').trim()).filter((c) => c && c !== '0');
+  if (!alvo.length) return [];
+  const { data, error } = await sb.from('remessas').select('id_remessa,conta_omie,numero_nfe,emissao,natureza,cfop,status,destinatario,destinatario_cnpj,total_nfe,itens,atualizado_em')
+    .eq('conta_omie', conta).in('cfop', ['5.912', '6.912']).not('status', 'in', '("Cancelada","Devolvida")').limit(2000);
+  if (error) throw error;
+  const esp = ((data || []) as Espelho[]).filter((e) => itensDe(e).some((i: { nCodProduto?: string | number }) => alvo.includes(String(i.nCodProduto ?? '').trim())));
+  if (!esp.length) return [];
+  const { mapa } = await lerControles();
+  const hoje = hojeISO();
+  const demos: DemoComProdutos[] = esp.map((e) => {
+    const l = linha(e, mapa.get(`${e.conta_omie}|${e.id_remessa}`), new Set(), hoje, new Set());
+    return { conta: l.conta, idRemessa: l.idRemessa, numero: l.numero, destinatario: l.destinatario, situacao: l.situacao, tipo: l.tipo,
+      produtos: itensDe(e).map((i: { nCodProduto?: string | number }) => i.nCodProduto ?? '') };
+  });
+  return demosQueSeguram(demos, conta, alvo);
 }
 
 // ── avisos de prazo (agendador, diário) ──────────────────────────────────────

@@ -340,6 +340,7 @@ function CartaoDemo({ d, onAbrir }: { d: LinhaRemessa; onAbrir: () => void }) {
       <div className="rm-barra"><i style={{ width: `${pct}%`, background: s.cor }} /></div>
       <div style={{ display: 'flex', fontSize: 12.5, gap: 8, flexWrap: 'wrap' }}>
         <span><b>Nº {d.numero}</b> · {d.conta.toUpperCase()}</span>
+        <span style={{ fontWeight: 600, color: d.propostaId ? 'var(--mx-fg-red, #b91c1c)' : 'var(--mx-fg-amber, #b45309)' }}>{d.propostaId ? `Proposta #${d.propostaId}` : 'sem proposta'}</span>
         <span style={{ marginLeft: 'auto' }}>saiu {dataBR(d.emissao)}</span>
       </div>
     </button>

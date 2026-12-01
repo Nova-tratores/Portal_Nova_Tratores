@@ -235,6 +235,32 @@ export interface LinhaRemessa {
   origemPortal: boolean;
   renovadaDe: number | null;
   renovadaPara: number | null;
+  propostaId: number | null;   // proposta ligada à demonstração (sql/remessas-proposta.sql)
+}
+
+// ── trava do faturamento: máquina ainda em demonstração ──────────────────────
+/** Situações em que a máquina está FORA (NF de demonstração emitida e sem volta). "Sem nota" não segura. */
+export const SITUACOES_QUE_SEGURAM: Situacao[] = ['em_demonstracao', 'vence_logo', 'vencida', 'conferir'];
+
+export interface DemoComProdutos {
+  conta: 'nova' | 'castro'; idRemessa: number; numero: string; destinatario: string; situacao: Situacao;
+  tipo: TipoRemessa; produtos: Array<string | number>;
+}
+
+/** Demonstrações abertas que levam algum dos produtos (codigo_produto da Omie) do pedido, na mesma empresa. */
+export function demosQueSeguram(demos: DemoComProdutos[], conta: 'nova' | 'castro', codigos: Array<number | string | null | undefined>): DemoComProdutos[] {
+  const alvo = new Set(codigos.map((c) => String(c ?? '').trim()).filter((c) => c && c !== '0'));
+  if (!alvo.size) return [];
+  return demos.filter((d) => d.conta === conta && d.tipo === 'demonstracao' && SITUACOES_QUE_SEGURAM.includes(d.situacao)
+    && d.produtos.some((p) => alvo.has(String(p ?? '').trim())));
+}
+
+/** Texto do bloqueio do faturamento (vazio = pode faturar). */
+export function mensagemDemoAberta(demos: DemoComProdutos[]): string {
+  if (!demos.length) return '';
+  const lista = demos.map((d) => `remessa nº ${d.numero || d.idRemessa} (${d.destinatario || 'cliente'}, ${SITUACOES[d.situacao].rotulo.toLowerCase()})`).join('; ');
+  return `A máquina ainda está em demonstração: ${lista}. Antes de faturar, registre a volta em Proposta Comercial › Demonstrações ` +
+    `(ou use "Vendeu — fica com o cliente", que faz a volta simbólica). Se ela já voltou por fora, marque "Já voltou" na ficha.`;
 }
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -243,7 +269,7 @@ export function casaBusca(l: LinhaRemessa, q: string): boolean {
   const t = semAcento(q.trim());
   if (!t) return true;
   const d = dig(t);
-  const alvo = semAcento([l.numero, l.destinatario, l.cnpj, l.cfop, l.obs, ...l.itens, TIPOS[l.tipo].rotulo, SITUACOES[l.situacao].rotulo].join(' | '));
+  const alvo = semAcento([l.numero, l.propostaId ? `#${l.propostaId} proposta ${l.propostaId}` : '', l.destinatario, l.cnpj, l.cfop, l.obs, ...l.itens, TIPOS[l.tipo].rotulo, SITUACOES[l.situacao].rotulo].join(' | '));
   if (alvo.includes(t)) return true;
   return d.length >= 3 && (dig(l.numero).replace(/^0+/, '') === d.replace(/^0+/, '') || dig(l.cnpj).includes(d));
 }

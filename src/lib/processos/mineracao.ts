@@ -6,7 +6,7 @@
 // (retrabalho), caminhos mais comuns e quem faz o quê — robô separado de pessoa.
 // Pura (client-safe, sem banco): a rota lê a fonte e normaliza; a tela só desenha.
 
-export type TipoAtor = 'pessoa' | 'robo' | 'compartilhado';
+export type TipoAtor = 'pessoa' | 'robo' | 'compartilhado' | 'desconhecido';
 
 export interface EventoProcesso {
   caso: string;
@@ -231,34 +231,34 @@ export interface LinhaLogOS {
   created_at: string | null;
 }
 
-const ROBO = /^(sistema\b|admin\.sistema@|tratorilson|autom[aá]tico)/i;
+const ROBO = /^(sistema\b|sistema@|admin\.sistema@|tratorilson|autom[aá]tico|portal \(|rob[oô](?![a-zà-ú])|cron\b)/i;
 const COMPARTILHADO = /^(posvendas\d*\.?novatratores@|appnovat@)/i;
 
-function semAcento(s: string) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+export function semAcento(s: string) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+/** Quem não ficou registrado (fonte sem autoria e sem log que case com a troca). */
+export const SEM_REGISTRO = 'Sem registro de quem fez';
 
 /**
- * Quem fez a troca: e-mail vira o nome do cadastro do portal (`nomes` = email minúsculo → nome);
- * nomes que só diferem por acento/caixa viram um só (a grafia mais usada). Robô = "Sistema",
- * "Tratorilson (auto)", "Automático (datas)", admin.sistema ou ação "Auto-move".
+ * Quem fez a troca a partir do que a fonte gravou (e-mail, nome ou "Sistema"):
+ * e-mail vira o nome do cadastro do portal (`nomes` = email minúsculo → nome). Robô = "Sistema",
+ * "Tratorilson (auto)", "Automático (datas)", admin.sistema, "Portal (…)" ou ação "Auto-move".
+ * Vazio = robô, salvo `vazioEhDesconhecido` (fonte que não guarda autor nenhum).
  */
-export function eventosDasOS(linhas: LinhaLogOS[], nomes: Record<string, string>): EventoProcesso[] {
-  const brutos = linhas.map((l) => {
-    const usu = String(l.UsuEmail || '').trim();
-    const acao = String(l.acao || '');
-    let tipo: TipoAtor = 'pessoa';
-    let quem = usu || 'não informado';
-    if (!usu || ROBO.test(usu) || /^auto-move/i.test(acao)) { tipo = 'robo'; quem = /tratorilson/i.test(usu) ? 'Tratorilson (robô)' : 'Automático do portal'; }
-    else if (usu.includes('@')) {
-      const nome = nomes[usu.toLowerCase()];
-      if (nome) quem = nome.trim();
-      else { quem = `${usu.split('@')[0]} (login)`; if (COMPARTILHADO.test(usu)) { tipo = 'compartilhado'; quem = `${usu.split('@')[0]} (login compartilhado)`; } }
-    }
-    return {
-      caso: String(l.Id_ppo || ''), de: String(l.Status_Anterior || '').trim(), para: String(l.Status_Atual || '').trim(),
-      quem, tipo, em: String(l.created_at || ''),
-    };
-  });
-  // mesma pessoa com grafias diferentes ("Jose Ortiz" × "José Ortiz"): a mais usada vence
+export function atorDe(usuario: string | null | undefined, nomes: Record<string, string>, opts: { acao?: string | null; vazioEhDesconhecido?: boolean } = {}): { quem: string; tipo: TipoAtor } {
+  const usu = String(usuario || '').trim();
+  const acao = String(opts.acao || '');
+  if (!usu && opts.vazioEhDesconhecido) return { quem: SEM_REGISTRO, tipo: 'desconhecido' };
+  if (!usu || ROBO.test(usu) || /^auto-move/i.test(acao)) return { quem: /tratorilson/i.test(usu) ? 'Tratorilson (robô)' : 'Automático do portal', tipo: 'robo' };
+  if (!usu.includes('@')) return { quem: usu, tipo: 'pessoa' };
+  const nome = nomes[usu.toLowerCase()];
+  if (nome) return { quem: nome.trim(), tipo: 'pessoa' };
+  if (COMPARTILHADO.test(usu)) return { quem: `${usu.split('@')[0]} (login compartilhado)`, tipo: 'compartilhado' };
+  return { quem: `${usu.split('@')[0]} (login)`, tipo: 'pessoa' };
+}
+
+/** Mesma pessoa com grafias diferentes ("Jose Ortiz" × "José Ortiz"): a mais usada vence. */
+export function unificarGrafias(brutos: EventoProcesso[]): EventoProcesso[] {
   const cont = new Map<string, Map<string, number>>();
   for (const e of brutos) {
     if (e.tipo !== 'pessoa') continue;
@@ -269,6 +269,14 @@ export function eventosDasOS(linhas: LinhaLogOS[], nomes: Record<string, string>
   const canon = new Map<string, string>();
   for (const [k, m] of cont) canon.set(k, [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]);
   return brutos.map((e) => (e.tipo === 'pessoa' ? { ...e, quem: canon.get(semAcento(e.quem)) || e.quem } : e));
+}
+
+/** OS do Pós-venda: cada linha do logs_ppo com Status_Atual vira uma troca. */
+export function eventosDasOS(linhas: LinhaLogOS[], nomes: Record<string, string>): EventoProcesso[] {
+  return unificarGrafias(linhas.map((l) => ({
+    caso: String(l.Id_ppo || ''), de: String(l.Status_Anterior || '').trim(), para: String(l.Status_Atual || '').trim(),
+    ...atorDe(l.UsuEmail, nomes, { acao: l.acao }), em: String(l.created_at || ''),
+  })));
 }
 
 /** Ordem das fases da OS: a do quadro + nomes antigos que ainda aparecem no histórico. */

@@ -1,13 +1,14 @@
 'use client'
 // Aba "Processos" de /atividades: Fluxograma | Organograma (?vista=organograma).
-// Fluxograma = caminho REAL das OS do Pós-venda, montado das trocas de fase gravadas (logs_ppo). Fases em coluna na ordem do quadro; setas para baixo/à direita =
-// avanço, à esquerda em vermelho = volta (retrabalho). Dados de /api/processos/os.
+// Fluxograma = caminho REAL de um processo do portal (?processo=os|ppv|garantias|sc|…, catálogo em lib/processos/catalogo.ts),
+// montado das trocas de fase gravadas. Fases em coluna na ordem do quadro; setas para baixo/à direita = avanço, à esquerda em
+// vermelho = volta (retrabalho) ou marco fora de ordem. Dados de /api/processos/<processo>.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { RefreshCw, Workflow, Network } from 'lucide-react'
 import { authHeaders } from '@/lib/auth/client'
 import { Tile, type Tema } from '@/components/comum/PainelBarras'
-import { faseOS } from '@/lib/pos/relacao'
+import { PROCESSOS, processoInfo, type ProcessoInfo } from '@/lib/processos/catalogo'
 import Organograma from './Organograma'
 import type { ResumoProcesso, SetaProcesso, FaseProcesso, TipoAtor } from '@/lib/processos/mineracao'
 
@@ -18,7 +19,7 @@ const TEMA: Tema = {
   bg: 'var(--portal-bg-secondary)', primaryLight: '#f0f9ff', primaryText: '#0369A1',
 }
 
-type Resp = ResumoProcesso & { linhasLidas: number; error?: string }
+type Resp = ResumoProcesso & { processo: string; linhasLidas: number; avisos?: string[]; error?: string }
 
 const PRESETS = [{ label: '30 dias', dias: 30 }, { label: '90 dias', dias: 90 }, { label: '180 dias', dias: 180 }, { label: 'Tudo', dias: 0 }]
 const isoDia = (d: Date) => d.toISOString().slice(0, 10)
@@ -36,6 +37,7 @@ const SELO: Record<TipoAtor, { txt: string; cor: string; bg: string }> = {
   pessoa: { txt: 'pessoa', cor: '#0369A1', bg: '#f0f9ff' },
   robo: { txt: 'automático', cor: '#737373', bg: '#f5f5f5' },
   compartilhado: { txt: 'login compartilhado', cor: '#b45309', bg: '#fffbeb' },
+  desconhecido: { txt: 'sem registro', cor: '#737373', bg: '#f5f5f5' },
 }
 
 const card: React.CSSProperties = { background: '#ffffff', borderRadius: '16px', border: '1px solid #f0f0f0', boxShadow: '0 1px 3px rgba(0,0,0,0.04)', overflow: 'hidden' }
@@ -49,7 +51,8 @@ const sub: React.CSSProperties = { fontSize: '12px', color: '#a3a3a3', margin: 0
 const W = 760, BOX_W = 250, BOX_H = 46, GAP = 18, TOPO = 16
 const CX = W / 2
 
-function Fluxograma({ fases, setas, minN, sel, onSel }: { fases: FaseProcesso[]; setas: SetaProcesso[]; minN: number; sel: string | null; onSel: (f: string | null) => void }) {
+function Fluxograma({ info, fases, setas, minN, sel, onSel }: { info: ProcessoInfo; fases: FaseProcesso[]; setas: SetaProcesso[]; minN: number; sel: string | null; onSel: (f: string | null) => void }) {
+  const faseOS = info.visual
   const [hover, setHover] = useState<string | null>(null)
   const pos = new Map(fases.map((f, i) => [f.fase, i]))
   const yDe = (i: number) => TOPO + i * (BOX_H + GAP)
@@ -68,7 +71,7 @@ function Fluxograma({ fases, setas, minN, sel, onSel }: { fases: FaseProcesso[];
   const ligado = (s: SetaProcesso) => !sel || s.de === sel || s.para === sel
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxWidth: W, display: 'block', margin: '0 auto' }} role="img" aria-label="Fluxograma das OS">
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: 560, maxWidth: W, display: 'block', margin: '0 auto' }} role="img" aria-label={`Fluxograma: ${info.rotulo}`}>
       <defs>
         <marker id="pf-seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369A1" /></marker>
         <marker id="pf-volta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626" /></marker>
@@ -100,7 +103,7 @@ function Fluxograma({ fases, setas, minN, sel, onSel }: { fases: FaseProcesso[];
             {(ativo || (ligado(s) && s.n >= max * 0.08)) && op > 0.1 && (
               <text x={lx} y={ly} fontSize={11} fontWeight={700} fill={cor} textAnchor={s.volta && j !== i + 1 ? 'end' : 'start'}>{n(s.n)}</text>
             )}
-            <title>{`${faseOS(s.de).label} → ${faseOS(s.para).label}\n${n(s.n)} vezes em ${n(s.casos)} OS${s.volta ? ' (volta)' : ''}\nTempo parado antes de passar (mediana): ${tempoMed(s)} — medido em ${n(s.medidas)}\nAutomático: ${n(s.robo)}${s.quem.length ? '\nQuem passou: ' + s.quem.slice(0, 4).map(([q, c]) => `${q} (${c})`).join(', ') : ''}`}</title>
+            <title>{`${faseOS(s.de).label} → ${faseOS(s.para).label}\n${n(s.n)} vezes em ${n(s.casos)} ${info.unidade}${s.volta ? ` (${info.rotuloVolta})` : ''}\nTempo parado antes de passar (mediana): ${tempoMed(s)} — medido em ${n(s.medidas)}\nAutomático: ${n(s.robo)}${s.quem.length ? '\nQuem passou: ' + s.quem.slice(0, 4).map(([q, c]) => `${q} (${c})`).join(', ') : ''}`}</title>
           </g>
         )
       })}
@@ -112,11 +115,11 @@ function Fluxograma({ fases, setas, minN, sel, onSel }: { fases: FaseProcesso[];
           <g key={f.fase} onClick={() => onSel(ativo ? null : f.fase)} style={{ cursor: 'pointer' }}>
             <rect x={CX - BOX_W / 2} y={y} width={BOX_W} height={BOX_H} rx={10} fill={fo.bg} stroke={ativo ? fo.text : '#e5e5e5'} strokeWidth={ativo ? 2.5 : 1} />
             <text x={CX - BOX_W / 2 + 12} y={y + 19} fontSize={13} fontWeight={800} fill={fo.text}>{fo.label}</text>
-            <text x={CX - BOX_W / 2 + 12} y={y + 36} fontSize={11} fill="#525252">{`${n(f.casos)} OS · fica ${tempoMed(f)}`}</text>
-            {f.paradosAgora > 0 && f.fase !== 'Concluída' && f.fase !== 'Cancelada' && (
+            <text x={CX - BOX_W / 2 + 12} y={y + 36} fontSize={11} fill="#525252">{`${n(f.casos)} ${info.unidade} · fica ${tempoMed(f)}`}</text>
+            {f.paradosAgora > 0 && !info.finais.includes(f.fase) && (
               <text x={CX + BOX_W / 2 - 12} y={y + 28} fontSize={11} fontWeight={700} fill="#b45309" textAnchor="end">{`${n(f.paradosAgora)} parada${f.paradosAgora > 1 ? 's' : ''}`}</text>
             )}
-            <title>{`${f.fase}\n${n(f.casos)} OS passaram · ${n(f.entradas)} entradas · ${n(f.saidas)} saídas\nTempo parado (mediana): ${tempoMed(f)} — medido em ${n(f.medidas)}\nComeçaram aqui: ${n(f.inicios)}\nParadas nela agora: ${n(f.paradosAgora)}`}</title>
+            <title>{`${fo.label}\n${n(f.casos)} ${info.unidade} passaram · ${n(f.entradas)} entradas · ${n(f.saidas)} saídas\nTempo parado (mediana): ${tempoMed(f)} — medido em ${n(f.medidas)}\nComeçaram aqui: ${n(f.inicios)}\nParadas nela agora: ${n(f.paradosAgora)}`}</title>
           </g>
         )
       })}
@@ -124,12 +127,12 @@ function Fluxograma({ fases, setas, minN, sel, onSel }: { fases: FaseProcesso[];
   )
 }
 
-function ListaSetas({ itens, campo }: { itens: SetaProcesso[]; campo: 'de' | 'para' }) {
+function ListaSetas({ info, itens, campo }: { info: ProcessoInfo; itens: SetaProcesso[]; campo: 'de' | 'para' }) {
   return (
     <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0 12px', fontSize: '12px' }}>
       {itens.slice(0, 8).map((s) => (
         <li key={s.de + s.para} style={{ padding: '3px 0', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-          <span style={{ color: s.volta ? '#dc2626' : 'var(--portal-text)' }}>{s.volta ? '↩ ' : ''}{faseOS(s[campo]).label}</span>
+          <span style={{ color: s.volta ? '#dc2626' : 'var(--portal-text)' }}>{s.volta ? '↩ ' : ''}{info.visual(s[campo]).label}</span>
           <span style={{ color: '#737373', whiteSpace: 'nowrap' }}>{n(s.n)} · {tempoMed(s)}</span>
         </li>
       ))}
@@ -138,15 +141,15 @@ function ListaSetas({ itens, campo }: { itens: SetaProcesso[]; campo: 'de' | 'pa
   )
 }
 
-function DetalheFase({ f, setas }: { f: FaseProcesso; setas: SetaProcesso[] }) {
-  const fo = faseOS(f.fase)
+function DetalheFase({ info, f, setas }: { info: ProcessoInfo; f: FaseProcesso; setas: SetaProcesso[] }) {
+  const fo = info.visual(f.fase)
   const saem = setas.filter((s) => s.de === f.fase)
   const entram = setas.filter((s) => s.para === f.fase)
   return (
     <div style={{ ...card, padding: '14px 16px', borderTop: `4px solid ${fo.text}` }}>
       <h3 style={{ ...titulo, color: fo.text }}>{fo.label}</h3>
-      <p style={{ ...sub, marginBottom: 10 }}>{n(f.casos)} OS passaram · fica {tempoMed(f)} (mediana de {n(f.medidas)}) · {n(f.paradosAgora)} nela agora</p>
-      <div style={{ fontSize: '11px', fontWeight: 700, color: '#a3a3a3', textTransform: 'uppercase', letterSpacing: '1px' }}>Quem tira a OS daqui</div>
+      <p style={{ ...sub, marginBottom: 10 }}>{n(f.casos)} {info.unidade} passaram · fica {tempoMed(f)} (mediana de {n(f.medidas)}) · {n(f.paradosAgora)} nela agora</p>
+      <div style={{ fontSize: '11px', fontWeight: 700, color: '#a3a3a3', textTransform: 'uppercase', letterSpacing: '1px' }}>Quem tira daqui</div>
       <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0 12px', fontSize: '12px' }}>
         {f.quemMove.map(([q, c, t]) => (
           <li key={q} style={{ padding: '3px 0', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
@@ -157,9 +160,9 @@ function DetalheFase({ f, setas }: { f: FaseProcesso; setas: SetaProcesso[] }) {
         {!f.quemMove.length && <li style={{ color: '#a3a3a3' }}>ninguém (fase final)</li>}
       </ul>
       <div style={{ fontSize: '11px', fontWeight: 700, color: '#a3a3a3', textTransform: 'uppercase', letterSpacing: '1px' }}>Vai para</div>
-      <ListaSetas itens={saem} campo="para" />
+      <ListaSetas info={info} itens={saem} campo="para" />
       <div style={{ fontSize: '11px', fontWeight: 700, color: '#a3a3a3', textTransform: 'uppercase', letterSpacing: '1px' }}>Vem de</div>
-      <ListaSetas itens={entram} campo="de" />
+      <ListaSetas info={info} itens={entram} campo="de" />
     </div>
   )
 }
@@ -186,86 +189,125 @@ export default function ProcessosAba() {
         {botao('fluxograma', 'Fluxograma', <Workflow size={14} />)}
         {botao('organograma', 'Organograma', <Network size={14} />)}
       </div>
-      {vista === 'organograma' ? <Organograma /> : <FluxogramaOS />}
+      {vista === 'organograma' ? <Organograma /> : <FluxogramaProcesso />}
     </div>
   )
 }
 
-function FluxogramaOS() {
+function FluxogramaProcesso() {
+  const sp = useSearchParams()
+  const router = useRouter()
+  const info = processoInfo(sp.get('processo'))
+  const escolherProcesso = (id: string) => {
+    const p = new URLSearchParams(sp.toString())
+    p.set('tab', 'processos')
+    if (id === 'os') p.delete('processo'); else p.set('processo', id)
+    router.replace(`?${p}`, { scroll: false })
+  }
   const [dias, setDias] = useState(0)
-  const [minN, setMinN] = useState(5)
-  const [sel, setSel] = useState<string | null>(null)
-  const [dados, setDados] = useState<Resp | null>(null)
+  // null = automático (1 quando há pouco movimento, senão 5); vale até trocar de processo
+  const [minEscolhido, setMinN] = useState<{ processo: string; n: number } | null>(null)
+  const [sel, setSel] = useState<{ processo: string; fase: string } | null>(null)
+  const [resp, setDados] = useState<Resp | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
+  const grupos = useMemo(() => [...new Set(PROCESSOS.map((p) => p.grupo))], [])
 
   const carregar = useCallback(async () => {
     setCarregando(true); setErro('')
     try {
       const p = new URLSearchParams()
       if (dias) { const ate = new Date(Date.now() - 3 * 3600000); p.set('ate', isoDia(ate)); p.set('de', isoDia(new Date(ate.getTime() - (dias - 1) * 86400000))) }
-      const r = await fetch(`/api/processos/os?${p}`, { headers: await authHeaders() })
+      const r = await fetch(`/api/processos/${info.id}?${p}`, { headers: await authHeaders() })
       const j = await r.json()
       if (!r.ok) throw new Error(j.error || `Erro ${r.status}`)
       setDados(j)
     } catch (e) { setErro((e as Error).message) } finally { setCarregando(false) }
-  }, [dias])
+  }, [dias, info.id])
   useEffect(() => { carregar() }, [carregar])
 
-  const faseSel = useMemo(() => dados?.fases.find((f) => f.fase === sel) || null, [dados, sel])
+  // dados, fase escolhida e filtro de setas só valem para o processo em que foram feitos
+  const dados = resp && resp.processo === info.id ? resp : null
+  const minN = minEscolhido?.processo === info.id ? minEscolhido.n : (dados && dados.eventos < 60 ? 1 : 5)
+  const faseAtual = sel?.processo === info.id ? sel.fase : null
+  const faseSel = useMemo(() => dados?.fases.find((f) => f.fase === faseAtual) || null, [dados, faseAtual])
   const voltas = useMemo(() => (dados?.setas || []).filter((s) => s.volta).reduce((a, s) => a + s.n, 0), [dados])
+  const un = info.unidade
+  const ehOS = info.id === 'os'
 
   return (
     <div>
       <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px' }}>
         <Workflow size={18} color="#0369A1" />
-        <strong style={{ fontSize: '14px' }}>OS do Pós-venda</strong>
-        <span style={{ fontSize: '12px', color: '#a3a3a3' }}>— o caminho real, montado das trocas de fase gravadas</span>
-        <div style={{ flex: 1 }} />
-        {PRESETS.map((p) => (
-          <button key={p.label} onClick={() => setDias(p.dias)} style={{ ...inp, padding: '6px 12px', cursor: 'pointer', fontWeight: 600, background: dias === p.dias ? '#0369A1' : '#fafafa', color: dias === p.dias ? '#fff' : 'var(--portal-text)' }}>{p.label}</button>
-        ))}
-        <label style={{ fontSize: '12px', display: 'flex', gap: 6, alignItems: 'center' }} title="Esconde as setas com pouco movimento para o desenho ficar legível">
-          setas com ao menos
-          <input type="number" min={1} value={minN} onChange={(e) => setMinN(Math.max(1, Number(e.target.value) || 1))} style={{ ...inp, width: 64, padding: '5px 8px' }} />
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 260px', minWidth: 0 }}>
+          <span style={{ fontSize: '12px', color: 'var(--portal-text-muted)', whiteSpace: 'nowrap' }}>Processo</span>
+          <select value={info.id} onChange={(e) => escolherProcesso(e.target.value)} aria-label="Escolher o processo"
+            style={{ ...inp, fontWeight: 700, minHeight: 40, flex: 1, minWidth: 0, maxWidth: 340, cursor: 'pointer' }}>
+            {grupos.map((g) => (
+              <optgroup key={g} label={g}>
+                {PROCESSOS.filter((p) => p.grupo === g).map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
+              </optgroup>
+            ))}
+          </select>
         </label>
-        <button onClick={carregar} disabled={carregando} style={{ ...inp, padding: '6px 10px', cursor: 'pointer' }} title="Atualizar"><RefreshCw size={14} className={carregando ? 'animate-spin' : ''} /></button>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          {PRESETS.map((p) => (
+            <button key={p.label} onClick={() => setDias(p.dias)} style={{ ...inp, padding: '6px 12px', minHeight: 40, cursor: 'pointer', fontWeight: 600, background: dias === p.dias ? '#0369A1' : '#fafafa', color: dias === p.dias ? '#fff' : 'var(--portal-text)' }}>{p.label}</button>
+          ))}
+          <label style={{ fontSize: '12px', display: 'flex', gap: 6, alignItems: 'center' }} title="Esconde as setas com pouco movimento para o desenho ficar legível">
+            setas com ao menos
+            <input type="number" min={1} value={minN} onChange={(e) => setMinN({ processo: info.id, n: Math.max(1, Number(e.target.value) || 1) })} style={{ ...inp, width: 64, padding: '5px 8px', minHeight: 40 }} />
+          </label>
+          <button onClick={carregar} disabled={carregando} style={{ ...inp, padding: '6px 10px', minHeight: 40, minWidth: 40, cursor: 'pointer' }} title="Atualizar" aria-label="Atualizar"><RefreshCw size={14} className={carregando ? 'animate-spin' : ''} /></button>
+        </div>
       </div>
 
       {erro && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: '10px 16px', marginBottom: 12, fontSize: 13, color: '#b91c1c' }}>{erro}</div>}
+      {(dados?.avisos || []).map((a) => (
+        <div key={a} style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, padding: '10px 16px', marginBottom: 12, fontSize: 13, color: '#92400e' }}>{a}</div>
+      ))}
       {!dados && carregando && <div style={{ padding: 40, textAlign: 'center', color: '#a3a3a3' }}>Montando o fluxo…</div>}
+      {dados && dados.casos === 0 && !carregando && (
+        <div style={{ ...card, padding: 24, textAlign: 'center', color: '#737373', fontSize: 13, marginBottom: 16 }}>Nenhuma troca de fase registrada neste período.</div>
+      )}
 
-      {dados && (
+      {dados && dados.casos > 0 && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', marginBottom: '16px' }}>
-            <Tile tema={TEMA} label="OS no histórico" valor={n(dados.casos)} sub={dados.periodo.de ? `desde ${new Date(dados.periodo.de).toLocaleDateString('pt-BR')}` : undefined} />
-            <Tile tema={TEMA} label="Trocas de fase" valor={n(dados.eventos)} sub={`${pct(dados.pctRobo)} feitas pelo automático`} cor="#737373" />
-            <Tile tema={TEMA} label="OS que voltaram" valor={n(dados.casosComVolta)} sub={`${pct(dados.casosComVolta / Math.max(1, dados.casos))} das OS · ${n(voltas)} voltas`} cor="#dc2626" />
-            <Tile tema={TEMA} label="Caminho mais comum" valor={dados.caminhos[0] ? `${pct(dados.caminhos[0].n / Math.max(1, dados.casos))}` : '—'} sub="das OS seguem o 1º caminho abaixo" cor="#047857" />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+            <Tile tema={TEMA} label={`${un} no histórico`} valor={n(dados.casos)} sub={dados.periodo.de ? `desde ${new Date(dados.periodo.de).toLocaleDateString('pt-BR')}` : undefined} />
+            <Tile tema={TEMA} label={info.rotuloVolta === 'volta' ? 'Trocas de fase' : 'Passagens entre marcos'} valor={n(dados.eventos)} sub={`${pct(dados.pctRobo)} feitas pelo automático`} cor="#737373" />
+            <Tile tema={TEMA} label={info.rotuloVolta === 'volta' ? `${un} que voltaram` : `${un} com marco fora de ordem`} valor={n(dados.casosComVolta)} sub={`${pct(dados.casosComVolta / Math.max(1, dados.casos))} das ${un} · ${n(voltas)} ${info.rotuloVolta === 'volta' ? 'voltas' : 'vezes'}`} cor="#dc2626" />
+            <Tile tema={TEMA} label="Caminho mais comum" valor={dados.caminhos[0] ? `${pct(dados.caminhos[0].n / Math.max(1, dados.casos))}` : '—'} sub={`das ${un} seguem o 1º caminho abaixo`} cor="#047857" />
           </div>
 
           <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: '16px' }}>
             <div style={{ ...card, flex: '1 1 520px', padding: '14px 12px', minWidth: 0 }}>
-              <h3 style={{ ...titulo, padding: '0 6px' }}>Fluxograma real</h3>
+              <h3 style={{ ...titulo, padding: '0 6px' }}>Fluxograma real · {info.rotulo}</h3>
               <p style={{ ...sub, padding: '0 6px 10px' }}>
-                Fases na ordem do quadro. Azul = avança (à direita quando pula fases), <span style={{ color: '#dc2626' }}>vermelho = volta</span>. Espessura = quantas vezes.
+                Fases na ordem do quadro. Azul = avança (à direita quando pula fases), <span style={{ color: '#dc2626' }}>vermelho = {info.rotuloVolta}</span>. Espessura = quantas vezes.
                 Passe o mouse numa seta para ver tempo e quem passa; clique numa fase para ver o detalhe.
               </p>
-              <Fluxograma fases={dados.fases} setas={dados.setas} minN={minN} sel={sel} onSel={setSel} />
+              <div style={{ overflowX: 'auto' }}>
+                <Fluxograma info={info} fases={dados.fases} setas={dados.setas} minN={minN} sel={faseAtual} onSel={(f) => setSel(f ? { processo: info.id, fase: f } : null)} />
+              </div>
             </div>
-            <div style={{ flex: '0 1 300px', minWidth: 260, position: 'sticky', top: 100 }}>
-              {faseSel ? <DetalheFase f={faseSel} setas={dados.setas} /> : (
+            <div style={{ flex: '1 1 280px', maxWidth: '100%', minWidth: 0, position: 'sticky', top: 100 }}>
+              {faseSel ? <DetalheFase info={info} f={faseSel} setas={dados.setas} /> : (
                 <div style={{ ...card, padding: '14px 16px', fontSize: '12px', color: '#737373', lineHeight: 1.5 }}>
                   <strong style={{ color: 'var(--portal-text)' }}>Como ler</strong><br />
-                  “Fica X” = tempo que a OS costuma ficar parada naquela fase (mediana).<br />
-                  “N paradas” = OS cuja última troca registrada deixou ali.<br />
-                  O que acontece fora do portal (telefone, WhatsApp) não aparece; logins compartilhados escondem quem fez.
-                  <br /><br />Clique numa fase para ver quem tira a OS dali e para onde ela vai.
+                  “Fica X” = tempo que costuma ficar parado naquela fase (mediana, só com 3 medidas ou mais).<br />
+                  “N paradas” = {un} cuja última troca registrada deixou ali.<br />
+                  {info.rotuloVolta === 'volta'
+                    ? 'Seta vermelha = voltou para uma fase anterior (retrabalho). Ir para uma fase final nunca conta como volta.'
+                    : 'Cada caixa é um marco (de qualquer módulo) na hora em que aconteceu. Seta vermelha = o marco veio antes do que a ordem esperada pede.'}<br />
+                  <strong style={{ color: 'var(--portal-text)' }}>Fonte:</strong> {info.fonte}.<br />
+                  O que acontece fora do portal (telefone, WhatsApp) não aparece; logins compartilhados escondem quem fez; “sem registro” = a fonte não guardou quem mudou.
+                  <br /><br />Clique numa fase para ver quem tira dali e para onde vai.
                 </div>
               )}
               {dados.criadores.length > 0 && (
                 <div style={{ ...card, padding: '14px 16px', marginTop: 12 }}>
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#a3a3a3', textTransform: 'uppercase', letterSpacing: '1px' }}>Quem abre as OS</div>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#a3a3a3', textTransform: 'uppercase', letterSpacing: '1px' }}>Quem abre</div>
                   <ul style={{ listStyle: 'none', padding: 0, margin: '6px 0 0', fontSize: '12px' }}>
                     {dados.criadores.map(([q, c, t]) => (
                       <li key={q} style={{ padding: '3px 0', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
@@ -274,7 +316,9 @@ function FluxogramaOS() {
                       </li>
                     ))}
                   </ul>
-                  <p style={{ ...sub, marginTop: 6, fontSize: 11 }}>Primeiro registro de cada OS no histórico (o histórico começa em 01/2026; OS mais antigas aparecem pelo primeiro movimento).</p>
+                  <p style={{ ...sub, marginTop: 6, fontSize: 11 }}>
+                    Primeiro registro de cada caso no histórico{ehOS ? ' (o histórico começa em 01/2026; OS mais antigas aparecem pelo primeiro movimento)' : ''}.
+                  </p>
                 </div>
               )}
             </div>
@@ -283,18 +327,18 @@ function FluxogramaOS() {
           <div style={{ ...card, marginBottom: '16px' }}>
             <div style={{ padding: '14px 18px' }}>
               <h3 style={titulo}>Caminhos mais comuns</h3>
-              <p style={sub}>Sequência de fases que cada OS percorreu (do começo do histórico até a última troca).</p>
+              <p style={sub}>Sequência de fases que cada caso percorreu (do começo do histórico até a última troca).</p>
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr><th style={th}>Caminho</th><th style={th}>OS</th><th style={th}>%</th></tr></thead>
+                <thead><tr><th style={th}>Caminho</th><th style={th}>{un}</th><th style={th}>%</th></tr></thead>
                 <tbody>
                   {dados.caminhos.map((c, i) => (
                     <tr key={i}>
                       <td style={td}>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
                           {c.fases.map((f, k) => {
-                            const fo = faseOS(f)
+                            const fo = info.visual(f)
                             return (
                               <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                                 {k > 0 && <span style={{ color: '#a3a3a3' }}>→</span>}
@@ -315,12 +359,12 @@ function FluxogramaOS() {
 
           <div style={{ ...card, marginBottom: '16px' }}>
             <div style={{ padding: '14px 18px' }}>
-              <h3 style={titulo}>Quem move as OS</h3>
-              <p style={sub}>Quantas trocas de fase cada um fez e para onde mais leva a OS.</p>
+              <h3 style={titulo}>Quem move</h3>
+              <p style={sub}>Quantas trocas de fase cada um fez e para onde mais leva.</p>
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
-                <thead><tr>{['Quem', 'Trocas', 'OS', '% das trocas', 'Mais leva para'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Quem', 'Trocas', un, '% das trocas', 'Mais leva para'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
                 <tbody>
                   {dados.atores.map((a) => (
                     <tr key={a.quem}>
@@ -331,7 +375,7 @@ function FluxogramaOS() {
                       <td style={td}>{n(a.n)}</td>
                       <td style={td}>{n(a.casos)}</td>
                       <td style={{ ...td, color: '#737373' }}>{pct(a.n / Math.max(1, dados.eventos))}</td>
-                      <td style={{ ...td, fontSize: 12 }}>{a.para.map(([f, c]) => `${faseOS(f).label} (${n(c)})`).join(' · ')}</td>
+                      <td style={{ ...td, fontSize: 12 }}>{a.para.map(([f, c]) => `${info.visual(f).label} (${n(c)})`).join(' · ')}</td>
                     </tr>
                   ))}
                 </tbody>
