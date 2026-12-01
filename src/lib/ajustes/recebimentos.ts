@@ -804,13 +804,17 @@ export async function darEntradaRecebimento(b: DarEntradaArgs): Promise<any> {
     associados = r1.associados;
   }
 
-  // passe 2: CFOP de entrada + flags de custo de estoque (inclusive nos associados)
+  // passe 2: CFOP de entrada + flags de custo de estoque (inclusive nos associados).
+  // Vai como EDITAR para TODOS os itens, inclusive os que serão ignorados: a Omie exige
+  // CFOP de entrada até no item ignorado ("O item N está sem o CFOP para o Recebimento"
+  // — NF 17091 AUTO POSTO 2001, 01/12/2026; recebida à mão com os 2 itens ignorados e
+  // CFOP 1.653 nos dois), e IGNORAR não aceita itensAjustes. Por isso o IGNORAR vem
+  // depois, numa chamada só dele (passe 2b).
+  const ehIgnorar = (it: { cAcao?: string }) => String(it.cAcao || '').toUpperCase() === 'IGNORAR';
   if (itensIn.length > 0) {
     const itensEditar = itensIn.map((it) => ({
       nSequencia: it.nSequencia,
-      // aqui so' EDITAR ou IGNORAR: a associacao ja foi feita no passe 1 e este passe
-      // precisa de EDITAR para poder levar itensAjustes (CFOP).
-      cAcao: String(it.cAcao || '').toUpperCase() === 'IGNORAR' ? 'IGNORAR' : 'EDITAR',
+      cAcao: 'EDITAR',
       cCFOPEntrada: it.cfopEntrada || undefined,
       cNaoGerarFinanceiro: b.naoGerarFinanceiro != null ? (b.naoGerarFinanceiro ? 'S' : 'N') : undefined,
       cNaoGerarMovEstoque: b.naoGerarMovEstoque != null ? (b.naoGerarMovEstoque ? 'S' : 'N') : undefined,
@@ -819,6 +823,18 @@ export async function darEntradaRecebimento(b: DarEntradaArgs): Promise<any> {
       custoEstoque,
     }));
     alterado = await alterarRecebimentoItens(conta, { idReceb, chaveNFe, itens: itensEditar });
+    // passe 2b: agora sim ignora (o CFOP gravado no passe 2 continua no item)
+    const aIgnorar = itensIn.filter(ehIgnorar);
+    if (aIgnorar.length > 0) {
+      const semCfop = aIgnorar.filter((it) => !it.cfopEntrada).map((it) => it.nSequencia);
+      if (semCfop.length) {
+        throw new Error(`A Omie exige o CFOP de entrada até no item ignorado. Preencha o CFOP do(s) item(ns) ${semCfop.join(', ')}.`);
+      }
+      await alterarRecebimentoItens(conta, {
+        idReceb, chaveNFe,
+        itens: aIgnorar.map((it) => ({ nSequencia: it.nSequencia, cAcao: 'IGNORAR' })),
+      });
+    }
   }
 
   // Carimbo "quem deu entrada" na OBSERVACAO do Omie (o portal já registra em
