@@ -1,15 +1,16 @@
 'use client'
-// Aba "Processos" de /atividades: Fluxograma | Organograma (?vista=organograma).
+// Aba "Processos" de /atividades: Fluxograma | Mapa geral (?vista=mapa) | Organograma (?vista=organograma).
 // Fluxograma = caminho REAL de um processo do portal (?processo=os|ppv|garantias|sc|…, catálogo em lib/processos/catalogo.ts),
 // montado das trocas de fase gravadas. Fases em coluna na ordem do quadro; setas para baixo/à direita = avanço, à esquerda em
 // vermelho = volta (retrabalho) ou marco fora de ordem. Dados de /api/processos/<processo>.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { RefreshCw, Workflow, Network } from 'lucide-react'
+import { RefreshCw, Workflow, Network, Share2 } from 'lucide-react'
 import { authHeaders } from '@/lib/auth/client'
 import { Tile, type Tema } from '@/components/comum/PainelBarras'
 import { PROCESSOS, processoInfo, type ProcessoInfo } from '@/lib/processos/catalogo'
 import Organograma from './Organograma'
+import MapaProcessos from './MapaProcessos'
 import type { ResumoProcesso, SetaProcesso, FaseProcesso, TipoAtor } from '@/lib/processos/mineracao'
 
 const TEMA: Tema = {
@@ -170,26 +171,36 @@ function DetalheFase({ info, f, setas }: { info: ProcessoInfo; f: FaseProcesso; 
 export default function ProcessosAba() {
   const sp = useSearchParams()
   const router = useRouter()
-  const vista = sp.get('vista') === 'organograma' ? 'organograma' : 'fluxograma'
-  const trocar = (v: 'fluxograma' | 'organograma') => {
+  type Vista = 'fluxograma' | 'mapa' | 'organograma'
+  const v0 = sp.get('vista')
+  const vista: Vista = v0 === 'organograma' || v0 === 'mapa' ? v0 : 'fluxograma'
+  const trocar = (v: Vista) => {
     const p = new URLSearchParams(sp.toString())
     p.set('tab', 'processos')
-    if (v === 'organograma') p.set('vista', v); else p.delete('vista')
+    if (v !== 'fluxograma') p.set('vista', v); else p.delete('vista')
     router.replace(`?${p}`, { scroll: false })
   }
-  const botao = (v: 'fluxograma' | 'organograma', rotulo: string, icone: React.ReactNode) => (
+  // do Mapa geral: abre o fluxograma do processo clicado
+  const abrirProcesso = (id: string) => {
+    const p = new URLSearchParams(sp.toString())
+    p.set('tab', 'processos'); p.delete('vista')
+    if (id === 'os') p.delete('processo'); else p.set('processo', id)
+    router.replace(`?${p}`, { scroll: false })
+  }
+  const botao = (v: Vista, rotulo: string, icone: React.ReactNode) => (
     <button key={v} onClick={() => trocar(v)} style={{
-      display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', fontFamily: 'Inter', fontSize: 13, fontWeight: 700, cursor: 'pointer', border: 'none',
+      display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', minHeight: 40, fontFamily: 'Inter', fontSize: 13, fontWeight: 700, cursor: 'pointer', border: 'none',
       background: vista === v ? '#0369A1' : 'transparent', color: vista === v ? '#fff' : 'var(--portal-text-muted)', borderRadius: 8,
     }}>{icone}{rotulo}</button>
   )
   return (
     <div>
-      <div style={{ display: 'inline-flex', gap: 4, padding: 4, borderRadius: 10, border: '1px solid var(--portal-border)', background: 'var(--portal-bg-card)', marginBottom: 16 }}>
+      <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 10, border: '1px solid var(--portal-border)', background: 'var(--portal-bg-card)', marginBottom: 16 }}>
         {botao('fluxograma', 'Fluxograma', <Workflow size={14} />)}
+        {botao('mapa', 'Mapa geral', <Share2 size={14} />)}
         {botao('organograma', 'Organograma', <Network size={14} />)}
       </div>
-      {vista === 'organograma' ? <Organograma /> : <FluxogramaProcesso />}
+      {vista === 'organograma' ? <Organograma /> : vista === 'mapa' ? <MapaProcessos onAbrir={abrirProcesso} /> : <FluxogramaProcesso />}
     </div>
   )
 }
