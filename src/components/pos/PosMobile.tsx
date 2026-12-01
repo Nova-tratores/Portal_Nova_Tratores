@@ -70,15 +70,15 @@ export default function PosMobile({ orders, searchTerm, onSearchChange, onCardCl
       <div style={{ position: "sticky", top: 0, zIndex: 10 }}>
       <div style={{ background: "#fff", borderBottom: "1px solid #e2e8f0", padding: "12px 14px 10px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-          <span style={{ fontSize: 18, fontWeight: 800, color: "#0f172a" }}>Ordens de Serviço</span>
-          <span style={{ fontSize: 13, color: "#64748b", fontWeight: 600 }}>{filtradas.length}</span>
+          <span style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, color: "#0f172a" }}>Ordens de Serviço</span>
+          <span style={{ fontSize: 'var(--fs-sm)', color: "#64748b", fontWeight: 600 }}>{filtradas.length}</span>
         </div>
         <div style={{ position: "relative" }}>
-          <i className="fas fa-search" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94a3b8", fontSize: 15 }} />
+          <i className="fas fa-search" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94a3b8", fontSize: 'var(--fs-md)' }} />
           <input value={searchTerm} onChange={(e) => onSearchChange(e.target.value)} placeholder="Buscar OS, cliente, técnico…"
-            style={{ width: "100%", padding: "12px 14px 12px 40px", borderRadius: 12, border: "1.5px solid #e2e8f0", fontSize: 16, outline: "none", boxSizing: "border-box", background: "#f8fafc", marginBottom: 0 }} />
+            style={{ width: "100%", padding: "12px 14px 12px 40px", borderRadius: 12, border: "1.5px solid #e2e8f0", fontSize: 'var(--fs-md)', outline: "none", boxSizing: "border-box", background: "#f8fafc", marginBottom: 0 }} />
           {searchTerm && (
-            <button onClick={() => onSearchChange("")} style={{ position: "absolute", right: 4, width: 36, height: 36, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", color: "#94a3b8", cursor: "pointer", fontSize: 16 }}><i className="fas fa-times" /></button>
+            <button onClick={() => onSearchChange("")} style={{ position: "absolute", right: 4, width: 36, height: 36, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", color: "#94a3b8", cursor: "pointer", fontSize: 'var(--fs-md)' }}><i className="fas fa-times" /></button>
           )}
         </div>
       </div>
@@ -87,7 +87,7 @@ export default function PosMobile({ orders, searchTerm, onSearchChange, onCardCl
       <div style={{ padding: "10px 14px", background: "#fff", borderBottom: "1px solid #eef2f7", display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ width: 10, height: 10, borderRadius: "50%", background: fase === "TODAS" ? "#0f172a" : cor(fase), flexShrink: 0 }} />
         <select value={fase} onChange={(e) => setFase(e.target.value)}
-          style={{ flex: 1, padding: "11px 12px", borderRadius: 10, border: "1.5px solid #e2e8f0", fontSize: 15, background: "#f8fafc", color: "#0f172a", fontWeight: 600, outline: "none", minWidth: 0, marginBottom: 0 }}>
+          style={{ flex: 1, padding: "11px 12px", borderRadius: 10, border: "1.5px solid #e2e8f0", fontSize: 'var(--fs-md)', background: "#f8fafc", color: "#0f172a", fontWeight: 600, outline: "none", minWidth: 0, marginBottom: 0 }}>
           <option value="TODAS">Todas as fases ({orders.length})</option>
           {fasesPresentes.map(([s, n]) => <option key={s} value={s}>{curto(s)} ({n})</option>)}
         </select>
@@ -100,7 +100,7 @@ export default function PosMobile({ orders, searchTerm, onSearchChange, onCardCl
           <div style={{ textAlign: "center", padding: 40, color: "#94a3b8" }}><i className="fas fa-spinner fa-spin" style={{ marginRight: 8 }} />Carregando…</div>
         ) : filtradas.length === 0 ? (
           <div style={{ textAlign: "center", padding: 50, color: "#94a3b8" }}>
-            <i className="fas fa-inbox" style={{ fontSize: 34, display: "block", marginBottom: 12, color: "#cbd5e1" }} />
+            <i className="fas fa-inbox" style={{ fontSize: 'var(--fs-kpi)', display: "block", marginBottom: 12, color: "#cbd5e1" }} />
             Nenhuma OS {fase !== "TODAS" ? "nesta fase" : ""}{searchTerm ? " para essa busca" : ""}.
           </div>
         ) : (
@@ -115,7 +115,7 @@ export default function PosMobile({ orders, searchTerm, onSearchChange, onCardCl
                 {header && (
                   <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 2px 0", marginTop: idx === 0 ? 0 : 6 }}>
                     <span style={{ width: 9, height: 9, borderRadius: "50%", background: c }} />
-                    <span style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.4, color: "#475569" }}>{curto(o.status)}</span>
+                    <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.4, color: "#475569" }}>{curto(o.status)}</span>
                   </div>
                 )}
                 <button onClick={() => onCardClick(o)} style={{
@@ -125,15 +125,15 @@ export default function PosMobile({ orders, searchTerm, onSearchChange, onCardCl
                   <div style={{ width: 5, background: c, flexShrink: 0 }} />
                   <div style={{ flex: 1, minWidth: 0, padding: "13px 14px" }}>
                     <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
-                      <span style={{ fontSize: 15.5, fontWeight: 700, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.cliente || "Sem cliente"}</span>
-                      <span style={{ fontSize: 15, fontWeight: 800, color: "#0f172a", flexShrink: 0 }}>R$ {o.valor || "0,00"}</span>
+                      <span style={{ fontSize: 'var(--fs-md)', fontWeight: 700, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.cliente || "Sem cliente"}</span>
+                      <span style={{ fontSize: 'var(--fs-md)', fontWeight: 800, color: "#0f172a", flexShrink: 0 }}>R$ {o.valor || "0,00"}</span>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "7px 0", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 999, background: `${c}18`, color: c }}>{curto(o.status)}</span>
-                      {atraso > 0 && <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: "#fee2e2", color: "#dc2626" }}><i className="fas fa-clock" style={{ marginRight: 4 }} />{atraso}d atraso</span>}
-                      {o.servicoInterno && <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 8px", borderRadius: 999, background: "#eef2ff", color: "#4338ca" }}>INTERNA</span>}
+                      <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, padding: "3px 10px", borderRadius: 999, background: `${c}18`, color: c }}>{curto(o.status)}</span>
+                      {atraso > 0 && <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: "#fee2e2", color: "#dc2626" }}><i className="fas fa-clock" style={{ marginRight: 4 }} />{atraso}d atraso</span>}
+                      {o.servicoInterno && <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, padding: "3px 8px", borderRadius: 999, background: "#eef2ff", color: "#4338ca" }}>INTERNA</span>}
                     </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12.5, color: "#64748b", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 'var(--fs-xs)', color: "#64748b", flexWrap: "wrap" }}>
                       <span style={{ fontWeight: 700, color: "#dc2626" }}>{o.id}</span>
                       {o.tecnico && <span><i className="fas fa-user-gear" style={{ marginRight: 4, opacity: .7 }} />{o.tecnico}</span>}
                       {o.data && <span><i className="fas fa-calendar" style={{ marginRight: 4, opacity: .7 }} />{dataBR(o.data)}</span>}
@@ -150,7 +150,7 @@ export default function PosMobile({ orders, searchTerm, onSearchChange, onCardCl
             })}
             {filtradas.length > limite && (
               <button type="button" onClick={() => setLim({ chave: chaveLista, n: limite + POR_VEZ })}
-                style={{ minHeight: 48, border: "1.5px solid #e2e8f0", borderRadius: 12, background: "#fff", color: "#0f172a", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>
+                style={{ minHeight: 48, border: "1.5px solid #e2e8f0", borderRadius: 12, background: "#fff", color: "#0f172a", fontSize: 'var(--fs-md)', fontWeight: 700, cursor: "pointer" }}>
                 Mostrar mais {Math.min(POR_VEZ, filtradas.length - limite)} <span style={{ color: "#64748b", fontWeight: 500 }}>· faltam {filtradas.length - limite}</span>
               </button>
             )}
@@ -162,7 +162,7 @@ export default function PosMobile({ orders, searchTerm, onSearchChange, onCardCl
       {podeCriar && (
         <button onClick={onNewOS} title="Nova OS" style={{
           position: "fixed", right: 18, bottom: 22, zIndex: 20, width: 58, height: 58, borderRadius: "50%", border: "none",
-          background: "#dc2626", color: "#fff", fontSize: 24, cursor: "pointer", boxShadow: "0 8px 22px rgba(220,38,38,0.45)",
+          background: "#dc2626", color: "#fff", fontSize: 'var(--fs-xl)', cursor: "pointer", boxShadow: "0 8px 22px rgba(220,38,38,0.45)",
           display: "flex", alignItems: "center", justifyContent: "center",
         }}>
           <i className="fas fa-plus" />

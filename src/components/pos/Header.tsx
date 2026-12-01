@@ -152,9 +152,9 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                 style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", border: "none", borderRadius: 9, cursor: "pointer", padding: "6px 8px", fontFamily: "inherit",
                   background: marcado ? "color-mix(in srgb, #0369A1 10%, transparent)" : "transparent", color: t.inativo ? "var(--portal-text-muted, #94a3b8)" : "var(--portal-text, #111827)" }}>
                 {bolinha(t, 30, marcado)}
-                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, fontWeight: marcado ? 800 : 600 }}>{nomeBonito(t.nome)}</span>
-                {n > 0 && <span title={`${n} OS em aberto`} style={{ fontSize: 11, fontWeight: 800, padding: "1px 8px", borderRadius: 999, background: "var(--portal-bg-secondary, #eef2f6)", color: "var(--portal-text-secondary, #475569)", fontVariantNumeric: "tabular-nums" }}>{n}</span>}
-                {marcado && <i className="fas fa-check" style={{ color: "#0369A1", fontSize: 12 }} />}
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 'var(--fs-sm)', fontWeight: marcado ? 800 : 600 }}>{nomeBonito(t.nome)}</span>
+                {n > 0 && <span title={`${n} OS em aberto`} style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, padding: "1px 8px", borderRadius: 999, background: "var(--portal-bg-secondary, #eef2f6)", color: "var(--portal-text-secondary, #475569)", fontVariantNumeric: "tabular-nums" }}>{n}</span>}
+                {marcado && <i className="fas fa-check" style={{ color: "#0369A1", fontSize: 'var(--fs-xs)' }} />}
               </button>
             );
           };
@@ -168,7 +168,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                   {bolinha(sel, 24)}
                   {nomeBonito(sel.nome).split(" ")[0]}
                   <span role="button" title="Limpar filtro" onClick={(e) => { e.stopPropagation(); onTecnicoFiltro?.(""); }}
-                    style={{ marginLeft: 2, width: 18, height: 18, borderRadius: 9, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#0369A1", color: "#fefefe", fontSize: 10 }}>
+                    style={{ marginLeft: 2, width: 18, height: 18, borderRadius: 9, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#0369A1", color: "#fefefe", fontSize: 'var(--fs-xs)' }}>
                     <i className="fas fa-times" />
                   </span>
                 </button>
@@ -180,14 +180,14 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                   background: "var(--surface, #fefefe)", borderRadius: 16, border: "1px solid var(--border, #E4D9C8)", boxShadow: "0 24px 60px rgba(15,23,42,0.35)", overflow: "hidden" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 14px 4px" }}>
                     <span style={{ width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", color: "#0369A1", background: "color-mix(in srgb, #0369A1 10%, var(--surface, #fefefe))" }}><i className="fas fa-user-gear" /></span>
-                    <span style={{ flex: 1, fontSize: 15.5, fontWeight: 500, color: "var(--portal-text, #0f172a)" }}>Filtrar por técnico</span>
-                    <button type="button" onClick={() => setTecOpen(false)} aria-label="fechar" style={{ border: "none", background: "transparent", color: "#94a3b8", fontSize: 20, cursor: "pointer" }}>×</button>
+                    <span style={{ flex: 1, fontSize: 'var(--fs-md)', fontWeight: 500, color: "var(--portal-text, #0f172a)" }}>Filtrar por técnico</span>
+                    <button type="button" onClick={() => setTecOpen(false)} aria-label="fechar" style={{ border: "none", background: "transparent", color: "#94a3b8", fontSize: 'var(--fs-xl)', cursor: "pointer" }}>×</button>
                   </div>
                   <div style={{ padding: 8, borderBottom: "1px solid var(--border, #eef2f7)" }}>
                     <div style={{ position: "relative" }}>
-                      <i className="fas fa-search" style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "var(--portal-text-muted, #94a3b8)" }} />
+                      <i className="fas fa-search" style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", fontSize: 'var(--fs-xs)', color: "var(--portal-text-muted, #94a3b8)" }} />
                       <input autoFocus value={tecBusca} onChange={(e) => setTecBusca(e.target.value)} placeholder="Buscar técnico…"
-                        style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px 7px 30px", borderRadius: 8, border: "1px solid var(--border, #E4D9C8)", background: "var(--portal-bg-secondary, #f8fafc)", fontSize: 13, color: "var(--portal-text, #111827)", fontFamily: "inherit" }} />
+                        style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px 7px 30px", borderRadius: 8, border: "1px solid var(--border, #E4D9C8)", background: "var(--portal-bg-secondary, #f8fafc)", fontSize: 'var(--fs-sm)', color: "var(--portal-text, #111827)", fontFamily: "inherit" }} />
                     </div>
                   </div>
                   <div style={{ maxHeight: "55vh", overflowY: "auto", padding: 6 }}>
@@ -196,14 +196,14 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                         className="pos-tec-linha"
                         style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", border: "none", borderRadius: 9, cursor: "pointer", padding: "6px 8px", fontFamily: "inherit",
                           background: !tecnicoFiltro ? "color-mix(in srgb, #0369A1 10%, transparent)" : "transparent", color: "var(--portal-text, #111827)" }}>
-                        <span style={{ width: 30, height: 30, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--portal-bg-secondary, #eef2f6)", color: "#0369A1", flexShrink: 0 }}><i className="fas fa-users" style={{ fontSize: 12 }} /></span>
-                        <span style={{ flex: 1, fontSize: 13, fontWeight: !tecnicoFiltro ? 800 : 600 }}>Todos os técnicos</span>
-                        {!tecnicoFiltro && <i className="fas fa-check" style={{ color: "#0369A1", fontSize: 12 }} />}
+                        <span style={{ width: 30, height: 30, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--portal-bg-secondary, #eef2f6)", color: "#0369A1", flexShrink: 0 }}><i className="fas fa-users" style={{ fontSize: 'var(--fs-xs)' }} /></span>
+                        <span style={{ flex: 1, fontSize: 'var(--fs-sm)', fontWeight: !tecnicoFiltro ? 800 : 600 }}>Todos os técnicos</span>
+                        {!tecnicoFiltro && <i className="fas fa-check" style={{ color: "#0369A1", fontSize: 'var(--fs-xs)' }} />}
                       </button>
                     )}
                     {/* só os técnicos ativos (os inativados não aparecem — José, 14/10/2026) */}
                     {ativos.map(linha)}
-                    {!ativos.length && <div style={{ padding: "14px 8px", textAlign: "center", fontSize: 12.5, color: "var(--portal-text-muted, #94a3b8)" }}>Nenhum técnico com esse nome.</div>}
+                    {!ativos.length && <div style={{ padding: "14px 8px", textAlign: "center", fontSize: 'var(--fs-xs)', color: "var(--portal-text-muted, #94a3b8)" }}>Nenhum técnico com esse nome.</div>}
                   </div>
                   <style>{`.pos-tec-linha:not([data-marcado]):hover { background: var(--portal-bg-secondary, #f1f5f9) !important; }`}</style>
                 </div>
@@ -251,13 +251,13 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
               color: "var(--portal-text)",
             }}
           >
-            <h3 style={{ margin: "0 0 24px", fontSize: 18, fontWeight: 700, color: "var(--portal-text)" }}>
+            <h3 style={{ margin: "0 0 24px", fontSize: 'var(--fs-lg)', fontWeight: 700, color: "var(--portal-text)" }}>
               <i className="fas fa-filter" style={{ marginRight: 8, color: "#6366F1" }} />
               Filtros do Relatório
             </h3>
 
             <div style={{ marginBottom: 20 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#64748B", textTransform: "uppercase", marginBottom: 8 }}>
+              <label style={{ display: "block", fontSize: 'var(--fs-xs)', fontWeight: 600, color: "#64748B", textTransform: "uppercase", marginBottom: 8 }}>
                 Técnico
               </label>
               <select
@@ -265,7 +265,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                 onChange={(e) => setFiltroTecnico(e.target.value)}
                 style={{
                   width: "100%", padding: "10px 14px", borderRadius: 8, border: "1px solid #E2E8F0",
-                  fontSize: 14, color: "#1E293B", background: "#F8FAFC", cursor: "pointer",
+                  fontSize: 'var(--fs-sm)', color: "#1E293B", background: "#F8FAFC", cursor: "pointer",
                 }}
               >
                 <option value="todos">Todos os técnicos</option>
@@ -276,7 +276,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
             </div>
 
             <div style={{ marginBottom: 28 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#64748B", textTransform: "uppercase", marginBottom: 8 }}>
+              <label style={{ display: "block", fontSize: 'var(--fs-xs)', fontWeight: 600, color: "#64748B", textTransform: "uppercase", marginBottom: 8 }}>
                 Tipo de ordens
               </label>
               <div style={{ display: "flex", gap: 10 }}>
@@ -287,7 +287,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                     borderColor: filtroTipo === "todas" ? "#6366F1" : "#E2E8F0",
                     background: filtroTipo === "todas" ? "#EEF2FF" : "#fff",
                     color: filtroTipo === "todas" ? "#4F46E5" : "#64748B",
-                    fontWeight: 600, fontSize: 13, cursor: "pointer", transition: "all 0.15s",
+                    fontWeight: 600, fontSize: 'var(--fs-sm)', cursor: "pointer", transition: "all 0.15s",
                   }}
                 >
                   <i className="fas fa-list" style={{ marginRight: 6 }} />
@@ -300,7 +300,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                     borderColor: filtroTipo === "atrasadas" ? "#EF4444" : "#E2E8F0",
                     background: filtroTipo === "atrasadas" ? "#FEF2F2" : "#fff",
                     color: filtroTipo === "atrasadas" ? "#DC2626" : "#64748B",
-                    fontWeight: 600, fontSize: 13, cursor: "pointer", transition: "all 0.15s",
+                    fontWeight: 600, fontSize: 'var(--fs-sm)', cursor: "pointer", transition: "all 0.15s",
                   }}
                 >
                   <i className="fas fa-clock" style={{ marginRight: 6 }} />
@@ -314,7 +314,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                 onClick={() => setShowFiltroRelatorio(false)}
                 style={{
                   flex: 1, padding: "12px", borderRadius: 10, border: "1px solid #E2E8F0",
-                  background: "#fff", color: "#64748B", fontWeight: 600, fontSize: 14, cursor: "pointer",
+                  background: "#fff", color: "#64748B", fontWeight: 600, fontSize: 'var(--fs-sm)', cursor: "pointer",
                 }}
               >
                 Cancelar
@@ -323,7 +323,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                 onClick={handleGerar}
                 style={{
                   flex: 1, padding: "12px", borderRadius: 10, border: "none",
-                  background: "#1E293B", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer",
+                  background: "#1E293B", color: "#fff", fontWeight: 700, fontSize: 'var(--fs-sm)', cursor: "pointer",
                 }}
               >
                 <i className="fas fa-file-invoice" style={{ marginRight: 6 }} />
@@ -346,13 +346,13 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
               color: "var(--portal-text)",
             }}
           >
-            <h3 style={{ margin: "0 0 24px", fontSize: 18, fontWeight: 700, color: "var(--portal-text)" }}>
+            <h3 style={{ margin: "0 0 24px", fontSize: 'var(--fs-lg)', fontWeight: 700, color: "var(--portal-text)" }}>
               <i className="fas fa-cog" style={{ marginRight: 8, color: "#6366F1" }} />
               Configurações de Valores
             </h3>
 
             <div style={{ marginBottom: 20 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#64748B", textTransform: "uppercase", marginBottom: 8 }}>
+              <label style={{ display: "block", fontSize: 'var(--fs-xs)', fontWeight: 600, color: "#64748B", textTransform: "uppercase", marginBottom: 8 }}>
                 Valor da Hora (R$)
               </label>
               <input
@@ -363,13 +363,13 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                 onChange={(e) => setCfgHora(parseFloat(e.target.value) || 0)}
                 style={{
                   width: "100%", padding: "10px 14px", borderRadius: 8, border: "1px solid #E2E8F0",
-                  fontSize: 14, color: "#1E293B", background: "#F8FAFC", boxSizing: "border-box",
+                  fontSize: 'var(--fs-sm)', color: "#1E293B", background: "#F8FAFC", boxSizing: "border-box",
                 }}
               />
             </div>
 
             <div style={{ marginBottom: 28 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#64748B", textTransform: "uppercase", marginBottom: 8 }}>
+              <label style={{ display: "block", fontSize: 'var(--fs-xs)', fontWeight: 600, color: "#64748B", textTransform: "uppercase", marginBottom: 8 }}>
                 Valor do KM (R$)
               </label>
               <input
@@ -380,7 +380,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                 onChange={(e) => setCfgKm(parseFloat(e.target.value) || 0)}
                 style={{
                   width: "100%", padding: "10px 14px", borderRadius: 8, border: "1px solid #E2E8F0",
-                  fontSize: 14, color: "#1E293B", background: "#F8FAFC", boxSizing: "border-box",
+                  fontSize: 'var(--fs-sm)', color: "#1E293B", background: "#F8FAFC", boxSizing: "border-box",
                 }}
               />
             </div>
@@ -390,7 +390,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                 onClick={() => setShowConfig(false)}
                 style={{
                   flex: 1, padding: "12px", borderRadius: 10, border: "1px solid #E2E8F0",
-                  background: "#fff", color: "#64748B", fontWeight: 600, fontSize: 14, cursor: "pointer",
+                  background: "#fff", color: "#64748B", fontWeight: 600, fontSize: 'var(--fs-sm)', cursor: "pointer",
                 }}
               >
                 Cancelar
@@ -400,7 +400,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
                 disabled={salvando}
                 style={{
                   flex: 1, padding: "12px", borderRadius: 10, border: "none",
-                  background: "#1E293B", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer",
+                  background: "#1E293B", color: "#fff", fontWeight: 700, fontSize: 'var(--fs-sm)', cursor: "pointer",
                   opacity: salvando ? 0.6 : 1,
                 }}
               >

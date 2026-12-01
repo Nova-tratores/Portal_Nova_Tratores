@@ -62,19 +62,19 @@ export function useListasOmie(ativo: boolean, numOmie: string, cnpj: string) {
 // ── peças visuais no estilo do Omie
 // estilos das caixas no formato Omie (rótulo em cima, caixa limpa, seta própria)
 const ESTILOS_OMIE = `
-.omie-campo > label { display: block; font-size: 11.5px; font-weight: 600; color: #6b7a89; margin: 0 0 5px 2px; text-transform: none; letter-spacing: 0; }
+.omie-campo > label { display: block; font-size: var(--fs-xs); font-weight: 600; color: #6b7a89; margin: 0 0 5px 2px; text-transform: none; letter-spacing: 0; }
 .omie-caixa { position: relative; display: flex; align-items: center; min-height: 40px; border: 1px solid var(--border, #d7dee3); border-radius: 8px; background: var(--surface, #fefefe); transition: border-color .15s, box-shadow .15s; }
 .omie-caixa:focus-within { border-color: #0F8B8D; box-shadow: 0 0 0 3px rgba(15,139,141,.12); }
 .omie-caixa.cinza { background: var(--portal-bg-secondary, #f4f6f7); }
 .omie-caixa > input, .omie-caixa > select, .omie-caixa > textarea, .omie-caixa > button, .omie-caixa > div {
   border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; margin: 0 !important;
-  min-height: 38px; padding: 9px 12px !important; font-size: 13px !important; color: var(--portal-text, #1f2d3d); width: 100%; font-family: inherit; box-sizing: border-box; border-radius: 8px; }
+  min-height: 38px; padding: 9px 12px !important; font-size: var(--fs-sm) !important; color: var(--portal-text, #1f2d3d); width: 100%; font-family: inherit; box-sizing: border-box; border-radius: 8px; }
 .omie-caixa > select { appearance: none; -webkit-appearance: none; padding-right: 34px !important; cursor: pointer; }
 .omie-caixa > .omie-livre { padding: 0 !important; min-height: 38px; }
 .omie-caixa > .omie-mini { width: auto !important; flex: 0 0 auto; padding: 0 12px !important; min-height: 0; color: #047857; cursor: pointer; }
-.omie-caixa .omie-seta { position: absolute; right: 12px; pointer-events: none; font-size: 10px; color: #6b7a89; }
+.omie-caixa .omie-seta { position: absolute; right: 12px; pointer-events: none; font-size: var(--fs-xs); color: #6b7a89; }
 .omie-lista { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; background: var(--surface, #fefefe); border: 1px solid var(--border, #d7dee3); border-radius: 10px; box-shadow: 0 14px 34px rgba(15,23,42,.16); overflow: hidden; }
-.omie-lista-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: none; background: transparent; text-align: left; cursor: pointer; font-family: inherit; font-size: 13px; color: var(--portal-text, #1f2d3d); }
+.omie-lista-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: none; background: transparent; text-align: left; cursor: pointer; font-family: inherit; font-size: var(--fs-sm); color: var(--portal-text, #1f2d3d); }
 .omie-lista-item:hover, .omie-lista-item.ativo { background: color-mix(in srgb, #0F8B8D 9%, transparent); }
 `;
 export function EstilosOmie() { return <style>{ESTILOS_OMIE + ESTILO_POS_ESCURO}</style>; }
@@ -87,10 +87,10 @@ export function Campo({ titulo, children, span = 1, cinza = false, seta = false 
     </div>
   );
 }
-export const inpOmie: React.CSSProperties = { width: "100%", border: "none", outline: "none", background: "transparent", padding: "9px 12px 7px", fontSize: 13, color: "var(--portal-text, #1f2d3d)", fontFamily: "inherit", minWidth: 0, marginBottom: 0, boxShadow: "none" };
+export const inpOmie: React.CSSProperties = { width: "100%", border: "none", outline: "none", background: "transparent", padding: "9px 12px 7px", fontSize: 'var(--fs-sm)', color: "var(--portal-text, #1f2d3d)", fontFamily: "inherit", minWidth: 0, marginBottom: 0, boxShadow: "none" };
 export function Chave({ ligada, onChange, rotulo, desab }: { ligada: boolean; onChange?: (v: boolean) => void; rotulo: string; desab?: boolean }) {
   return (
-    <label style={{ display: "inline-flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--portal-text, #1f2d3d)", cursor: desab ? "default" : "pointer", textTransform: "none", letterSpacing: 0, margin: 0, fontWeight: 400 }}>
+    <label style={{ display: "inline-flex", alignItems: "center", gap: 10, fontSize: 'var(--fs-sm)', color: "var(--portal-text, #1f2d3d)", cursor: desab ? "default" : "pointer", textTransform: "none", letterSpacing: 0, margin: 0, fontWeight: 400 }}>
       <span onClick={() => !desab && onChange?.(!ligada)} style={{ width: 36, height: 20, borderRadius: 10, background: ligada ? TEAL : "#d5dbe0", position: "relative", transition: "background .15s", flexShrink: 0, opacity: desab ? 0.6 : 1 }}>
         <span style={{ position: "absolute", top: 2, left: ligada ? 18 : 2, width: 16, height: 16, borderRadius: 8, background: "#fefefe", boxShadow: "0 1px 2px rgba(0,0,0,.2)", transition: "left .15s" }} />
       </span>
@@ -98,11 +98,11 @@ export function Chave({ ligada, onChange, rotulo, desab }: { ligada: boolean; on
     </label>
   );
 }
-const th: React.CSSProperties = { padding: "10px 12px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: .4, color: "#64748b", textAlign: "left", whiteSpace: "nowrap", background: "var(--portal-bg-secondary, #f6f8f9)", borderBottom: "1px solid var(--border, #e6ebee)" };
-const td: React.CSSProperties = { padding: "10px 12px", fontSize: 13, borderTop: "1px solid var(--border, #eef1f3)", whiteSpace: "nowrap", verticalAlign: "middle" };
-const linkBtn = (ativo: boolean): React.CSSProperties => ({ border: "none", background: "transparent", color: ativo ? TEAL : "#a8c9c9", cursor: ativo ? "pointer" : "default", fontFamily: "inherit", fontSize: 13, padding: 0 });
+const th: React.CSSProperties = { padding: "10px 12px", fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: "uppercase", letterSpacing: .4, color: "#64748b", textAlign: "left", whiteSpace: "nowrap", background: "var(--portal-bg-secondary, #f6f8f9)", borderBottom: "1px solid var(--border, #e6ebee)" };
+const td: React.CSSProperties = { padding: "10px 12px", fontSize: 'var(--fs-sm)', borderTop: "1px solid var(--border, #eef1f3)", whiteSpace: "nowrap", verticalAlign: "middle" };
+const linkBtn = (ativo: boolean): React.CSSProperties => ({ border: "none", background: "transparent", color: ativo ? TEAL : "#a8c9c9", cursor: ativo ? "pointer" : "default", fontFamily: "inherit", fontSize: 'var(--fs-sm)', padding: 0 });
 // botões da barra da grade (pílulas com contorno)
-const btnBarra = (ativo: boolean, cor = TEAL): React.CSSProperties => ({ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 14px", borderRadius: 9, border: `1px solid ${ativo ? cor : "var(--border, #e2e8f0)"}`, background: ativo ? `color-mix(in srgb, ${cor} 7%, var(--surface, #fefefe))` : "transparent", color: ativo ? cor : "#a3b1bd", fontWeight: 700, fontSize: 12.5, cursor: ativo ? "pointer" : "default", fontFamily: "inherit" });
+const btnBarra = (ativo: boolean, cor = TEAL): React.CSSProperties => ({ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 14px", borderRadius: 9, border: `1px solid ${ativo ? cor : "var(--border, #e2e8f0)"}`, background: ativo ? `color-mix(in srgb, ${cor} 7%, var(--surface, #fefefe))` : "transparent", color: ativo ? cor : "#a3b1bd", fontWeight: 700, fontSize: 'var(--fs-xs)', cursor: ativo ? "pointer" : "default", fontFamily: "inherit" });
 
 // ───────────────────────── Lista de Serviços ─────────────────────────
 interface LinhaGrade {
@@ -151,7 +151,7 @@ export function GradeServicosOmie(p: {
   const nomeCat = (c: string) => L?.categorias.find((x) => x.codigo === c)?.nome || c;
   // hora e km: quantidade digitada direto na linha
   const setQtd = (l: LinhaGrade, v: number) => { if (l.tipo === "hora") p.setQtdHoras(v); else if (l.tipo === "km") p.setQtdKm(v); };
-  const celInp: React.CSSProperties = { width: 84, height: 32, textAlign: "right", border: "1px solid var(--border, #d7dee3)", borderRadius: 8, padding: "0 10px", fontSize: 13, background: "var(--surface, #fefefe)", fontFamily: "inherit", marginBottom: 0, color: "inherit", boxShadow: "none" };
+  const celInp: React.CSSProperties = { width: 84, height: 32, textAlign: "right", border: "1px solid var(--border, #d7dee3)", borderRadius: 8, padding: "0 10px", fontSize: 'var(--fs-sm)', background: "var(--surface, #fefefe)", fontFamily: "inherit", marginBottom: 0, color: "inherit", boxShadow: "none" };
   const itemAberto = linhas.find((l) => l.id === aberto) || null;
   const selLinha = linhas.find((l) => l.id === sel);
 
@@ -181,7 +181,7 @@ export function GradeServicosOmie(p: {
               return (
                 <tr key={l.id} onClick={() => setSel(l.id)} onDoubleClick={() => setAberto(l.id)} title="Dois cliques: abrir o item (códigos e impostos)"
                   style={{ background: sel === l.id ? "color-mix(in srgb, #0F8B8D 18%, transparent)" : "transparent", cursor: "default" }}>
-                  <td style={td}><span title={nomeCat(String(c?.cabecalho.cCodCateg || "1.01.02"))} style={{ display: "inline-block", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", verticalAlign: "middle", fontSize: 11.5, fontWeight: 600, padding: "3px 10px", borderRadius: 999, background: "var(--pos-c-chip-teal-bg, color-mix(in srgb, #0F8B8D 10%, transparent))", color: "var(--pos-c-teal, #0B6E70)" }}>{nomeCat(String(c?.cabecalho.cCodCateg || "1.01.02"))}</span></td>
+                  <td style={td}><span title={nomeCat(String(c?.cabecalho.cCodCateg || "1.01.02"))} style={{ display: "inline-block", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", verticalAlign: "middle", fontSize: 'var(--fs-xs)', fontWeight: 600, padding: "3px 10px", borderRadius: 999, background: "var(--pos-c-chip-teal-bg, color-mix(in srgb, #0F8B8D 10%, transparent))", color: "var(--pos-c-teal, #0B6E70)" }}>{nomeCat(String(c?.cabecalho.cCodCateg || "1.01.02"))}</span></td>
                   <td style={{ ...td, textAlign: "right", padding: "3px 8px" }} onDoubleClick={(e) => { if (l.tipo === "hora" || l.tipo === "km") e.stopPropagation(); }}>
                     {p.podeEditar && (l.tipo === "hora" || l.tipo === "km")
                       ? <input type="number" min={0} step={l.tipo === "km" ? 1 : 0.5} value={l.qtde} onChange={(e) => setQtd(l, Math.max(0, Number(e.target.value) || 0))} onClick={(e) => e.stopPropagation()} style={celInp} title="Digite a quantidade" />
@@ -196,7 +196,7 @@ export function GradeServicosOmie(p: {
                     {l.tipo === "sol" || l.tipo === "req" ? <span style={{ color: "#b7c0c8" }}>—</span> : (
                       <button type="button" disabled={p.interna || !p.podeEditar} onClick={(e) => { e.stopPropagation(); alternarCobrar(l); }}
                         title={p.interna ? "OS interna: valor cheio, sem conta a receber" : l.cobrar ? "Clique para NÃO cobrar (100% de desconto)" : "Clique para cobrar"}
-                        style={{ padding: "2px 10px", borderRadius: 999, border: "none", fontSize: 11.5, fontWeight: 700, cursor: p.interna ? "default" : "pointer", fontFamily: "inherit",
+                        style={{ padding: "2px 10px", borderRadius: 999, border: "none", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: p.interna ? "default" : "pointer", fontFamily: "inherit",
                           background: p.interna ? "#ede9fe" : cobra ? "#dcfce7" : "#fef3c7", color: p.interna ? "#6d28d9" : cobra ? "#15803d" : "#b45309" }}>
                         {p.interna ? "Interna" : cobra ? "Cobrar" : "Não cobrar"}
                       </button>
@@ -208,7 +208,7 @@ export function GradeServicosOmie(p: {
             })}
           </tbody>
         </table>
-        <div style={{ display: "flex", justifyContent: "space-between", padding: "9px 12px", fontSize: 11.5, color: CINZA, borderTop: `1px solid ${BORDA}`, background: "var(--portal-bg-secondary, #f6f8f9)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "9px 12px", fontSize: 'var(--fs-xs)', color: CINZA, borderTop: `1px solid ${BORDA}`, background: "var(--portal-bg-secondary, #f6f8f9)" }}>
           <span>{linhas.length} {linhas.length === 1 ? "serviço" : "serviços"}</span><span><i className="fas fa-hand-pointer" /> dois cliques numa linha abre o item (códigos e impostos)</span>
         </div>
       </div>
@@ -251,7 +251,7 @@ function ItemModal({ l, listas, osOmie, interna, podeEditar, linhas, abrir, fech
   const [verImpostos, setVerImpostos] = useState(false);
   const aliqISS = v(im.nAliqISS, ci.nAliqISS) || "0";
   const resumoImpostos = [`ISS ${aliqISS}%${sim(naOS ? naOS.cRetemISS : ci.cRetISS) ? " retido" : ""}`, v(naOS?.cCodServLC116, cc.cCodLC116) && `LC116 ${v(naOS?.cCodServLC116, cc.cCodLC116)}`, v(naOS?.cCodServMun, cc.cCodServMun) && `município ${v(naOS?.cCodServMun, cc.cCodServMun)}`].filter(Boolean).join(" · ");
-  const navBtn = (ativo: boolean): React.CSSProperties => ({ width: 34, height: 34, borderRadius: 9, border: "1px solid var(--border, #e2e8f0)", background: "var(--surface, #fefefe)", color: ativo ? "var(--portal-text-secondary, #475569)" : "#cbd5e1", cursor: ativo ? "pointer" : "default", fontSize: 12 });
+  const navBtn = (ativo: boolean): React.CSSProperties => ({ width: 34, height: 34, borderRadius: 9, border: "1px solid var(--border, #e2e8f0)", background: "var(--surface, #fefefe)", color: ativo ? "var(--portal-text-secondary, #475569)" : "#cbd5e1", cursor: ativo ? "pointer" : "default", fontSize: 'var(--fs-xs)' });
   const titulo = l.tipo === "sol" ? "Descrição da OS" : (s?.nome || l.nome);
   return (
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 100010, background: "rgba(15,23,42,.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
@@ -278,9 +278,9 @@ function ItemModal({ l, listas, osOmie, interna, podeEditar, linhas, abrir, fech
           )}
           {(l.tipo === "sol" || l.tipo === "extra" || l.descricao) && (
             <Campo titulo={l.tipo === "sol" ? "Texto da descrição (modelo, chassi, solicitação, serviço realizado)" : "Descrição detalhada"} cinza={!editDesc}>
-              {editDesc ? <textarea rows={l.tipo === "sol" ? 9 : 3} style={{ ...inpOmie, resize: "vertical", fontSize: 14, lineHeight: 1.55 }} value={l.descricao} onChange={(e) => onDescricao(e.target.value)} autoFocus={l.tipo === "sol"}
+              {editDesc ? <textarea rows={l.tipo === "sol" ? 9 : 3} style={{ ...inpOmie, resize: "vertical", fontSize: 'var(--fs-sm)', lineHeight: 1.55 }} value={l.descricao} onChange={(e) => onDescricao(e.target.value)} autoFocus={l.tipo === "sol"}
                 placeholder={l.tipo === "sol" ? "Modelo:\nChassis:\nSolicitação do Cliente:\nServiço realizado:" : ""} />
-                : <div style={{ ...inpOmie, whiteSpace: "pre-wrap", fontSize: 14 }}>{l.descricao || "—"}</div>}
+                : <div style={{ ...inpOmie, whiteSpace: "pre-wrap", fontSize: 'var(--fs-sm)' }}>{l.descricao || "—"}</div>}
             </Campo>
           )}
           {l.tipo !== "sol" && (
@@ -293,7 +293,7 @@ function ItemModal({ l, listas, osOmie, interna, podeEditar, linhas, abrir, fech
             </div>
           )}
           {l.tipo !== "sol" && !interna && (l.tipo === "hora" || l.tipo === "km" || l.tipo === "extra") && podeEditar && <Chave ligada={!l.cobrar} onChange={onCobrar} rotulo="Não cobrar este serviço (vai com 100% de desconto)" />}
-          {(l.tipo === "hora" || l.tipo === "km") && <div style={{ fontSize: 12.5, color: CINZA, marginTop: -6 }}>O valor unitário vale só para esta OS (o padrão continua em Mais → Configurações).</div>}
+          {(l.tipo === "hora" || l.tipo === "km") && <div style={{ fontSize: 'var(--fs-xs)', color: CINZA, marginTop: -6 }}>O valor unitário vale só para esta OS (o padrão continua em Mais → Configurações).</div>}
 
           {/* ── códigos e impostos do Omie (só leitura) ── */}
           <div className={`im-imp${verImpostos ? " aberto" : ""}`}>
@@ -309,7 +309,7 @@ function ItemModal({ l, listas, osOmie, interna, podeEditar, linhas, abrir, fech
             <div className="im-imp-corpo">
             <div style={{ display: "flex", borderBottom: `1px solid ${BORDA}`, margin: "0 0 16px", overflowX: "auto" }}>
               {ABAS.map(([k, t]) => (
-                <button key={k} type="button" onClick={() => setAba(k)} style={{ padding: "8px 15px", fontSize: 13, whiteSpace: "nowrap", cursor: "pointer", fontFamily: "inherit", color: "var(--portal-text, #1f2d3d)",
+                <button key={k} type="button" onClick={() => setAba(k)} style={{ padding: "8px 15px", fontSize: 'var(--fs-sm)', whiteSpace: "nowrap", cursor: "pointer", fontFamily: "inherit", color: "var(--portal-text, #1f2d3d)",
                   border: aba === k ? `1px solid ${BORDA}` : "1px solid transparent", borderTop: aba === k ? `2px solid ${TEAL}` : "2px solid transparent", borderBottom: "none", background: aba === k ? "var(--portal-bg-secondary, #f3f5f6)" : "transparent", marginBottom: -1, borderRadius: "4px 4px 0 0" }}>{t}</button>
               ))}
             </div>
@@ -327,7 +327,7 @@ function ItemModal({ l, listas, osOmie, interna, podeEditar, linhas, abrir, fech
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 24 }}>
                 {([["PIS", im.nAliqPIS, ci.nAliqPIS, im.cRetemPIS, ci.cRetPIS], ["COFINS", im.nAliqCOFINS, ci.nAliqCOFINS, im.cRetemCOFINS, ci.cRetCOFINS], ["CSLL", im.nAliqCSLL, ci.nAliqCSLL, im.cRetemCSLL, ci.cRetCSLL]] as const).map(([t, a1, a2, r1, r2]) => (
                   <div key={t} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                    <b style={{ color: TEAL_ESC, fontSize: 15 }}>{t}</b>
+                    <b style={{ color: TEAL_ESC, fontSize: 'var(--fs-md)' }}>{t}</b>
                     <Chave ligada={sim(naOS ? r1 : r2)} desab rotulo="Retido" />
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>{leit(`% Alíquota do ${t} Retido`, `${n(naOS ? a1 : a2)}`)}{leit(`Valor do ${t} Retido`, brl(base * n(naOS ? a1 : a2) / 100))}</div>
                   </div>
@@ -338,7 +338,7 @@ function ItemModal({ l, listas, osOmie, interna, podeEditar, linhas, abrir, fech
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 24, maxWidth: 1000 }}>
                 {([["IR", im.nAliqIRRF, ci.nAliqIR, im.cRetemIRRF, ci.cRetIR], ["INSS", im.nAliqINSS, ci.nAliqINSS, im.cRetemINSS, ci.cRetINSS]] as const).map(([t, a1, a2, r1, r2]) => (
                   <div key={t} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                    <b style={{ color: TEAL_ESC, fontSize: 15 }}>{t}</b>
+                    <b style={{ color: TEAL_ESC, fontSize: 'var(--fs-md)' }}>{t}</b>
                     <Chave ligada={sim(naOS ? r1 : r2)} desab rotulo="Retido" />
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>{leit(`% Alíquota do ${t}`, `${n(naOS ? a1 : a2)}`)}{leit(`Valor do ${t}`, brl(base * n(naOS ? a1 : a2) / 100))}</div>
                   </div>
@@ -357,7 +357,7 @@ function ItemModal({ l, listas, osOmie, interna, podeEditar, linhas, abrir, fech
                   {txt("Código NBS", nbs === "120015000" ? "1.2001.50.00 Serviços de manutenção e reparação de maquinários e equipamentos de uso industrial" : nbs)}
                   {leit("% Carga Trib. Aprox. Federal", brl(n(im.nAliqFederalIBPT)))}{leit("% Carga Trib. Aprox. Estadual", brl(n(im.nAliqEstadualIBPT)))}{leit("% Carga Trib. Aprox. Municipal", brl(n(im.nAliqMunicipalIBPT)))}
                 </div>
-                <div style={{ marginTop: 18, background: "#fdf7cf", color: "#1f2d3d", padding: "10px 14px", fontSize: 14 }}>
+                <div style={{ marginTop: 18, background: "#fdf7cf", color: "#1f2d3d", padding: "10px 14px", fontSize: 'var(--fs-sm)' }}>
                   ☰ Será destacado na NFS-e Nacional:<br />Tributos Federais: <b>{brl(n(im.nAliqFederalIBPT))}%</b> | Tributos Estaduais: <b>{brl(n(im.nAliqEstadualIBPT))}%</b> | Tributos Municipais: <b>{brl(n(im.nAliqMunicipalIBPT))}%</b>
                 </div>
               </>
@@ -370,12 +370,12 @@ function ItemModal({ l, listas, osOmie, interna, podeEditar, linhas, abrir, fech
                 <div />{leit("% Alíquota da CBS", `${n(v(im.nAliqCbs, ci.nAliqCbs))}`)}{leit("Valor da CBS", brl(base * n(v(im.nAliqCbs, ci.nAliqCbs)) / 100))}
               </div>
             )}
-            <div style={{ marginTop: 16, fontSize: 12, color: CINZA }}>{naOS ? "Como estão nesta OS no Omie." : "Do cadastro do serviço no Omie (a OS ainda não foi enviada)."} Só leitura.</div>
+            <div style={{ marginTop: 16, fontSize: 'var(--fs-xs)', color: CINZA }}>{naOS ? "Como estão nesta OS no Omie." : "Do cadastro do serviço no Omie (a OS ainda não foi enviada)."} Só leitura.</div>
             </div>
             )}
           </div>
-          {nbs === "120015000" && cst !== "000" && <div style={{ fontSize: 13.5 }}><i className="fas fa-circle-exclamation" style={{ color: "#dc2626" }} /> Para o NBS <b>1.2001.50.00</b> é necessário informar o CST e o correto é <b>000</b>.</div>}
-          <div style={{ fontSize: 12.5, color: CINZA }}>As alterações valem ao clicar em <b>Salvar</b> na coluna da OS.</div>
+          {nbs === "120015000" && cst !== "000" && <div style={{ fontSize: 'var(--fs-sm)' }}><i className="fas fa-circle-exclamation" style={{ color: "#dc2626" }} /> Para o NBS <b>1.2001.50.00</b> é necessário informar o CST e o correto é <b>000</b>.</div>}
+          <div style={{ fontSize: 'var(--fs-xs)', color: CINZA }}>As alterações valem ao clicar em <b>Salvar</b> na coluna da OS.</div>
         </div>
       </div>
     </div>
@@ -385,9 +385,9 @@ function ItemModal({ l, listas, osOmie, interna, podeEditar, linhas, abrir, fech
 const ESTILO_ITEM = `
 .im-janela { box-shadow: 0 24px 60px -20px rgba(15,23,42,.45) }
 .im-topo { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 16px 20px; background: var(--surface, #fefefe); border-bottom: 1px solid var(--border, #eef1f3) }
-.im-tit { font-size: 18px; color: var(--portal-text, #0f172a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.im-sub { font-size: 12.5px; color: #64748b; margin-top: 2px }
-.im-pronto { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 16px; margin-left: 6px; border-radius: 9px; border: 0; background: ${TEAL}; color: #fefefe; font-family: inherit; font-size: 13.5px; cursor: pointer }
+.im-tit { font-size: var(--fs-lg); color: var(--portal-text, #0f172a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.im-sub { font-size: var(--fs-xs); color: #64748b; margin-top: 2px }
+.im-pronto { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 16px; margin-left: 6px; border-radius: 9px; border: 0; background: ${TEAL}; color: #fefefe; font-family: inherit; font-size: var(--fs-sm); cursor: pointer }
 .im-corpo { display: grid; gap: 16px; padding: 20px }
 .im-grade4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: end }
 .im-janela .omie-campo label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0 }
@@ -395,7 +395,7 @@ const ESTILO_ITEM = `
 .im-chave { display: flex; align-items: center; min-height: 38px }
 .im-imp { border: 1px solid var(--border, #e6ebee); border-radius: 13px; overflow: hidden }
 .im-imp-cab { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: var(--portal-bg-secondary, #f8fafb); font-family: inherit; cursor: pointer; text-align: left; color: var(--portal-text, #0f172a) }
-.im-imp-cab > span { display: grid; line-height: 1.35 } .im-imp-cab > span > span { font-size: 14px } .im-imp-cab small { font-size: 12.5px; color: #64748b }
+.im-imp-cab > span { display: grid; line-height: 1.35 } .im-imp-cab > span > span { font-size: var(--fs-sm) } .im-imp-cab small { font-size: var(--fs-xs); color: #64748b }
 .im-imp.aberto .im-imp-cab { border-bottom: 1px solid var(--border, #e6ebee) }
 .im-imp-corpo { padding: 14px }
 @media (max-width: 768px) {
@@ -419,7 +419,7 @@ export function AbaDepartamentos({ esp, setEsp, listas, total, podeEditar, erroL
   });
   return (
     <div>
-      <div style={{ fontSize: 13, marginBottom: 8 }}>Distribuição por Departamento <span style={{ color: "#a0aab3" }}>(marque os departamentos — o % é dividido igual e dá pra ajustar)</span></div>
+      <div style={{ fontSize: 'var(--fs-sm)', marginBottom: 8 }}>Distribuição por Departamento <span style={{ color: "#a0aab3" }}>(marque os departamentos — o % é dividido igual e dá pra ajustar)</span></div>
       <div style={{ border: `1px solid ${BORDA}`, borderRadius: 6, maxHeight: 380, overflowY: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr><th style={{ ...th, width: 38, textAlign: "center" }} /><th style={th}>Descrição</th><th style={{ ...th, textAlign: "right", width: 170 }}>% da Distribuição</th><th style={{ ...th, textAlign: "right", width: 160 }}>Valor</th></tr></thead>
@@ -434,7 +434,7 @@ export function AbaDepartamentos({ esp, setEsp, listas, total, podeEditar, erroL
                 <td style={{ ...td, textAlign: "right" }}>
                   <input type="number" min={0} max={100} value={p || ""} placeholder="0" disabled={!podeEditar}
                     onChange={(e) => setEsp((x) => { const v = Number(e.target.value) || 0; const c = { ...x.deptos }; if (v) c[d.codigo] = v; else delete c[d.codigo]; return { ...x, deptos: c }; })}
-                    style={{ width: 70, textAlign: "right", border: "1px solid transparent", borderRadius: 4, padding: "2px 6px", fontSize: 12.5, background: "transparent", fontFamily: "inherit", marginBottom: 0, display: "inline-block" }} />%
+                    style={{ width: 70, textAlign: "right", border: "1px solid transparent", borderRadius: 4, padding: "2px 6px", fontSize: 'var(--fs-xs)', background: "transparent", fontFamily: "inherit", marginBottom: 0, display: "inline-block" }} />%
                 </td>
                 <td style={{ ...td, textAlign: "right", color: p ? undefined : "#8a96a1" }}>{rs(total * p / 100)}</td>
               </tr>
@@ -442,7 +442,7 @@ export function AbaDepartamentos({ esp, setEsp, listas, total, podeEditar, erroL
           })}</tbody>
         </table>
       </div>
-      <div style={{ display: "flex", gap: 16, marginTop: 8, fontSize: 12.5 }}>
+      <div style={{ display: "flex", gap: 16, marginTop: 8, fontSize: 'var(--fs-xs)' }}>
         {podeEditar && <button type="button" onClick={() => setEsp((x) => ({ ...x, deptos: {} }))} style={linkBtn(true)}>× Remover distribuição</button>}
         <span style={{ fontWeight: 700, color: soma === 100 ? "#15803d" : soma === 0 ? CINZA : "#b91c1c" }}>Total {soma}%{soma && soma !== 100 ? " — tem que dar 100%" : ""}</span>
       </div>
@@ -461,7 +461,7 @@ export function AbaInfoAdicionais({ esp, setEsp, listas, interna, projeto, onTro
   const quando = CODIGOS_INTERNOS.find((c) => c.codigo === i.contrato)?.quando;
   const auto = dadosAdicionaisAuto({ ppv, projeto, oficina });
   const manual = !!i.dadosNF.trim();
-  const secao = (t: string) => <div style={{ gridColumn: "span 4", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: .6, color: "var(--pos-c-teal, #0B6E70)", marginTop: 4 }}>{t}</div>;
+  const secao = (t: string) => <div style={{ gridColumn: "span 4", fontSize: 'var(--fs-xs)', fontWeight: 800, textTransform: "uppercase", letterSpacing: .6, color: "var(--pos-c-teal, #0B6E70)", marginTop: 4 }}>{t}</div>;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: "14px 14px", paddingTop: 2, alignItems: "start" }}>
       <EstilosOmie />
@@ -472,13 +472,13 @@ export function AbaInfoAdicionais({ esp, setEsp, listas, interna, projeto, onTro
         <SeletorContrato valor={i.contrato} onChange={(v) => set({ contrato: v })} interna={interna} podeEditar={podeEditar} />
       </Campo>
       <Campo titulo="Nº do Pedido do Cliente" cinza><div title="Preenchido sozinho com o nº do pedido de venda (peças) no Omie">{pedidoCliente || "—"}</div></Campo>
-      {quando && <div style={{ gridColumn: "3 / span 2", marginTop: -8, fontSize: 11.5, color: CINZA }}><i className="fas fa-circle-info" /> <b>{i.contrato}:</b> {quando}</div>}
+      {quando && <div style={{ gridColumn: "3 / span 2", marginTop: -8, fontSize: 'var(--fs-xs)', color: CINZA }}><i className="fas fa-circle-info" /> <b>{i.contrato}:</b> {quando}</div>}
 
       {secao("Serviço")}
       <Campo titulo="Projeto (trator)" span={2} cinza={!onTrocarProjeto}>
         <button type="button" disabled={!onTrocarProjeto} onClick={onTrocarProjeto} title={onTrocarProjeto ? "Trocar o trator (projeto) da OS" : ""}
           style={{ display: "flex", gap: 8, alignItems: "center", textAlign: "left", cursor: onTrocarProjeto ? "pointer" : "default" }}>
-          <i className="fas fa-search" style={{ fontSize: 11, color: CINZA }} />
+          <i className="fas fa-search" style={{ fontSize: 'var(--fs-xs)', color: CINZA }} />
           <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={projeto}>{projeto || "Escolher o trator…"}</span>
         </button>
         {onNovaMaquina && <button type="button" className="omie-mini" onClick={onNovaMaquina} title="Cadastrar máquina nova no Omie"><i className="fas fa-plus" /></button>}
@@ -493,21 +493,21 @@ export function AbaInfoAdicionais({ esp, setEsp, listas, interna, projeto, onTro
       <div style={{ gridColumn: "span 4", border: "1px solid var(--border, #d7dee3)", borderRadius: 10, overflow: "hidden" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", background: "var(--portal-bg-secondary, #f4f6f7)", borderBottom: "1px solid var(--border, #e6ebee)" }}>
           <i className="fas fa-file-lines" style={{ color: "var(--pos-c-teal, #0B6E70)" }} />
-          <b style={{ fontSize: 13, flex: 1 }}>Dados Adicionais para a Nota Fiscal</b>
-          <span style={{ fontSize: 11.5, fontWeight: 700, padding: "2px 9px", borderRadius: 999, background: manual ? "var(--pos-c-chip-ambar-bg, #fef3c7)" : "var(--pos-c-chip-teal-bg, #e0f2f1)", color: manual ? "var(--pos-c-ambar, #92400e)" : "var(--pos-c-teal, #0B6E70)" }}>{manual ? "escrito à mão" : "automático"}</span>
+          <b style={{ fontSize: 'var(--fs-sm)', flex: 1 }}>Dados Adicionais para a Nota Fiscal</b>
+          <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, padding: "2px 9px", borderRadius: 999, background: manual ? "var(--pos-c-chip-ambar-bg, #fef3c7)" : "var(--pos-c-chip-teal-bg, #e0f2f1)", color: manual ? "var(--pos-c-ambar, #92400e)" : "var(--pos-c-teal, #0B6E70)" }}>{manual ? "escrito à mão" : "automático"}</span>
           {podeEditar && (manual
             ? <button type="button" onClick={() => set({ dadosNF: "" })} style={{ ...linkBtn(true), fontWeight: 700 }}><i className="fas fa-rotate-left" /> Voltar ao automático</button>
             : <button type="button" onClick={() => set({ dadosNF: auto || " " })} style={{ ...linkBtn(true), fontWeight: 700 }}><i className="fas fa-pen" /> Escrever à mão</button>)}
         </div>
         {manual ? (
           <textarea disabled={!podeEditar} rows={4} value={i.dadosNF} onChange={(e) => set({ dadosNF: e.target.value })} maxLength={500}
-            style={{ display: "block", width: "100%", boxSizing: "border-box", border: "none", outline: "none", resize: "vertical", padding: "10px 12px", fontSize: 13, fontFamily: "inherit", background: "var(--surface, #fefefe)", color: "inherit", marginBottom: 0 }} />
+            style={{ display: "block", width: "100%", boxSizing: "border-box", border: "none", outline: "none", resize: "vertical", padding: "10px 12px", fontSize: 'var(--fs-sm)', fontFamily: "inherit", background: "var(--surface, #fefefe)", color: "inherit", marginBottom: 0 }} />
         ) : (
-          <div style={{ padding: "10px 12px", fontSize: 13, lineHeight: 1.6, color: auto ? "inherit" : CINZA }}>
-            {auto ? auto.split(" | ").map((t, k) => <div key={k}><i className="fas fa-check" style={{ color: "#0F8B8D", fontSize: 10, marginRight: 6 }} />{t}</div>) : "Nada a acrescentar na nota."}
+          <div style={{ padding: "10px 12px", fontSize: 'var(--fs-sm)', lineHeight: 1.6, color: auto ? "inherit" : CINZA }}>
+            {auto ? auto.split(" | ").map((t, k) => <div key={k}><i className="fas fa-check" style={{ color: "#0F8B8D", fontSize: 'var(--fs-xs)', marginRight: 6 }} />{t}</div>) : "Nada a acrescentar na nota."}
           </div>
         )}
-        <div style={{ padding: "6px 12px", fontSize: 11, color: CINZA, borderTop: "1px solid var(--border, #eef1f3)" }}>
+        <div style={{ padding: "6px 12px", fontSize: 'var(--fs-xs)', color: CINZA, borderTop: "1px solid var(--border, #eef1f3)" }}>
           Sai na nota (NFS-e) como informação adicional. {manual ? `${i.dadosNF.length}/500` : "Montado pelo portal com o PPV, o chassis e se foi na oficina."}
         </div>
       </div>
@@ -522,12 +522,12 @@ export function AbaParcelas({ esp, setEsp, previsao, total, interna, faturada, p
   const calc = calcularParcelas(diasDoEspelho(esp), previsao, total);
   const linhas = esp.parcelas.length ? esp.parcelas : calc;
   const fixar = (k: number, pp: Partial<{ venc: string; valor: number }>) => setEsp((x) => ({ ...x, parcelas: linhas.map((p, j) => j === k ? { ...p, ...pp } : p) }));
-  const inp: React.CSSProperties = { fontSize: 12.5, fontFamily: "inherit", border: `1px solid ${BORDA}`, borderRadius: 4, padding: "3px 6px", background: "transparent", marginBottom: 0, color: "inherit" };
+  const inp: React.CSSProperties = { fontSize: 'var(--fs-xs)', fontFamily: "inherit", border: `1px solid ${BORDA}`, borderRadius: 4, padding: "3px 6px", background: "transparent", marginBottom: 0, color: "inherit" };
   // OS interna não é cobrada: sem parcelas (José, 15/10/2026)
   if (interna) return (
     <div style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "14px 16px", borderRadius: 10, background: "#f5f3ff", border: "1px solid #ddd6fe", color: "#4c1d95" }}>
-      <i className="fas fa-receipt" style={{ fontSize: 18, marginTop: 2 }} />
-      <div style={{ fontSize: 13, lineHeight: 1.55 }}>
+      <i className="fas fa-receipt" style={{ fontSize: 'var(--fs-lg)', marginTop: 2 }} />
+      <div style={{ fontSize: 'var(--fs-sm)', lineHeight: 1.55 }}>
         <b>OS interna — sem parcelas.</b><br />
         Não gera conta a receber: todos os serviços vão ao Omie com &quot;não gerar conta a receber&quot;, conta corrente INTERNO
         e &quot;Enviar recibo em vez da NFS-e&quot; ligado. Ao faturar sai um <b>recibo</b>; as peças vão como <b>remessa</b>.
@@ -537,7 +537,7 @@ export function AbaParcelas({ esp, setEsp, previsao, total, interna, faturada, p
   return (
     <div>
       <div style={{ display: "flex", alignItems: "flex-end", marginBottom: 10, gap: 12, flexWrap: "wrap" }}>
-        <div style={{ flex: 1, fontSize: 13, minWidth: 260 }}>
+        <div style={{ flex: 1, fontSize: 'var(--fs-sm)', minWidth: 260 }}>
           <div>Contas a Receber <span style={{ color: "#a0aab3" }}>(edite a data de vencimento de cada parcela)</span></div>
           <div style={{ marginTop: 8 }}>Abaixo as parcelas e vencimentos desta venda — <b>{esp.condicaoNome || esp.condicao}</b> a partir da previsão de faturamento ({br(previsao) || "hoje"}){interna ? ". OS interna: valor a receber zerado." : "."}</div>
         </div>
@@ -562,7 +562,7 @@ export function AbaParcelas({ esp, setEsp, previsao, total, interna, faturada, p
                         <input type="date" disabled={!podeEditar} value={x.venc} onChange={(e) => fixar(k, { venc: e.target.value })} style={{ ...inp, borderColor: fds ? "#dc2626" : undefined }} />
                         {dow >= 0 && (
                           <span className={fds ? "venc-fds" : undefined} title={fds ? "Vencimento no fim de semana — confira a data" : ""}
-                            style={{ fontSize: 12, fontWeight: 700, minWidth: 64, color: fds ? "#dc2626" : "#475569" }}>
+                            style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, minWidth: 64, color: fds ? "#dc2626" : "#475569" }}>
                             {fds && <i className="fas fa-triangle-exclamation" style={{ marginRight: 4 }} />}
                             {["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"][dow]}
                           </span>
@@ -579,7 +579,7 @@ export function AbaParcelas({ esp, setEsp, previsao, total, interna, faturada, p
           })}</tbody>
         </table>
       </div>
-      <div style={{ fontSize: 11.5, color: CINZA, marginTop: 6 }}>1 - {linhas.length} de {linhas.length} registros{esp.parcelas.length ? " · editadas à mão" : ""}</div>
+      <div style={{ fontSize: 'var(--fs-xs)', color: CINZA, marginTop: 6 }}>1 - {linhas.length} de {linhas.length} registros{esp.parcelas.length ? " · editadas à mão" : ""}</div>
       <style>{`@keyframes vencFds { 0%, 100% { opacity: 1 } 50% { opacity: .25 } } .venc-fds { animation: vencFds 1s ease-in-out infinite; }`}</style>
     </div>
   );
@@ -600,29 +600,29 @@ export function SeletorCondicao({ esp, setEsp, podeEditar, listas }: { esp: Omie
   return (
     <div ref={ref} style={{ position: "relative", display: "flex", gap: 6 }}>
       <button type="button" disabled={!podeEditar} onClick={() => setAberto((a) => !a)} title={nome}
-        style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 12px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--surface, #fefefe)", color: "inherit", font: "inherit", fontSize: 13.5, textAlign: "left", cursor: podeEditar ? "pointer" : "default" }}>
+        style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 12px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--surface, #fefefe)", color: "inherit", font: "inherit", fontSize: 'var(--fs-sm)', textAlign: "left", cursor: podeEditar ? "pointer" : "default" }}>
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nome}</span>
-        <i className="fas fa-chevron-down" style={{ fontSize: 10, color: "#64748b", transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
+        <i className="fas fa-chevron-down" style={{ fontSize: 'var(--fs-xs)', color: "#64748b", transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
       </button>
       {esp.condicao === "999" && (
         <input type="number" min={1} max={60} value={esp.condicaoQtd || 1} disabled={!podeEditar} title="Número de parcelas (a cada 30 dias)"
           onChange={(e) => { const v = Math.max(1, Math.min(60, Number(e.target.value) || 1)); setEsp((x) => ({ ...x, condicaoQtd: v, parcelas: [] })); }}
-          style={{ width: 64, height: 40, borderRadius: 6, border: "1px solid var(--border)", textAlign: "center", fontSize: 13.5, marginBottom: 0 }} />
+          style={{ width: 64, height: 40, borderRadius: 6, border: "1px solid var(--border)", textAlign: "center", fontSize: 'var(--fs-sm)', marginBottom: 0 }} />
       )}
       {aberto && (
         <div className="omie-lista" style={{ minWidth: 300 }}>
           <style>{ESTILOS_OMIE}</style>
           <div style={{ padding: 8, borderBottom: "1px solid var(--border, #eef1f3)" }}>
             <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar condição… (ex.: 30, vista, 3 parcelas)"
-              style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 13, fontFamily: "inherit", marginBottom: 0 }} />
+              style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 'var(--fs-sm)', fontFamily: "inherit", marginBottom: 0 }} />
           </div>
           <div style={{ maxHeight: 300, overflowY: "auto" }}>
-            {!listas && <div style={{ padding: "10px 12px", fontSize: 12.5, color: "#6b7a89" }}><i className="fas fa-spinner fa-spin" /> Carregando as condições do Omie…</div>}
+            {!listas && <div style={{ padding: "10px 12px", fontSize: 'var(--fs-xs)', color: "#6b7a89" }}><i className="fas fa-spinner fa-spin" /> Carregando as condições do Omie…</div>}
             {opcoes.map((p) => (
               <button key={p.codigo} type="button" className={`omie-lista-item${p.codigo === esp.condicao ? " ativo" : ""}`} onClick={() => escolher(p.codigo, p.nome)}>
                 <span style={{ flex: 1, minWidth: 0 }}>{p.nome}</span>
-                {(p.uso || 0) > 0 && <span title="Vezes usada nas OS recentes do Omie" style={{ fontSize: 10.5, fontWeight: 700, padding: "1px 7px", borderRadius: 999, background: "var(--portal-bg-secondary, #f1f5f9)", color: "#64748b" }}>{p.uso}×</span>}
-                {p.codigo === esp.condicao && <i className="fas fa-check" style={{ color: "#0F8B8D", fontSize: 12 }} />}
+                {(p.uso || 0) > 0 && <span title="Vezes usada nas OS recentes do Omie" style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, padding: "1px 7px", borderRadius: 999, background: "var(--portal-bg-secondary, #f1f5f9)", color: "#64748b" }}>{p.uso}×</span>}
+                {p.codigo === esp.condicao && <i className="fas fa-check" style={{ color: "#0F8B8D", fontSize: 'var(--fs-xs)' }} />}
               </button>
             ))}
           </div>
@@ -639,8 +639,8 @@ export function AbaEmail({ esp, setEsp, interna, podeEditar, emailCliente = "" }
   // OS interna: nada vai para o cliente — recibo só para o pós-vendas (José, 15/10/2026)
   if (interna) return (
     <div style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "14px 16px", borderRadius: 10, background: "#f5f3ff", border: "1px solid #ddd6fe", color: "#4c1d95" }}>
-      <i className="fas fa-envelope-circle-check" style={{ fontSize: 18, marginTop: 2 }} />
-      <div style={{ fontSize: 13, lineHeight: 1.55 }}>
+      <i className="fas fa-envelope-circle-check" style={{ fontSize: 'var(--fs-lg)', marginTop: 2 }} />
+      <div style={{ fontSize: 'var(--fs-sm)', lineHeight: 1.55 }}>
         <b>OS interna — nenhum e-mail vai para o cliente.</b><br />
         O recibo de prestação de serviço vai só para <b>{EMAIL_INTERNO}</b>. O link da NFS-e fica desligado (não há NFS-e).
       </div>
@@ -651,15 +651,15 @@ export function AbaEmail({ esp, setEsp, interna, podeEditar, emailCliente = "" }
       <EstilosOmie />
       <div>
         <Campo titulo="Utilizar os seguintes endereços de e-mail"><textarea disabled={!podeEditar} rows={7} style={{ ...inpOmie, resize: "vertical" }} value={m.para || emailCliente} onChange={(e) => set({ para: e.target.value })} placeholder="Cliente sem e-mail no cadastro do Omie" /></Campo>
-        {!m.para && emailCliente && <div style={{ fontSize: 11.5, color: CINZA, marginTop: 6 }}><i className="fas fa-circle-info" /> E-mail do cadastro do cliente no Omie. Pode trocar ou acrescentar outros, um por linha.</div>}
-        <div style={{ marginTop: 14, background: "#fff8dc", padding: "8px 12px", fontSize: 12.5, color: "#1d4ed8", borderRadius: 4 }}>
+        {!m.para && emailCliente && <div style={{ fontSize: 'var(--fs-xs)', color: CINZA, marginTop: 6 }}><i className="fas fa-circle-info" /> E-mail do cadastro do cliente no Omie. Pode trocar ou acrescentar outros, um por linha.</div>}
+        <div style={{ marginTop: 14, background: "#fff8dc", padding: "8px 12px", fontSize: 'var(--fs-xs)', color: "#1d4ed8", borderRadius: 4 }}>
           {m.recibo ? "Apenas o recibo de prestação de serviço é enviado por e-mail para o cliente." : m.link ? "O link da NFS-e é enviado por e-mail para o cliente." : "Nada é enviado por e-mail ao cliente."}
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 18, paddingTop: 4 }}>
         <Chave ligada={m.recibo} desab={!podeEditar} onChange={(v) => set({ recibo: v })} rotulo="Enviar um Recibo de Prestação de Serviço (ao invés da NFS-e)" />
         <Chave ligada={m.link} desab={!podeEditar} onChange={(v) => set({ link: v })} rotulo="Enviar o link da NFS-e gerada na prefeitura" />
-        {interna && <div style={{ fontSize: 12, color: "#6d28d9" }}>OS interna: vai com <b>recibo</b> (não emite NFS-e).</div>}
+        {interna && <div style={{ fontSize: 'var(--fs-xs)', color: "#6d28d9" }}>OS interna: vai com <b>recibo</b> (não emite NFS-e).</div>}
       </div>
     </div>
   );
@@ -701,7 +701,7 @@ export function ClienteOmieModal({ cliente: cliOmie, cnpj, fechar }: { cliente: 
       <div onClick={(e) => e.stopPropagation()} style={{ width: 980, maxWidth: "96vw", maxHeight: "90vh", overflowY: "auto", background: "var(--surface, #fefefe)", borderRadius: 10 }}>
         <div style={{ display: "flex", alignItems: "center", padding: "14px 20px", background: "var(--portal-bg-secondary, #f3f5f6)" }}>
           <EstilosOmie />
-          <b style={{ flex: 1, fontSize: 17, fontWeight: 600, color: TEAL_ESC }}>Informações do cliente</b>
+          <b style={{ flex: 1, fontSize: 'var(--fs-lg)', fontWeight: 600, color: TEAL_ESC }}>Informações do cliente</b>
           {cliente && (
             <span style={{ marginRight: 14 }}>
               <EditarClienteOmie doc={v("cnpj_cpf") || cnpj} cod={Number(v("codigo_cliente_omie")) || null} zIndex={100020}
@@ -713,7 +713,7 @@ export function ClienteOmieModal({ cliente: cliOmie, cnpj, fechar }: { cliente: 
                 }); }} />
             </span>
           )}
-          <button type="button" onClick={fechar} style={{ border: "none", background: "transparent", color: TEAL_ESC, cursor: "pointer", fontSize: 14, fontFamily: "inherit" }}>Fechar ✕</button>
+          <button type="button" onClick={fechar} style={{ border: "none", background: "transparent", color: TEAL_ESC, cursor: "pointer", fontSize: 'var(--fs-sm)', fontFamily: "inherit" }}>Fechar ✕</button>
         </div>
         <div style={{ padding: "22px 20px", display: "grid", gridTemplateColumns: "repeat(6, minmax(0,1fr))", gap: "20px 14px" }}>
           {!cliente ? (
@@ -732,8 +732,8 @@ export function ClienteOmieModal({ cliente: cliOmie, cnpj, fechar }: { cliente: 
             f("UF", v("estado"), 1), f("CEP", v("cep"), 1), f("Telefone", [v("telefone1_ddd"), v("telefone1_numero")].filter(Boolean).join(" "), 2), f("E-mail", v("email"), 2),
             f("Contato", v("contato"), 2), f("Tags", tags, 6),
           ]}
-          {alertaCep && <div style={{ gridColumn: "span 6", fontSize: 12.5, color: "#92400e", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, padding: "9px 12px", lineHeight: 1.5 }}><i className="fas fa-triangle-exclamation" style={{ marginRight: 6 }} />{alertaCep}</div>}
-          <div style={{ gridColumn: "span 6", fontSize: 12, color: CINZA }}>Cadastro do Omie. O botão Editar cliente altera na Nova e na Castro.</div>
+          {alertaCep && <div style={{ gridColumn: "span 6", fontSize: 'var(--fs-xs)', color: "#92400e", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, padding: "9px 12px", lineHeight: 1.5 }}><i className="fas fa-triangle-exclamation" style={{ marginRight: 6 }} />{alertaCep}</div>}
+          <div style={{ gridColumn: "span 6", fontSize: 'var(--fs-xs)', color: CINZA }}>Cadastro do Omie. O botão Editar cliente altera na Nova e na Castro.</div>
         </div>
       </div>
     </div>
@@ -779,20 +779,20 @@ export function SeletorContrato({ valor, onChange, interna, podeEditar }: { valo
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button type="button" disabled={!podeEditar} onClick={() => setAberto((a) => !a)} title={quando || ""}
-        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "none", background: "transparent", padding: 0, font: "inherit", fontSize: 13, cursor: podeEditar ? "pointer" : "default", color: interna && !valor ? "#b91c1c" : "inherit" }}>
+        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "none", background: "transparent", padding: 0, font: "inherit", fontSize: 'var(--fs-sm)', cursor: podeEditar ? "pointer" : "default", color: interna && !valor ? "#b91c1c" : "inherit" }}>
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{valor || (interna ? "Escolha o código interno…" : "— nenhum —")}</span>
-        <i className="fas fa-chevron-down" style={{ fontSize: 10, color: "#6b7a89" }} />
+        <i className="fas fa-chevron-down" style={{ fontSize: 'var(--fs-xs)', color: "#6b7a89" }} />
       </button>
       {aberto && (
         <div className="omie-lista" style={{ minWidth: 300 }}>
           {form ? (
             <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-              <b style={{ fontSize: 13 }}>{form.antigo ? `Editar “${form.antigo}”` : "Novo código"}</b>
+              <b style={{ fontSize: 'var(--fs-sm)' }}>{form.antigo ? `Editar “${form.antigo}”` : "Novo código"}</b>
               <input autoFocus maxLength={20} value={form.codigo} onChange={(e) => setForm({ ...form, codigo: e.target.value })} placeholder="Código (até 20 letras, vai pro Omie)"
-                style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 13, fontFamily: "inherit", marginBottom: 0 }} />
+                style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 'var(--fs-sm)', fontFamily: "inherit", marginBottom: 0 }} />
               <input value={form.quando} onChange={(e) => setForm({ ...form, quando: e.target.value })} placeholder="Quando usar (explicação)"
-                style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 13, fontFamily: "inherit", marginBottom: 0 }} />
-              {erro && <div style={{ fontSize: 12, color: "#b91c1c" }}>{erro}</div>}
+                style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 'var(--fs-sm)', fontFamily: "inherit", marginBottom: 0 }} />
+              {erro && <div style={{ fontSize: 'var(--fs-xs)', color: "#b91c1c" }}>{erro}</div>}
               <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                 <button type="button" onClick={() => { setForm(null); setErro(""); }} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #d7dee3", background: "transparent", cursor: "pointer", fontFamily: "inherit" }}>Voltar</button>
                 <button type="button" onClick={salvar} disabled={!form.codigo.trim()} style={{ padding: "6px 14px", borderRadius: 8, border: "none", background: "#0F8B8D", color: "#fefefe", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Salvar</button>
@@ -802,21 +802,21 @@ export function SeletorContrato({ valor, onChange, interna, podeEditar }: { valo
             <>
               <div style={{ padding: 8, borderBottom: "1px solid var(--border, #eef1f3)" }}>
                 <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar código…"
-                  style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 13, fontFamily: "inherit", marginBottom: 0 }} />
+                  style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 'var(--fs-sm)', fontFamily: "inherit", marginBottom: 0 }} />
               </div>
               <div style={{ maxHeight: 260, overflowY: "auto" }}>
                 {!interna && <button type="button" className={`omie-lista-item${!valor ? " ativo" : ""}`} onClick={() => { onChange(""); setAberto(false); }}><span style={{ color: "#6b7a89" }}>— nenhum (OS normal) —</span></button>}
                 {lista.map((c) => (
                   <div key={c.codigo} className={`omie-lista-item${c.codigo === valor ? " ativo" : ""}`} style={{ padding: 0 }}>
                     <button type="button" onClick={() => { onChange(c.codigo); setAberto(false); }} style={{ flex: 1, minWidth: 0, textAlign: "left", border: "none", background: "transparent", padding: "8px 12px", cursor: "pointer", fontFamily: "inherit", color: "inherit" }}>
-                      <span style={{ display: "block", fontWeight: 700, fontSize: 13 }}>{c.codigo}</span>
-                      {c.quando && <span style={{ display: "block", fontSize: 11.5, color: "#6b7a89", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.quando}</span>}
+                      <span style={{ display: "block", fontWeight: 700, fontSize: 'var(--fs-sm)' }}>{c.codigo}</span>
+                      {c.quando && <span style={{ display: "block", fontSize: 'var(--fs-xs)', color: "#6b7a89", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.quando}</span>}
                     </button>
                     <button type="button" title="Editar este código" onClick={() => setForm({ antigo: c.codigo, codigo: c.codigo, quando: c.quando })}
-                      style={{ border: "none", background: "transparent", color: "#94a3b8", cursor: "pointer", padding: "8px 12px" }}><i className="fas fa-pen" style={{ fontSize: 11 }} /></button>
+                      style={{ border: "none", background: "transparent", color: "#94a3b8", cursor: "pointer", padding: "8px 12px" }}><i className="fas fa-pen" style={{ fontSize: 'var(--fs-xs)' }} /></button>
                   </div>
                 ))}
-                {lista.length === 0 && <div style={{ padding: "10px 12px", fontSize: 12.5, color: "#6b7a89" }}>Nenhum código com “{busca}”.</div>}
+                {lista.length === 0 && <div style={{ padding: "10px 12px", fontSize: 'var(--fs-xs)', color: "#6b7a89" }}>Nenhum código com “{busca}”.</div>}
               </div>
               <button type="button" onClick={() => setForm({ antigo: "", codigo: busca.trim(), quando: "" })}
                 style={{ width: "100%", padding: "9px 12px", border: "none", borderTop: "1px solid var(--border, #eef1f3)", background: "transparent", color: "#0F8B8D", fontWeight: 700, cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
@@ -846,9 +846,9 @@ export function SeletorOmie<V extends string | number>({ valor, opcoes, onChange
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button type="button" disabled={!podeEditar} onClick={() => setAberto((a) => !a)}
-        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "none", background: "transparent", padding: 0, font: "inherit", fontSize: 13, color: "inherit", cursor: podeEditar ? "pointer" : "default" }}>
+        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "none", background: "transparent", padding: 0, font: "inherit", fontSize: 'var(--fs-sm)', color: "inherit", cursor: podeEditar ? "pointer" : "default" }}>
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: atual ? undefined : "#94a3b8" }}>{atual?.rotulo || (valor ? String(valor) : vazio)}</span>
-        <i className="fas fa-chevron-down" style={{ fontSize: 10, color: "#6b7a89", transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
+        <i className="fas fa-chevron-down" style={{ fontSize: 'var(--fs-xs)', color: "#6b7a89", transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
       </button>
       {aberto && (
         <div className="omie-lista" style={{ maxHeight: 300, overflowY: "auto" }}>
@@ -856,9 +856,9 @@ export function SeletorOmie<V extends string | number>({ valor, opcoes, onChange
             <button key={String(o.valor)} type="button" className={`omie-lista-item${o.valor === valor ? " ativo" : ""}`} onClick={() => { onChange(o.valor); setAberto(false); }}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: "block", fontWeight: o.valor === valor ? 700 : 500 }}>{o.rotulo}</span>
-                {o.sub && <span style={{ display: "block", fontSize: 11.5, color: "#6b7a89" }}>{o.sub}</span>}
+                {o.sub && <span style={{ display: "block", fontSize: 'var(--fs-xs)', color: "#6b7a89" }}>{o.sub}</span>}
               </span>
-              {o.valor === valor && <i className="fas fa-check" style={{ color: "#0F8B8D", fontSize: 12 }} />}
+              {o.valor === valor && <i className="fas fa-check" style={{ color: "#0F8B8D", fontSize: 'var(--fs-xs)' }} />}
             </button>
           ))}
         </div>
@@ -913,31 +913,31 @@ export function SeletorTecnicos({ tecnicos, t1, t2, onChange, podeEditar, unico 
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button type="button" disabled={!podeEditar} onClick={() => setAberto((a) => !a)} title={rotulo}
-        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", height: 40, padding: "0 12px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--surface, #fefefe)", color: "inherit", font: "inherit", fontSize: 13.5, textAlign: "left", cursor: podeEditar ? "pointer" : "default" }}>
-        <i className="fas fa-user-gear" style={{ color: "#64748b", fontSize: 12 }} />
+        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", height: 40, padding: "0 12px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--surface, #fefefe)", color: "inherit", font: "inherit", fontSize: 'var(--fs-sm)', textAlign: "left", cursor: podeEditar ? "pointer" : "default" }}>
+        <i className="fas fa-user-gear" style={{ color: "#64748b", fontSize: 'var(--fs-xs)' }} />
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: t1 ? undefined : "#94a3b8" }}>{rotulo}</span>
-        <i className="fas fa-chevron-down" style={{ fontSize: 10, color: "#64748b", transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
+        <i className="fas fa-chevron-down" style={{ fontSize: 'var(--fs-xs)', color: "#64748b", transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
       </button>
       {aberto && (
         <div className="omie-lista" style={{ minWidth: 320 }}>
           <style>{ESTILOS_OMIE}</style>
           <div style={{ padding: 8, borderBottom: "1px solid var(--border, #eef1f3)", position: "relative" }}>
-            <i className="fas fa-search" style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "#94a3b8" }} />
+            <i className="fas fa-search" style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", fontSize: 'var(--fs-xs)', color: "#94a3b8" }} />
             <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar técnico… (ex.: jose antonio)"
-              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px 8px 30px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 13, fontFamily: "inherit", marginBottom: 0 }} />
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px 8px 30px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 'var(--fs-sm)', fontFamily: "inherit", marginBottom: 0 }} />
           </div>
           <div style={{ maxHeight: 300, overflowY: "auto" }}>
             {opcoes.map((o) => {
               const ativo = o.a === t1 && o.b === (t2 || "");
               return (
                 <button key={`${o.a}|${o.b}`} type="button" className={`omie-lista-item${ativo ? " ativo" : ""}`} onClick={() => { onChange(o.a, o.b); setAberto(false); setBusca(""); }}>
-                  <i className={o.b ? "fas fa-user-group" : "fas fa-user"} style={{ width: 16, color: o.b ? "#0F8B8D" : "#64748b", fontSize: 11 }} />
+                  <i className={o.b ? "fas fa-user-group" : "fas fa-user"} style={{ width: 16, color: o.b ? "#0F8B8D" : "#64748b", fontSize: 'var(--fs-xs)' }} />
                   <span style={{ flex: 1, minWidth: 0 }}>{o.a}{o.b && <span style={{ color: "#64748b" }}> / {o.b}</span>}</span>
-                  {ativo && <i className="fas fa-check" style={{ color: "#0F8B8D", fontSize: 12 }} />}
+                  {ativo && <i className="fas fa-check" style={{ color: "#0F8B8D", fontSize: 'var(--fs-xs)' }} />}
                 </button>
               );
             })}
-            {opcoes.length === 0 && <div style={{ padding: "10px 12px", fontSize: 12.5, color: "#6b7a89" }}>Nenhum técnico com “{busca}”.</div>}
+            {opcoes.length === 0 && <div style={{ padding: "10px 12px", fontSize: 'var(--fs-xs)', color: "#6b7a89" }}>Nenhum técnico com “{busca}”.</div>}
           </div>
         </div>
       )}
@@ -977,31 +977,31 @@ export function SeletorUsuario({ atual, onChange, podeEditar = true, placeholder
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button type="button" disabled={!podeEditar} onClick={abrir} title={atual || placeholder}
-        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", height: 40, padding: "0 12px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--surface, #fefefe)", color: "inherit", font: "inherit", fontSize: 13.5, textAlign: "left", cursor: podeEditar ? "pointer" : "default" }}>
-        {atual ? avatar({ nome: atual, foto: eu?.foto }, 22) : <i className="fas fa-user-tie" style={{ color: "#64748b", fontSize: 12 }} />}
+        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", height: 40, padding: "0 12px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--surface, #fefefe)", color: "inherit", font: "inherit", fontSize: 'var(--fs-sm)', textAlign: "left", cursor: podeEditar ? "pointer" : "default" }}>
+        {atual ? avatar({ nome: atual, foto: eu?.foto }, 22) : <i className="fas fa-user-tie" style={{ color: "#64748b", fontSize: 'var(--fs-xs)' }} />}
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: atual ? undefined : "#94a3b8" }}>{atual || placeholder}</span>
-        <i className="fas fa-chevron-down" style={{ fontSize: 10, color: "#64748b", transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
+        <i className="fas fa-chevron-down" style={{ fontSize: 'var(--fs-xs)', color: "#64748b", transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
       </button>
       {aberto && (
         <div className="omie-lista" style={{ minWidth: 320 }}>
           <style>{ESTILOS_OMIE}</style>
           <div style={{ padding: 8, borderBottom: "1px solid var(--border, #eef1f3)", position: "relative" }}>
-            <i className="fas fa-search" style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "#94a3b8" }} />
+            <i className="fas fa-search" style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", fontSize: 'var(--fs-xs)', color: "#94a3b8" }} />
             <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou função…"
-              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px 8px 30px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 13, fontFamily: "inherit", marginBottom: 0 }} />
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px 8px 30px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 'var(--fs-sm)', fontFamily: "inherit", marginBottom: 0 }} />
           </div>
           <div style={{ maxHeight: 300, overflowY: "auto" }}>
-            {!usuarios && <div style={{ padding: "10px 12px", fontSize: 12.5, color: "#6b7a89" }}><i className="fas fa-spinner fa-spin" /> Carregando usuários…</div>}
+            {!usuarios && <div style={{ padding: "10px 12px", fontSize: 'var(--fs-xs)', color: "#6b7a89" }}><i className="fas fa-spinner fa-spin" /> Carregando usuários…</div>}
             {opcoes.map((u) => (
               <button key={u.nome} type="button" className={`omie-lista-item${u.nome === atual ? " ativo" : ""}`} onClick={() => { onChange(u.nome); setAberto(false); setBusca(""); }}>
                 {avatar(u, 26)}
                 <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", lineHeight: 1.25 }}>
-                  <span>{u.nome}</span>{u.funcao && <span style={{ fontSize: 11, color: "#64748b" }}>{u.funcao}</span>}
+                  <span>{u.nome}</span>{u.funcao && <span style={{ fontSize: 'var(--fs-xs)', color: "#64748b" }}>{u.funcao}</span>}
                 </span>
-                {u.nome === atual && <i className="fas fa-check" style={{ color: "#0F8B8D", fontSize: 12 }} />}
+                {u.nome === atual && <i className="fas fa-check" style={{ color: "#0F8B8D", fontSize: 'var(--fs-xs)' }} />}
               </button>
             ))}
-            {usuarios && opcoes.length === 0 && <div style={{ padding: "10px 12px", fontSize: 12.5, color: "#6b7a89" }}>Ninguém com “{busca}”.</div>}
+            {usuarios && opcoes.length === 0 && <div style={{ padding: "10px 12px", fontSize: 'var(--fs-xs)', color: "#6b7a89" }}>Ninguém com “{busca}”.</div>}
           </div>
         </div>
       )}
@@ -1046,50 +1046,50 @@ export function ContatoNovaZap({ escolhidos, onChange, cnpj, podeEditar }: { esc
   const foto = (c: ContatoOS, t = 26) => c.thumbnail
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={c.thumbnail} alt="" style={{ width: t, height: t, borderRadius: t / 2, objectFit: "cover", flexShrink: 0 }} />
-    : <span style={{ width: t, height: t, borderRadius: t / 2, background: "#dcfce7", color: "#15803d", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10.5, fontWeight: 800, flexShrink: 0 }}>{iniciais(c.nome) || "?"}</span>;
+    : <span style={{ width: t, height: t, borderRadius: t / 2, background: "#dcfce7", color: "#15803d", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 'var(--fs-xs)', fontWeight: 800, flexShrink: 0 }}>{iniciais(c.nome) || "?"}</span>;
   return (
     <div ref={ref} className="omie-livre" style={{ position: "relative", display: "flex", alignItems: "center", gap: 6, padding: "4px 6px", flexWrap: "wrap", minHeight: 38 }}>
       {lista.map((c) => (
         <span key={c.id || c.nome} style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "3px 6px 3px 3px", borderRadius: 999, background: "var(--portal-bg-secondary, #f1f5f9)", border: "1px solid var(--border, #e2e8f0)", maxWidth: "100%" }}>
           {foto(c)}
           <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15, minWidth: 0 }}>
-            <span style={{ fontSize: 12.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nome}</span>
-            {(c.telefone || c.cargo) && <span style={{ fontSize: 10.5, color: "#64748b", whiteSpace: "nowrap" }}>{[c.cargo, c.telefone].filter(Boolean).join(" · ")}</span>}
+            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nome}</span>
+            {(c.telefone || c.cargo) && <span style={{ fontSize: 'var(--fs-xs)', color: "#64748b", whiteSpace: "nowrap" }}>{[c.cargo, c.telefone].filter(Boolean).join(" · ")}</span>}
           </span>
           {c.id > 0 && estado.base && (
             <a href={`${estado.base}${c.id}`} target="_blank" rel="noreferrer" title="Abrir a conversa no NovaZap" onClick={(e) => e.stopPropagation()}
-              style={{ color: "#16a34a", fontSize: 13, padding: "0 2px" }}><i className="fab fa-whatsapp" /></a>
+              style={{ color: "#16a34a", fontSize: 'var(--fs-sm)', padding: "0 2px" }}><i className="fab fa-whatsapp" /></a>
           )}
           {podeEditar && <button type="button" title="Tirar este contato" onClick={() => onChange(lista.filter((x) => x !== c))}
-            style={{ border: "none", background: "transparent", color: "#94a3b8", cursor: "pointer", fontSize: 12, padding: "0 2px" }}><i className="fas fa-times" /></button>}
+            style={{ border: "none", background: "transparent", color: "#94a3b8", cursor: "pointer", fontSize: 'var(--fs-xs)', padding: "0 2px" }}><i className="fas fa-times" /></button>}
         </span>
       ))}
-      {!lista.length && <span style={{ fontSize: 12.5, color: "#94a3b8", padding: "0 6px" }}>{estado.carregando ? "Buscando no NovaZap…" : "Nenhum contato"}</span>}
+      {!lista.length && <span style={{ fontSize: 'var(--fs-xs)', color: "#94a3b8", padding: "0 6px" }}>{estado.carregando ? "Buscando no NovaZap…" : "Nenhum contato"}</span>}
       {podeEditar && (
         <button type="button" onClick={() => setAberto((a) => !a)} title="Adicionar contato"
           style={{ marginLeft: "auto", width: 28, height: 28, borderRadius: 14, border: "1px dashed #16a34a", background: "transparent", color: "#16a34a", cursor: "pointer", flexShrink: 0 }}>
-          {estado.carregando ? <i className="fas fa-spinner fa-spin" /> : <i className="fas fa-plus" style={{ fontSize: 11 }} />}
+          {estado.carregando ? <i className="fas fa-spinner fa-spin" /> : <i className="fas fa-plus" style={{ fontSize: 'var(--fs-xs)' }} />}
         </button>
       )}
       {aberto && (
         <div className="omie-lista" style={{ minWidth: 300 }}>
-          <div style={{ padding: "8px 12px", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: .5, color: "#16a34a", borderBottom: "1px solid var(--border, #eef1f3)" }}><i className="fab fa-whatsapp" /> Contatos do NovaZap deste CNPJ</div>
+          <div style={{ padding: "8px 12px", fontSize: 'var(--fs-xs)', fontWeight: 800, textTransform: "uppercase", letterSpacing: .5, color: "#16a34a", borderBottom: "1px solid var(--border, #eef1f3)" }}><i className="fab fa-whatsapp" /> Contatos do NovaZap deste CNPJ</div>
           <div style={{ maxHeight: 240, overflowY: "auto" }}>
             {disponiveis.map((c) => (
               <button key={c.id} type="button" className="omie-lista-item" onClick={() => { onChange([...lista, { id: c.id, nome: c.nome, cargo: c.cargo, telefone: c.telefone, thumbnail: c.thumbnail }]); setAberto(false); }}>
                 {foto(c, 28)}
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "block", fontWeight: 600 }}>{c.nome}{c.cargo ? <span style={{ fontWeight: 400, color: "#6b7a89" }}> · {c.cargo}</span> : null}</span>
-                  {c.telefone && <span style={{ display: "block", fontSize: 11.5, color: "#6b7a89" }}>{c.telefone}</span>}
+                  {c.telefone && <span style={{ display: "block", fontSize: 'var(--fs-xs)', color: "#6b7a89" }}>{c.telefone}</span>}
                 </span>
               </button>
             ))}
-            {!estado.carregando && !disponiveis.length && <div style={{ padding: "10px 12px", fontSize: 12.5, color: "#6b7a89" }}>{estado.aviso || (estado.contatos.length ? "Todos os contatos do NovaZap já estão na OS." : "Nenhum contato do NovaZap.")}</div>}
+            {!estado.carregando && !disponiveis.length && <div style={{ padding: "10px 12px", fontSize: 'var(--fs-xs)', color: "#6b7a89" }}>{estado.aviso || (estado.contatos.length ? "Todos os contatos do NovaZap já estão na OS." : "Nenhum contato do NovaZap.")}</div>}
           </div>
           <div style={{ display: "flex", gap: 6, padding: 8, borderTop: "1px solid var(--border, #eef1f3)" }}>
             <input value={livre} onChange={(e) => setLivre(e.target.value)} placeholder="Ou digite um contato (nome - telefone)"
               onKeyDown={(e) => { if (e.key === "Enter" && livre.trim()) { onChange([...lista, { id: 0, nome: livre.trim() }]); setLivre(""); setAberto(false); } }}
-              style={{ flex: 1, minWidth: 0, padding: "7px 10px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 13, fontFamily: "inherit", marginBottom: 0 }} />
+              style={{ flex: 1, minWidth: 0, padding: "7px 10px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 'var(--fs-sm)', fontFamily: "inherit", marginBottom: 0 }} />
             <button type="button" disabled={!livre.trim()} onClick={() => { onChange([...lista, { id: 0, nome: livre.trim() }]); setLivre(""); setAberto(false); }}
               style={{ padding: "0 12px", borderRadius: 8, border: "none", background: livre.trim() ? "#0F8B8D" : "#cbd5e1", color: "#fefefe", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Adicionar</button>
           </div>
@@ -1118,24 +1118,24 @@ export function BuscaServico({ listas, onEscolher, rotulo = "+ Incluir serviço"
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button type="button" onClick={() => setAberto((a) => !a)} disabled={!listas}
-        style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 14px", borderRadius: 9, border: "none", background: listas ? "#0F8B8D" : "#94a3b8", color: "#fefefe", fontWeight: 700, fontSize: 12.5, cursor: listas ? "pointer" : "default", fontFamily: "inherit", boxShadow: listas ? "0 2px 6px rgba(15,139,141,.25)" : "none" }}>
+        style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 14px", borderRadius: 9, border: "none", background: listas ? "#0F8B8D" : "#94a3b8", color: "#fefefe", fontWeight: 700, fontSize: 'var(--fs-xs)', cursor: listas ? "pointer" : "default", fontFamily: "inherit", boxShadow: listas ? "0 2px 6px rgba(15,139,141,.25)" : "none" }}>
         <i className="fas fa-plus" /> {rotulo.replace(/^\+\s*/, "")}
       </button>
       {aberto && (
         <div className="omie-lista" style={{ width: 420, maxWidth: "88vw", right: "auto" }}>
           <div style={{ padding: 8, borderBottom: "1px solid var(--border, #eef1f3)", position: "relative" }}>
-            <i className="fas fa-search" style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: "#94a3b8" }} />
+            <i className="fas fa-search" style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", fontSize: 'var(--fs-xs)', color: "#94a3b8" }} />
             <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar serviço por nome ou código… (ex.: revisão 600 5050)"
-              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px 8px 30px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 13, fontFamily: "inherit", marginBottom: 0 }} />
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px 8px 30px", borderRadius: 8, border: "1px solid #d7dee3", fontSize: 'var(--fs-sm)', fontFamily: "inherit", marginBottom: 0 }} />
           </div>
           <div style={{ maxHeight: 300, overflowY: "auto" }}>
             {achados.map((s) => (
               <button key={s.codigo} type="button" className="omie-lista-item" onClick={() => { onEscolher(s.codigo); setAberto(false); setBusca(""); }}>
-                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontWeight: 600 }}>{s.nome}</span><span style={{ fontSize: 11.5, color: "#6b7a89" }}>{s.codigo}</span></span>
-                {s.preco >= 0.01 && <span style={{ fontSize: 12, color: "#6b7a89", whiteSpace: "nowrap" }}>{rs(s.preco)}</span>}
+                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontWeight: 600 }}>{s.nome}</span><span style={{ fontSize: 'var(--fs-xs)', color: "#6b7a89" }}>{s.codigo}</span></span>
+                {s.preco >= 0.01 && <span style={{ fontSize: 'var(--fs-xs)', color: "#6b7a89", whiteSpace: "nowrap" }}>{rs(s.preco)}</span>}
               </button>
             ))}
-            {achados.length === 0 && <div style={{ padding: "10px 12px", fontSize: 12.5, color: "#6b7a89" }}>Nenhum serviço encontrado.</div>}
+            {achados.length === 0 && <div style={{ padding: "10px 12px", fontSize: 'var(--fs-xs)', color: "#6b7a89" }}>Nenhum serviço encontrado.</div>}
           </div>
         </div>
       )}
@@ -1145,10 +1145,10 @@ export function BuscaServico({ listas, onEscolher, rotulo = "+ Incluir serviço"
 
 function Carregando({ erro, tentar }: { erro?: string; tentar?: () => void }) {
   if (erro) return (
-    <div style={{ fontSize: 13, color: "#b91c1c", padding: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+    <div style={{ fontSize: 'var(--fs-sm)', color: "#b91c1c", padding: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
       <span><i className="fas fa-triangle-exclamation" /> Não carregou as listas do Omie: {erro}</span>
-      {tentar && <button type="button" onClick={tentar} style={{ height: 30, padding: "0 12px", borderRadius: 8, border: "1px solid #0F8B8D", background: "transparent", color: "#0F8B8D", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}>Tentar de novo</button>}
+      {tentar && <button type="button" onClick={tentar} style={{ height: 30, padding: "0 12px", borderRadius: 8, border: "1px solid #0F8B8D", background: "transparent", color: "#0F8B8D", fontWeight: 700, fontSize: 'var(--fs-xs)', cursor: "pointer", fontFamily: "inherit" }}>Tentar de novo</button>}
     </div>
   );
-  return <div style={{ fontSize: 13, color: CINZA, padding: 10 }}><i className="fas fa-spinner fa-spin" /> Carregando as listas do Omie…</div>;
+  return <div style={{ fontSize: 'var(--fs-sm)', color: CINZA, padding: 10 }}><i className="fas fa-spinner fa-spin" /> Carregando as listas do Omie…</div>;
 }

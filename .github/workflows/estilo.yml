@@ -1,0 +1,34 @@
+# Trava de estilo (docs/DESIGN.md §9): só as linhas que o push/PR adicionou.
+#   - tamanho de fonte em px  → ERRO (use var(--fs-*); só rem cresce com o A−/A/A+)
+#   - cor hexadecimal solta   → aviso (use var(--c-*))
+# Não bloqueia o deploy do Railway (ele sobe do main de qualquer jeito): marca o commit
+# em vermelho e anota a linha no GitHub. Rodar local: npm run lint:estilo
+name: Estilo - fontes e cores
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'scripts/check-style*.mjs']
+  pull_request:
+    paths: ['src/**', 'scripts/check-style*.mjs']
+  workflow_dispatch: {}
+
+jobs:
+  estilo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Conferir as linhas novas
+        env:
+          ANTES: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: |
+          if [ -z "$ANTES" ] || [ "$ANTES" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$ANTES^{commit}" 2>/dev/null; then
+            ANTES=HEAD~1
+          fi
+          node scripts/check-style.mjs --base="$ANTES"

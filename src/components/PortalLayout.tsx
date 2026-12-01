@@ -46,6 +46,9 @@ import MontaAoAbrir from './comum/MontaAoAbrir'
 import PopNaTela from './pops/PopNaTela'
 import PopsDoLider from './pops/PopsDoLider'
 import { MODULOS as MODULOS_DASH, SETORES as SETORES_DASH, podeVerModulo, type ModuloDash } from '@/lib/dashboard/setores'
+import ControleFonte from './fonte/ControleFonte'
+import AtalhosFonte from './fonte/AtalhosFonte'
+import { definirFonteDoPerfil } from '@/hooks/useFontScale'
 // 03/11/2026 (memória): painéis que só aparecem quando alguém abre (chat, lembretes, solicitações, preferências)
 // ou só para alguns (câmeras, dev) são baixados sob demanda, não em toda página do portal
 const VigiaCameras = dynamic(() => import('@/components/VigiaCameras'), { ssr: false })
@@ -472,6 +475,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     if (userProfile.som_notificacao) {
       setSomId(userProfile.som_notificacao)
     }
+    // Tamanho da fonte: o valor do perfil vence o do navegador (vale em qualquer aparelho)
+    definirFonteDoPerfil(userProfile.id, userProfile.font_scale)
   }, [userProfile])
 
   const alterarTema = async (novoTema: 'light' | 'dark') => {
@@ -863,7 +868,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             background: 'linear-gradient(135deg, #dc2626, #b91c1c)',
             animation: 'pulse-glow 2s infinite'
           }} />
-          <p style={{ color: 'var(--portal-text-muted)', fontSize: '13px', letterSpacing: '3px', fontWeight: '500' }}>
+          <p style={{ color: 'var(--portal-text-muted)', fontSize: 'var(--fs-sm)', letterSpacing: '3px', fontWeight: '500' }}>
             CARREGANDO...
           </p>
         </div>
@@ -879,6 +884,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
   return (
     <div className={`${tema === 'dark' ? 'portal-dark' : ''}${emIframe ? ' em-iframe' : ''}`} style={{ minHeight: '100vh', background: 'var(--portal-bg)', position: 'relative' }}>
+      {/* Atalho Alt+Shift+(+/−/0) do tamanho da fonte — também dentro da /split, onde o topo some */}
+      <AtalhosFonte />
       {/* ===== TOP BAR (maior) — some dentro dos painéis da tela dividida ===== */}
       {!emIframe && (
       <header className="portal-header" style={{
@@ -943,32 +950,32 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           {perguntasBot && perguntasBot.length > 0 && (
             <div style={{ position: 'fixed', inset: 0, zIndex: 11001, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
               <div style={{ background: 'var(--portal-bg-card)', border: '2px solid #7c3aed', borderRadius: 16, width: 560, maxWidth: '94vw', maxHeight: '84vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 30px 80px rgba(0,0,0,0.5)' }}>
-                <div style={{ padding: '16px 20px', background: '#7c3aed', color: '#fff', display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ padding: '16px 20px', background: '#7c3aed', color: 'var(--c-primary-contrast)', display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Bot size={22} />
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 800, fontSize: 16 }}>O Tratorilson não sabe responder</div>
-                    <div style={{ fontSize: 12.5, opacity: 0.9 }}>Situação nova no WhatsApp — explica pra ele o que fazer e isso fica gravado na memória dele. O primeiro que responder ensina.</div>
+                    <div style={{ fontWeight: 800, fontSize: 'var(--fs-md)' }}>O Tratorilson não sabe responder</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', opacity: 0.9 }}>Situação nova no WhatsApp — explica pra ele o que fazer e isso fica gravado na memória dele. O primeiro que responder ensina.</div>
                   </div>
                 </div>
                 <div style={{ padding: 16, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
                   {perguntasBot.map((p: any) => (
                     <div key={p.id} style={{ border: '1px solid var(--portal-border)', borderLeft: '4px solid #7c3aed', borderRadius: 10, padding: '12px 14px' }}>
-                      <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--portal-text)' }}>
+                      <div style={{ fontWeight: 700, fontSize: 'var(--fs-sm)', color: 'var(--portal-text)' }}>
                         {p.contato_nome || 'Contato'} {p.contato_telefone ? <span style={{ fontWeight: 500, color: 'var(--portal-text-secondary)' }}>· {p.contato_telefone}</span> : null}
                       </div>
-                      {p.contexto ? <div style={{ fontSize: 12, color: 'var(--portal-text-muted)', marginTop: 3 }}>Cliente disse: “{String(p.contexto).slice(0, 180)}”</div> : null}
-                      <div style={{ fontSize: 14, color: 'var(--portal-text)', marginTop: 7, lineHeight: 1.5 }}>🤖 {String(p.pergunta || '').slice(0, 400)}</div>
+                      {p.contexto ? <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--portal-text-muted)', marginTop: 3 }}>Cliente disse: “{String(p.contexto).slice(0, 180)}”</div> : null}
+                      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--portal-text)', marginTop: 7, lineHeight: 1.5 }}>🤖 {String(p.pergunta || '').slice(0, 400)}</div>
                       <textarea
                         value={respostaBot[p.id] || ''}
                         onChange={(e) => setRespostaBot((m) => ({ ...m, [p.id]: e.target.value }))}
                         placeholder="Explica aqui o que ele deve fazer/responder…"
                         rows={3}
-                        style={{ width: '100%', boxSizing: 'border-box', marginTop: 9, padding: '8px 11px', fontSize: 13.5, border: '1px solid var(--portal-border)', borderRadius: 9, background: 'var(--portal-bg-secondary)', color: 'var(--portal-text)', resize: 'vertical' }}
+                        style={{ width: '100%', boxSizing: 'border-box', marginTop: 9, padding: '8px 11px', fontSize: 'var(--fs-sm)', border: '1px solid var(--portal-border)', borderRadius: 9, background: 'var(--portal-bg-secondary)', color: 'var(--portal-text)', resize: 'vertical' }}
                       />
                       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-                        <button onClick={() => dispensarPerguntaBot(p.id)} style={{ background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: 'var(--portal-text-secondary)', fontSize: 12.5, fontWeight: 600 }}>Dispensar</button>
+                        <button onClick={() => dispensarPerguntaBot(p.id)} style={{ background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: 'var(--portal-text-secondary)', fontSize: 'var(--fs-xs)', fontWeight: 600 }}>Dispensar</button>
                         <button onClick={() => responderPerguntaBot(p.id)} disabled={enviandoResposta === p.id || !(respostaBot[p.id] || '').trim()}
-                          style={{ background: '#7c3aed', border: 'none', borderRadius: 8, padding: '7px 16px', cursor: 'pointer', color: '#fff', fontSize: 12.5, fontWeight: 700, opacity: (respostaBot[p.id] || '').trim() ? 1 : 0.5 }}>
+                          style={{ background: '#7c3aed', border: 'none', borderRadius: 8, padding: '7px 16px', cursor: 'pointer', color: 'var(--c-primary-contrast)', fontSize: 'var(--fs-xs)', fontWeight: 700, opacity: (respostaBot[p.id] || '').trim() ? 1 : 0.5 }}>
                           {enviandoResposta === p.id ? 'Ensinando…' : 'Responder e ensinar'}
                         </button>
                       </div>
@@ -982,30 +989,30 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           {/* Alerta CENTRAL: Tratorilson pediu ajuda numa conversa do WhatsApp */}
           {alertaHumano && alertaHumano.length > 0 && (
             <div style={{ position: 'fixed', inset: 0, zIndex: 11000, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-              <div style={{ background: 'var(--portal-bg-card)', border: '2px solid #dc2626', borderRadius: 16, width: 520, maxWidth: '94vw', maxHeight: '80vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 30px 80px rgba(0,0,0,0.5)' }}>
-                <div style={{ padding: '16px 20px', background: '#dc2626', color: '#fff', display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ background: 'var(--portal-bg-card)', border: '2px solid var(--c-primary)', borderRadius: 16, width: 520, maxWidth: '94vw', maxHeight: '80vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 30px 80px rgba(0,0,0,0.5)' }}>
+                <div style={{ padding: '16px 20px', background: 'var(--c-primary)', color: 'var(--c-primary-contrast)', display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Bot size={22} />
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 800, fontSize: 16 }}>Cliente precisando de atendimento</div>
-                    <div style={{ fontSize: 12.5, opacity: 0.9 }}>{roboZapLigado
+                    <div style={{ fontWeight: 800, fontSize: 'var(--fs-md)' }}>Cliente precisando de atendimento</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', opacity: 0.9 }}>{roboZapLigado
                       ? 'Alguém do pós-vendas precisa assumir a conversa no NovaZap. Depois, atualize a memória do Tratorilson para ele saber responder da próxima vez.'
                       : 'Alguém do pós-vendas precisa assumir a conversa no NovaZap.'}</div>
                   </div>
                 </div>
                 <div style={{ padding: 16, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {alertaHumano.map((s: any) => (
-                    <div key={s.id} style={{ border: '1px solid var(--portal-border)', borderLeft: '4px solid #dc2626', borderRadius: 10, padding: '10px 14px' }}>
-                      <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--portal-text)' }}>
+                    <div key={s.id} style={{ border: '1px solid var(--portal-border)', borderLeft: '4px solid var(--c-primary)', borderRadius: 10, padding: '10px 14px' }}>
+                      <div style={{ fontWeight: 700, fontSize: 'var(--fs-sm)', color: 'var(--portal-text)' }}>
                         {s.contato_nome || 'Contato'} {s.contato_telefone ? <span style={{ fontWeight: 500, color: 'var(--portal-text-secondary)' }}>· {s.contato_telefone}</span> : null}
                       </div>
-                      <div style={{ fontSize: 13, color: 'var(--portal-text-secondary)', marginTop: 4, lineHeight: 1.5 }}>{String(s.resumo || '').slice(0, 220)}</div>
-                      {s.link && <a href={s.link} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: 6, fontSize: 12.5, fontWeight: 700, color: '#16a34a' }}>Abrir conversa no NovaZap</a>}
+                      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--portal-text-secondary)', marginTop: 4, lineHeight: 1.5 }}>{String(s.resumo || '').slice(0, 220)}</div>
+                      {s.link && <a href={s.link} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: 6, fontSize: 'var(--fs-xs)', fontWeight: 700, color: '#16a34a' }}>Abrir conversa no NovaZap</a>}
                     </div>
                   ))}
                 </div>
                 <div style={{ padding: '12px 16px', borderTop: '1px solid var(--portal-border)', display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                  <button onClick={() => dispensarAlertaHumano(false)} style={{ background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', borderRadius: 9, padding: '9px 16px', cursor: 'pointer', color: 'var(--portal-text-secondary)', fontSize: 13.5, fontWeight: 600 }}>Dispensar</button>
-                  <button onClick={() => dispensarAlertaHumano(true)} style={{ background: '#dc2626', border: 'none', borderRadius: 9, padding: '9px 18px', cursor: 'pointer', color: '#fff', fontSize: 13.5, fontWeight: 700 }}>{roboZapLigado ? 'Atender e atualizar memória' : 'Atender'}</button>
+                  <button onClick={() => dispensarAlertaHumano(false)} style={{ background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', borderRadius: 9, padding: '9px 16px', cursor: 'pointer', color: 'var(--portal-text-secondary)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Dispensar</button>
+                  <button onClick={() => dispensarAlertaHumano(true)} style={{ background: 'var(--c-primary)', border: 'none', borderRadius: 9, padding: '9px 18px', cursor: 'pointer', color: 'var(--c-primary-contrast)', fontSize: 'var(--fs-sm)', fontWeight: 700 }}>{roboZapLigado ? 'Atender e atualizar memória' : 'Atender'}</button>
                 </div>
               </div>
             </div>
@@ -1037,8 +1044,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             {/* um contador só: solicitações novas (o chat do portal mostra o dele no Menu) */}
             {solNovas > 0 && (
               <span style={{
-                position: 'absolute', top: '-5px', right: '-5px', minWidth: 18, height: 18, borderRadius: 9,
-                background: '#f59e0b', color: '#111', fontSize: 10, fontWeight: 700,
+                position: 'absolute', top: '-5px', right: '-5px', minWidth: '1.125rem', minHeight: '1.125rem', borderRadius: 999,
+                background: '#f59e0b', color: '#111', fontSize: 'var(--fs-xs)', fontWeight: 700,
                 display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 5px', border: '2px solid var(--portal-header-bg)'
               }}>{solNovas > 99 ? '99+' : solNovas}</span>
             )}
@@ -1071,8 +1078,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             <span key={sinoPulo} className={sinoPulo ? 'sino-pulo' : ''} style={{ display: 'flex' }}><Bell size={20} className={notifData.naoLidas > 0 ? 'bell-ring' : ''} /></span>
             {notifData.naoLidas > 0 && (
               <span className="notif-badge-pulse" style={{
-                position: 'absolute', top: '-5px', right: '-5px', minWidth: 18, height: 18, borderRadius: 9,
-                background: '#dc2626', color: '#fff', fontSize: 10, fontWeight: 700,
+                position: 'absolute', top: '-5px', right: '-5px', minWidth: '1.125rem', minHeight: '1.125rem', borderRadius: 999,
+                background: 'var(--c-primary)', color: 'var(--c-primary-contrast)', fontSize: 'var(--fs-xs)', fontWeight: 700,
                 display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 5px', border: '2px solid var(--portal-header-bg)'
               }}>{notifData.naoLidas > 99 ? '99+' : notifData.naoLidas}</span>
             )}
@@ -1088,9 +1095,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               onClick={() => { if (!bellOpen) setTopMenuOpen(true) }}
               style={{
                 position: 'relative',
-                background: 'linear-gradient(135deg, #ef4444, #dc2626)', border: 'none', color: '#fff',
+                background: 'linear-gradient(135deg, #ef4444, #dc2626)', border: 'none', color: 'var(--c-primary-contrast)',
                 cursor: 'pointer', padding: '12px 18px', borderRadius: '12px', transition: 'all 0.2s',
-                display: 'flex', alignItems: 'center', gap: '9px', fontSize: '14px', fontWeight: 600,
+                display: 'flex', alignItems: 'center', gap: '9px', fontSize: 'var(--fs-sm)', fontWeight: 600,
                 boxShadow: '0 4px 12px rgba(220,38,38,0.25)'
               }}
               onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 6px 18px rgba(220,38,38,0.35)' }}
@@ -1101,8 +1108,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               <ChevronDown size={14} className="portal-menu-chevron" style={{ transform: topMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
               {chatData.totalNaoLidas > 0 && (
                 <span title="Mensagens não lidas no chat do portal" style={{
-                  position: 'absolute', top: '-5px', right: '-5px', minWidth: 18, height: 18, borderRadius: 9,
-                  background: '#22c55e', color: '#fff', fontSize: 10, fontWeight: 700,
+                  position: 'absolute', top: '-5px', right: '-5px', minWidth: '1.125rem', minHeight: '1.125rem', borderRadius: 999,
+                  background: '#22c55e', color: 'var(--c-primary-contrast)', fontSize: 'var(--fs-xs)', fontWeight: 700,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 5px', border: '2px solid var(--portal-header-bg)'
                 }}>{chatData.totalNaoLidas > 99 ? '99+' : chatData.totalNaoLidas}</span>
               )}
@@ -1116,15 +1123,15 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                   style={{
                     display: 'flex', alignItems: 'center', gap: '12px', padding: '11px 14px', width: '100%',
                     border: 'none', borderRadius: '10px', cursor: 'pointer', background: 'transparent',
-                    color: 'var(--portal-text)', fontSize: '14px', fontWeight: 600, textAlign: 'left', transition: 'background 0.12s'
+                    color: 'var(--portal-text)', fontSize: 'var(--fs-sm)', fontWeight: 600, textAlign: 'left', transition: 'background 0.12s'
                   }}
                   onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--portal-bg-hover)')}
                   onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                 >
-                  <span style={{ width: 20, display: 'flex', justifyContent: 'center', color: '#dc2626' }}>{icone}</span>
+                  <span style={{ width: 20, display: 'flex', justifyContent: 'center', color: 'var(--c-danger)' }}>{icone}</span>
                   <span style={{ flex: 1 }}>{label}</span>
                   {!!badge && badge > 0 && (
-                    <span style={{ minWidth: 20, height: 20, borderRadius: 10, background: '#dc2626', color: '#fff', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px' }}>{badge > 99 ? '99+' : badge}</span>
+                    <span style={{ minWidth: '1.25rem', minHeight: '1.25rem', borderRadius: 999, background: 'var(--c-primary)', color: 'var(--c-primary-contrast)', fontSize: 'var(--fs-xs)', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px' }}>{badge > 99 ? '99+' : badge}</span>
                   )}
                 </button>
               )
@@ -1156,6 +1163,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                   {temVigia && item(<Cctv size={18} />, 'Vigia das câmeras', () => window.dispatchEvent(new Event('vigia-abrir')))}
                   {isDev && item(<GraduationCap size={18} />, 'Ensinar o Tratorilson', () => { window.location.href = '/tratorilson' })}
                   {item(<Settings size={18} />, 'Configurações', () => { setConfigTab('perfil'); setConfigOpen(true) })}
+                  <ControleFonte noMenu />
                  </div>
                 </div>
               )
@@ -1195,13 +1203,13 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                       boxShadow: '0 4px 12px rgba(220,38,38,0.25)'
                     }}>
-                      <Bell size={16} color="#fff" />
+                      <Bell size={16} color="var(--c-primary-contrast)" />
                     </div>
                     <div>
-                      <span style={{ fontSize: '15px', fontWeight: '700', color: 'var(--portal-text)', display: 'block' }}>
+                      <span style={{ fontSize: 'var(--fs-md)', fontWeight: '700', color: 'var(--portal-text)', display: 'block' }}>
                         Notificações
                       </span>
-                      <span style={{ fontSize: '11px', color: 'var(--portal-text-muted)' }}>
+                      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--portal-text-muted)' }}>
                         {totalBell > 0 ? `${totalBell} não ${totalBell === 1 ? 'lida' : 'lidas'}` : 'Tudo em dia'}
                       </span>
                     </div>
@@ -1213,7 +1221,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                       style={{
                         background: 'var(--portal-bg-hover)', border: `1px solid var(--portal-border-hover)`,
                         color: 'var(--portal-text-secondary)',
-                        fontSize: '11px', fontWeight: '600', cursor: 'pointer',
+                        fontSize: 'var(--fs-xs)', fontWeight: '600', cursor: 'pointer',
                         display: 'flex', alignItems: 'center', gap: '4px',
                         padding: '6px 10px', borderRadius: '8px', transition: 'all 0.2s'
                       }}
@@ -1224,8 +1232,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                       <button
                         onClick={() => { notifData.marcarTodasComoLidas() }}
                         style={{
-                          background: 'var(--portal-bg-hover)', border: `1px solid var(--portal-border-hover)`, color: '#dc2626',
-                          fontSize: '11px', fontWeight: '600', cursor: 'pointer',
+                          background: 'var(--portal-bg-hover)', border: `1px solid var(--portal-border-hover)`, color: 'var(--c-danger)',
+                          fontSize: 'var(--fs-xs)', fontWeight: '600', cursor: 'pointer',
                           display: 'flex', alignItems: 'center', gap: '4px',
                           padding: '6px 12px', borderRadius: '8px', transition: 'all 0.2s'
                         }}
@@ -1254,8 +1262,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                       }}>
                         <Bell size={24} color="var(--portal-text-faint)" />
                       </div>
-                      <p style={{ color: 'var(--portal-text-muted)', fontSize: '14px', fontWeight: '500' }}>Nenhuma notificação</p>
-                      <p style={{ color: 'var(--portal-text-faint)', fontSize: '12px', marginTop: '4px' }}>Você está em dia!</p>
+                      <p style={{ color: 'var(--portal-text-muted)', fontSize: 'var(--fs-sm)', fontWeight: '500' }}>Nenhuma notificação</p>
+                      <p style={{ color: 'var(--portal-text-faint)', fontSize: 'var(--fs-xs)', marginTop: '4px' }}>Você está em dia!</p>
                     </div>
                   ) : (
                     bellItems.map(item => {
@@ -1313,7 +1321,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
                             <p style={{
-                              fontSize: '13px', fontWeight: item.lida ? '500' : '600',
+                              fontSize: 'var(--fs-sm)', fontWeight: item.lida ? '500' : '600',
                               color: 'var(--portal-text)', margin: 0,
                               overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
                             }}>
@@ -1327,13 +1335,13 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                             )}
                           </div>
                           <p style={{
-                            fontSize: '12px', color: 'var(--portal-text-secondary)', margin: 0,
+                            fontSize: 'var(--fs-xs)', color: 'var(--portal-text-secondary)', margin: 0,
                             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
                           }}>
                             {vari && (
                               <span style={{
                                 display: 'inline-block', marginRight: 6, padding: '1px 7px', borderRadius: 999,
-                                fontSize: 10.5, fontWeight: 700, color: cor, background: `${cor}1f`, verticalAlign: 1
+                                fontSize: 'var(--fs-xs)', fontWeight: 700, color: cor, background: `${cor}1f`, verticalAlign: 1
                               }}>{vari.rotulo}</span>
                             )}
                             {item.descricao}
@@ -1342,7 +1350,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
                         {/* Tempo */}
                         <span style={{
-                          fontSize: '11px', color: item.lida ? 'var(--portal-text-faint)' : 'var(--portal-text-muted)',
+                          fontSize: 'var(--fs-xs)', color: item.lida ? 'var(--portal-text-faint)' : 'var(--portal-text-muted)',
                           fontWeight: '500', flexShrink: 0
                         }}>
                           {timeAgo(item.tempo)}
@@ -1377,14 +1385,14 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               {userProfile.avatar_url ? (
                 <img src={userProfile.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : (
-                <UserIcon size={20} color="#fff" />
+                <UserIcon size={20} color="var(--c-primary-contrast)" />
               )}
             </div>
             <div className="portal-user-name">
-              <p style={{ fontSize: '13px', fontWeight: '600', color: '#ffffff', lineHeight: '1.2', margin: 0 }}>
+              <p style={{ fontSize: 'var(--fs-sm)', fontWeight: '600', color: 'var(--c-primary-contrast)', lineHeight: '1.2', margin: 0 }}>
                 {userProfile.nome}
               </p>
-              <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontWeight: '400', margin: 0, marginTop: '2px' }}>
+              <p style={{ fontSize: 'var(--fs-xs)', color: 'rgba(255,255,255,0.7)', fontWeight: '400', margin: 0, marginTop: '2px' }}>
                 {cargoTopo}
               </p>
             </div>
@@ -1393,7 +1401,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             {isMobile && mobileMenuOpen && (
               <>
                 <div onClick={(e) => { e.stopPropagation(); setMobileMenuOpen(false) }} style={{ position: 'fixed', inset: 0, zIndex: 10000 }} />
-                <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', zIndex: 10001, minWidth: 220, background: 'var(--portal-bg-card)', borderRadius: 14, border: '1px solid var(--portal-border)', boxShadow: '0 16px 40px rgba(0,0,0,0.22)', padding: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', zIndex: 10001, minWidth: 220, maxWidth: 'calc(100vw - 24px)', background: 'var(--portal-bg-card)', borderRadius: 14, border: '1px solid var(--portal-border)', boxShadow: '0 16px 40px rgba(0,0,0,0.22)', padding: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
                   {([
                     [<MessageCircle size={18} key="c" />, 'Chat', () => setChatOpen(true), chatData.totalNaoLidas],
                     [<Calendar size={18} key="l" />, 'Lembretes', () => setLembretesOpen(true), 0],
@@ -1402,12 +1410,13 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                     [<LogOut size={18} key="x" />, 'Sair', () => handleLogout(), 0],
                   ] as [React.ReactNode, string, () => void, number][]).map(([ic, lab, fn, badge]) => (
                     <button key={lab} onClick={() => { fn(); setMobileMenuOpen(false) }}
-                      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 12px', width: '100%', border: 'none', borderRadius: 10, cursor: 'pointer', background: 'transparent', color: 'var(--portal-text)', fontSize: 15, fontWeight: 600, textAlign: 'left' }}>
-                      <span style={{ width: 20, display: 'flex', justifyContent: 'center', color: '#dc2626' }}>{ic}</span>
+                      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 12px', width: '100%', border: 'none', borderRadius: 10, cursor: 'pointer', background: 'transparent', color: 'var(--portal-text)', fontSize: 'var(--fs-md)', fontWeight: 600, textAlign: 'left' }}>
+                      <span style={{ width: 20, display: 'flex', justifyContent: 'center', color: 'var(--c-danger)' }}>{ic}</span>
                       <span style={{ flex: 1 }}>{lab}</span>
-                      {badge > 0 && <span style={{ minWidth: 20, height: 20, borderRadius: 10, background: '#dc2626', color: '#fff', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px' }}>{badge > 99 ? '99+' : badge}</span>}
+                      {badge > 0 && <span style={{ minWidth: '1.25rem', minHeight: '1.25rem', borderRadius: 999, background: 'var(--c-primary)', color: 'var(--c-primary-contrast)', fontSize: 'var(--fs-xs)', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px' }}>{badge > 99 ? '99+' : badge}</span>}
                     </button>
                   ))}
+                  <ControleFonte noMenu />
                 </div>
               </>
             )}
@@ -1430,7 +1439,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           <div style={{ padding: '20px 16px 0 16px', flexShrink: 0 }}>
           <div style={{ position: 'relative', padding: '14px', borderRadius: '14px', background: 'var(--portal-bg-hover)', border: '1px solid var(--portal-border-hover)', marginBottom: '12px' }}>
             <button onClick={() => handleLogout()} title="Sair do portal"
-              style={{ position: 'absolute', top: 10, right: 10, display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 9, border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: 12, fontWeight: 600, fontFamily: 'Inter', cursor: 'pointer' }}>
+              style={{ position: 'absolute', top: 10, right: 10, display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 9, border: '1px solid #fecaca', background: 'var(--c-danger-bg)', color: 'var(--c-danger)', fontSize: 'var(--fs-xs)', fontWeight: 600, fontFamily: 'Inter', cursor: 'pointer' }}>
               <LogOut size={13} /> Sair
             </button>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingRight: 64 }}>
@@ -1438,12 +1447,12 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 {userProfile.avatar_url ? (
                   <img src={userProfile.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
-                  <div style={{ width: '100%', height: '100%', background: 'linear-gradient(135deg, #dc2626, #b91c1c)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><UserIcon size={20} color="#fff" /></div>
+                  <div style={{ width: '100%', height: '100%', background: 'linear-gradient(135deg, #dc2626, #b91c1c)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><UserIcon size={20} color="var(--c-primary-contrast)" /></div>
                 )}
               </div>
               <div style={{ minWidth: 0 }}>
-                <p style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--portal-text)', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{userProfile.nome}</p>
-                <p style={{ fontSize: '11.5px', color: '#dc2626', fontWeight: 600, letterSpacing: '0.5px', margin: '2px 0 0' }}>{cargoTopo}</p>
+                <p style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: 'var(--portal-text)', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{userProfile.nome}</p>
+                <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--c-danger)', fontWeight: 600, letterSpacing: '0.5px', margin: '2px 0 0' }}>{cargoTopo}</p>
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
@@ -1452,7 +1461,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 [<ClipboardList size={14} key="f" />, 'Minha ficha', () => { setConfigTab('ficha'); setConfigOpen(true); setSidebarOpen(false) }],
               ] as [React.ReactNode, string, () => void][]).map(([ic, lab, fn]) => (
                 <button key={lab} onClick={fn}
-                  style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '8px 10px', borderRadius: 9, cursor: 'pointer', fontFamily: 'Inter', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap',
+                  style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '8px 10px', borderRadius: 9, cursor: 'pointer', fontFamily: 'Inter', fontSize: 'var(--fs-xs)', fontWeight: 600, whiteSpace: 'nowrap',
                     border: '1px solid var(--portal-border)', background: 'var(--portal-bg-card)', color: 'var(--portal-text-secondary)' }}>
                   {ic}{lab}
                 </button>
@@ -1462,7 +1471,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           <div style={{ position: 'relative', marginBottom: 12 }}>
             <Search size={14} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--portal-text-muted)' }} />
             <input value={navBusca} onChange={(e) => setNavBusca(e.target.value)} placeholder="Buscar no menu…"
-              style={{ width: '100%', padding: '9px 30px 9px 32px', borderRadius: 10, border: '1px solid var(--portal-border)', background: 'var(--portal-bg-input, var(--portal-bg-card))', color: 'var(--portal-text)', fontSize: 13, fontFamily: 'Inter', outline: 'none' }} />
+              style={{ width: '100%', padding: '9px 30px 9px 32px', borderRadius: 10, border: '1px solid var(--portal-border)', background: 'var(--portal-bg-input, var(--portal-bg-card))', color: 'var(--portal-text)', fontSize: 'var(--fs-sm)', fontFamily: 'Inter', outline: 'none' }} />
             {navBusca && <button onClick={() => setNavBusca('')} title="Limpar" style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', cursor: 'pointer', color: 'var(--portal-text-muted)', display: 'flex', padding: 3 }}><X size={14} /></button>}
           </div>
           </div>
@@ -1473,7 +1482,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             <div key={group.key} style={{ marginBottom: group.key === 'geral' ? 4 : 8 }}>
               {group.config.label && (
                 <p style={{
-                  fontSize: '11px', fontWeight: '800', color: group.config.color,
+                  fontSize: 'var(--fs-xs)', fontWeight: '800', color: group.config.color,
                   letterSpacing: '1.2px', margin: '14px 0 6px', paddingLeft: '4px',
                   display: 'flex', alignItems: 'center', gap: 6,
                 }}>
@@ -1501,7 +1510,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                       padding: '10px 12px', borderRadius: '10px', border: 'none',
                       background: isActive ? `${gc.color}12` : 'transparent',
                       color: isActive ? gc.color : 'var(--portal-text-secondary)',
-                      cursor: 'pointer', fontSize: '13px', fontWeight: isActive ? '600' : '500',
+                      cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: isActive ? '600' : '500',
                       fontFamily: 'Inter', transition: 'all 0.2s', textAlign: 'left' as const,
                       marginBottom: '2px', textDecoration: 'none'
                     }}
@@ -1529,7 +1538,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             </div>
           ))}
 
-          {navBusca && !groupedNav.length && <p style={{ fontSize: 13, color: 'var(--portal-text-muted)', padding: '12px 4px' }}>Nada no menu com “{navBusca}”.</p>}
+          {navBusca && !groupedNav.length && <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--portal-text-muted)', padding: '12px 4px' }}>Nada no menu com “{navBusca}”.</p>}
 
           {/* atalhos fixos do fim do menu, em ordem alfabética e obedecendo a busca (José, 12/11) */}
 
@@ -1543,7 +1552,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 padding: '10px 12px', borderRadius: '10px', border: 'none',
                 background: pathname === '/admin' ? 'var(--portal-bg-hover)' : 'transparent',
                 color: pathname === '/admin' ? '#dc2626' : 'var(--portal-text-secondary)',
-                cursor: 'pointer', fontSize: '13px', fontWeight: pathname === '/admin' ? '600' : '500',
+                cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: pathname === '/admin' ? '600' : '500',
                 fontFamily: 'Inter', transition: 'all 0.2s', textAlign: 'left' as const,
                 marginBottom: '2px', textDecoration: 'none', marginTop: '8px'
               }}
@@ -1563,37 +1572,37 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 <Lock size={14} style={{ color: pathname === '/admin' ? '#fff' : 'var(--portal-text-muted)' }} />
               </div>
               <span style={{ flex: 1 }}>Administração</span>
-              {pathname === '/admin' && <ChevronRight size={14} style={{ color: '#dc2626' }} />}
+              {pathname === '/admin' && <ChevronRight size={14} style={{ color: 'var(--c-danger)' }} />}
             </Link>
           )}
 
           {/* Dev: envios de e-mail (config dos relatórios por e-mail no banco) */}
           {extraVisivel('Envios de e-mail') && isDev && (
             <Link href="/dev/envios-email" onClick={() => setSidebarOpen(false)}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', border: 'none', background: pathname === '/dev/envios-email' ? 'var(--portal-bg-hover)' : 'transparent', color: pathname === '/dev/envios-email' ? '#dc2626' : 'var(--portal-text-secondary)', cursor: 'pointer', fontSize: '13px', fontWeight: pathname === '/dev/envios-email' ? '600' : '500', fontFamily: 'Inter', transition: 'all 0.2s', textAlign: 'left' as const, marginBottom: '2px', textDecoration: 'none' }}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', border: 'none', background: pathname === '/dev/envios-email' ? 'var(--portal-bg-hover)' : 'transparent', color: pathname === '/dev/envios-email' ? '#dc2626' : 'var(--portal-text-secondary)', cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: pathname === '/dev/envios-email' ? '600' : '500', fontFamily: 'Inter', transition: 'all 0.2s', textAlign: 'left' as const, marginBottom: '2px', textDecoration: 'none' }}
               onMouseEnter={(e) => { if (pathname !== '/dev/envios-email') { e.currentTarget.style.background = 'var(--portal-bg-hover)'; e.currentTarget.style.color = '#dc2626' } }}
               onMouseLeave={(e) => { if (pathname !== '/dev/envios-email') { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--portal-text-secondary)' } }}>
               <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: pathname === '/dev/envios-email' ? 'linear-gradient(135deg, #dc2626, #b91c1c)' : 'var(--portal-bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'all 0.2s' }}>
                 <IconEnviosEmail size={14} style={{ color: pathname === '/dev/envios-email' ? '#fff' : 'var(--portal-text-muted)' }} />
               </div>
               <span style={{ flex: 1 }}>Envios de e-mail</span>
-              <span style={{ fontSize: '9px', fontWeight: 800, background: '#111111', color: '#fefefe', padding: '1px 6px', borderRadius: '999px' }}>DEV</span>
-              {pathname === '/dev/envios-email' && <ChevronRight size={14} style={{ color: '#dc2626' }} />}
+              <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, background: '#111111', color: 'var(--c-primary-contrast)', padding: '1px 6px', borderRadius: '999px' }}>DEV</span>
+              {pathname === '/dev/envios-email' && <ChevronRight size={14} style={{ color: 'var(--c-danger)' }} />}
             </Link>
           )}
 
           {/* Dev: ideias (bloco de notas: captar → agrupar → planejar vira ticket) */}
           {extraVisivel('Ideias') && isDev && (
             <Link href="/central/ideias" onClick={() => setSidebarOpen(false)}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', border: 'none', background: pathname === '/central/ideias' ? 'var(--portal-bg-hover)' : 'transparent', color: pathname === '/central/ideias' ? '#dc2626' : 'var(--portal-text-secondary)', cursor: 'pointer', fontSize: '13px', fontWeight: pathname === '/central/ideias' ? '600' : '500', fontFamily: 'Inter', transition: 'all 0.2s', textAlign: 'left' as const, marginBottom: '2px', textDecoration: 'none' }}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', border: 'none', background: pathname === '/central/ideias' ? 'var(--portal-bg-hover)' : 'transparent', color: pathname === '/central/ideias' ? '#dc2626' : 'var(--portal-text-secondary)', cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: pathname === '/central/ideias' ? '600' : '500', fontFamily: 'Inter', transition: 'all 0.2s', textAlign: 'left' as const, marginBottom: '2px', textDecoration: 'none' }}
               onMouseEnter={(e) => { if (pathname !== '/central/ideias') { e.currentTarget.style.background = 'var(--portal-bg-hover)'; e.currentTarget.style.color = '#dc2626' } }}
               onMouseLeave={(e) => { if (pathname !== '/central/ideias') { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--portal-text-secondary)' } }}>
               <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: pathname === '/central/ideias' ? 'linear-gradient(135deg, #dc2626, #b91c1c)' : 'var(--portal-bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'all 0.2s' }}>
                 <IconIdeias size={14} style={{ color: pathname === '/central/ideias' ? '#fff' : 'var(--portal-text-muted)' }} />
               </div>
               <span style={{ flex: 1 }}>Ideias</span>
-              <span style={{ fontSize: '9px', fontWeight: 800, background: '#111111', color: '#fefefe', padding: '1px 6px', borderRadius: '999px' }}>DEV</span>
-              {pathname === '/central/ideias' && <ChevronRight size={14} style={{ color: '#dc2626' }} />}
+              <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, background: '#111111', color: 'var(--c-primary-contrast)', padding: '1px 6px', borderRadius: '999px' }}>DEV</span>
+              {pathname === '/central/ideias' && <ChevronRight size={14} style={{ color: 'var(--c-danger)' }} />}
             </Link>
           )}
 
@@ -1607,7 +1616,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 padding: '10px 12px', borderRadius: '10px', border: 'none',
                 background: pathname === '/agendamentos' ? 'var(--portal-bg-hover)' : 'transparent',
                 color: pathname === '/agendamentos' ? '#dc2626' : 'var(--portal-text-secondary)',
-                cursor: 'pointer', fontSize: '13px', fontWeight: pathname === '/agendamentos' ? '600' : '500',
+                cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: pathname === '/agendamentos' ? '600' : '500',
                 fontFamily: 'Inter', transition: 'all 0.2s', textAlign: 'left' as const,
                 marginBottom: '2px', textDecoration: 'none', marginTop: '8px'
               }}
@@ -1627,7 +1636,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 <Clock size={14} style={{ color: pathname === '/agendamentos' ? '#fff' : 'var(--portal-text-muted)' }} />
               </div>
               <span style={{ flex: 1 }}>Sincronizações</span>
-              {pathname === '/agendamentos' && <ChevronRight size={14} style={{ color: '#dc2626' }} />}
+              {pathname === '/agendamentos' && <ChevronRight size={14} style={{ color: 'var(--c-danger)' }} />}
             </Link>
           )}
 
@@ -1641,7 +1650,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 padding: '10px 12px', borderRadius: '10px', border: 'none',
                 background: pathname === '/tratorilson' ? 'var(--portal-bg-hover)' : 'transparent',
                 color: pathname === '/tratorilson' ? '#dc2626' : 'var(--portal-text-secondary)',
-                cursor: 'pointer', fontSize: '13px', fontWeight: pathname === '/tratorilson' ? '600' : '500',
+                cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: pathname === '/tratorilson' ? '600' : '500',
                 fontFamily: 'Inter', transition: 'all 0.2s', textAlign: 'left' as const,
                 marginBottom: '2px', textDecoration: 'none'
               }}
@@ -1661,7 +1670,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 <Bot size={14} style={{ color: pathname === '/tratorilson' ? '#fff' : 'var(--portal-text-muted)' }} />
               </div>
               <span style={{ flex: 1 }}>Tratorilson</span>
-              {pathname === '/tratorilson' && <ChevronRight size={14} style={{ color: '#dc2626' }} />}
+              {pathname === '/tratorilson' && <ChevronRight size={14} style={{ color: 'var(--c-danger)' }} />}
             </Link>
           )}
 
@@ -1678,8 +1687,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               style={{
                 width: '100%', display: 'flex', alignItems: 'center', gap: '10px',
                 padding: '10px 12px', borderRadius: '10px', border: 'none',
-                background: '#fef2f2', color: '#dc2626',
-                cursor: 'pointer', fontSize: '13px', fontWeight: '600',
+                background: 'var(--c-danger-bg)', color: 'var(--c-danger)',
+                cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: '600',
                 fontFamily: 'Inter', transition: 'all 0.2s'
               }}
               onMouseEnter={(e) => { e.currentTarget.style.background = '#fee2e2' }}
@@ -1755,11 +1764,11 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <span style={{ color: variante(notifHover.varianteId)?.cor || NOTIF_COLORS[notifHover.tipo] || '#dc2626', display: 'flex' }}>{variante(notifHover.varianteId)?.icone || NOTIF_ICONS[notifHover.tipo] || <Bell size={16} />}</span>
-            <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--portal-text-muted)' }}>{timeAgo(notifHover.tempo)}</span>
+            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--portal-text-muted)' }}>{timeAgo(notifHover.tempo)}</span>
           </div>
-          <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--portal-text)', marginBottom: 8, lineHeight: 1.35, wordBreak: 'break-word' }}>{notifHover.titulo}</div>
+          <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: 'var(--portal-text)', marginBottom: 8, lineHeight: 1.35, wordBreak: 'break-word' }}>{notifHover.titulo}</div>
           {notifHover.descricao && (
-            <div style={{ fontSize: 13, color: 'var(--portal-text-secondary)', lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{notifHover.descricao}</div>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--portal-text-secondary)', lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{notifHover.descricao}</div>
           )}
         </div>
       )}
@@ -1815,11 +1824,11 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                   background: 'linear-gradient(135deg, #525252, #1a1a1a)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center'
                 }}>
-                  <Settings size={22} color="#fff" />
+                  <Settings size={22} color="var(--c-primary-contrast)" />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--portal-text)', margin: 0 }}>Configurações</h3>
-                  <p style={{ fontSize: '12px', color: 'var(--portal-text-muted)', margin: 0 }}>Personalize sua experiência</p>
+                  <h3 style={{ fontSize: 'var(--fs-lg)', fontWeight: '700', color: 'var(--portal-text)', margin: 0 }}>Configurações</h3>
+                  <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--portal-text-muted)', margin: 0 }}>Personalize sua experiência</p>
                 </div>
               </div>
               <button onClick={() => setConfigOpen(false)} style={{
@@ -1843,10 +1852,10 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 return (
                   <button key={t.id} onClick={() => { setConfigTab(t.id); setPerfilMsg(null) }} style={{
                     display: 'flex', alignItems: 'center', gap: '7px', padding: '9px 16px', borderRadius: '10px',
-                    border: active ? '1.5px solid #dc2626' : '1.5px solid var(--portal-border)',
+                    border: active ? '1.5px solid var(--c-primary)' : '1.5px solid var(--portal-border)',
                     background: active ? 'var(--portal-bg-hover)' : 'transparent',
                     color: active ? '#dc2626' : 'var(--portal-text-secondary)',
-                    fontSize: '13px', fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s'
+                    fontSize: 'var(--fs-sm)', fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s'
                   }}>
                     {t.icon} {t.label}
                   </button>
@@ -1859,7 +1868,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
             {perfilMsg && (
               <div style={{
-                marginBottom: '16px', padding: '10px 14px', borderRadius: '10px', fontSize: '13px', fontWeight: 600,
+                marginBottom: '16px', padding: '10px 14px', borderRadius: '10px', fontSize: 'var(--fs-sm)', fontWeight: 600,
                 background: perfilMsg.tipo === 'ok' ? '#ECFDF5' : '#FEF2F2',
                 color: perfilMsg.tipo === 'ok' ? '#059669' : '#DC2626',
                 border: `1px solid ${perfilMsg.tipo === 'ok' ? '#A7F3D0' : '#FECACA'}`
@@ -1881,52 +1890,52 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                   <button onClick={() => avatarInputRef.current?.click()} disabled={perfilBusy} title="Trocar foto"
                     style={{ position: 'relative', width: '84px', height: '84px', borderRadius: '50%', flexShrink: 0, padding: 0, border: '3px solid var(--portal-bg-card)', boxShadow: '0 6px 16px -8px rgba(0,0,0,.4)', cursor: 'pointer', background: 'linear-gradient(135deg, #b91c1c, #991b1b)', overflow: 'visible' }}>
                     <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      {userProfile?.avatar_url ? <img src={userProfile.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <UserIcon size={34} color="#fff" />}
+                      {userProfile?.avatar_url ? <img src={userProfile.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <UserIcon size={34} color="var(--c-primary-contrast)" />}
                     </span>
-                    <span style={{ position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: '50%', background: '#dc2626', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--portal-bg-card)' }}><Camera size={14} /></span>
+                    <span style={{ position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: '50%', background: 'var(--c-primary)', color: 'var(--c-primary-contrast)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--portal-bg-card)' }}><Camera size={14} /></span>
                   </button>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--portal-text)' }}>{userProfile?.nome}</div>
-                    <div style={{ fontSize: 12.5, color: '#dc2626', fontWeight: 600, letterSpacing: '.4px', marginTop: 2 }}>{cargoTopo}</div>
-                    {emailLogin && <div style={{ fontSize: 13, color: 'var(--portal-text-secondary)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', wordBreak: 'break-all' }}><Mail size={13} /> {emailLogin}<button type="button" onClick={() => { void navigator.clipboard?.writeText(emailLogin).then(() => { setEmailCopiado(true); setTimeout(() => setEmailCopiado(false), 1800) }).catch(() => {}) }} title="Copiar o e-mail" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 8, border: '1px solid var(--portal-border)', background: emailCopiado ? '#f0fdf4' : 'var(--portal-bg-card)', color: emailCopiado ? '#16a34a' : 'var(--portal-text-secondary)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'Inter' }}>{emailCopiado ? <><Check size={12} /> copiado</> : <><Copy size={12} /> copiar</>}</button></div>}
-                    <div style={{ fontSize: 12, color: 'var(--portal-text-muted)', marginTop: 4 }}>clique na foto para trocar</div>
+                    <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 700, color: 'var(--portal-text)' }}>{userProfile?.nome}</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--c-danger)', fontWeight: 600, letterSpacing: '.4px', marginTop: 2 }}>{cargoTopo}</div>
+                    {emailLogin && <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--portal-text-secondary)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', wordBreak: 'break-all' }}><Mail size={13} /> {emailLogin}<button type="button" onClick={() => { void navigator.clipboard?.writeText(emailLogin).then(() => { setEmailCopiado(true); setTimeout(() => setEmailCopiado(false), 1800) }).catch(() => {}) }} title="Copiar o e-mail" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 8, border: '1px solid var(--portal-border)', background: emailCopiado ? '#f0fdf4' : 'var(--portal-bg-card)', color: emailCopiado ? '#16a34a' : 'var(--portal-text-secondary)', fontSize: 'var(--fs-xs)', fontWeight: 600, cursor: 'pointer', fontFamily: 'Inter' }}>{emailCopiado ? <><Check size={12} /> copiado</> : <><Copy size={12} /> copiar</>}</button></div>}
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--portal-text-muted)', marginTop: 4 }}>clique na foto para trocar</div>
                   </div>
                 </div>
 
                 {/* Nome */}
                 <div style={{ padding: '16px 18px', borderRadius: 16, border: '1px solid var(--portal-border)', background: 'var(--portal-bg-card)' }}>
-                  <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--portal-text)', display: 'block', marginBottom: '8px' }}>Seu nome no portal</label>
+                  <label style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--portal-text)', display: 'block', marginBottom: '8px' }}>Seu nome no portal</label>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <input value={perfilNome} onChange={(e) => setPerfilNome(e.target.value)} style={{
                       flex: 1, minWidth: 0, padding: '12px 14px', borderRadius: '10px', border: '1.5px solid var(--portal-border)',
-                      background: 'var(--portal-bg-input)', color: 'var(--portal-text)', fontSize: '14px', outline: 'none'
+                      background: 'var(--portal-bg-input)', color: 'var(--portal-text)', fontSize: 'var(--fs-sm)', outline: 'none'
                     }} />
                     <button onClick={salvarNome} disabled={perfilBusy || !perfilNome.trim() || perfilNome.trim() === userProfile?.nome} style={{
-                      padding: '0 20px', borderRadius: '10px', border: 'none', background: '#dc2626', color: '#fff',
-                      fontSize: '13px', fontWeight: 700, cursor: 'pointer', opacity: (perfilBusy || !perfilNome.trim() || perfilNome.trim() === userProfile?.nome) ? 0.5 : 1
+                      padding: '0 20px', borderRadius: '10px', border: 'none', background: 'var(--c-primary)', color: 'var(--c-primary-contrast)',
+                      fontSize: 'var(--fs-sm)', fontWeight: 700, cursor: 'pointer', opacity: (perfilBusy || !perfilNome.trim() || perfilNome.trim() === userProfile?.nome) ? 0.5 : 1
                     }}>Salvar</button>
                   </div>
                 </div>
 
                 {/* Senha */}
                 <div style={{ padding: '16px 18px', borderRadius: 16, border: '1px solid var(--portal-border)', background: 'var(--portal-bg-card)' }}>
-                  <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--portal-text)', display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '4px' }}><Lock size={14} /> Trocar a senha</label>
-                  <p style={{ fontSize: 12, color: 'var(--portal-text-muted)', margin: '0 0 12px', lineHeight: 1.45 }}>Por segurança, a senha atual não fica guardada de um jeito que dê para ver: se esqueceu, crie uma nova aqui. No olho dá para ver o que está digitando.</p>
+                  <label style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--portal-text)', display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '4px' }}><Lock size={14} /> Trocar a senha</label>
+                  <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--portal-text-muted)', margin: '0 0 12px', lineHeight: 1.45 }}>Por segurança, a senha atual não fica guardada de um jeito que dê para ver: se esqueceu, crie uma nova aqui. No olho dá para ver o que está digitando.</p>
                   <div style={{ position: 'relative', marginBottom: 8 }}>
-                    <input type={verSenha ? 'text' : 'password'} value={novaSenha} onChange={(e) => setNovaSenha(e.target.value)} placeholder="Nova senha" autoComplete="new-password" style={{ width: '100%', padding: '12px 44px 12px 14px', borderRadius: '10px', border: '1.5px solid var(--portal-border)', background: 'var(--portal-bg-input)', color: 'var(--portal-text)', fontSize: '14px', outline: 'none' }} />
+                    <input type={verSenha ? 'text' : 'password'} value={novaSenha} onChange={(e) => setNovaSenha(e.target.value)} placeholder="Nova senha" autoComplete="new-password" style={{ width: '100%', padding: '12px 44px 12px 14px', borderRadius: '10px', border: '1.5px solid var(--portal-border)', background: 'var(--portal-bg-input)', color: 'var(--portal-text)', fontSize: 'var(--fs-sm)', outline: 'none' }} />
                     <button type="button" onClick={() => setVerSenha((x) => !x)} title={verSenha ? 'Esconder' : 'Mostrar o que estou digitando'} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', cursor: 'pointer', color: 'var(--portal-text-muted)', padding: 6, display: 'flex' }}>{verSenha ? <EyeOff size={17} /> : <Eye size={17} />}</button>
                   </div>
                   <div style={{ position: 'relative', marginBottom: 10 }}>
-                    <input type={verSenha ? 'text' : 'password'} value={novaSenha2} onChange={(e) => setNovaSenha2(e.target.value)} placeholder="Repita a nova senha" autoComplete="new-password" style={{ width: '100%', padding: '12px 44px 12px 14px', borderRadius: '10px', border: '1.5px solid var(--portal-border)', background: 'var(--portal-bg-input)', color: 'var(--portal-text)', fontSize: '14px', outline: 'none' }} />
+                    <input type={verSenha ? 'text' : 'password'} value={novaSenha2} onChange={(e) => setNovaSenha2(e.target.value)} placeholder="Repita a nova senha" autoComplete="new-password" style={{ width: '100%', padding: '12px 44px 12px 14px', borderRadius: '10px', border: '1.5px solid var(--portal-border)', background: 'var(--portal-bg-input)', color: 'var(--portal-text)', fontSize: 'var(--fs-sm)', outline: 'none' }} />
                     <button type="button" onClick={() => setVerSenha((x) => !x)} title={verSenha ? 'Esconder' : 'Mostrar o que estou digitando'} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', cursor: 'pointer', color: 'var(--portal-text-muted)', padding: 6, display: 'flex' }}>{verSenha ? <EyeOff size={17} /> : <Eye size={17} />}</button>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12, fontSize: 12.5 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12, fontSize: 'var(--fs-xs)' }}>
                     <span style={{ color: novaSenha.length >= 6 ? '#16a34a' : 'var(--portal-text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>{novaSenha.length >= 6 ? <Check size={13} /> : <span style={{ width: 13, textAlign: 'center' }}>·</span>} pelo menos 6 caracteres</span>
                     <span style={{ color: novaSenha && novaSenha === novaSenha2 ? '#16a34a' : novaSenha2 ? '#dc2626' : 'var(--portal-text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>{novaSenha && novaSenha === novaSenha2 ? <Check size={13} /> : <span style={{ width: 13, textAlign: 'center' }}>·</span>} {novaSenha2 && novaSenha !== novaSenha2 ? 'as duas estão diferentes' : 'as duas iguais'}</span>
                   </div>
                   <button onClick={trocarSenha} disabled={perfilBusy || novaSenha.length < 6 || novaSenha !== novaSenha2} style={{
-                    width: '100%', padding: '12px', borderRadius: '10px', border: 'none', background: '#dc2626', color: '#fff',
-                    fontSize: '13.5px', fontWeight: 700, cursor: 'pointer', opacity: (perfilBusy || novaSenha.length < 6 || novaSenha !== novaSenha2) ? 0.45 : 1
+                    width: '100%', padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--c-primary)', color: 'var(--c-primary-contrast)',
+                    fontSize: 'var(--fs-sm)', fontWeight: 700, cursor: 'pointer', opacity: (perfilBusy || novaSenha.length < 6 || novaSenha !== novaSenha2) ? 0.45 : 1
                   }}>Trocar a senha</button>
                 </div>
 
@@ -1938,7 +1947,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             {/* ===== ABA APARÊNCIA (TEMA) ===== */}
             {configTab === 'aparencia' && (
             <div>
-              <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--portal-text-secondary)', letterSpacing: '1px', display: 'block', marginBottom: '12px' }}>
+              <label style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--portal-text-secondary)', letterSpacing: '1px', display: 'block', marginBottom: '12px' }}>
                 TEMA DO PORTAL
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -1957,7 +1966,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                     </div>
                   )}
                   <Sun size={28} color="#f59e0b" />
-                  <span style={{ fontSize: '14px', fontWeight: '700', color: '#1a1a1a' }}>Claro</span>
+                  <span style={{ fontSize: 'var(--fs-sm)', fontWeight: '700', color: '#1a1a1a' }}>Claro</span>
                   <div style={{ display: 'flex', gap: '4px' }}>
                     <div style={{ width: '20px', height: '14px', borderRadius: '3px', background: '#fafafa', border: '1px solid #e5e5e5' }} />
                     <div style={{ width: '20px', height: '14px', borderRadius: '3px', background: '#ffffff', border: '1px solid #e5e5e5' }} />
@@ -1979,7 +1988,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                     </div>
                   )}
                   <Moon size={28} color="#818cf8" />
-                  <span style={{ fontSize: '14px', fontWeight: '700', color: '#f5f5f5' }}>Escuro</span>
+                  <span style={{ fontSize: 'var(--fs-sm)', fontWeight: '700', color: '#f5f5f5' }}>Escuro</span>
                   <div style={{ display: 'flex', gap: '4px' }}>
                     <div style={{ width: '20px', height: '14px', borderRadius: '3px', background: '#0f0f0f', border: '1px solid #333' }} />
                     <div style={{ width: '20px', height: '14px', borderRadius: '3px', background: '#1a1a1a', border: '1px solid #333' }} />
@@ -1988,8 +1997,14 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 </button>
               </div>
 
+              {/* TAMANHO DA FONTE (vale no portal inteiro; salvo no perfil) */}
+              <label style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--portal-text-secondary)', letterSpacing: '1px', display: 'block', margin: '26px 0 12px' }}>
+                TAMANHO DA FONTE
+              </label>
+              <ControleFonte />
+
               {/* MODELO DE EXIBIÇÃO DO DASHBOARD */}
-              <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--portal-text-secondary)', letterSpacing: '1px', display: 'block', margin: '26px 0 12px' }}>
+              <label style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--portal-text-secondary)', letterSpacing: '1px', display: 'block', margin: '26px 0 12px' }}>
                 MODELO DO DASHBOARD
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px' }}>
@@ -2001,28 +2016,28 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                   const ativo = dashView === m.id
                   return (
                     <button key={m.id} onClick={() => alterarDashView(m.id)} style={{
-                      padding: '14px', borderRadius: '12px', border: ativo ? '2px solid #dc2626' : '2px solid var(--portal-border)',
+                      padding: '14px', borderRadius: '12px', border: ativo ? '2px solid var(--c-primary)' : '2px solid var(--portal-border)',
                       background: 'var(--portal-bg-card)', cursor: 'pointer', textAlign: 'left',
                       display: 'flex', alignItems: 'center', gap: '12px', transition: 'all .2s',
                     }}>
                       <div style={{ width: 36, height: 36, borderRadius: 9, background: ativo ? '#fef2f2' : 'var(--portal-bg-secondary)', color: ativo ? '#dc2626' : 'var(--portal-text-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{m.icon}</div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--portal-text)' }}>{m.label}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--portal-text-secondary)' }}>{m.desc}</div>
+                        <div style={{ fontSize: 'var(--fs-sm)', fontWeight: '700', color: 'var(--portal-text)' }}>{m.label}</div>
+                        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--portal-text-secondary)' }}>{m.desc}</div>
                       </div>
-                      {ativo && <Check size={16} color="#dc2626" strokeWidth={3} />}
+                      {ativo && <Check size={16} color="var(--c-danger)" strokeWidth={3} />}
                     </button>
                   )
                 })}
               </div>
-              <p style={{ fontSize: '11px', color: 'var(--portal-text-faint)', marginTop: '10px' }}>Aplica ao abrir o Dashboard.</p>
+              <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--portal-text-faint)', marginTop: '10px' }}>Aplica ao abrir o Dashboard.</p>
             </div>
             )}
 
             {/* ===== ABA SOM ===== */}
             {configTab === 'som' && (
             <div>
-              <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--portal-text-secondary)', letterSpacing: '1px', display: 'block', marginBottom: '12px' }}>
+              <label style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--portal-text-secondary)', letterSpacing: '1px', display: 'block', marginBottom: '12px' }}>
                 SOM DE NOTIFICAÇÃO
               </label>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -2035,7 +2050,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                       style={{
                         display: 'flex', alignItems: 'center', gap: '14px',
                         padding: '14px 18px', borderRadius: '12px',
-                        border: isActive ? '2px solid #dc2626' : '2px solid var(--portal-border)',
+                        border: isActive ? '2px solid var(--c-primary)' : '2px solid var(--portal-border)',
                         background: isActive ? 'var(--portal-bg-hover)' : 'var(--portal-bg-card)',
                         cursor: 'pointer', transition: 'all 0.2s', width: '100%'
                       }}
@@ -2049,7 +2064,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                         <Volume2 size={18} color={isActive ? '#fff' : 'var(--portal-text-muted)'} />
                       </div>
                       <span style={{
-                        fontSize: '14px', fontWeight: isActive ? '700' : '500',
+                        fontSize: 'var(--fs-sm)', fontWeight: isActive ? '700' : '500',
                         color: isActive ? '#dc2626' : 'var(--portal-text)',
                         flex: 1, textAlign: 'left'
                       }}>
@@ -2058,9 +2073,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                       {isActive && (
                         <div style={{
                           width: '22px', height: '22px', borderRadius: '11px',
-                          background: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                          background: 'var(--c-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center'
                         }}>
-                          <Check size={13} color="#fff" strokeWidth={3} />
+                          <Check size={13} color="var(--c-primary-contrast)" strokeWidth={3} />
                         </div>
                       )}
                     </button>
@@ -2120,27 +2135,27 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                         <Megaphone size={26} color={prioColor} />
                       </div>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: '#a3a3a3', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>
+                        <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: 'var(--c-text-muted)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>
                           Aviso Importante {avisosPendentes.length > 1 ? `(1 de ${avisosPendentes.length})` : ''}
                         </div>
                         <div style={{ fontSize: isMobile ? 18 : 20, fontWeight: 800, color: 'var(--portal-text)', overflowWrap: 'anywhere' }}>{aviso.titulo}</div>
                       </div>
                     </div>
                     <div style={{
-                      fontSize: 15, color: 'var(--portal-text-secondary)', lineHeight: 1.7, whiteSpace: 'pre-wrap',
+                      fontSize: 'var(--fs-md)', color: 'var(--portal-text-secondary)', lineHeight: 1.7, whiteSpace: 'pre-wrap',
                       maxHeight: 300, overflow: 'auto',
                       background: 'var(--portal-bg-secondary)', borderRadius: 12, padding: '16px 18px',
                       border: `1px solid var(--portal-border)`,
                     }}>
                       {aviso.conteudo}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--portal-text-muted)', marginTop: 12 }}>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--portal-text-muted)', marginTop: 12 }}>
                       Publicado por {aviso.criado_por_nome}
                     </div>
                     <button onClick={confirmarAviso} disabled={confirmando} style={{
                       width: '100%', marginTop: 20, padding: 16, borderRadius: 14,
-                      background: 'linear-gradient(135deg, #dc2626, #b91c1c)', color: '#fff', border: 'none',
-                      fontSize: 16, fontWeight: 800, cursor: confirmando ? 'not-allowed' : 'pointer',
+                      background: 'linear-gradient(135deg, #dc2626, #b91c1c)', color: 'var(--c-primary-contrast)', border: 'none',
+                      fontSize: 'var(--fs-md)', fontWeight: 800, cursor: confirmando ? 'not-allowed' : 'pointer',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                       opacity: confirmando ? 0.7 : 1,
                       boxShadow: '0 4px 14px rgba(220,38,38,0.3)',
@@ -2203,9 +2218,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           .portal-user-chip { padding: 6px !important; }
           /* Notificações menores/discretas no celular: faixa fininha no topo */
           .notif-toast-wrap { top: 72px !important; right: 8px !important; left: 8px !important; gap: 8px !important; }
-          .notif-toast { width: auto !important; max-width: 100% !important; font-size: 13px; }
-          .notif-toast .notif-toast-title { font-size: 13px !important; }
-          .notif-toast .notif-toast-body { font-size: 12px !important; }
+          .notif-toast { width: auto !important; max-width: 100% !important; font-size: var(--fs-sm); }
+          .notif-toast .notif-toast-title { font-size: var(--fs-sm) !important; }
+          .notif-toast .notif-toast-body { font-size: var(--fs-xs) !important; }
         }
         @keyframes toastSlideIn {
           from { opacity: 0; transform: translateX(120%); }

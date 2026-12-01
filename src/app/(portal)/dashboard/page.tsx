@@ -462,7 +462,8 @@ export default function DashboardPage() {
            ícones em botões brancos sólidos */
         html[data-topo-dash="transparente"] .portal-header{--portal-header-bg:transparent;background:linear-gradient(180deg,rgba(0,0,0,.38),rgba(0,0,0,0))!important;border-bottom:none!important;box-shadow:none!important}
         html[data-topo-dash="transparente"] .portal-hamburger{color:#fff!important}
-        html[data-topo-dash="transparente"] .portal-header-right{--portal-bg-secondary:#fff;--portal-border:transparent;--portal-text:#1a1a1a;--portal-text-secondary:#475569}
+        /* só nos botões do topo: as janelas que abrem dali (Menu, sino) seguem o tema — no escuro o texto sumia (01/12/2026) */
+        html[data-topo-dash="transparente"] .portal-header-right>button,html[data-topo-dash="transparente"] .portal-header-right>div>button{--portal-bg-secondary:#fff;--portal-border:transparent;--portal-text:#1a1a1a;--portal-text-secondary:#475569}
         html[data-topo-dash="transparente"] .portal-header-right>button,html[data-topo-dash="transparente"] .portal-header-right>div>button{box-shadow:0 4px 14px rgba(0,0,0,.18)}
         /* ── cartões ── */
         .ds-card{transition:background .2s,border-color .2s,box-shadow .2s}

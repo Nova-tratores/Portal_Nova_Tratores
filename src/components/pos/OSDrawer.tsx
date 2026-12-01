@@ -96,16 +96,16 @@ const S_POINTER_BOLD = { cursor: "pointer" as const, fontWeight: 600 };
 const S_POINTER_BOLD_MB0 = { cursor: "pointer" as const, fontWeight: 600, marginBottom: 0 };
 const S_MONO_MB0 = { fontFamily: "monospace", marginBottom: 0 };
 const S_RELATIVE = { position: "relative" as const };
-const printMenuItem: React.CSSProperties = { display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", padding: "9px 10px", border: "none", background: "transparent", cursor: "pointer", fontSize: 13.5, fontWeight: 500, color: "var(--portal-text)", borderRadius: 7 };
-const S_EMPTY_RESULT = { padding: 16, textAlign: "center" as const, color: "var(--portal-text-secondary)", fontSize: 13 };
+const printMenuItem: React.CSSProperties = { display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", padding: "9px 10px", border: "none", background: "transparent", cursor: "pointer", fontSize: 'var(--fs-sm)', fontWeight: 500, color: "var(--portal-text)", borderRadius: 7 };
+const S_EMPTY_RESULT = { padding: 16, textAlign: "center" as const, color: "var(--portal-text-secondary)", fontSize: 'var(--fs-sm)' };
 const S_CLIENT_ITEM_WRAP = { flex: 1, minWidth: 0 };
-const S_CLIENT_ITEM_NAME = { fontSize: 13, fontWeight: 600 };
-const S_CLIENT_ITEM_SUB = { fontSize: 11, color: "var(--portal-text-secondary)" };
-const S_REQ_MATERIAL = { color: "var(--portal-text-secondary)", flex: 1, textAlign: "right" as const, fontSize: 12 };
+const S_CLIENT_ITEM_NAME = { fontSize: 'var(--fs-sm)', fontWeight: 600 };
+const S_CLIENT_ITEM_SUB = { fontSize: 'var(--fs-xs)', color: "var(--portal-text-secondary)" };
+const S_REQ_MATERIAL = { color: "var(--portal-text-secondary)", flex: 1, textAlign: "right" as const, fontSize: 'var(--fs-xs)' };
 const S_PRODUTO_VALOR = { fontWeight: 600 };
 const S_SPINNER_LOADING = { width: 28, height: 28, borderColor: "var(--portal-border)", borderTopColor: "var(--portal-text-secondary)" };
 const S_MR6 = { marginRight: 6 };
-const S_DISC_BADGE = { fontSize: 11, color: "#C41E2A", fontWeight: 700, marginLeft: "auto" };
+const S_DISC_BADGE = { fontSize: 'var(--fs-xs)', color: "#C41E2A", fontWeight: 700, marginLeft: "auto" };
 const S_REQ_BOLD = { fontWeight: 600 };
 
 // Selo da fase no topo da OS (16/11/2026, José: "melhora essa aba, tá esquisita"): cor da fase igual ao quadro,
@@ -113,7 +113,7 @@ const S_REQ_BOLD = { fontWeight: 600 };
 const STATUS_BADGE_STYLE = (status: string) => {
   const f = faseOS(status);
   return {
-    fontSize: 13.5, fontWeight: 500, textTransform: "none" as const, letterSpacing: 0,
+    fontSize: 'var(--fs-sm)', fontWeight: 500, textTransform: "none" as const, letterSpacing: 0,
     height: 34, padding: "0 34px 0 14px", borderRadius: 999, appearance: "none" as const, WebkitAppearance: "none" as const,
     fieldSizing: "content", fontFamily: "inherit",
     backgroundColor: f.bg, color: f.text,
@@ -397,21 +397,21 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
     const esc = (s: string) => String(s || "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c] as string));
     const obs = qrObs.trim();
     const obsHtml = obs
-      ? `<div style="font-size:14px;color:#111827;white-space:pre-wrap;line-height:1.6">${esc(obs)}</div>`
+      ? `<div style="font-size:var(--fs-sm);color:#111827;white-space:pre-wrap;line-height:1.6">${esc(obs)}</div>`
       : `<div style="border-bottom:1px solid #cbd5e1;height:24px"></div><div style="border-bottom:1px solid #cbd5e1;height:24px;margin-top:16px"></div><div style="border-bottom:1px solid #cbd5e1;height:24px;margin-top:16px"></div>`;
     // nome do cliente sob o número — identifica de quem é o QR impresso
     const clienteHtml = clienteInfo?.nome
-      ? `<div style="font-size:17px;font-weight:700;color:#334155;margin:-16px 0 22px">${esc(clienteInfo.nome)}</div>`
+      ? `<div style="font-size:var(--fs-lg);font-weight:700;color:#334155;margin:-16px 0 22px">${esc(clienteInfo.nome)}</div>`
       : "";
     const w = window.open("", "_blank"); if (!w) return;
     w.document.write(`<html><head><title>QR OS ${osId}</title></head><body style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;text-align:center;padding:44px 24px;margin:0">
-      <div style="font-size:13px;letter-spacing:3px;text-transform:uppercase;color:#94a3b8">Ordem de Serviço</div>
-      <div style="font-size:36px;font-weight:800;color:#111827;margin:4px 0 22px">${osId}</div>
+      <div style="font-size:var(--fs-sm);letter-spacing:3px;text-transform:uppercase;color:#94a3b8">Ordem de Serviço</div>
+      <div style="font-size:var(--fs-kpi);font-weight:800;color:#111827;margin:4px 0 22px">${osId}</div>
       ${clienteHtml}
       <img src="${qrDataUrl}" style="width:320px;max-width:80vw"/>
-      <div style="font-size:15px;color:#475569;max-width:380px;margin:20px auto 0;line-height:1.6">Aponte a câmera do celular para o QR Code para acompanhar esta ordem de serviço — sempre atualizada.</div>
+      <div style="font-size:var(--fs-md);color:#475569;max-width:380px;margin:20px auto 0;line-height:1.6">Aponte a câmera do celular para o QR Code para acompanhar esta ordem de serviço — sempre atualizada.</div>
       <div style="text-align:left;max-width:400px;margin:26px auto 0;border-top:1px solid #e5e7eb;padding-top:14px">
-        <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#94a3b8;margin-bottom:10px">Observações</div>
+        <div style="font-size:var(--fs-xs);letter-spacing:1.5px;text-transform:uppercase;color:#94a3b8;margin-bottom:10px">Observações</div>
         ${obsHtml}
       </div>
       <script>window.onload=function(){setTimeout(function(){window.print()},350)}</script>
@@ -1338,12 +1338,12 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
   // PPVs vinculados (o campo aceita vários separados por vírgula)
   const fmtBR = (n: unknown) => (Number(n) || 0).toFixed(2).replace(".", ",");
   // estilos do cabeçalho Omie — copiados do PPVDrawer pra ficar IGUAL
-  const L_OMIE: React.CSSProperties = { textTransform: "none", letterSpacing: 0, fontWeight: 500, color: "var(--pos-c-rotulo, #64748b)", fontSize: 12.5, display: "block", marginBottom: 5 };
-  const R_OMIE: React.CSSProperties = { fontSize: 12, color: "var(--pos-c-rotulo, #6b6259)", marginBottom: 4 };
-  const B_OMIE: React.CSSProperties = { background: "var(--surface, #fefefe)", border: "1px solid var(--border)", borderRadius: 8, height: 40, display: "flex", alignItems: "center", justifyContent: "flex-end", padding: "0 12px", fontSize: 14, color: "inherit", fontVariantNumeric: "tabular-nums" };
+  const L_OMIE: React.CSSProperties = { textTransform: "none", letterSpacing: 0, fontWeight: 500, color: "var(--pos-c-rotulo, #64748b)", fontSize: 'var(--fs-xs)', display: "block", marginBottom: 5 };
+  const R_OMIE: React.CSSProperties = { fontSize: 'var(--fs-xs)', color: "var(--pos-c-rotulo, #6b6259)", marginBottom: 4 };
+  const B_OMIE: React.CSSProperties = { background: "var(--surface, #fefefe)", border: "1px solid var(--border)", borderRadius: 8, height: 40, display: "flex", alignItems: "center", justifyContent: "flex-end", padding: "0 12px", fontSize: 'var(--fs-sm)', color: "inherit", fontVariantNumeric: "tabular-nums" };
   // versão discreta (linha compacta dentro do card Descrição do Serviço)
-  const L_DISC: React.CSSProperties = { display: "block", fontSize: 11, color: "#94a3b8", fontWeight: 500, marginBottom: 3, textTransform: "none", letterSpacing: 0 };
-  const I_DISC: React.CSSProperties = { marginBottom: 0, height: 30, fontSize: 12.5, padding: "0 8px" };
+  const L_DISC: React.CSSProperties = { display: "block", fontSize: 'var(--fs-xs)', color: "#94a3b8", fontWeight: 500, marginBottom: 3, textTransform: "none", letterSpacing: 0 };
+  const I_DISC: React.CSSProperties = { marginBottom: 0, height: 30, fontSize: 'var(--fs-xs)', padding: "0 8px" };
   const ppvIds = ppv.split(",").map((s) => s.trim()).filter(Boolean);
 
   // Card Alimentação & Dias do Serviço — vive na aba "Requisições & Alimentação"
@@ -1353,21 +1353,21 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div className="os-card-title" style={{ margin: 0, padding: 0, border: 'none', flex: 1 }}>
           <i className="fas fa-utensils" /> Alimentação &amp; Dias do Serviço
-          {alimentacoes.length > 0 && <span style={{ marginLeft: 8, fontSize: 11.5, fontWeight: 800, padding: '2px 10px', borderRadius: 999, background: '#fef3c7', color: '#92400e', textTransform: 'none', letterSpacing: 0 }}>{alimentacoes.length} {alimentacoes.length === 1 ? 'dia' : 'dias'} · R$ {fmtBR(alimentacoes.reduce((s, a) => s + (a.valor || 0), 0))}</span>}
+          {alimentacoes.length > 0 && <span style={{ marginLeft: 8, fontSize: 'var(--fs-xs)', fontWeight: 800, padding: '2px 10px', borderRadius: 999, background: '#fef3c7', color: '#92400e', textTransform: 'none', letterSpacing: 0 }}>{alimentacoes.length} {alimentacoes.length === 1 ? 'dia' : 'dias'} · R$ {fmtBR(alimentacoes.reduce((s, a) => s + (a.valor || 0), 0))}</span>}
         </div>
         <button type="button" onClick={() => setAlimentacoes(prev => [...prev, { data: new Date().toISOString().slice(0, 10), valor: 0, tecnicos: [tecnico1].filter(Boolean), no_pdf: false }])}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 14px', borderRadius: 9, border: 'none', background: '#D97706', color: '#fefefe', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 2px 6px rgba(217,119,6,.25)' }}>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 14px', borderRadius: 9, border: 'none', background: '#D97706', color: 'var(--c-primary-contrast)', fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 2px 6px rgba(217,119,6,.25)' }}>
           <i className="fas fa-plus" /> Adicionar dia
         </button>
       </div>
       {/* despesas que a alimentação já gerou (antes apareciam também na lista de Requisições) */}
       {mode === 'edit' && requisicoes.some((r) => /^\s*alimenta/i.test(r.material || '')) && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 10, fontSize: 12, color: 'var(--portal-text-muted)' }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 10, fontSize: 'var(--fs-xs)', color: 'var(--portal-text-muted)' }}>
           <i className="fas fa-receipt" /> Despesa gerada:
           {requisicoes.filter((r) => /^\s*alimenta/i.test(r.material || '')).map((r) => (
             <a key={r.id} href={`/requisicoes?req=${r.id}`} target="_blank" rel="noreferrer" title={r.material}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 10px', borderRadius: 999, border: '1px solid var(--border)', textDecoration: 'none', color: 'inherit', fontWeight: 700 }}>
-              #{r.id} <span style={{ fontSize: 10.5, padding: '0 6px', borderRadius: 999, background: r.atualizada ? '#dcfce7' : '#fef3c7', color: r.atualizada ? '#15803d' : '#92400e' }}>{r.atualizada ? 'OK' : 'Pendente'}</span>
+              #{r.id} <span style={{ fontSize: 'var(--fs-xs)', padding: '0 6px', borderRadius: 999, background: r.atualizada ? '#dcfce7' : '#fef3c7', color: r.atualizada ? '#15803d' : '#92400e' }}>{r.atualizada ? 'OK' : 'Pendente'}</span>
             </a>
           ))}
         </div>
@@ -1387,7 +1387,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
           }}
         />
         {alimentacoes.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '18px 12px', border: '1px dashed var(--border)', borderRadius: 12, color: 'var(--portal-text-muted)', fontSize: 13 }}>
+          <div style={{ textAlign: 'center', padding: '18px 12px', border: '1px dashed var(--border)', borderRadius: 12, color: 'var(--portal-text-muted)', fontSize: 'var(--fs-sm)' }}>
             Nenhuma alimentação lançada. Use <b>Adicionar dia</b>.
           </div>
         )}
@@ -1403,21 +1403,21 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
           return (
             <div key={i} style={{ marginTop: 8, padding: '10px 12px', background: 'var(--surface, #fefefe)', border: '1px solid var(--border)', borderLeft: '3px solid #F59E0B', borderRadius: 10, display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
               <div style={{ width: 130 }}>
-                <label style={{ fontSize: 11, color: '#64748b', margin: '0 0 4px', display: 'block', textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}>Data</label>
-                <input type="date" value={a.data} onChange={(e) => upd({ data: e.target.value })} style={{ height: 34, padding: '0 8px', border: '1px solid var(--border)', borderRadius: 8, fontSize: 13, width: '100%', marginBottom: 0 }} />
+                <label style={{ fontSize: 'var(--fs-xs)', color: '#64748b', margin: '0 0 4px', display: 'block', textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}>Data</label>
+                <input type="date" value={a.data} onChange={(e) => upd({ data: e.target.value })} style={{ height: 34, padding: '0 8px', border: '1px solid var(--border)', borderRadius: 8, fontSize: 'var(--fs-sm)', width: '100%', marginBottom: 0 }} />
               </div>
               <div style={{ width: 96 }}>
-                <label style={{ fontSize: 11, color: '#64748b', margin: '0 0 4px', display: 'block', textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}>Valor (R$)</label>
-                <input type="number" min={0} step={0.01} value={a.valor || ''} onChange={(e) => upd({ valor: parseFloat(e.target.value) || 0 })} placeholder="0,00" style={{ height: 34, padding: '0 8px', border: '1px solid var(--border)', borderRadius: 8, fontSize: 13, width: '100%', textAlign: 'right', marginBottom: 0 }} />
+                <label style={{ fontSize: 'var(--fs-xs)', color: '#64748b', margin: '0 0 4px', display: 'block', textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}>Valor (R$)</label>
+                <input type="number" min={0} step={0.01} value={a.valor || ''} onChange={(e) => upd({ valor: parseFloat(e.target.value) || 0 })} placeholder="0,00" style={{ height: 34, padding: '0 8px', border: '1px solid var(--border)', borderRadius: 8, fontSize: 'var(--fs-sm)', width: '100%', textAlign: 'right', marginBottom: 0 }} />
               </div>
               <div>
-                <label style={{ fontSize: 11, color: '#64748b', margin: '0 0 4px', display: 'block', textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}>Técnico(s)</label>
+                <label style={{ fontSize: 'var(--fs-xs)', color: '#64748b', margin: '0 0 4px', display: 'block', textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}>Técnico(s)</label>
                 <div style={{ display: 'inline-flex', padding: 3, gap: 2, borderRadius: 9, background: 'var(--portal-bg-secondary, #f1f5f9)', border: '1px solid var(--border)' }}>
                   {opts.map(opt => (
                     <button key={opt.k} type="button" disabled={!opt.on}
                       onClick={() => upd({ tecnicos: opt.k === 'ambos' ? [tecnico1, tecnico2].filter(Boolean) : opt.k === 'tec2' ? [tecnico2].filter(Boolean) : [tecnico1].filter(Boolean) })}
                       title={opt.k === 'tec1' ? tecnico1 : opt.k === 'tec2' ? tecnico2 : `${tecnico1} e ${tecnico2}`}
-                      style={{ height: 26, padding: '0 10px', borderRadius: 7, fontSize: 11.5, fontWeight: 700, cursor: opt.on ? 'pointer' : 'not-allowed', fontFamily: 'inherit',
+                      style={{ height: 26, padding: '0 10px', borderRadius: 7, fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: opt.on ? 'pointer' : 'not-allowed', fontFamily: 'inherit',
                         border: 'none', background: sel === opt.k ? '#D97706' : 'transparent', color: sel === opt.k ? '#fefefe' : '#64748b', opacity: opt.on ? 1 : 0.4 }}>
                       {opt.label}
                     </button>
@@ -1440,11 +1440,11 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                   <button type="button" disabled={enviandoNota === i}
                     onClick={() => { notaIdxRef.current = i; notaFileRef.current?.click(); }}
                     title="Anexar a nota deste dia (abre a despesa de alimentação automaticamente, em nome do técnico, direto no financeiro)"
-                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: 40, height: 40, borderRadius: 6, border: '1px dashed #F59E0B', background: '#FFFBEB', color: '#B45309', fontSize: 8.5, textAlign: 'center', lineHeight: 1.15, flexShrink: 0, cursor: 'pointer', fontWeight: 700 }}>
-                    {enviandoNota === i ? <i className="fas fa-spinner fa-spin" style={{ fontSize: 12 }} /> : <><i className="fas fa-paperclip" style={{ fontSize: 10, marginBottom: 2 }} />anexar<br />nota</>}
+                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: 40, height: 40, borderRadius: 6, border: '1px dashed #F59E0B', background: '#FFFBEB', color: '#B45309', fontSize: 'var(--fs-xs)', textAlign: 'center', lineHeight: 1.15, flexShrink: 0, cursor: 'pointer', fontWeight: 700 }}>
+                    {enviandoNota === i ? <i className="fas fa-spinner fa-spin" style={{ fontSize: 'var(--fs-xs)' }} /> : <><i className="fas fa-paperclip" style={{ fontSize: 'var(--fs-xs)', marginBottom: 2 }} />anexar<br />nota</>}
                   </button>
                 ) : (
-                  <span title="O técnico ainda não anexou a nota deste dia" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 40, height: 40, borderRadius: 6, border: '1px dashed #FCA5A5', color: '#DC2626', fontSize: 9, textAlign: 'center', lineHeight: 1.1, flexShrink: 0 }}>
+                  <span title="O técnico ainda não anexou a nota deste dia" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 40, height: 40, borderRadius: 6, border: '1px dashed #FCA5A5', color: '#DC2626', fontSize: 'var(--fs-xs)', textAlign: 'center', lineHeight: 1.1, flexShrink: 0 }}>
                     sem<br />nota
                   </span>
                 );
@@ -1456,7 +1456,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                   setAlimentacoes(prev => prev.filter((_, idx) => idx !== i));
                 }}
                 title="Remover este dia" style={{ marginLeft: 'auto', width: 32, height: 32, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface, #fefefe)', color: '#DC2626', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-end' }}>
-                <i className="fas fa-trash" style={{ fontSize: 12 }} />
+                <i className="fas fa-trash" style={{ fontSize: 'var(--fs-xs)' }} />
               </button>
             </div>
           )
@@ -1466,13 +1466,13 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
       {diasExecucao.length > 0 && (() => {
         return (
         <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ fontSize: 11, color: 'var(--portal-text-secondary)', fontWeight: 600, marginBottom: 2 }}>Confirme os dias:</div>
+          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--portal-text-secondary)', fontWeight: 600, marginBottom: 2 }}>Confirme os dias:</div>
           {diasExecucao.map((entry) => {
             const dia = entry.split(' ')[0]
             const diaDate = /^\d{4}-\d{2}-\d{2}$/.test(dia) ? new Date(dia + 'T12:00:00') : null
             const diaLabel = diaDate && !isNaN(diaDate.getTime()) ? diaDate.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) : dia
             return (
-              <div key={dia} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: 'var(--portal-bg-secondary)', borderRadius: 6, border: '1px solid var(--portal-border)', fontSize: 13 }}>
+              <div key={dia} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: 'var(--portal-bg-secondary)', borderRadius: 6, border: '1px solid var(--portal-border)', fontSize: 'var(--fs-sm)' }}>
                 <input type="checkbox" checked style={{ accentColor: '#1E3A5F', width: 16, height: 16, cursor: 'pointer' }} onChange={(e) => {
                   if (!e.target.checked) setDiasExecucao(prev => prev.filter(d => !d.startsWith(dia)))
                 }} />
@@ -1481,8 +1481,8 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
             )
           })}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginTop: 4, padding: '4px 10px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#15803D' }}>
-              <i className="fas fa-calendar-check" style={{ fontSize: 11, marginRight: 4 }} />
+            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: '#15803D' }}>
+              <i className="fas fa-calendar-check" style={{ fontSize: 'var(--fs-xs)', marginRight: 4 }} />
               {diasExecucao.length} dia{diasExecucao.length > 1 ? 's' : ''} selecionado{diasExecucao.length > 1 ? 's' : ''}
             </span>
           </div>
@@ -1504,27 +1504,27 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
           <div className="pos-rem-alim" onClick={fechar} style={{ position: 'fixed', inset: 0, zIndex: 100002, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
             <style>{`@media (max-width: 600px) { .pos-rem-alim { padding: 0 !important; } .pos-rem-alim > div { width: 100% !important; max-width: 100% !important; height: 100%; border-radius: 0 !important; } }`}</style>
             <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--surface, #fefefe)', border: '2px solid #DC2626', borderRadius: 16, width: 480, maxWidth: '94vw', overflow: 'hidden', boxShadow: '0 30px 80px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ padding: '14px 18px', background: '#DC2626', color: '#fefefe', display: 'flex', alignItems: 'center', gap: 10, fontWeight: 800, fontSize: 15 }}>
+              <div style={{ padding: '14px 18px', background: '#DC2626', color: 'var(--c-primary-contrast)', display: 'flex', alignItems: 'center', gap: 10, fontWeight: 800, fontSize: 'var(--fs-md)' }}>
                 <i className="fas fa-trash" /> Remover alimentação
               </div>
               <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
-                <div style={{ fontSize: 13.5, color: 'var(--portal-text)' }}>
+                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--portal-text)' }}>
                   <b>{alvo.data ? alvo.data.split('-').reverse().join('/') : 'Sem data'}</b> · R$ {fmtBR(alvo.valor)}{alvo.tecnicos?.length ? ` · ${alvo.tecnicos.join(' e ')}` : ''}
                 </div>
-                <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--portal-text)', textTransform: 'none', letterSpacing: 0, margin: 0 }}>
+                <label style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: 'var(--portal-text)', textTransform: 'none', letterSpacing: 0, margin: 0 }}>
                   Por que está retirando esta despesa? <span style={{ color: '#DC2626' }}>*</span>
                 </label>
                 <textarea autoFocus value={motivoRemAlim} onChange={(e) => setMotivoRemAlim(e.target.value)} maxLength={400} rows={4}
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) confirmar(); }}
                   placeholder="Ex.: lançado em dobro, cliente pagou o almoço, dia não trabalhado…"
-                  style={{ width: '100%', padding: 10, border: `1px solid ${ok || !motivoRemAlim ? 'var(--border)' : '#DC2626'}`, borderRadius: 10, fontSize: 14, fontFamily: 'inherit', resize: 'vertical', marginBottom: 0 }} />
-                <div style={{ fontSize: 12, color: 'var(--portal-text-muted)' }}>
+                  style={{ width: '100%', padding: 10, border: `1px solid ${ok || !motivoRemAlim ? 'var(--border)' : '#DC2626'}`, borderRadius: 10, fontSize: 'var(--fs-sm)', fontFamily: 'inherit', resize: 'vertical', marginBottom: 0 }} />
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--portal-text-muted)' }}>
                   Fica no Histórico da OS com o seu nome, a data e a hora quando você <b>salvar a OS</b>.
                 </div>
                 <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 'auto', flexWrap: 'wrap' }}>
                   <button type="button" onClick={fechar} style={{ minHeight: 42, padding: '0 16px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--surface, #fefefe)', color: 'var(--portal-text)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Cancelar</button>
                   <button type="button" onClick={confirmar} disabled={!ok} title={ok ? '' : 'Escreva o motivo (pelo menos 5 letras)'}
-                    style={{ minHeight: 42, padding: '0 16px', borderRadius: 10, border: 'none', background: ok ? '#DC2626' : '#fca5a5', color: '#fefefe', fontWeight: 800, cursor: ok ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
+                    style={{ minHeight: 42, padding: '0 16px', borderRadius: 10, border: 'none', background: ok ? '#DC2626' : '#fca5a5', color: 'var(--c-primary-contrast)', fontWeight: 800, cursor: ok ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
                     <i className="fas fa-trash" style={{ marginRight: 6 }} /> Remover
                   </button>
                 </div>
@@ -1557,59 +1557,59 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
           .pos-osd.criando .os-body { background: linear-gradient(180deg, rgba(56,189,248,.07), transparent 260px); }
           .pos-osd.criando .os-card { border-radius: 16px; box-shadow: 0 2px 10px rgba(15,23,42,.05); transition: box-shadow .2s, border-color .2s; scroll-margin-top: 150px; }
           .pos-osd.criando .os-card:focus-within { border-color: #38BDF8; box-shadow: 0 0 0 3px rgba(56,189,248,.18), 0 8px 24px rgba(3,105,161,.10); }
-          .pos-osd.criando .os-card-title { font-size: 13.5px; font-weight: 800; color: var(--portal-text); letter-spacing: .4px; }
+          .pos-osd.criando .os-card-title { font-size: var(--fs-sm); font-weight: 800; color: var(--portal-text); letter-spacing: .4px; }
           .pos-osd.criando .os-card-title i { color: #0369A1; }
           .pos-osd.criando input:focus, .pos-osd.criando select:focus, .pos-osd.criando textarea:focus { border-color: #38BDF8 !important; box-shadow: 0 0 0 3px rgba(56,189,248,.18); outline: none; }
-          .pos-osd .osc-num { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800;
+          .pos-osd .osc-num { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-xs); font-weight: 800;
             background: var(--portal-bg-secondary); color: var(--portal-text-secondary); border: 1.5px solid var(--portal-border); flex-shrink: 0; transition: all .2s; }
           .pos-osd .osc-num.ok { background: #16A34A; border-color: #16A34A; color: #fefefe; }
-          .pos-osd .osc-num.ok i { color: #fefefe !important; font-size: 11px; }
+          .pos-osd .osc-num.ok i { color: #fefefe !important; font-size: var(--fs-xs); }
           .pos-osd .osc-passos { position: sticky; top: -20px; z-index: 5; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; border-radius: 16px;
             background: linear-gradient(135deg, #38BDF8, #0369A1); color: #fefefe; box-shadow: 0 10px 28px rgba(3,105,161,.25); }
           .pos-osd .osc-passos-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-          .pos-osd .osc-passos-titulo { font-size: 16px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px; }
-          .pos-osd .osc-passos-conta { font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,.18); border-radius: 20px; padding: 3px 11px; }
+          .pos-osd .osc-passos-titulo { font-size: var(--fs-md); font-weight: 800; display: inline-flex; align-items: center; gap: 8px; }
+          .pos-osd .osc-passos-conta { font-size: var(--fs-xs); font-weight: 700; background: rgba(255,255,255,.18); border-radius: 20px; padding: 3px 11px; }
           .pos-osd .osc-barra { height: 6px; border-radius: 6px; background: rgba(255,255,255,.25); overflow: hidden; }
           .pos-osd .osc-barra > div { height: 100%; border-radius: 6px; background: #A6FF3B; transition: width .35s ease; }
           .pos-osd .osc-passos-lista { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
           .pos-osd .osc-passo { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 11px; border: 1.5px solid rgba(255,255,255,.35);
-            background: rgba(255,255,255,.10); color: #fefefe; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .15s, transform .15s; }
+            background: rgba(255,255,255,.10); color: #fefefe; font-family: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background .15s, transform .15s; }
           .pos-osd .osc-passo:hover { background: rgba(255,255,255,.22); transform: translateY(-1px); }
           .pos-osd .osc-passo.ok { background: #fefefe; color: #0369A1; border-color: #fefefe; }
-          .pos-osd .osc-passo-bola { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; background: rgba(255,255,255,.22); flex-shrink: 0; }
+          .pos-osd .osc-passo-bola { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-xs); background: rgba(255,255,255,.22); flex-shrink: 0; }
           .pos-osd .osc-passo.ok .osc-passo-bola { background: #16A34A; color: #fefefe; }
           /* Fontes da criação: Inter em tudo, rótulos legíveis (sem caixa-alta miúda), campos maiores */
           .pos-osd.criando .os-drawer, .pos-osd.criando .os-drawer input, .pos-osd.criando .os-drawer select,
           .pos-osd.criando .os-drawer textarea, .pos-osd.criando .os-drawer button { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
-          .pos-osd.criando .os-header-title { font-size: 20px; font-weight: 800; letter-spacing: -.2px; }
-          .pos-osd.criando .os-card-title { font-size: 15.5px; font-weight: 700; text-transform: none; letter-spacing: -.1px; }
-          .pos-osd.criando .os-drawer label { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--portal-text-secondary); }
-          .pos-osd.criando .os-drawer input, .pos-osd.criando .os-drawer select { font-size: 15px; }
-          .pos-osd.criando .os-drawer textarea { font-family: 'Inter', system-ui, sans-serif !important; font-size: 14.5px; line-height: 1.65; }
-          .pos-osd.criando .os-field-hint { font-size: 12.5px; }
+          .pos-osd.criando .os-header-title { font-size: var(--fs-xl); font-weight: 800; letter-spacing: -.2px; }
+          .pos-osd.criando .os-card-title { font-size: var(--fs-md); font-weight: 700; text-transform: none; letter-spacing: -.1px; }
+          .pos-osd.criando .os-drawer label { font-size: var(--fs-sm); font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--portal-text-secondary); }
+          .pos-osd.criando .os-drawer input, .pos-osd.criando .os-drawer select { font-size: var(--fs-md); }
+          .pos-osd.criando .os-drawer textarea { font-family: 'Inter', system-ui, sans-serif !important; font-size: var(--fs-sm); line-height: 1.65; }
+          .pos-osd.criando .os-field-hint { font-size: var(--fs-xs); }
           .pos-osd .osc-extras { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-radius: 14px; border: 1.5px dashed rgba(3,105,161,.35); background: var(--surface); }
-          .pos-osd .osc-extras-titulo { font-size: 14px; font-weight: 700; color: var(--portal-text); margin-right: 4px; }
-          .pos-osd .osc-extra { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 20px; border: 1.5px solid var(--portal-border); background: var(--portal-bg-card); color: var(--portal-text); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .15s; }
+          .pos-osd .osc-extras-titulo { font-size: var(--fs-sm); font-weight: 700; color: var(--portal-text); margin-right: 4px; }
+          .pos-osd .osc-extra { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 20px; border: 1.5px solid var(--portal-border); background: var(--portal-bg-card); color: var(--portal-text); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; transition: all .15s; }
           .pos-osd .osc-extra:hover { border-color: #38BDF8; transform: translateY(-1px); }
           .pos-osd .osc-extra.on { border-color: #0369A1; background: rgba(56,189,248,.14); color: #0369A1; }
-          .pos-osd .osc-vazio { font-size: 13.5px; color: var(--portal-text-secondary); line-height: 1.5; }
+          .pos-osd .osc-vazio { font-size: var(--fs-sm); color: var(--portal-text-secondary); line-height: 1.5; }
           .pos-osd .osc-pecas-lista { display: flex; flex-direction: column; gap: 6px; }
           .pos-osd .osc-peca { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--portal-border); background: var(--portal-bg-card); }
-          .pos-osd .osc-peca-cod { font-weight: 700; font-size: 13px; color: #0369A1; white-space: nowrap; }
-          .pos-osd .osc-peca-desc { flex: 1; min-width: 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-          .pos-osd .osc-peca-desc em { color: var(--portal-text-secondary); font-style: normal; font-size: 12px; }
-          .pos-osd .osc-peca input { width: 64px !important; margin: 0 !important; padding: 4px 6px !important; text-align: center; font-size: 14px !important; }
-          .pos-osd .osc-peca-valor { font-weight: 700; font-size: 13.5px; white-space: nowrap; }
-          .pos-osd .osc-peca button { border: none; background: transparent; color: #DC2626; cursor: pointer; font-size: 14px; padding: 4px; }
-          .pos-osd .osc-pecas-total { text-align: right; font-size: 14px; margin-top: 4px; }
-          .pos-osd .osc-btn { display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 10px; border: none; background: #0369A1; color: #fefefe; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+          .pos-osd .osc-peca-cod { font-weight: 700; font-size: var(--fs-sm); color: #0369A1; white-space: nowrap; }
+          .pos-osd .osc-peca-desc { flex: 1; min-width: 0; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .pos-osd .osc-peca-desc em { color: var(--portal-text-secondary); font-style: normal; font-size: var(--fs-xs); }
+          .pos-osd .osc-peca input { width: 64px !important; margin: 0 !important; padding: 4px 6px !important; text-align: center; font-size: var(--fs-sm) !important; }
+          .pos-osd .osc-peca-valor { font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; }
+          .pos-osd .osc-peca button { border: none; background: transparent; color: #DC2626; cursor: pointer; font-size: var(--fs-sm); padding: 4px; }
+          .pos-osd .osc-pecas-total { text-align: right; font-size: var(--fs-sm); margin-top: 4px; }
+          .pos-osd .osc-btn { display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 10px; border: none; background: #0369A1; color: #fefefe; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: transform .15s, box-shadow .15s; }
           .pos-osd .osc-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(3,105,161,.25); }
           .pos-osd .osc-btn.contorno { background: transparent; color: #0369A1; border: 1.5px solid #0369A1; }
           .pos-osd .osc-toggle { display: flex !important; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--portal-border); cursor: pointer; transition: border-color .15s, background .15s; margin: 0 !important; }
           .pos-osd .osc-toggle.on { border-color: #0369A1; background: rgba(56,189,248,.10); }
           .pos-osd .osc-toggle input { width: 18px; height: 18px; margin-top: 2px; accent-color: #0369A1; flex-shrink: 0; }
-          .pos-osd .osc-toggle b { display: block; font-size: 14px; color: var(--portal-text); }
-          .pos-osd .osc-toggle small { display: block; font-size: 12.5px; color: var(--portal-text-secondary); margin-top: 3px; font-weight: 400; }
+          .pos-osd .osc-toggle b { display: block; font-size: var(--fs-sm); color: var(--portal-text); }
+          .pos-osd .osc-toggle small { display: block; font-size: var(--fs-xs); color: var(--portal-text-secondary); margin-top: 3px; font-weight: 400; }
           @media (max-width: 640px) {
             .pos-osd .osc-passos { position: static; padding: 12px; }
             .pos-osd .osc-passos-lista { grid-template-columns: repeat(2, 1fr); }
@@ -1632,7 +1632,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
             .pos-osd .os-action-rail.os-rail-nova > style { display: none !important; }
             .pos-osd .os-action-rail.os-rail-nova > .os-rail-btn.primary { flex: 1 1 auto; justify-content: center; margin: 0 !important; }
             .pos-osd .os-rail-gaveta-btn { flex: 0 0 auto; align-items: center; gap: 8px; height: 46px; padding: 0 16px; border-radius: 12px; border: 1.5px solid var(--border);
-              background: var(--surface, #fefefe); color: var(--portal-text); font-size: 14.5px; font-weight: 700; cursor: pointer; }
+              background: var(--surface, #fefefe); color: var(--portal-text); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
             .pos-osd .os-rail-gaveta-fundo { position: fixed; inset: 0; z-index: 59; background: rgba(15,23,42,.45); }
             /* botão "Quem acessa" (Dev) sobe para não ficar em cima do Salvar */
             body:has(.pos-osd) .quem-acessa-btn { bottom: 84px !important; }
@@ -1652,7 +1652,10 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
             .pos-osd .pos-osd-grid2 { grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; }
             .pos-osd .pos-osd-grid2 > * { min-width: 0; }
             .pos-osd .os-summary { padding: 10px !important; }
-            .pos-osd .os-tab { padding: 10px 14px; font-size: 14px; }
+            .pos-osd .os-tab { padding: 10px 14px; font-size: var(--fs-sm); }
+            /* fonte grande (A+): a caixa da fase desce para a linha de baixo em vez de virar "Resol…" */
+            .pos-osd .os-header-left { flex-wrap: wrap; }
+            .pos-osd .os-header-left select { min-width: 8rem !important; } /* vence o minWidth: 0 do style */
           }
         `}</style>
         <div className="modal-container">
@@ -1675,8 +1678,8 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                   </select>
                 )}
                 {mode === "edit" && faturadaEm && (
-                  <span title="OS faturada no Omie (NFS-e ou recibo): a fase não muda mais" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 6, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", color: "#065F46", background: "#ECFDF5", border: "1px solid #A7F3D0", whiteSpace: "nowrap", flexShrink: 0 }}>
-                    <i className="fas fa-lock" style={{ fontSize: 10 }} /> Faturada
+                  <span title="OS faturada no Omie (NFS-e ou recibo): a fase não muda mais" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 6, fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", color: "#065F46", background: "#ECFDF5", border: "1px solid #A7F3D0", whiteSpace: "nowrap", flexShrink: 0 }}>
+                    <i className="fas fa-lock" style={{ fontSize: 'var(--fs-xs)' }} /> Faturada
                   </span>
                 )}
               </div>
@@ -1686,7 +1689,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                   <LembretesDaOS osId={osId} userName={userName || ""} lembretesCliente={lembretes} onLembretesCliente={setLembretes} cliente={clienteDoLembrete} />
                 )}
                 <button className="os-btn-close" onClick={onClose} style={{ display: "inline-flex", alignItems: "center", gap: 8, width: "auto", padding: "6px 12px" }}>
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>Fechar</span>
+                  <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>Fechar</span>
                   <i className="fas fa-times" />
                 </button>
               </div>
@@ -1735,9 +1738,9 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                   {mode === "edit" && clienteInfo && (
                     <div className="os-summary" style={{ order: -6, background: "#fff", borderRadius: 4, padding: "12px 14px" }}>
                      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "stretch" }}>
-                     <div style={{ flex: "1 1 520px", minWidth: 0 }}>
+                     <div style={{ flex: "1 1 40rem", minWidth: 0 }}>{/* rem: com a fonte grande o resumo desce em vez de cobrir os campos */}
                       {/* Cliente + Previsão de Faturamento */}
-                      <div className="pos-osd-grid2" style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: 18, alignItems: "start" }}>
+                      <div className="pos-osd-grid2" style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)", gap: 18, alignItems: "start" }}>
                         <div>
                           <label style={L_OMIE}>Cliente</label>
                           <div className="osh-cli">
@@ -1750,24 +1753,24 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                                 {clienteInfo.cpf && <span className="osh-doc">{clienteInfo.cpf}</span>}
                               </button>
                               <button type="button" className="osh-ico" onClick={() => setVerClienteOmie(true)} title="Informações do cliente (cadastro no Omie)"><i className="fas fa-paperclip" /></button>
-                              <MaquinasClienteIcone doc={clienteInfo.cpf} className="osh-ico" botaoStyle={{ width: 42, height: "100%", border: "none", borderLeft: "1px solid var(--border)", borderRadius: 0, fontSize: 13 }} />
+                              <MaquinasClienteIcone doc={clienteInfo.cpf} className="osh-ico" botaoStyle={{ width: 42, height: "100%", border: "none", borderLeft: "1px solid var(--border)", borderRadius: 0, fontSize: 'var(--fs-sm)' }} />
                               {mode === "edit" && osId && clienteInfo.cpf && <button type="button" className="osh-ico" onClick={() => setVerLocalizacao(true)} title="Localização do cliente (GPS do carro do técnico)"><i className="fas fa-location-dot" /></button>}
                               {podeEditar && <button type="button" className="osh-ico" onClick={() => setMostrarTrocaCliente((o) => !o)} title="Trocar o cliente"><i className="fas fa-magnifying-glass" /></button>}
                             </div>
                           </div>
                           <style>{`
                             .osh-cli { display: flex; gap: 10px; align-items: stretch; }
-                            .osh-selo { width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; letter-spacing: .5px;
+                            .osh-selo { width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-sm); font-weight: 800; letter-spacing: .5px;
                               color: #fefefe; background: linear-gradient(135deg, #F7B23B, #E8890C); box-shadow: 0 2px 6px rgba(232,137,12,.3); }
-                            .osh-caixa { flex: 1; min-width: 0; display: flex; align-items: stretch; height: 44px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, #fefefe); transition: border-color .15s, box-shadow .15s; }
+                            .osh-caixa { flex: 1; min-width: 0; display: flex; align-items: stretch; min-height: 2.75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, #fefefe); transition: border-color .15s, box-shadow .15s; }
                             .osh-caixa > :first-child { border-radius: 10px 0 0 10px; }
                             .osh-caixa > :last-child, .osh-caixa > :last-child > button { border-radius: 0 10px 10px 0 !important; }
                             .osh-caixa > div { align-self: stretch !important; }
                             .osh-caixa:hover { border-color: #0F8B8D; box-shadow: 0 0 0 3px rgba(15,139,141,.08); }
                             .osh-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; padding: 0 12px; border: none; background: transparent; cursor: pointer; text-align: left; font: inherit; color: inherit; }
-                            .osh-nome-txt { font-size: 13.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-                            .osh-doc { font-size: 11px; color: #64748b; font-variant-numeric: tabular-nums; }
-                            .osh-ico { width: 42px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: none; border-left: 1px solid var(--border); background: transparent; color: #475569; cursor: pointer; font-size: 13px; transition: background .15s, color .15s; }
+                            .osh-nome-txt { font-size: var(--fs-sm); font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                            .osh-doc { font-size: var(--fs-xs); color: #64748b; font-variant-numeric: tabular-nums; }
+                            .osh-ico { width: 2.625rem; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: none; border-left: 1px solid var(--border); background: transparent; color: #475569; cursor: pointer; font-size: var(--fs-sm); transition: background .15s, color .15s; }
                             .osh-ico:hover { background: color-mix(in srgb, #0F8B8D 10%, transparent) !important; color: #0B6E70 !important; }
                             /* celular: nome inteiro numa linha e os botões numa faixa embaixo (antes o nome sumia atrás dos ícones) */
                             @media (max-width: 640px) {
@@ -1802,10 +1805,10 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                           <div style={R_OMIE}>
                             Valor do Desconto{" "}
                             <button type="button" onClick={() => setDescontoModoOS((m) => (m === "pct" ? "valor" : "pct"))} title="Alternar entre % e R$"
-                              style={{ border: "none", background: "transparent", cursor: "pointer", color: "var(--pos-c-muted, #a79f92)", fontSize: 10, padding: 0, marginLeft: 2 }}>
+                              style={{ border: "none", background: "transparent", cursor: "pointer", color: "var(--pos-c-muted, #a79f92)", fontSize: 'var(--fs-xs)', padding: 0, marginLeft: 2 }}>
                               <i className="fas fa-pen" />
                             </button>{" "}
-                            <span style={{ fontSize: 10.5, color: "var(--pos-c-muted, #b7b0a3)" }}>({descontoModoOS === "pct" ? "%" : "R$"})</span>
+                            <span style={{ fontSize: 'var(--fs-xs)', color: "var(--pos-c-muted, #b7b0a3)" }}>({descontoModoOS === "pct" ? "%" : "R$"})</span>
                             {descValor > 0 && esp.descontoMotivo?.texto && (
                               <IconeMotivoDesconto motivo={esp.descontoMotivo.texto} por={esp.descontoMotivo.por} onClick={() => setPedirMotivo(true)} />
                             )}
@@ -1815,15 +1818,15 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                               <>
                                 <input type="number" value={descPorc || ""} min={0} max={100} step={0.5} placeholder="0" disabled={!podeEditar} title="Desconto em %"
                                   onChange={(e) => { const v = parseFloat(e.target.value); syncDiscount("P", isNaN(v) ? 0 : Math.min(100, Math.max(0, v))); }}
-                                  style={{ width: "100%", border: "none", background: "transparent", textAlign: "right", fontSize: 14, color: "#4a453d", outline: "none", padding: 0, margin: 0, fontFamily: "inherit" }} />
-                                <span style={{ fontSize: 12, color: "#8a8378" }}>%</span>
+                                  style={{ width: "100%", border: "none", background: "transparent", textAlign: "right", fontSize: 'var(--fs-sm)', color: "#4a453d", outline: "none", padding: 0, margin: 0, fontFamily: "inherit" }} />
+                                <span style={{ fontSize: 'var(--fs-xs)', color: "#8a8378" }}>%</span>
                               </>
                             ) : (
                               <>
-                                <span style={{ fontSize: 12, color: "#8a8378" }}>R$</span>
+                                <span style={{ fontSize: 'var(--fs-xs)', color: "#8a8378" }}>R$</span>
                                 <input type="number" value={descValor ? Number(Number(descValor).toFixed(2)) : ""} min={0} step={1} placeholder="0,00" disabled={!podeEditar} title="Desconto em R$"
                                   onChange={(e) => { const v = parseFloat(e.target.value); syncDiscount("V", isNaN(v) ? 0 : Math.max(0, v)); }}
-                                  style={{ width: "100%", border: "none", background: "transparent", textAlign: "right", fontSize: 14, color: "#4a453d", outline: "none", padding: 0, margin: 0, fontFamily: "inherit" }} />
+                                  style={{ width: "100%", border: "none", background: "transparent", textAlign: "right", fontSize: 'var(--fs-sm)', color: "#4a453d", outline: "none", padding: 0, margin: 0, fontFamily: "inherit" }} />
                               </>
                             )}
                           </div>
@@ -1936,14 +1939,14 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                   {verClienteOmie && <ClienteOmieModal cliente={listasOmie.cliente} cnpj={clienteInfo?.cpf || ""} fechar={() => setVerClienteOmie(false)} />}
 
                   {mode === "edit" && pendenciaMahindra.length > 0 && (
-                    <div style={{ order: -5.95, display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", borderRadius: 12, background: "#fef2f2", border: "1px solid #fecaca", borderLeft: "4px solid #dc2626" }}
+                    <div style={{ order: -5.95, display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", borderRadius: 12, background: "#fef2f2", border: "1px solid #fecaca", borderLeft: "4px solid var(--c-primary)" }}
                       title="Marcado pelo Vigia de revisões. Some sozinho quando o cheque for enviado na tela de Revisões.">
-                      <span style={{ width: 38, height: 38, borderRadius: 10, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#fee2e2", color: "#dc2626", fontSize: 16 }}><i className="fas fa-file-signature" /></span>
+                      <span style={{ width: 38, height: 38, borderRadius: 10, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#fee2e2", color: "#dc2626", fontSize: 'var(--fs-md)' }}><i className="fas fa-file-signature" /></span>
                       <div style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>
-                        <div style={{ fontSize: 13.5, fontWeight: 800, color: "#991b1b" }}>Pendência com a Mahindra</div>
-                        <div style={{ fontSize: 12.5, color: "#b91c1c" }}>{pendenciaMahindra.join(" · ")}</div>
+                        <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: "#991b1b" }}>Pendência com a Mahindra</div>
+                        <div style={{ fontSize: 'var(--fs-xs)', color: "#b91c1c" }}>{pendenciaMahindra.join(" · ")}</div>
                       </div>
-                      <a href="/revisoes" target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 14px", borderRadius: 9, background: "#dc2626", color: "#fefefe", fontSize: 13, fontWeight: 700, textDecoration: "none", flexShrink: 0 }}>
+                      <a href="/revisoes" target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 14px", borderRadius: 9, background: "#dc2626", color: "#fefefe", fontSize: 'var(--fs-sm)', fontWeight: 700, textDecoration: "none", flexShrink: 0 }}>
                         <i className="fas fa-paper-plane" /> Enviar cheque
                       </a>
                     </div>
@@ -1974,7 +1977,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                         <img src="/marcas/omie.png" alt="Omie" style={{ height: 16, width: "auto" }} /> Enviado ao Omie
                         {podeSubstituir && ordemOmie && (
                           <button type="button" onClick={() => setSubstituindo(true)} title="Trocar a OS ou um pedido de venda no Omie (o antigo é cancelado)"
-                            style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 11px", borderRadius: 8, border: "1px solid var(--border, #e2e8f0)", background: "var(--surface, #fefefe)", color: "var(--pos-c-azul, #0369A1)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", textTransform: "none", letterSpacing: 0 }}>
+                            style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 11px", borderRadius: 8, border: "1px solid var(--border, #e2e8f0)", background: "var(--surface, #fefefe)", color: "var(--pos-c-azul, #0369A1)", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer", fontFamily: "inherit", textTransform: "none", letterSpacing: 0 }}>
                             <i className="fas fa-right-left" /> Substituir OS ou pedido
                           </button>
                         )}
@@ -1997,26 +2000,26 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: omieLog ? 8 : 0 }}>
                         {ordemOmie && (
                           <div style={{ flex: "1 1 180px", padding: "8px 12px", borderRadius: 10, background: "var(--portal-bg-secondary, #f8fafc)" }}>
-                            <div style={{ fontSize: 11, opacity: 0.7, textTransform: "uppercase", letterSpacing: 0.4 }}>Ordem de serviço</div>
-                            <div style={{ fontWeight: 800, fontSize: 17, fontVariantNumeric: "tabular-nums" }}>nº {ordemOmie.replace(/^0+/, "") || ordemOmie}</div>
+                            <div style={{ fontSize: 'var(--fs-xs)', opacity: 0.7, textTransform: "uppercase", letterSpacing: 0.4 }}>Ordem de serviço</div>
+                            <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)', fontVariantNumeric: "tabular-nums" }}>nº {ordemOmie.replace(/^0+/, "") || ordemOmie}</div>
                           </div>
                         )}
                         {pedidoVenda && (
                           <div style={{ flex: "1 1 180px", padding: "8px 12px", borderRadius: 10, background: "var(--portal-bg-secondary, #f8fafc)" }}>
-                            <div style={{ fontSize: 11, opacity: 0.7, textTransform: "uppercase", letterSpacing: 0.4 }}>Pedido de venda</div>
+                            <div style={{ fontSize: 'var(--fs-xs)', opacity: 0.7, textTransform: "uppercase", letterSpacing: 0.4 }}>Pedido de venda</div>
                             {/* "PPV-0446:000000000007739" → "nº 7739 (PPV-0446)" — sem zeros à esquerda */}
-                            <div style={{ fontWeight: 800, fontSize: 17, fontVariantNumeric: "tabular-nums" }}>nº {pedidoVenda.split(",").map((x) => { const [a, b] = x.includes(":") ? x.split(":") : ["", x]; const num = String(b).trim().replace(/^0+(?=\d)/, ""); return a.trim() ? `${num} (${a.trim()})` : num; }).filter(Boolean).join(", ") || pedidoVenda}</div>
+                            <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)', fontVariantNumeric: "tabular-nums" }}>nº {pedidoVenda.split(",").map((x) => { const [a, b] = x.includes(":") ? x.split(":") : ["", x]; const num = String(b).trim().replace(/^0+(?=\d)/, ""); return a.trim() ? `${num} (${a.trim()})` : num; }).filter(Boolean).join(", ") || pedidoVenda}</div>
                           </div>
                         )}
                       </div>
                       {ordemOmie && (
-                        <div style={{ fontSize: 12, color: "var(--portal-text-muted, #64748b)", marginTop: 8 }}>
+                        <div style={{ fontSize: 'var(--fs-xs)', color: "var(--portal-text-muted, #64748b)", marginTop: 8 }}>
                           <i className="fas fa-arrow-right" style={{ marginRight: 5 }} />PDFs e <b>Faturar</b> ficam no bloco <b>Omie</b> da coluna da direita (o PDF é gerado na hora pelo Omie).
                           {omieAlteradaEm ? ` Última alteração no Omie: ${omieAlteradaEm}.` : ""}
                         </div>
                       )}
                       {omieLog && (
-                        <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, margin: 0, padding: 8, background: "var(--portal-bg-secondary, #f8fafc)", borderRadius: 6, fontFamily: "inherit", lineHeight: 1.5 }}>{omieLog.replace(/\b0{3,}(?=\d)/g, "")}</pre>
+                        <pre style={{ whiteSpace: "pre-wrap", fontSize: 'var(--fs-xs)', margin: 0, padding: 8, background: "var(--portal-bg-secondary, #f8fafc)", borderRadius: 6, fontFamily: "inherit", lineHeight: 1.5 }}>{omieLog.replace(/\b0{3,}(?=\d)/g, "")}</pre>
                       )}
                       {status === "Enviado Para Omie" && (
                         <button
@@ -2026,7 +2029,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                           style={{
                             marginTop: 12, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
                             padding: "11px 14px", borderRadius: 8, border: "none",
-                            background: podeConcluir ? "#10B981" : "#94A3B8", color: "#fff", fontWeight: 700, fontSize: 14,
+                            background: podeConcluir ? "#10B981" : "#94A3B8", color: "#fff", fontWeight: 700, fontSize: 'var(--fs-sm)',
                             cursor: concluindo || !podeConcluir ? "default" : "pointer",
                           }}
                         >
@@ -2052,7 +2055,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                       <i className="fas fa-user" /> {mode === "edit" ? "Alterar Cliente" : "Cliente e máquina"}
                       {mode === "edit" && (
                         <button type="button" onClick={() => setMostrarTrocaCliente(false)} title="Fechar"
-                          style={{ marginLeft: "auto", width: 30, height: 30, borderRadius: 4, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text-light)", cursor: "pointer", fontSize: 16, lineHeight: 1 }}>×</button>
+                          style={{ marginLeft: "auto", width: 30, height: 30, borderRadius: 4, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text-light)", cursor: "pointer", fontSize: 'var(--fs-md)', lineHeight: 1 }}>×</button>
                       )}
                     </div>
                     <div style={S_RELATIVE}>
@@ -2062,7 +2065,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                     {podeEditar && (
                       <button type="button" onClick={() => setShowNovoCliente(true)}
                         title="Cadastrar cliente novo no Omie e já usar nesta OS"
-                        style={{ display: "inline-flex", alignItems: "center", gap: 7, marginTop: 8, padding: "6px 12px", borderRadius: 7, border: "1px dashed #DC2626", background: "#FEF2F2", color: "#B91C1C", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>
+                        style={{ display: "inline-flex", alignItems: "center", gap: 7, marginTop: 8, padding: "6px 12px", borderRadius: 7, border: "1px dashed #DC2626", background: "#FEF2F2", color: "#B91C1C", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer" }}>
                         <i className="fas fa-user-plus" /> Cliente novo? Cadastrar
                       </button>
                     )}
@@ -2073,7 +2076,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                             Nenhum cliente encontrado
                             {podeEditar && (
                               <button type="button" onClick={() => setShowNovoCliente(true)}
-                                style={{ display: "block", margin: "8px auto 0", padding: "6px 12px", borderRadius: 7, border: "none", background: "#DC2626", color: "#fefefe", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>
+                                style={{ display: "block", margin: "8px auto 0", padding: "6px 12px", borderRadius: 7, border: "none", background: "#DC2626", color: "#fefefe", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer" }}>
                                 <i className="fas fa-user-plus" /> Cadastrar &quot;{clienteFilter}&quot;
                               </button>
                             )}
@@ -2098,10 +2101,10 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                       <div className="os-client-badge">
                         {/* Cliente: nome + CPF/CNPJ */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                          <i className="fas fa-check-circle" style={{ color: '#16A34A', fontSize: 16, flexShrink: 0 }} />
-                          <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--portal-text)' }}>{clienteInfo.nome}</span>
+                          <i className="fas fa-check-circle" style={{ color: '#16A34A', fontSize: 'var(--fs-md)', flexShrink: 0 }} />
+                          <span style={{ fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--portal-text)' }}>{clienteInfo.nome}</span>
                           {clienteInfo.cpf && (
-                            <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--portal-text-secondary)', background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', borderRadius: 6, padding: '2px 9px', letterSpacing: '0.2px' }}>{clienteInfo.cpf}</span>
+                            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--portal-text-secondary)', background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', borderRadius: 6, padding: '2px 9px', letterSpacing: '0.2px' }}>{clienteInfo.cpf}</span>
                           )}
                         </div>
 
@@ -2120,23 +2123,23 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                         {/* Endereço + cidade */}
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                           <div style={{ flex: '1 1 240px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', borderRadius: 8, padding: '0 10px' }}>
-                            <i className="fas fa-map-marker-alt" style={{ color: 'var(--portal-text-secondary)', fontSize: 12, flexShrink: 0 }} />
+                            <i className="fas fa-map-marker-alt" style={{ color: 'var(--portal-text-secondary)', fontSize: 'var(--fs-xs)', flexShrink: 0 }} />
                             <input
                               type="text"
                               value={clienteInfo.endereco || ''}
                               onChange={(e) => setClienteInfo(prev => prev ? { ...prev, endereco: e.target.value } : prev)}
                               placeholder="Endereço do cliente..."
-                              style={{ flex: 1, minWidth: 0, fontSize: 12.5, padding: '8px 0', border: 'none', background: 'transparent', color: 'var(--portal-text)', outline: 'none' }}
+                              style={{ flex: 1, minWidth: 0, fontSize: 'var(--fs-xs)', padding: '8px 0', border: 'none', background: 'transparent', color: 'var(--portal-text)', outline: 'none' }}
                             />
                           </div>
                           <div style={{ flex: '1 1 160px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', borderRadius: 8, padding: '0 10px' }}>
-                            <i className="fas fa-city" style={{ color: 'var(--portal-text-secondary)', fontSize: 12, flexShrink: 0 }} />
+                            <i className="fas fa-city" style={{ color: 'var(--portal-text-secondary)', fontSize: 'var(--fs-xs)', flexShrink: 0 }} />
                             <input
                               type="text"
                               value={clienteInfo.cidade || ''}
                               onChange={(e) => setClienteInfo(prev => prev ? { ...prev, cidade: e.target.value } : prev)}
                               placeholder="Cidade..."
-                              style={{ flex: 1, minWidth: 0, fontSize: 12.5, padding: '8px 0', border: 'none', background: 'transparent', color: 'var(--portal-text)', outline: 'none' }}
+                              style={{ flex: 1, minWidth: 0, fontSize: 'var(--fs-xs)', padding: '8px 0', border: 'none', background: 'transparent', color: 'var(--portal-text)', outline: 'none' }}
                             />
                           </div>
                         </div>
@@ -2150,10 +2153,10 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                               onChange={(e) => setServicoOficina(e.target.checked)}
                               style={{ width: 17, height: 17, accentColor: '#10B981', flexShrink: 0, marginTop: 1 }}
                             />
-                            <i className="fas fa-warehouse" style={{ fontSize: 15, color: servicoOficina ? '#059669' : 'var(--portal-text-secondary)', flexShrink: 0, marginTop: 1 }} />
-                            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--portal-text)', lineHeight: 1.3 }}>
+                            <i className="fas fa-warehouse" style={{ fontSize: 'var(--fs-md)', color: servicoOficina ? '#059669' : 'var(--portal-text-secondary)', flexShrink: 0, marginTop: 1 }} />
+                            <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--portal-text)', lineHeight: 1.3 }}>
                               Serviço realizado na oficina
-                              <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--portal-text-secondary)', marginTop: 3, lineHeight: 1.4 }}>
+                              <span style={{ display: 'block', fontSize: 'var(--fs-xs)', fontWeight: 400, color: 'var(--portal-text-secondary)', marginTop: 3, lineHeight: 1.4 }}>
                                 {servicoOficina
                                   ? 'Endereço salvo como Nova Tratores – Piraju (SP) e registrado no Omie.'
                                   : 'Marque se o serviço foi feito na oficina (não no endereço do cliente).'}
@@ -2167,10 +2170,10 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                               onChange={(e) => setServicoInterno(e.target.checked)}
                               style={{ width: 17, height: 17, accentColor: '#7C3AED', flexShrink: 0, marginTop: 1 }}
                             />
-                            <i className="fas fa-tools" style={{ fontSize: 15, color: servicoInterno ? '#7C3AED' : 'var(--portal-text-secondary)', flexShrink: 0, marginTop: 1 }} />
-                            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--portal-text)', lineHeight: 1.3 }}>
+                            <i className="fas fa-tools" style={{ fontSize: 'var(--fs-md)', color: servicoInterno ? '#7C3AED' : 'var(--portal-text-secondary)', flexShrink: 0, marginTop: 1 }} />
+                            <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--portal-text)', lineHeight: 1.3 }}>
                               Ordem interna
-                              <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--portal-text-secondary)', marginTop: 3, lineHeight: 1.4 }}>
+                              <span style={{ display: 'block', fontSize: 'var(--fs-xs)', fontWeight: 400, color: 'var(--portal-text-secondary)', marginTop: 3, lineHeight: 1.4 }}>
                                 {servicoInterno
                                   ? 'Vai normal pro Omie — só as peças vinculadas saem como REMESSA.'
                                   : 'Marque pra tratar como interna (as peças vinculadas viram remessa no Omie).'}
@@ -2233,33 +2236,33 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                     <div className="os-card os-aba os-aba-relatorio rt-card">
                       <style>{`
                         .rt-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-                        .rt-ico { width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #0B6E70; background: color-mix(in srgb, #0F8B8D 12%, transparent); }
+                        .rt-ico { width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-md); color: #0B6E70; background: color-mix(in srgb, #0F8B8D 12%, transparent); }
                         .rt-nome { flex: 1; min-width: 180px; display: flex; flex-direction: column; line-height: 1.25; }
-                        .rt-nome b { font-size: 14.5px; font-weight: 800; color: var(--portal-text, #1f2d3d); }
-                        .rt-nome span { font-size: 12px; color: #64748b; }
-                        .rt-selo { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+                        .rt-nome b { font-size: var(--fs-sm); font-weight: 800; color: var(--portal-text, #1f2d3d); }
+                        .rt-nome span { font-size: var(--fs-xs); color: #64748b; }
+                        .rt-selo { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800; }
                         .rt-selo.ok { background: #dcfce7; color: #15803d; }
                         .rt-selo.espera { background: var(--portal-bg-secondary, #f1f5f9); color: #64748b; }
                         .rt-selo.atraso { background: #fee2e2; color: #b91c1c; }
-                        .rt-pdf { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 9px; font-size: 13px; font-weight: 700; text-decoration: none; color: #b91c1c; border: 1px solid #fecaca; background: #fff5f5; }
+                        .rt-pdf { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 9px; font-size: var(--fs-sm); font-weight: 700; text-decoration: none; color: #b91c1c; border: 1px solid #fecaca; background: #fff5f5; }
                         .rt-pdf:hover { background: #fee2e2; }
-                        .rt-aviso { margin-top: 12px; padding: 10px 14px; border-radius: 10px; font-size: 12.5px; line-height: 1.55; }
+                        .rt-aviso { margin-top: 12px; padding: 10px 14px; border-radius: 10px; font-size: var(--fs-xs); line-height: 1.55; }
                         .rt-aviso.vermelho { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
                         .rt-aviso.amarelo { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
                         .rt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
                         .rt-tile { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border, #e2e8f0); background: var(--surface, #fefefe); }
-                        .rt-tile i { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #0891A8; background: color-mix(in srgb, #0891A8 10%, transparent); flex-shrink: 0; }
-                        .rt-tile span { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #94a3b8; }
-                        .rt-tile b { display: block; font-size: 14px; font-weight: 800; color: var(--portal-text, #1f2d3d); font-variant-numeric: tabular-nums; }
+                        .rt-tile i { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: var(--fs-sm); color: #0891A8; background: color-mix(in srgb, #0891A8 10%, transparent); flex-shrink: 0; }
+                        .rt-tile span { display: block; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #94a3b8; }
+                        .rt-tile b { display: block; font-size: var(--fs-sm); font-weight: 800; color: var(--portal-text, #1f2d3d); font-variant-numeric: tabular-nums; }
                         .rt-bloco { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--portal-bg-secondary, #f6f8f9); }
-                        .rt-bloco > span { display: block; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-bottom: 4px; }
-                        .rt-bloco > p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--portal-text, #334155); white-space: pre-wrap; }
-                        .rt-sec { margin: 16px 0 8px; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #64748b; }
+                        .rt-bloco > span { display: block; font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-bottom: 4px; }
+                        .rt-bloco > p { margin: 0; font-size: var(--fs-sm); line-height: 1.6; color: var(--portal-text, #334155); white-space: pre-wrap; }
+                        .rt-sec { margin: 16px 0 8px; font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #64748b; }
                         .rt-assin { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
                         .rt-assin > div { cursor: zoom-in; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; background: var(--surface, #fefefe); padding: 8px 10px 10px; display: flex; flex-direction: column; align-items: center; }
                         .rt-assin img { width: 100%; height: 84px; object-fit: contain; border-bottom: 1px dashed var(--border, #cbd5e1); margin-bottom: 6px; }
-                        .rt-assin b { font-size: 12.5px; color: var(--portal-text, #1f2d3d); }
-                        .rt-assin span { font-size: 11px; color: #94a3b8; }
+                        .rt-assin b { font-size: var(--fs-xs); color: var(--portal-text, #1f2d3d); }
+                        .rt-assin span { font-size: var(--fs-xs); color: #94a3b8; }
                       `}</style>
                       <div className="rt-topo">
                         <span className="rt-ico"><i className="fas fa-clipboard-check" /></span>
@@ -2288,14 +2291,14 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                       {/* Peças extras */}
                       {dadosTecnico.pecasExtras?.length > 0 && (
                         <div style={{ marginBottom: 12 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: "#D97706", textTransform: "uppercase", marginBottom: 6 }}>
+                          <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: "#D97706", textTransform: "uppercase", marginBottom: 6 }}>
                             <i className="fas fa-exclamation-triangle" style={{ marginRight: 4 }} />
                             Peças/Serviços Extras ({dadosTecnico.pecasExtras.length})
                           </div>
                           {dadosTecnico.pecasExtras.map((p: any, i: number) => (
                             <div key={i} style={{
                               background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8,
-                              padding: "6px 10px", marginBottom: 4, fontSize: 12, color: "#92400E",
+                              padding: "6px 10px", marginBottom: 4, fontSize: 'var(--fs-xs)', color: "#92400E",
                             }}>
                               {p.descricao || "Sem descrição"} — Qtd: {p.qtdUsada || 1}
                             </div>
@@ -2303,7 +2306,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                           {dadosTecnico.justificativaPecaExtra && (
                             <div style={{
                               background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8,
-                              padding: "8px 10px", marginTop: 4, fontSize: 12, color: "#991B1B",
+                              padding: "8px 10px", marginTop: 4, fontSize: 'var(--fs-xs)', color: "#991B1B",
                             }}>
                               <strong>Justificativa:</strong> {dadosTecnico.justificativaPecaExtra}
                             </div>
@@ -2345,7 +2348,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                           if (comFoto.length === 0) return null;
                           return (
                             <div key={cat.titulo} style={{ marginBottom: 12 }}>
-                              <div style={{ fontSize: 11, fontWeight: 700, color: cat.cor, textTransform: "uppercase", marginBottom: 6 }}>
+                              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: cat.cor, textTransform: "uppercase", marginBottom: 6 }}>
                                 {cat.titulo} ({comFoto.length})
                               </div>
                               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(80px, 1fr))", gap: 6 }}>
@@ -2356,7 +2359,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                                       alt={f.label}
                                       style={{ width: "100%", height: 70, objectFit: "cover", borderRadius: 8, border: "1.5px solid var(--portal-border)" }}
                                     />
-                                    <div style={{ fontSize: 9, color: "var(--portal-text-secondary)", textAlign: "center", marginTop: 2, fontWeight: 600 }}>{f.label}</div>
+                                    <div style={{ fontSize: 'var(--fs-xs)', color: "var(--portal-text-secondary)", textAlign: "center", marginTop: 2, fontWeight: 600 }}>{f.label}</div>
                                   </div>
                                 ))}
                               </div>
@@ -2429,7 +2432,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                         <div style={{ display: "flex", gap: 6 }}>
                           <input type="text" value={projeto} readOnly placeholder="Clique para pesquisar..." onClick={() => setShowProjModal(true)} style={{ ...S_POINTER_BOLD, flex: 1 }} />
                           <button type="button" onClick={() => setShowNovaMaquina(true)} title="Cadastrar máquina nova no Omie"
-                            style={{ flexShrink: 0, padding: "0 12px", borderRadius: 6, border: "1px dashed #059669", background: "#ECFDF5", color: "#047857", fontSize: 12.5, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
+                            style={{ flexShrink: 0, padding: "0 12px", borderRadius: 6, border: "1px dashed #059669", background: "#ECFDF5", color: "#047857", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
                             <i className="fas fa-plus" /> Nova
                           </button>
                         </div>
@@ -2545,11 +2548,11 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                         <label style={L_DISC}>Projeto / Equipamento</label>
                         <div style={{ display: "flex", gap: 6 }}>
                           <input type="text" value={projeto} readOnly onClick={() => podeEditar && setShowProjModal(true)} placeholder="Clique na lupa..." style={{ ...I_DISC, flex: 1, cursor: "pointer" }} />
-                          <button type="button" onClick={() => podeEditar && setShowProjModal(true)} title="Pesquisar equipamento" style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 3, border: "1px solid var(--border)", background: "#fff", color: "#64748b", cursor: "pointer", fontSize: 11 }}>
+                          <button type="button" onClick={() => podeEditar && setShowProjModal(true)} title="Pesquisar equipamento" style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 3, border: "1px solid var(--border)", background: "#fff", color: "#64748b", cursor: "pointer", fontSize: 'var(--fs-xs)' }}>
                             <i className="fas fa-search" />
                           </button>
                           {podeEditar && (
-                            <button type="button" onClick={() => setShowNovaMaquina(true)} title="Cadastrar máquina nova no Omie" style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 3, border: "1px dashed #059669", background: "#ECFDF5", color: "#047857", cursor: "pointer", fontSize: 11 }}>
+                            <button type="button" onClick={() => setShowNovaMaquina(true)} title="Cadastrar máquina nova no Omie" style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 3, border: "1px dashed #059669", background: "#ECFDF5", color: "#047857", cursor: "pointer", fontSize: 'var(--fs-xs)' }}>
                               <i className="fas fa-plus" />
                             </button>
                           )}
@@ -2631,7 +2634,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                     <div className="os-card-title"><i className="fas fa-comment-dots" /> Observações</div>
                     <textarea rows={8} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} placeholder="Observações internas da OS..." style={S_MONO_MB0} />
                     {/* no PDF da OS só se marcar (começa desmarcado); grifar = fundo amarelo no texto todo (José, 23/10/2026) */}
-                    <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 10, fontSize: 13 }}>
+                    <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 10, fontSize: 'var(--fs-sm)' }}>
                       <label style={{ display: "inline-flex", alignItems: "center", gap: 7, cursor: "pointer", margin: 0, textTransform: "none", letterSpacing: 0, fontWeight: 600 }}>
                         <input type="checkbox" checked={!!esp.obsPdf?.mostrar} style={{ width: 16, height: 16, margin: 0 }}
                           onChange={(e) => { const v = e.target.checked; setEsp((x) => ({ ...x, obsPdf: { mostrar: v, grifar: v ? !!x.obsPdf?.grifar : false } })); }} />
@@ -2703,11 +2706,11 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                           garantia recebe as peças DEPOIS do serviço */}
                       {ppvIds.length === 0 && (
                         <div style={{ marginTop: 4, padding: "10px 12px", borderRadius: 8, border: "1px dashed var(--portal-border)", background: "var(--portal-bg-secondary)", display: "flex", flexDirection: "column", gap: 8 }}>
-                          <span style={{ fontSize: 12, color: "var(--portal-text-secondary)", lineHeight: 1.5 }}>
+                          <span style={{ fontSize: 'var(--fs-xs)', color: "var(--portal-text-secondary)", lineHeight: 1.5 }}>
                             Esta OS não tem PPV — crie um pra lançar as peças (funciona em qualquer etapa, inclusive Executada/Garantia/Concluída).
                           </span>
                           <button type="button" onClick={criarPPVVinculado} disabled={criandoPPV || !podeEditar} title={!podeEditar ? MSG_SEM_PERMISSAO : undefined}
-                            style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 8, border: "none", background: criandoPPV || !podeEditar ? "var(--portal-text-faint)" : "#0d9488", color: "#fff", fontSize: 13, fontWeight: 600, cursor: criandoPPV || !podeEditar ? "not-allowed" : "pointer" }}>
+                            style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 8, border: "none", background: criandoPPV || !podeEditar ? "var(--portal-text-faint)" : "#0d9488", color: "#fff", fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: criandoPPV || !podeEditar ? "not-allowed" : "pointer" }}>
                             {criandoPPV ? <i className="fas fa-spinner fa-spin" /> : <><i className="fas fa-plus-circle" /> Criar PPV de peças pra esta OS</>}
                           </button>
                         </div>
@@ -2747,7 +2750,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                                     <button type="button" disabled={!podeEditar || p.faturado}
                                       onClick={() => setSemCobItem({ ppvId: p.ppvId!, codigo: p.codigo!, descricao: p.descricao, valorTotal: p.semCobranca!.precoOriginal * p.qtde, motivoAtual: p.semCobranca!.motivo })}
                                       title={`Não cobrado: ${p.semCobranca.motivo}`}
-                                      style={{ display: "block", marginLeft: "auto", marginTop: 2, padding: "1px 6px", borderRadius: 6, border: "1px solid #A7F3D0", background: "#ECFDF5", color: "#047857", fontSize: 10, fontWeight: 800, cursor: "pointer", textTransform: "uppercase" }}>
+                                      style={{ display: "block", marginLeft: "auto", marginTop: 2, padding: "1px 6px", borderRadius: 6, border: "1px solid #A7F3D0", background: "#ECFDF5", color: "#047857", fontSize: 'var(--fs-xs)', fontWeight: 800, cursor: "pointer", textTransform: "uppercase" }}>
                                       não cobrado
                                     </button>
                                   </>
@@ -2757,7 +2760,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                                     {p.codigo && p.ppvId && podeEditar && !p.faturado && p.tipoPedido !== "Remessa" && (
                                       <button type="button" onClick={() => setSemCobItem({ ppvId: p.ppvId!, codigo: p.codigo!, descricao: p.descricao, valorTotal: p.valor * p.qtde })}
                                         title="Não gerar cobrança desta peça"
-                                        style={{ display: "block", marginLeft: "auto", marginTop: 3, padding: "1px 7px", borderRadius: 6, border: "1px solid #A7F3D0", background: "transparent", color: "#047857", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>
+                                        style={{ display: "block", marginLeft: "auto", marginTop: 3, padding: "1px 7px", borderRadius: 6, border: "1px solid #A7F3D0", background: "transparent", color: "#047857", fontSize: 'var(--fs-xs)', fontWeight: 600, cursor: "pointer" }}>
                                         <i className="fas fa-hand-holding-heart" style={{ marginRight: 4 }} />não cobrar
                                       </button>
                                     )}
@@ -2818,9 +2821,9 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                     const ehAlim = (r: { material: string }) => /^\s*alimenta/i.test(r.material || "");
                     const reqs = requisicoes.filter((r) => !ehAlim(r));
                     const totalReqs = reqs.reduce((t, r) => t + (r.valor || 0), 0);
-                    const thR: React.CSSProperties = { padding: "9px 12px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: .4, color: "#64748b", textAlign: "left", background: "var(--portal-bg-secondary, #f6f8f9)", borderBottom: "1px solid var(--border)", whiteSpace: "nowrap" };
-                    const tdR: React.CSSProperties = { padding: "10px 12px", fontSize: 13, borderTop: "1px solid var(--border)", verticalAlign: "middle" };
-                    const icoBtn = (cor: string): React.CSSProperties => ({ width: 30, height: 30, borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface, #fefefe)", color: cor, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 12 });
+                    const thR: React.CSSProperties = { padding: "9px 12px", fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: "uppercase", letterSpacing: .4, color: "#64748b", textAlign: "left", background: "var(--portal-bg-secondary, #f6f8f9)", borderBottom: "1px solid var(--border)", whiteSpace: "nowrap" };
+                    const tdR: React.CSSProperties = { padding: "10px 12px", fontSize: 'var(--fs-sm)', borderTop: "1px solid var(--border)", verticalAlign: "middle" };
+                    const icoBtn = (cor: string): React.CSSProperties => ({ width: 30, height: 30, borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface, #fefefe)", color: cor, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 'var(--fs-xs)' });
                     // Cobrança: só requisições da tabela nova (vêm com tipo); legado fica sem selo (José, 26/10/2026)
                     const cobrDe = (r: (typeof reqs)[number]): ReqCobranca | null => r.tipo === undefined ? null : {
                       id: r.id, tipo: r.tipo, status: r.status, ordem_servico: osId, valor_cobrado_cliente: r.valor > 0 ? r.valor : null,
@@ -2837,15 +2840,15 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                     return (
                     <div className="os-card" style={{ display: abaOmie === "requisicoes" ? undefined : "none" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-                        <div className="os-card-title" style={{ margin: 0, padding: 0, border: "none", flex: 1 }}><i className="fas fa-shopping-cart" /> Requisições da OS {reqs.length > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, padding: "1px 8px", borderRadius: 999, background: "var(--portal-bg-secondary)", color: "#475569" }}>{reqs.length}</span>}</div>
+                        <div className="os-card-title" style={{ margin: 0, padding: 0, border: "none", flex: 1 }}><i className="fas fa-shopping-cart" /> Requisições da OS {reqs.length > 0 && <span style={{ marginLeft: 6, fontSize: 'var(--fs-xs)', fontWeight: 800, padding: "1px 8px", borderRadius: 999, background: "var(--portal-bg-secondary)", color: "#475569" }}>{reqs.length}</span>}</div>
                         <button type="button" onClick={() => setNovaReqOS(true)}
-                          style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 14px", borderRadius: 9, border: "none", background: "#0F8B8D", color: "#fefefe", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 2px 6px rgba(15,139,141,.25)" }}>
+                          style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 14px", borderRadius: 9, border: "none", background: "#0F8B8D", color: "#fefefe", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 2px 6px rgba(15,139,141,.25)" }}>
                           <i className="fas fa-plus" /> Nova requisição
                         </button>
                       </div>
                       {reqs.length === 0 ? (
-                        <div style={{ textAlign: "center", padding: "22px 12px", border: "1px dashed var(--border)", borderRadius: 12, color: "var(--portal-text-muted)", fontSize: 13 }}>
-                          <i className="fas fa-cart-plus" style={{ fontSize: 22, opacity: .5, display: "block", marginBottom: 6 }} />
+                        <div style={{ textAlign: "center", padding: "22px 12px", border: "1px dashed var(--border)", borderRadius: 12, color: "var(--portal-text-muted)", fontSize: 'var(--fs-sm)' }}>
+                          <i className="fas fa-cart-plus" style={{ fontSize: 'var(--fs-xl)', opacity: .5, display: "block", marginBottom: 6 }} />
                           Nenhuma requisição nesta OS. Use <b>Nova requisição</b> — ela já sai preenchida com a OS.
                         </div>
                       ) : (<>
@@ -2861,7 +2864,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                                 <Fragment key={r.id}>
                                   <tr>
                                     <td style={{ ...tdR, fontWeight: 800 }}><a href={`/requisicoes?req=${r.id}`} target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "none" }}>#{r.id}</a></td>
-                                    <td style={tdR}><span style={{ fontSize: 11, fontWeight: 700, padding: "2px 9px", borderRadius: 999, background: r.atualizada ? "#dcfce7" : "#fef3c7", color: r.atualizada ? "#15803d" : "#92400e" }}>{r.atualizada ? "OK" : "Pendente"}</span></td>
+                                    <td style={tdR}><span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, padding: "2px 9px", borderRadius: 999, background: r.atualizada ? "#dcfce7" : "#fef3c7", color: r.atualizada ? "#15803d" : "#92400e" }}>{r.atualizada ? "OK" : "Pendente"}</span></td>
                                     <td style={{ ...tdR, maxWidth: 360 }}><span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.material}>{r.material}</span></td>
                                     <td style={{ ...tdR, color: "var(--portal-text-muted)", whiteSpace: "nowrap" }}>{r.solicitante && r.solicitante !== "N/A" ? r.solicitante : "—"}</td>
                                     <td style={{ ...tdR, minWidth: 170 }}>{(() => { const c = cobrDe(r); if (!c || !temCobranca(c)) return <span style={{ color: "var(--portal-text-muted)" }}>—</span>; return (
@@ -2881,9 +2884,9 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                                   {desvinculandoReq === r.id && (
                                     <tr><td colSpan={8} style={{ ...tdR, background: "#fff7f7" }}>
                                       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                                        <span style={{ fontSize: 12.5, fontWeight: 700, color: "#7f1d1d" }}>Desvincular a #{r.id}:</span>
+                                        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: "#7f1d1d" }}>Desvincular a #{r.id}:</span>
                                         <input autoFocus type="text" placeholder="Justificativa (obrigatória)" value={justificativaDesvinc} onChange={(e) => setJustificativaDesvinc(e.target.value)}
-                                          style={{ flex: 1, minWidth: 220, height: 34, padding: "0 10px", fontSize: 13, borderRadius: 8, border: "1px solid #fca5a5", marginBottom: 0 }} />
+                                          style={{ flex: 1, minWidth: 220, height: 34, padding: "0 10px", fontSize: 'var(--fs-sm)', borderRadius: 8, border: "1px solid #fca5a5", marginBottom: 0 }} />
                                         <button type="button" disabled={!justificativaDesvinc.trim()}
                                           onClick={async () => {
                                             await fetch("/api/pos/requisicoes/desvincular", { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify({ reqId: r.id, justificativa: justificativaDesvinc.trim(), usuario: userName || "Admin" }) });
@@ -2898,7 +2901,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                               ))}
                             </tbody>
                           </table>
-                          <div style={{ display: "flex", justifyContent: "space-between", padding: "9px 12px", fontSize: 12, borderTop: "1px solid var(--border)", background: "var(--portal-bg-secondary, #f6f8f9)", color: "var(--portal-text-muted)" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", padding: "9px 12px", fontSize: 'var(--fs-xs)', borderTop: "1px solid var(--border)", background: "var(--portal-bg-secondary, #f6f8f9)", color: "var(--portal-text-muted)" }}>
                             <span><i className="fas fa-print" /> “No PDF” desligado tira a requisição da folha impressa da OS</span>
                             <b style={{ color: "var(--portal-text)" }}>Total R$ {fmtBR(totalReqs)}</b>
                           </div>
@@ -2940,19 +2943,19 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
             {/* visual da coluna (José, 14/10/2026) — aqui dentro p/ não depender do CSS global */}
             <style>{`
               .os-rail-nova { gap: 10px !important; padding: 14px 12px !important; background: var(--portal-bg-secondary, #f6f8f9) !important; }
-              .os-rail-nova .os-rail-btn.primary { height: 46px; border-radius: 12px; font-size: 14.5px; font-weight: 800; letter-spacing: .2px;
+              .os-rail-nova .os-rail-btn.primary { height: 46px; border-radius: 12px; font-size: var(--fs-sm); font-weight: 800; letter-spacing: .2px;
                 background: linear-gradient(135deg, #22d3ee, #0BB7CD 50%, #0891A8) !important; box-shadow: 0 6px 16px rgba(8,145,168,.3); margin-bottom: 2px; }
               .os-rail-nova .os-rail-btn.primary:hover { filter: brightness(1.05); }
               .os-rail-nova .os-rail-btn.primary i { width: auto; background: none; }
               .os-rail-acoes { background: var(--surface, #fefefe); border: 1px solid var(--border); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
-              .os-rail-acoes-titulo { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: #94a3b8; padding: 6px 8px 4px; }
-              .os-rail-nova .os-rail-acoes .os-rail-btn { gap: 10px; padding: 7px 8px; font-size: 13.5px; font-weight: 600; border-radius: 9px; color: var(--portal-text, #1f2d3d); }
-              .os-rail-nova .os-rail-acoes .os-rail-btn i { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px;
+              .os-rail-acoes-titulo { font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: #94a3b8; padding: 6px 8px 4px; }
+              .os-rail-nova .os-rail-acoes .os-rail-btn { gap: 10px; padding: 7px 8px; font-size: var(--fs-sm); font-weight: 600; border-radius: 9px; color: var(--portal-text, #1f2d3d); }
+              .os-rail-nova .os-rail-acoes .os-rail-btn i { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sm);
                 background: color-mix(in srgb, #0891A8 11%, transparent); color: #0891A8; }
               .os-rail-nova .os-rail-acoes .os-rail-btn:hover:not(:disabled) { background: color-mix(in srgb, #0891A8 7%, transparent); }
               .os-rail-nova .os-rail-perigo { background: var(--surface, #fefefe); border: 1px solid color-mix(in srgb, #C62828 25%, var(--border)); border-radius: 12px; padding: 6px; }
-              .os-rail-nova .os-rail-perigo .os-rail-btn { gap: 10px; padding: 7px 8px; font-size: 13.5px; font-weight: 700; border-radius: 9px; color: #C62828 !important; }
-              .os-rail-nova .os-rail-perigo .os-rail-btn i { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: #fee2e2; color: #C62828 !important; }
+              .os-rail-nova .os-rail-perigo .os-rail-btn { gap: 10px; padding: 7px 8px; font-size: var(--fs-sm); font-weight: 700; border-radius: 9px; color: #C62828 !important; }
+              .os-rail-nova .os-rail-perigo .os-rail-btn i { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sm); background: #fee2e2; color: #C62828 !important; }
               .os-rail-nova .os-rail-perigo .os-rail-btn:hover { background: #fef2f2; }
             `}</style>
             <button
@@ -2985,12 +2988,12 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                     <div key={chave} style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 2px", borderTop: primeira ? "none" : "1px solid var(--border)" }}>
                       {void portal}
                       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: .4, color: "var(--portal-text-muted, #94a3b8)" }}>{/^OS/.test(omie) ? "Ordem de serviço" : /^Remessa/.test(omie) ? "Remessa de peças" : "Pedido de venda"}</span>
-                        <span style={{ fontSize: 13.5, fontWeight: 800, fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>nº {omie.replace(/^(OS|Pedido|Remessa)\s*/, "")}</span>
+                        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: "uppercase", letterSpacing: .4, color: "var(--portal-text-muted, #94a3b8)" }}>{/^OS/.test(omie) ? "Ordem de serviço" : /^Remessa/.test(omie) ? "Remessa de peças" : "Pedido de venda"}</span>
+                        <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>nº {omie.replace(/^(OS|Pedido|Remessa)\s*/, "")}</span>
                       </span>
                       {onPdf && (
                         <button type="button" onClick={onPdf} disabled={carregando} title="Abrir o PDF oficial no Omie (gerado na hora)"
-                          style={{ width: 28, height: 28, borderRadius: 8, border: "1px solid var(--border)", background: "transparent", color: "#dc2626", cursor: carregando ? "wait" : "pointer", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12.5 }}>
+                          style={{ width: 28, height: 28, borderRadius: 8, border: "1px solid var(--border)", background: "transparent", color: "#dc2626", cursor: carregando ? "wait" : "pointer", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 'var(--fs-xs)' }}>
                           <i className={`fas ${carregando ? "fa-spinner fa-spin" : "fa-file-pdf"}`} />
                         </button>
                       )}
@@ -3007,7 +3010,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                           {/* Qualquer fase, desde que solicitação + serviço realizado estejam preenchidos (José, 13/10/2026) */}
                           {faltaOmie.length === 0 ? (
                             <>
-                              <div style={{ fontSize: 11.5, color: "var(--portal-text-muted)", padding: "0 2px", lineHeight: 1.4 }}>
+                              <div style={{ fontSize: 'var(--fs-xs)', color: "var(--portal-text-muted)", padding: "0 2px", lineHeight: 1.4 }}>
                                 A OS está pronta para ir ao Omie. Ao enviar, ela vira uma OS no Omie e o pedido de peças vai junto.
                               </div>
                               {envioOmie && osId && <EnviarOmieModal estado={envioOmie} osId={osId} cliente={clienteInfo?.nome || ""} interna={servicoInterno}
@@ -3015,7 +3018,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                               <button type="button" onClick={enviarParaOmie} disabled={enviandoOmie || !podeOmie}
                                 title={!podeOmie ? MSG_SEM_PERMISSAO : servicoInterno ? "OS interna: vai normal pro Omie; peças saem como remessa" : "Criar esta OS no Omie"}
                                 style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", minHeight: 40, padding: "0 12px", borderRadius: 10, border: "none",
-                                  background: podeOmie ? "linear-gradient(135deg, #22d3ee, #0BB7CD 55%, #0891A8)" : "#94A3B8", color: "#fefefe", fontSize: 13.5, fontWeight: 800, whiteSpace: "nowrap",
+                                  background: podeOmie ? "linear-gradient(135deg, #22d3ee, #0BB7CD 55%, #0891A8)" : "#94A3B8", color: "#fefefe", fontSize: 'var(--fs-sm)', fontWeight: 800, whiteSpace: "nowrap",
                                   cursor: enviandoOmie ? "wait" : podeOmie ? "pointer" : "not-allowed", fontFamily: "inherit", boxShadow: podeOmie ? "0 4px 12px rgba(11,183,205,.35)" : "none" }}>
                                 <i className={`fas ${enviandoOmie ? "fa-spinner fa-spin" : "fa-paper-plane"}`} /> {enviandoOmie ? "Enviando ao Omie..." : "Enviar para o Omie"}
                               </button>
@@ -3023,8 +3026,8 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                           ) : (fasesQ.chaves.indexOf(status) >= fasesQ.chaves.indexOf("Enviar Omie") && fasesQ.chaves.includes("Enviar Omie") && status !== "Cancelada") && (
                             // aviso "falta preencher" só da fase Enviar Omie em diante (José, 16/11/2026)
                             <div style={{ display: "flex", gap: 8, padding: "8px 10px", borderRadius: 9, background: "var(--surface)", border: "1px dashed color-mix(in srgb, #0BB7CD 50%, var(--border))" }}>
-                              <i className="fas fa-lock" style={{ color: "#0891A8", fontSize: 12, marginTop: 2 }} />
-                              <div style={{ fontSize: 11.5, lineHeight: 1.45, color: "var(--portal-text-secondary, #475569)" }}>
+                              <i className="fas fa-lock" style={{ color: "#0891A8", fontSize: 'var(--fs-xs)', marginTop: 2 }} />
+                              <div style={{ fontSize: 'var(--fs-xs)', lineHeight: 1.45, color: "var(--portal-text-secondary, #475569)" }}>
                                 <b style={{ color: "var(--portal-text)" }}>Ainda não está no Omie.</b> O envio libera quando a <b>Solicitação do cliente</b> e o <b>Serviço Realizado</b> estiverem preenchidos na descrição da OS.
                                 <div style={{ marginTop: 3, color: "var(--portal-text-muted)" }}>Falta preencher: {faltaOmie.join(" e ")}</div>
                               </div>
@@ -3041,12 +3044,12 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                             <div key={`ant-${a.tipo}-${a.numero}`} title={a.canceladaEm ? `Cancelado em ${new Date(a.canceladaEm).toLocaleDateString("pt-BR")}` : "Cancelado"}
                               style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 2px", borderTop: "1px solid var(--border)", opacity: .75 }}>
                               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", lineHeight: 1.25 }}>
-                                <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: .4, color: "var(--portal-text-muted, #94a3b8)" }}>{a.tipo === "os" ? "Ordem de serviço" : "Pedido de venda"} anterior</span>
-                                <span style={{ fontSize: 12.5, fontWeight: 700, fontVariantNumeric: "tabular-nums", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: "uppercase", letterSpacing: .4, color: "var(--portal-text-muted, #94a3b8)" }}>{a.tipo === "os" ? "Ordem de serviço" : "Pedido de venda"} anterior</span>
+                                <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, fontVariantNumeric: "tabular-nums", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                                   <s>nº {a.numero}</s>
-                                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: "1px 7px", borderRadius: 999, color: "#b91c1c", background: "#fee2e2" }}>{a.tipo === "os" ? "cancelada" : "cancelado"}</span>
+                                  <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, padding: "1px 7px", borderRadius: 999, color: "#b91c1c", background: "#fee2e2" }}>{a.tipo === "os" ? "cancelada" : "cancelado"}</span>
                                 </span>
-                                {a.novo && <span style={{ fontSize: 11, color: "var(--portal-text-muted)", marginTop: 2 }}>virou {a.tipo === "os" ? "a OS" : "o pedido"} nº {a.novo}</span>}
+                                {a.novo && <span style={{ fontSize: 'var(--fs-xs)', color: "var(--portal-text-muted)", marginTop: 2 }}>virou {a.tipo === "os" ? "a OS" : "o pedido"} nº {a.novo}</span>}
                               </span>
                             </div>
                           ))}
@@ -3070,22 +3073,22 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                         return (
                           <div key={`fora-${pid}`} style={{ marginTop: 8, padding: "10px 11px", borderRadius: 10, background: "#fff7ed", border: "1px solid #fed7aa" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                              <span style={{ width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: "#ffedd5", color: "#c2410c", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12 }}><i className="fas fa-box-open" /></span>
+                              <span style={{ width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: "#ffedd5", color: "#c2410c", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 'var(--fs-xs)' }}><i className="fas fa-box-open" /></span>
                               <div style={{ minWidth: 0 }}>
-                                <div style={{ fontSize: 12.5, fontWeight: 800, color: "#7c2d12", whiteSpace: "nowrap" }}>{pid}</div>
-                                <div style={{ fontSize: 11, color: "#9a3412" }}>peças fora do Omie</div>
+                                <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, color: "#7c2d12", whiteSpace: "nowrap" }}>{pid}</div>
+                                <div style={{ fontSize: 'var(--fs-xs)', color: "#9a3412" }}>peças fora do Omie</div>
                               </div>
                             </div>
                             <button type="button" disabled={!!enviandoPecas || !podeOmie} onClick={enviar}
                               title={`Envia como ${servicoInterno ? "remessa" : "pedido de venda"}. Procura o produto na Nova e, se não achar, na Castro.`}
-                              style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", height: 32, marginTop: 8, borderRadius: 8, border: "none", background: indo ? "#fdba74" : "#ea580c", color: "#fefefe", fontWeight: 800, fontSize: 12, cursor: enviandoPecas ? "wait" : "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>
+                              style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", height: 32, marginTop: 8, borderRadius: 8, border: "none", background: indo ? "#fdba74" : "#ea580c", color: "#fefefe", fontWeight: 800, fontSize: 'var(--fs-xs)', cursor: enviandoPecas ? "wait" : "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>
                               <i className={`fas ${indo ? "fa-spinner fa-spin" : "fa-paper-plane"}`} /> {indo ? "Enviando ao Omie…" : `Enviar ${servicoInterno ? "remessa" : "pedido"}`}
                             </button>
                           </div>
                         );
                       })}
                       {msgPecas && (
-                        <div style={{ marginTop: 6, padding: "6px 9px", borderRadius: 8, fontSize: 11, fontWeight: 600, lineHeight: 1.4, background: msgPecas.ok ? "#f0fdf4" : "#fef2f2", color: msgPecas.ok ? "#15803d" : "#b91c1c" }}>
+                        <div style={{ marginTop: 6, padding: "6px 9px", borderRadius: 8, fontSize: 'var(--fs-xs)', fontWeight: 600, lineHeight: 1.4, background: msgPecas.ok ? "#f0fdf4" : "#fef2f2", color: msgPecas.ok ? "#15803d" : "#b91c1c" }}>
                           <i className={`fas ${msgPecas.ok ? "fa-check" : "fa-circle-exclamation"}`} /> {msgPecas.texto}
                         </div>
                       )}
@@ -3129,22 +3132,22 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                   const cartao = (cor: string): React.CSSProperties => ({ margin: "4px 0 6px", padding: 10, borderRadius: 12, border: `1px solid color-mix(in srgb, ${cor} 40%, var(--border))`, background: `color-mix(in srgb, ${cor} 6%, var(--surface))`, display: "flex", flexDirection: "column", gap: 6 });
                   const cabeca = (icone: string, cor: string, titulo: string, onAbrir: () => void) => (
                     <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "0 2px" }}>
-                      <i className={`fas ${icone}`} style={{ color: cor, fontSize: 13 }} />
-                      <span style={{ flex: 1, fontSize: 10.5, fontWeight: 800, textTransform: "uppercase", letterSpacing: .4 }}>{titulo}</span>
-                      <button type="button" onClick={onAbrir} title="Abrir a aba" style={{ background: "none", border: "none", color: cor, fontSize: 11.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>abrir</button>
+                      <i className={`fas ${icone}`} style={{ color: cor, fontSize: 'var(--fs-sm)' }} />
+                      <span style={{ flex: 1, fontSize: 'var(--fs-xs)', fontWeight: 800, textTransform: "uppercase", letterSpacing: .4 }}>{titulo}</span>
+                      <button type="button" onClick={onAbrir} title="Abrir a aba" style={{ background: "none", border: "none", color: cor, fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>abrir</button>
                     </div>
                   );
                   const botaoImprimir = (onClick: () => void, titulo: string) => (
                     <button type="button" onClick={onClick} title={titulo} aria-label={titulo}
-                      style={{ width: 28, height: 28, borderRadius: 7, border: "1px solid var(--border)", background: "var(--surface)", color: "#64748b", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 12 }}>
+                      style={{ width: 28, height: 28, borderRadius: 7, border: "1px solid var(--border)", background: "var(--surface)", color: "#64748b", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 'var(--fs-xs)' }}>
                       <i className="fas fa-print" />
                     </button>
                   );
                   const linha = (chave: string, titulo: string, sub: string | null, acao: React.ReactNode) => (
                     <div key={chave} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", borderRadius: 8, background: "var(--surface)", border: "1px solid var(--border)" }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titulo}</div>
-                        {sub && <div style={{ fontSize: 10.5, color: "var(--portal-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
+                        <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titulo}</div>
+                        {sub && <div style={{ fontSize: 'var(--fs-xs)', color: "var(--portal-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
                       </div>
                       {acao}
                     </div>
@@ -3152,9 +3155,9 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                   const MAX = 4;
                   const reqsVer = requisicoes.slice(0, MAX);
                   const sub = (titulo: string, onAbrir?: () => void) => (
-                    <div style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: .4, color: "var(--portal-text-muted)", margin: "4px 2px 0", display: "flex", alignItems: "center" }}>
+                    <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, textTransform: "uppercase", letterSpacing: .4, color: "var(--portal-text-muted)", margin: "4px 2px 0", display: "flex", alignItems: "center" }}>
                       <span style={{ flex: 1 }}>{titulo}</span>
-                      {onAbrir && <button type="button" onClick={onAbrir} style={{ background: "none", border: "none", color: "#0369A1", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", padding: 0, textTransform: "none", letterSpacing: 0 }}>abrir</button>}
+                      {onAbrir && <button type="button" onClick={onAbrir} style={{ background: "none", border: "none", color: "#0369A1", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer", fontFamily: "inherit", padding: 0, textTransform: "none", letterSpacing: 0 }}>abrir</button>}
                     </div>
                   );
                   void cabeca;
@@ -3163,18 +3166,18 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 2px" }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src="/Logo_Nova.png" alt="Nova Tratores" style={{ height: 17, width: "auto", display: "block" }} />
-                        <span style={{ fontSize: 11, fontWeight: 700, color: "var(--portal-text-muted)" }}>portal</span>
+                        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: "var(--portal-text-muted)" }}>portal</span>
                       </div>
                       <div style={{ position: "relative" }}>
                         <button ref={printBtnRef} className="os-rail-btn" onClick={abrirPrintMenu}>
                           <i className="fas fa-print" /> {servicoInterno ? "Comprovante" : "Imprimir"}
-                          <i className="fas fa-chevron-down" style={{ fontSize: 9, marginLeft: 4 }} />
+                          <i className="fas fa-chevron-down" style={{ fontSize: 'var(--fs-xs)', marginLeft: 4 }} />
                         </button>
                         {printMenu && printPos && (
                           <>
                             <div onClick={() => setPrintMenu(false)} style={{ position: "fixed", inset: 0, zIndex: 5000 }} />
                             <div style={{ position: "fixed", top: printPos.top, left: printPos.left, zIndex: 5001, background: "var(--surface)", border: "1px solid var(--portal-border)", borderRadius: 10, boxShadow: "0 12px 30px rgba(0,0,0,0.16)", padding: 6, minWidth: 232, display: "flex", flexDirection: "column", gap: 2 }}>
-                              <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--portal-text-muted)", textTransform: "uppercase", letterSpacing: .5, padding: "6px 10px 2px" }}>{servicoInterno ? "Comprovante da OS" : "PDF da OS"}</div>
+                              <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: "var(--portal-text-muted)", textTransform: "uppercase", letterSpacing: .5, padding: "6px 10px 2px" }}>{servicoInterno ? "Comprovante da OS" : "PDF da OS"}</div>
                               <button className="os-printmenu-item" onClick={() => imprimirOS(true)} style={printMenuItem}>
                                 <i className="fas fa-list" style={{ width: 16, color: "#0d9488" }} /> Com as peças
                               </button>
@@ -3196,14 +3199,14 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                                 </button>
                               ))}
                               {reqsOcultasPrint.size > 0 && (
-                                <div style={{ fontSize: 10.5, color: "#B45309", padding: "2px 10px 4px" }}>
+                                <div style={{ fontSize: 'var(--fs-xs)', color: "#B45309", padding: "2px 10px 4px" }}>
                                   <i className="fas fa-eye-slash" style={{ marginRight: 4 }} />{reqsOcultasPrint.size} requisição(ões) fora da impressão (aba Requisições &amp; Alimentação)
                                 </div>
                               )}
                               {ppvIds.length > 0 && (
                                 <>
                                   <div style={{ height: 1, background: "var(--portal-border)", margin: "4px 6px" }} />
-                                  <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--portal-text-muted)", textTransform: "uppercase", letterSpacing: .5, padding: "2px 10px" }}>PDF do PPV vinculado</div>
+                                  <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: "var(--portal-text-muted)", textTransform: "uppercase", letterSpacing: .5, padding: "2px 10px" }}>PDF do PPV vinculado</div>
                                   {ppvIds.map((pid) => (
                                     <button key={pid} className="os-printmenu-item" onClick={() => imprimirPPV(pid)} style={printMenuItem}>
                                       <i className="fas fa-boxes" style={{ width: 16, color: "#dc2626" }} /> Imprimir PPV {pid}
@@ -3233,12 +3236,12 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                         {reqsVer.map((r) => linha(r.id, `Req. #${r.id}`, [r.material, r.valor > 0 ? `R$ ${r.valor.toFixed(2).replace(".", ",")}` : ""].filter(Boolean).join(" · ") || null,
                           botaoImprimir(() => window.open(`/requisicoes/imprimir/${r.id}`, "_blank"), `Imprimir a requisição #${r.id}`)))}
                         {requisicoes.length > MAX && (
-                          <button type="button" onClick={() => { setAba("ppv"); setAbaOmie("requisicoes"); }} style={{ background: "none", border: "none", color: "#0D9488", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", padding: "2px 0" }}>
+                          <button type="button" onClick={() => { setAba("ppv"); setAbaOmie("requisicoes"); }} style={{ background: "none", border: "none", color: "#0D9488", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer", fontFamily: "inherit", padding: "2px 0" }}>
                             ver todas ({requisicoes.length})
                           </button>
                         )}
                         {!requisicoes.length && (
-                          <div style={{ fontSize: 12, color: "var(--portal-text-muted)", padding: "2px 2px" }}>
+                          <div style={{ fontSize: 'var(--fs-xs)', color: "var(--portal-text-muted)", padding: "2px 2px" }}>
                             {alimentacoes.length ? `${alimentacoes.length} alimentação(ões) — sem requisição de compra` : "Nenhuma requisição nesta OS."}
                           </div>
                         )}
@@ -3251,11 +3254,11 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                 <div className="os-rail-acoes-titulo">Ações</div>
                 <button className="os-rail-btn" onClick={() => setShowTarefas(true)} disabled={!osId} title="Tarefas desta OS (atribuir a alguém, lembrete, concluir)" style={{ position: "relative" }}>
                   <i className="fas fa-tasks" /> Tarefas
-                  {tarefasPendentes > 0 && <span style={{ marginLeft: "auto", minWidth: 20, height: 20, padding: "0 6px", borderRadius: 10, background: "#c2570a", color: "#fefefe", fontSize: 11.5, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center" }} title={`${tarefasPendentes} tarefa(s) pendente(s)`}>{tarefasPendentes}</span>}
+                  {tarefasPendentes > 0 && <span style={{ marginLeft: "auto", minWidth: 20, height: 20, padding: "0 6px", borderRadius: 10, background: "#c2570a", color: "#fefefe", fontSize: 'var(--fs-xs)', fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center" }} title={`${tarefasPendentes} tarefa(s) pendente(s)`}>{tarefasPendentes}</span>}
                 </button>
                 <button className="os-rail-btn" onClick={() => setShowAnexos(true)} disabled={!osId} title="Anexar foto/arquivo e comentários nesta OS">
                   <i className="fas fa-paperclip" /> Anexos
-                  {anexosCount > 0 && <span style={{ marginLeft: "auto", minWidth: 20, height: 20, padding: "0 6px", borderRadius: 10, background: "var(--portal-bg-secondary, #f1f5f9)", color: "var(--portal-text)", fontSize: 11.5, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{anexosCount}</span>}
+                  {anexosCount > 0 && <span style={{ marginLeft: "auto", minWidth: 20, height: 20, padding: "0 6px", borderRadius: 10, background: "var(--portal-bg-secondary, #f1f5f9)", color: "var(--portal-text)", fontSize: 'var(--fs-xs)', fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{anexosCount}</span>}
                 </button>
                 <button className="os-rail-btn" onClick={duplicarOS} disabled={duplicando || !podeCriarOS} title={!podeCriarOS ? MSG_SEM_PERMISSAO : "Criar uma OS nova igual a esta (cliente, técnicos, serviço, horas e km)"}>
                   <i className={`fas ${duplicando ? "fa-spinner fa-spin" : "fa-copy"}`} /> {duplicando ? "Duplicando..." : "Duplicar"}
@@ -3270,27 +3273,27 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                   <>
                     <div onClick={() => setQrOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 6000 }} />
                     <div style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", zIndex: 6001, background: "var(--surface)", borderRadius: 18, padding: "26px 26px 22px", width: "min(92vw, 380px)", boxShadow: "0 24px 60px rgba(0,0,0,0.3)", textAlign: "center" }}>
-                      <button onClick={() => setQrOpen(false)} style={{ position: "absolute", top: 12, right: 12, width: 30, height: 30, borderRadius: 8, border: "1px solid #e5e7eb", background: "#f8fafc", color: "#64748b", cursor: "pointer", fontSize: 17, lineHeight: 1 }}>×</button>
-                      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, textTransform: "uppercase", color: "#94a3b8" }}>Ordem de Serviço</div>
-                      <div style={{ fontSize: 26, fontWeight: 800, color: "#111827", marginTop: 2 }}>{osId}</div>
+                      <button onClick={() => setQrOpen(false)} style={{ position: "absolute", top: 12, right: 12, width: 30, height: 30, borderRadius: 8, border: "1px solid #e5e7eb", background: "#f8fafc", color: "#64748b", cursor: "pointer", fontSize: 'var(--fs-lg)', lineHeight: 1 }}>×</button>
+                      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, letterSpacing: 1.5, textTransform: "uppercase", color: "#94a3b8" }}>Ordem de Serviço</div>
+                      <div style={{ fontSize: 'var(--fs-2xl)', fontWeight: 800, color: "#111827", marginTop: 2 }}>{osId}</div>
                       {clienteInfo?.nome && (
-                        <div style={{ fontSize: 14, fontWeight: 700, color: "#334155", marginTop: 2 }}>{clienteInfo.nome}</div>
+                        <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: "#334155", marginTop: 2 }}>{clienteInfo.nome}</div>
                       )}
                       <div style={{ margin: "16px auto", width: "100%", maxWidth: 300, aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center" }}>
                         {qrDataUrl
                           ? <img src={qrDataUrl} alt={`QR Code da OS ${osId}`} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-                          : <span style={{ color: "#94a3b8", fontSize: 13 }}>Gerando QR Code…</span>}
+                          : <span style={{ color: "#94a3b8", fontSize: 'var(--fs-sm)' }}>Gerando QR Code…</span>}
                       </div>
-                      <div style={{ fontSize: 13, color: "#475569", lineHeight: 1.6 }}>Aponte a câmera do celular para o QR Code para ver esta ordem de serviço — ela fica sempre atualizada.</div>
+                      <div style={{ fontSize: 'var(--fs-sm)', color: "#475569", lineHeight: 1.6 }}>Aponte a câmera do celular para o QR Code para ver esta ordem de serviço — ela fica sempre atualizada.</div>
                       <textarea value={qrObs} onChange={(e) => setQrObs(e.target.value)} placeholder="Observações (aparecem na impressão) — opcional"
-                        style={{ width: "100%", minHeight: 60, marginTop: 16, padding: "10px 12px", borderRadius: 10, border: "1px solid #e5e7eb", background: "#f8fafc", color: "#111827", fontSize: 13, resize: "vertical", boxSizing: "border-box", fontFamily: "inherit" }} />
+                        style={{ width: "100%", minHeight: 60, marginTop: 16, padding: "10px 12px", borderRadius: 10, border: "1px solid #e5e7eb", background: "#f8fafc", color: "#111827", fontSize: 'var(--fs-sm)', resize: "vertical", boxSizing: "border-box", fontFamily: "inherit" }} />
                       <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
                         <button onClick={() => { navigator.clipboard?.writeText(qrLink); setQrCopiado(true); setTimeout(() => setQrCopiado(false), 1500); }}
-                          style={{ flex: 1, padding: "10px", borderRadius: 10, border: "1px solid #e5e7eb", background: "var(--surface)", color: qrCopiado ? "#16a34a" : "#334155", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                          style={{ flex: 1, padding: "10px", borderRadius: 10, border: "1px solid #e5e7eb", background: "var(--surface)", color: qrCopiado ? "#16a34a" : "#334155", fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: "pointer" }}>
                           <i className={`fas ${qrCopiado ? "fa-check" : "fa-link"}`} style={{ marginRight: 6 }} />{qrCopiado ? "Copiado!" : "Copiar link"}
                         </button>
                         <button onClick={imprimirQR} disabled={!qrDataUrl}
-                          style={{ flex: 1, padding: "10px", borderRadius: 10, border: "none", background: "#111827", color: "#fff", fontSize: 13, fontWeight: 700, cursor: qrDataUrl ? "pointer" : "default", opacity: qrDataUrl ? 1 : 0.5 }}>
+                          style={{ flex: 1, padding: "10px", borderRadius: 10, border: "none", background: "#111827", color: "#fff", fontSize: 'var(--fs-sm)', fontWeight: 700, cursor: qrDataUrl ? "pointer" : "default", opacity: qrDataUrl ? 1 : 0.5 }}>
                           <i className="fas fa-print" style={{ marginRight: 6 }} />Imprimir
                         </button>
                       </div>
@@ -3352,20 +3355,20 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
           <div style={{ background: "var(--surface, #fff)", border: "2px solid #C62828", borderRadius: 16, width: 480, maxWidth: "94vw", overflow: "hidden", boxShadow: "0 30px 80px rgba(0,0,0,0.5)" }}>
             <div style={{ padding: "14px 18px", background: "#C62828", color: "#fff", display: "flex", alignItems: "center", gap: 10 }}>
               <i className="fas fa-ban" />
-              <b style={{ fontSize: 15 }}>Cancelar a OS {String(osId || "").replace(/^OS-?/i, "")}</b>
+              <b style={{ fontSize: 'var(--fs-md)' }}>Cancelar a OS {String(osId || "").replace(/^OS-?/i, "")}</b>
             </div>
             <div style={{ padding: 18 }}>
               <label style={{ fontWeight: 700 }}>Motivo do Cancelamento *</label>
               <textarea rows={3} value={motivoTmp} onChange={(e) => setMotivoTmp(e.target.value)} placeholder="Por que esta OS está sendo cancelada?" autoFocus style={{ width: "100%", boxSizing: "border-box", marginTop: 6 }} />
               <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 12 }}>
                 <button onClick={() => setCancelModal(false)}
-                  style={{ border: "1px solid var(--border, #cbd5e1)", background: "transparent", color: "var(--texto, #334155)", borderRadius: 8, padding: "9px 16px", fontSize: 13.5, fontWeight: 600, cursor: "pointer" }}>
+                  style={{ border: "1px solid var(--border, #cbd5e1)", background: "transparent", color: "var(--texto, #334155)", borderRadius: 8, padding: "9px 16px", fontSize: 'var(--fs-sm)', fontWeight: 600, cursor: "pointer" }}>
                   Voltar
                 </button>
                 <button
                   disabled={!motivoTmp.trim()}
                   onClick={() => { setMotivoCancel(motivoTmp.trim()); setStatus("Cancelada"); setCancelModal(false); }}
-                  style={{ border: "none", background: "#C62828", color: "#fff", borderRadius: 8, padding: "9px 18px", fontSize: 13.5, fontWeight: 700, cursor: motivoTmp.trim() ? "pointer" : "default", opacity: motivoTmp.trim() ? 1 : 0.5 }}>
+                  style={{ border: "none", background: "#C62828", color: "#fff", borderRadius: 8, padding: "9px 18px", fontSize: 'var(--fs-sm)', fontWeight: 700, cursor: motivoTmp.trim() ? "pointer" : "default", opacity: motivoTmp.trim() ? 1 : 0.5 }}>
                   Confirmar cancelamento
                 </button>
               </div>
@@ -3386,7 +3389,7 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
         realtimeTabela="portal_nt_projetos_PRINCIPAL"
         rodape={podeEditar ? (
           <button type="button" onClick={() => { setShowProjModal(false); setShowNovaMaquina(true); }}
-            style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", height: 40, borderRadius: 8, border: "1px dashed #059669", background: "#ECFDF5", color: "#047857", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", height: 40, borderRadius: 8, border: "1px dashed #059669", background: "#ECFDF5", color: "#047857", fontSize: 'var(--fs-sm)', fontWeight: 700, cursor: "pointer" }}>
             <i className="fas fa-plus" /> Não achou? Cadastrar máquina nova
           </button>
         ) : undefined}
@@ -3489,29 +3492,29 @@ const brlPeca = (v: number) => (Number(v) || 0).toLocaleString("pt-BR", { style:
 
 const ESTILO_PECAS_OS = `
 .pc-topo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px }
-.pc-rot { font-size: 13px; color: var(--portal-text-secondary, #475569) }
-.pc-ppv { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; padding: 3px 11px; border-radius: 999px; background: color-mix(in srgb, #0369A1 9%, var(--surface, #fefefe)); border: 1px solid color-mix(in srgb, #0369A1 20%, transparent); color: #0369A1; text-decoration: none }
-.pc-ppv i { font-size: 10px; opacity: .7 } .pc-ppv:hover { background: color-mix(in srgb, #0369A1 14%, var(--surface, #fefefe)) }
-.pc-editar { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border, #e2e8f0); background: var(--surface, #fefefe); color: var(--portal-text, #0f172a); font-size: 13px; font-weight: 500; font-family: inherit; cursor: pointer }
-.pc-editar i { color: #0369A1; font-size: 11.5px } .pc-editar:hover { border-color: #93c5fd }
+.pc-rot { font-size: var(--fs-sm); color: var(--portal-text-secondary, #475569) }
+.pc-ppv { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 500; padding: 3px 11px; border-radius: 999px; background: color-mix(in srgb, #0369A1 9%, var(--surface, #fefefe)); border: 1px solid color-mix(in srgb, #0369A1 20%, transparent); color: #0369A1; text-decoration: none }
+.pc-ppv i { font-size: var(--fs-xs); opacity: .7 } .pc-ppv:hover { background: color-mix(in srgb, #0369A1 14%, var(--surface, #fefefe)) }
+.pc-editar { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border, #e2e8f0); background: var(--surface, #fefefe); color: var(--portal-text, #0f172a); font-size: var(--fs-sm); font-weight: 500; font-family: inherit; cursor: pointer }
+.pc-editar i { color: #0369A1; font-size: var(--fs-xs) } .pc-editar:hover { border-color: #93c5fd }
 .pc-lista { border: 1px solid var(--border, #e2e8f0); border-radius: 14px; overflow: hidden; background: var(--surface, #fefefe) }
-.pc-l { display: grid; grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) 64px 104px 112px 34px; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border, #f1f5f9); font-size: 13.5px; color: var(--portal-text, #0f172a) }
+.pc-l { display: grid; grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) 64px 104px 112px 34px; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border, #f1f5f9); font-size: var(--fs-sm); color: var(--portal-text, #0f172a) }
 .pc-l:first-child { border-top: 0 } .pc-l:not(.cab):hover { background: color-mix(in srgb, #0369A1 4%, transparent) }
-.pc-l.cab { padding: 8px 14px; font-size: 12.5px; color: var(--portal-text-secondary, #475569); background: var(--portal-bg-secondary, #f8fafc) }
+.pc-l.cab { padding: 8px 14px; font-size: var(--fs-xs); color: var(--portal-text-secondary, #475569); background: var(--portal-bg-secondary, #f8fafc) }
 .pc-l .d { text-align: right; justify-self: end }
-.pc-cod { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; font-family: inherit; font-size: 13px; color: #2563eb; cursor: pointer; font-variant-numeric: tabular-nums; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.pc-cod i { font-size: 10px; color: #93c5fd } .pc-cod:hover { text-decoration: underline }
+.pc-cod { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; font-family: inherit; font-size: var(--fs-sm); color: #2563eb; cursor: pointer; font-variant-numeric: tabular-nums; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pc-cod i { font-size: var(--fs-xs); color: #93c5fd } .pc-cod:hover { text-decoration: underline }
 .pc-sem { color: #94a3b8 }
-.pc-desc { display: grid; min-width: 0; line-height: 1.35 } .pc-desc small { font-size: 12px; color: var(--portal-text-muted, #64748b) }
-.pc-qt { font-style: normal; font-size: 12.5px; padding: 2px 9px; border-radius: 999px; background: var(--portal-bg-secondary, #eef2f6); color: var(--portal-text, #0f172a); white-space: nowrap }
+.pc-desc { display: grid; min-width: 0; line-height: 1.35 } .pc-desc small { font-size: var(--fs-xs); color: var(--portal-text-muted, #64748b) }
+.pc-qt { font-style: normal; font-size: var(--fs-xs); padding: 2px 9px; border-radius: 999px; background: var(--portal-bg-secondary, #eef2f6); color: var(--portal-text, #0f172a); white-space: nowrap }
 .pc-un { color: var(--portal-text-secondary, #475569); font-variant-numeric: tabular-nums; white-space: nowrap }
 .pc-tot { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap }
-.pc-lapis { width: 30px; height: 30px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--portal-text-muted, #64748b); cursor: pointer; font-size: 12px }
+.pc-lapis { width: 30px; height: 30px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--portal-text-muted, #64748b); cursor: pointer; font-size: var(--fs-xs) }
 .pc-lapis:hover:not(:disabled) { border-color: var(--border, #e2e8f0); color: #0369A1 } .pc-lapis:disabled { cursor: not-allowed; opacity: .5 }
 .pc-rodape { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--portal-bg-secondary, #f8fafc); border: 1px solid var(--border, #eef2f7) }
-.pc-total { display: grid; line-height: 1.2 } .pc-total small { font-size: 13px; color: var(--portal-text-secondary, #475569) } .pc-total b { font-size: 24px; font-weight: 500; color: var(--portal-text, #0f172a); font-variant-numeric: tabular-nums; letter-spacing: -.01em }
+.pc-total { display: grid; line-height: 1.2 } .pc-total small { font-size: var(--fs-sm); color: var(--portal-text-secondary, #475569) } .pc-total b { font-size: var(--fs-xl); font-weight: 500; color: var(--portal-text, #0f172a); font-variant-numeric: tabular-nums; letter-spacing: -.01em }
 .pc-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
-.pc-add, .pc-kit { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 18px; border-radius: 11px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap }
+.pc-add, .pc-kit { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 18px; border-radius: 11px; font-family: inherit; font-size: var(--fs-sm); font-weight: 500; cursor: pointer; white-space: nowrap }
 .pc-add { border: 0; background: #0d9488; color: #fefefe; box-shadow: 0 6px 14px -8px rgba(13,148,136,.7) } .pc-add:hover:not(:disabled) { filter: brightness(1.06) }
 .pc-kit { border: 1px solid var(--border, #e2e8f0); background: var(--surface, #fefefe); color: var(--portal-text, #0f172a) } .pc-kit i { color: #0d9488 } .pc-kit:hover:not(:disabled) { border-color: #5eead4 }
 .pc-add:disabled, .pc-kit:disabled { opacity: .55; cursor: not-allowed }

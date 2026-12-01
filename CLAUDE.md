@@ -16,6 +16,17 @@ Checklist completo em `docs/padrao-telas.md` (seção 5). Na resposta, dizer com
   - Persona/conhecimento: `src/lib/assistente/conhecimento.ts`
   - Provider de IA: `src/lib/assistente/ia.ts` (escolhe OpenAI/Groq por env var)
 
+## ⚠️ Guia de estilo (01/12/2026) — LER `docs/DESIGN.md`
+Toda UI nova ou alterada segue `docs/DESIGN.md`. Use os tokens de `src/app/tokens.css` (`--fs-*`, `--c-*`, `--sp-*`);
+nunca `px` em fonte nem cor literal. Mudou cor/token? Rode `node scripts/design-contraste.mjs` (AA nos dois temas).
+**Trava (Fase 4):** `npm run lint:estilo` antes de entregar (fonte em px nas linhas novas = erro; cor hex solta = aviso); o workflow `estilo.yml` faz o mesmo em push/PR (escape: comentário `estilo-ok: <motivo>`).
+**Migrados (fonte em rem, 01/12):** moldura (`PortalLayout`, `ServicosNav`) e POS (página, OSDrawer, OSOmieAbas, PhaseAccordion, Header, VisualNovoPOS, PosMobile, RelacaoOS, BuscaPOS + regras `.os-*`/`.pos-*` do globals). Faltam o Dashboard (redesenhado em 01/12 por outra sessão; só ganhou a correção do menu escuro), os blocos menores da OS (cheque, checklists, faturar…) e o resto dos módulos.
+**Controle de fonte A−/A/A+** (Fase 2, 01/12/2026): `html[data-font-scale=1..5]` (87,5–137,5 %) posto pelo script do `<head>`
+(`localStorage nt.fontScale`) e por `hooks/useFontScale.ts`; perfil `financeiro_usu.font_scale` vence ao logar
+(`sql/financeiro-usu-font-scale.sql` APLICADA 01/12/2026). Controle no menu "Menu", no menu do celular e em
+Configurações › Aparência; atalho Alt+Shift+(+/−/0) também dentro da /split. Só o que está em rem cresce — Gráficos: `pxEscalado(base, fator)`.
+Piloto da migração (decisão do usuário): Layout + Dashboard + POS. Cinzas antigos `--portal-text-*` escurecidos no claro (AA).
+
 ## ⚠️ Padrão de telas (José, 19/10/2026) — LER `docs/padrao-telas.md` antes de criar/refazer tela
 - Tela cheia (sem `maxWidth` centralizado), abas estilo Chrome na faixa do módulo, **sem título ao lado das abas**, visual animado e interativo com "Como ler esta tela", e opções numa página de teste antes de trocar.
 
@@ -460,6 +471,7 @@ Checklist completo em `docs/padrao-telas.md` (seção 5). Na resposta, dizer com
 - Reclamação do módulo Peças: "saí da aba, voltei e perdi o que escrevi". Causas achadas: (1) `AutoAtualiza` recarregava a página depois de cada deploy justamente quando a pessoa saía/voltava da aba; (2) a janela do PPV (`PPVDrawer`) recarregava do banco a cada render do pai (`onDirty` sem useCallback → `carregarDetalhes` mudava de identidade → effect rodava de novo) — refresh do kanban de 60 s, volta pra aba e até o toast sumindo apagavam o digitado; (3) `useAuth` tratava falha de REDE ao voltar pra aba como "sessão expirada" (o supabase-js devolve `AuthRetryableFetchError` como `{ error }`) e recarregava o perfil a cada `SIGNED_IN` (emitido em toda volta pra aba).
 - Feito: `src/lib/rascunho/pendencias.ts` (registro global "tem coisa não salva" + hora da última digitação; `useAlteracoesPendentes`), `useRascunho.ts` (rascunho em localStorage com aviso `components/rascunho/AvisoRascunho`, validade 7 dias, `limpar()` depois de salvar), `components/rascunho/ProtecaoAlteracoes` no layout do portal (beforeunload quando há pendência + marca digitação). `AutoAtualiza` só recarrega sozinho com a aba escondida E sem pendência E sem digitação nos últimos 20 min; senão mostra faixa "Atualizar agora". PPVDrawer carrega só quando abre/troca de pedido (ref) e marca pendência ao digitar. `useAuth`: falha de rede mantém o perfil; `SIGNED_IN` do mesmo usuário não recarrega.
 - Rascunhos: novo PPV (`ppv:novo-lancamento`, inclui cliente/OS do pai via `onRestaurarVinculos`), Orçamento (`orcamento:novo` / `orcamento:<id>`, existente só guarda o que difere do salvo), nova Requisição (`requisicao:nova`, a página apaga depois do insert) e Mapa de Cotações (`req-cotacao:<id>`). Testado no Chrome com página de teste (11/11). Não feito: CardReq ainda copia o `req` inteiro sobre o formulário quando certos campos mudam no servidor (CardReq.tsx effect ~218).
+
 
 ## WhatsApp (EM CONSTRUÇÃO)
 

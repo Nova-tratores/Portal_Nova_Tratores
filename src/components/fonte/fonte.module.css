@@ -1,0 +1,105 @@
+/* Controle de tamanho da fonte (A− / A / A+). Só tokens: docs/DESIGN.md. */
+
+.controle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-family: var(--font-sans);
+}
+
+.rotulo {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--c-text);
+}
+
+.rotulo span {
+  color: var(--c-text-muted);
+  font-weight: var(--fw-regular);
+  white-space: nowrap;
+}
+
+/* celular/tela de toque: atalho de teclado não serve e empurrava o menu pra fora da tela */
+@media (hover: none), (max-width: 640px) {
+  .rotulo span { display: none; }
+}
+
+.botoes {
+  display: inline-flex;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--c-surface);
+}
+
+.botao {
+  min-width: var(--alvo-toque);
+  min-height: var(--alvo-toque);
+  padding: 0 var(--sp-2);
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font-family: inherit;
+  font-weight: var(--fw-bold);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.botao + .botao {
+  border-left: 1px solid var(--c-border-strong);
+}
+
+.botao:hover:not(:disabled) {
+  background: var(--c-surface-2);
+}
+
+.botao:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.botao:disabled {
+  color: var(--c-text-muted);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.menos { font-size: var(--fs-xs); }
+.igual { font-size: var(--fs-sm); }
+.mais  { font-size: var(--fs-lg); }
+
+/* Versão do menu: linha com padding igual aos itens vizinhos */
+.noMenu {
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--c-border);
+  margin-top: var(--sp-1);
+}
+
+/* Aviso do atalho de teclado */
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: var(--sp-6);
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--radius-md);
+  background: var(--c-text);
+  color: var(--c-bg);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+}
+
+.soLeitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
