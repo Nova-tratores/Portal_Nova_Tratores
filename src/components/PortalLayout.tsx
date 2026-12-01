@@ -106,6 +106,7 @@ const navItems: NavItem[] = [
   { id: 'sat', name: 'SAT Digital', href: '/sat', icon: <Headset size={18} />, tag: 'ATENDIMENTO', gradient: '', group: 'servicos' },
   { id: 'mapa-geral', name: 'Mapeamento Técnico', href: '/mapa-geral', icon: <MapPin size={18} />, tag: 'MAPA', gradient: '', group: 'servicos' },
   { id: 'fotos-tecnicos', name: 'Fotos Técnicos', href: '/fotos-tecnicos', icon: <Camera size={18} />, tag: 'FOTOS', gradient: '', group: 'servicos' },
+  { id: 'boletins', name: 'Boletins das fábricas', href: '/boletins', icon: <FileText size={18} />, tag: 'BOLETINS', gradient: '', group: 'servicos' },
   { id: 'lousa', name: 'Lousa Virtual', href: '/lousa', icon: <Calendar size={18} />, tag: 'AGENDA', gradient: '', group: 'servicos' },
 
   // Peças (laranja)

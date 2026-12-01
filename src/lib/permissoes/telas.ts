@@ -59,6 +59,7 @@ export const MODULOS_TELAS: { id: string; nome: string }[] = [
   { id: 'feedbacks', nome: 'Feedbacks & CRM' },
   { id: 'financeiro', nome: 'Financeiro' },
   { id: 'fotos-tecnicos', nome: 'Fotos Técnicos' },
+  { id: 'boletins', nome: 'Boletins das fábricas' },
   { id: 'frota', nome: 'Frota' },
   { id: 'garantias', nome: 'Garantias' },
   { id: 'gestao-vendas', nome: 'Gestão de Vendas' },
@@ -129,7 +130,7 @@ export function catalogoTelas(): TelaDef[] {
 // Espelha o gate que cada página/layout faz HOJE (levantamento de 13/10/2026).
 const RAIZ: Record<string, string> = {
   pos: '/pos', garantias: '/garantias', revisoes: '/revisoes', mecanicos: '/mecanicos', mapa: '/mapa-geral',
-  'fotos-tecnicos': '/fotos-tecnicos', lousa: '/lousa', ppv: '/ppv', orcamentos: '/orcamentos',
+  'fotos-tecnicos': '/fotos-tecnicos', boletins: '/boletins', lousa: '/lousa', ppv: '/ppv', orcamentos: '/orcamentos',
   requisicoes: '/requisicoes', financeiro: '/financeiro', dre: '/dre-financeiro', propostas: '/propostas',
   feedbacks: '/feedbacks', clientes: '/clientes', 'supervisor-vendas': '/supervisor-vendas',
   'vendas-modelo': '/vendas-modelo', 'pedidos-maquinas': '/pedidos-maquinas', lead: '/lead', 'consulta-estoque': '/visual-estoque', estoque: '/estoque', remessas: '/remessas',
@@ -137,6 +138,8 @@ const RAIZ: Record<string, string> = {
   tarefas: '/tarefas', 'war-room': '/war-room', planta: '/planta', 'gestao-vendas': '/gestao-vendas',
 };
 const ALTERNATIVAS_RAIZ: Record<string, string[]> = {
+  // boletins: quem trabalha no pós-vendas/peças também lê (lib/boletins/acesso.ts)
+  boletins: ['pos', 'garantias', 'revisoes', 'ppv', 'mecanicos'],
   tickets: ['tarefas', 'cronograma'],
   tarefas: ['tickets', 'cronograma'],
   pendencias: ['frota'],

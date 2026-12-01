@@ -58,6 +58,7 @@ export const TELAS: Tela[] = [
   ...t('Pós-Vendas', 'mecanicos', undefined, [['Meu painel (técnico)', '/meu-painel', ['meu dia', 'minha agenda', 'painel do técnico']]]),
   ...t('Pós-Vendas','mapa-geral', 'mapa', [['Mapeamento Técnico', '/mapa-geral', ['mapa']]]),
   ...t('Pós-Vendas','fotos-tecnicos', 'fotos-tecnicos', [['Fotos Técnicos', '/fotos-tecnicos']]),
+  ...t('Pós-Vendas','boletins', 'boletins', [['Boletins das fábricas', '/boletins', ['boletim', 'bpv', 'boletim de garantia', 'campanha de campo', 'boletim mahindra']]]),
   // ── Peças
   ...t('Peças', 'ppv', 'ppv', [
     ['Pré-Pedido de Venda', '/ppv', ['ppv', 'pedido de venda']],

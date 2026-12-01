@@ -39,6 +39,7 @@ export const MODULOS_ADMIN: { id: string; label: string; color: string }[] = [
   { id: 'feedbacks', label: 'Feedbacks & CRM', color: '#dc2626' },
   { id: 'financeiro', label: 'Financeiro', color: '#dc2626' },
   { id: 'fotos-tecnicos', label: 'Fotos Técnicos', color: '#dc2626' },
+  { id: 'boletins', label: 'Boletins das fábricas', color: '#0369a1' },
   // Frota: expande nas telas (ações derivadas de PAGINAS_FROTA). O
   // Abastecimento é submódulo dele (`frota:abastecimento`) — e note que o
   // módulo `abastecimento` NUNCA esteve nesta lista, por isso a permissão dele

@@ -29,7 +29,7 @@ const COR_EXTRA: Record<string, string> = {
   estoque: "#64748b", "consulta-estoque": "#64748b", remessas: "#7c3aed", ajustes: "#64748b", clientes: "#7c3aed",
   propostas: "#dc2626", "gestao-vendas": "#dc2626", "inteligencia-vendas": "#dc2626", "vendas-modelo": "#dc2626", "pedidos-maquinas": "#dc2626",
   marketing: "#db2777", lead: "#db2777", mecanicos: "#0369a1", "painel-mecanicos": "#0369a1", lousa: "#0369a1",
-  "fotos-tecnicos": "#0369a1", orcamentos: "#ea580c", opa: "#ca8a04", "opa-pecas": "#ca8a04", patrimonio: "#ca8a04",
+  "fotos-tecnicos": "#0369a1", boletins: "#0369a1", orcamentos: "#ea580c", opa: "#ca8a04", "opa-pecas": "#ca8a04", patrimonio: "#ca8a04",
   tarefas: "#0e7490", cronograma: "#0e7490", "dashboard-agro": "#16a34a", tratorilson: "#2563eb",
 };
 
@@ -42,7 +42,7 @@ const ICONE: Record<string, string> = {
   "consulta-estoque": "fa-warehouse", remessas: "fa-truck", ajustes: "fa-sliders", clientes: "fa-folder-open", propostas: "fa-file-signature",
   "gestao-vendas": "fa-handshake", "inteligencia-vendas": "fa-lightbulb", "vendas-modelo": "fa-chart-column", "pedidos-maquinas": "fa-tractor",
   marketing: "fa-bullhorn", lead: "fa-address-card", mecanicos: "fa-user-gear", "painel-mecanicos": "fa-user-gear",
-  lousa: "fa-chalkboard", "fotos-tecnicos": "fa-camera", orcamentos: "fa-calculator", opa: "fa-circle-exclamation",
+  lousa: "fa-chalkboard", "fotos-tecnicos": "fa-camera", boletins: "fa-file-lines", orcamentos: "fa-calculator", opa: "fa-circle-exclamation",
   "opa-pecas": "fa-box-open", patrimonio: "fa-tags", tarefas: "fa-square-check", cronograma: "fa-calendar-days",
   "dashboard-agro": "fa-seedling", tratorilson: "fa-robot", conhecimento: "fa-book", atividades: "fa-chart-simple",
 };

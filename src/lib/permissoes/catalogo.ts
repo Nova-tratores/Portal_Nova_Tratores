@@ -28,6 +28,8 @@ const GRUPO_POR_MODULO: Record<string, string> = {
   // Serviços
   pos: 'Serviços', garantias: 'Serviços', revisoes: 'Serviços', mecanicos: 'Serviços',
   'painel-mecanicos': 'Serviços', sat: 'Serviços', mapa: 'Serviços', 'fotos-tecnicos': 'Serviços', lousa: 'Serviços',
+  // Boletins das fábricas (/boletins, 01/12/2026): ver = este módulo ou POS/Garantias/Revisões/Peças/Gestão PV.
+  boletins: 'Serviços',
   // Peças
   ppv: 'Peças', orcamentos: 'Peças', requisicoes: 'Peças',
   // Financeiro
@@ -167,6 +169,11 @@ export const ACOES_POR_MODULO: Record<string, AcaoPermissao[]> = {
     { id: 'criar_projeto', label: 'Criar projeto' },
     { id: 'anexos', label: 'Anexar OS/PV/NF' },
     { id: 'etiquetas', label: 'Gerir etiquetas' },
+  ],
+  // Boletins: ver é de quem tem o módulo OU pós-vendas/peças (lib/boletins/acesso.ts).
+  boletins: [
+    { id: 'publicar', label: 'Subir, conferir e publicar boletins' },
+    { id: 'campanhas', label: 'Marcar tratores das campanhas (feito / não se aplica)' },
   ],
   revisoes: [
     { id: 'tratores', label: 'Criar/editar trator' },
