@@ -3,13 +3,14 @@
 // em org_pessoas. Três modos: Árvore (chefes lado a lado, equipe sem subordinados em coluna),
 // Tarefas (listas do Pós-vendas e do Mariano, por função → pessoa; lista e matriz) e Funções
 // (admin diz quem é "Auxiliar Adm 1" etc.). Admin escolhe o chefe na janela da pessoa.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw, X, Crown, EyeOff, Eye, Network, ListChecks, Users, Pencil, Search, ArrowUp, ArrowDown } from 'lucide-react'
 import { authHeaders } from '@/lib/auth/client'
 import { montarArvore, contarEquipe, criaCiclo, semAcento, planejarMover, type NoOrg, type PessoaOrg, type VinculoOrg, type PosicaoSoltar } from '@/lib/organograma/arvore'
 import { ligarFuncoes, tarefasPorPessoa, funcoesDaPessoa, tarefasSemPessoa, ORIGENS, alternarOrdem, ordenarPor, type Ordem, type TarefaOrg, type LigacaoFuncao } from '@/lib/organograma/tarefas'
 import { fichaVazia, nomeDaFicha, tipoPadrao, type FichaFuncao } from '@/lib/organograma/fichas'
 import FichaFuncaoJanela from './FichaFuncao'
+import { layoutAutomatico, posicoesFinais, ligacoes, caminhoLinha, naGrade, tamanhoPalco, CARTAO_A, type Ponto } from '@/lib/organograma/layout'
 import { sugerirFuncoes, type Contagem } from '@/lib/organograma/sugestoes'
 import { compararAcessos, NOME_NIVEL_REAL, NOME_SITUACAO, type AcessoPessoa, type Situacao, type TelaMarcada, type TelaOpcao } from '@/lib/organograma/acessos'
 import css from './organograma.module.css'
@@ -18,6 +19,7 @@ type Resp = {
   pessoas: PessoaOrg[]; vinculos: VinculoOrg[]; migracaoFaltando: boolean; rhConfigurado: boolean; podeEditar: boolean
   tarefas: TarefaOrg[]; funcoes: FichaFuncao[]; tarefasFaltando: boolean; fichasFaltando: boolean; error?: string
   telas: TelaOpcao[]; acessos: Record<string, AcessoPessoa> | null; telasFaltando: boolean
+  posicaoFaltando?: boolean
 }
 
 const CORES = ['#0369A1', '#B45309', '#047857', '#7C3AED', '#BE185D', '#0891B2', '#DC2626', '#4D7C0F', '#C2410C', '#475569']
@@ -60,7 +62,7 @@ function Avatar({ p, tam = 36 }: { p: PessoaOrg; tam?: number }) {
   return <span className={css.avatar} style={{ background: corDe(p.setor), width: tam, height: tam, flexBasis: tam }}>{iniciais(p.nome)}</span>
 }
 
-function Cartao({ n, arrastavel = true }: { n: NoOrg; arrastavel?: boolean }) {
+function Cartao({ n, arrastavel = true, altura }: { n: NoOrg; arrastavel?: boolean; altura?: number }) {
   const { sel, onSel, nTarefas, arrastar, arrastando, setArrastando, onSoltar } = useContext(CtxOrg)
   const [sobre, setSobre] = useState<PosicaoSoltar | null>(null)
   const p = n.pessoa
@@ -81,7 +83,7 @@ function Cartao({ n, arrastavel = true }: { n: NoOrg; arrastavel?: boolean }) {
       onDrop={alvoValido ? (e) => { e.preventDefault(); const pos = posicaoNoCartao(e); setSobre(null); setArrastando(null); onSoltar(arrastando!, p.chave, pos) } : undefined}
       title={pode ? 'Arraste: solte no meio de alguém para pôr na equipe dele; na borda de cima/baixo para pôr antes/depois' : undefined}
       className={`${css.cartao} ${sel === p.chave ? css.cartaoSel : ''}`}
-      style={{ borderTop: `4px solid ${corDe(p.setor)}`, cursor: pode ? 'grab' : 'pointer', opacity: arrastando === p.chave ? 0.45 : 1, ...marca }}>
+      style={{ borderTop: `4px solid ${corDe(p.setor)}`, cursor: pode ? 'grab' : 'pointer', opacity: arrastando === p.chave ? 0.45 : 1, ...(altura ? { height: altura, overflow: 'hidden', boxSizing: 'border-box' as const } : {}), ...marca }}>
       <div className={css.topoCartao}>
         <Avatar p={p} />
         <div style={{ minWidth: 0 }}>
@@ -119,6 +121,84 @@ function Ramo({ n }: { n: NoOrg }) {
         </ul>
       )}
     </li>
+  )
+}
+
+/**
+ * Modo Livre: cada cartão numa posição da tela (a salva ou a do desenho automático) e as linhas
+ * desenhadas por baixo, ligando chefe e pessoa. Admin arrasta (mouse ou dedo) e a posição é salva.
+ */
+function ArvoreLivre({ raizes, vinculos, editar, onMover }: {
+  raizes: NoOrg[]; vinculos: VinculoOrg[]; editar: boolean
+  onMover: (pos: Map<string, Ponto>, movido: string) => void
+}) {
+  const auto = useMemo(() => layoutAutomatico(raizes), [raizes])
+  const salvas = useMemo(() => new Map(vinculos.filter((v) => v.pos_x != null && v.pos_y != null).map((v) => [v.pessoa_chave, { x: Number(v.pos_x), y: Number(v.pos_y) }])), [vinculos])
+  const base = useMemo(() => posicoesFinais(auto, salvas), [auto, salvas])
+  const [arrasto, setArrasto] = useState<{ chave: string; inicio: Ponto; ponteiro: Ponto; agora: Ponto; moveu: boolean } | null>(null)
+  const engoliClique = useRef(false)
+  const pos = useMemo(() => {
+    if (!arrasto?.moveu) return base
+    const m = new Map(base)
+    m.set(arrasto.chave, arrasto.agora)
+    return m
+  }, [base, arrasto])
+  const nos = useMemo(() => {
+    const l: NoOrg[] = []
+    const andar = (n: NoOrg) => { l.push(n); n.filhos.forEach(andar) }
+    raizes.forEach(andar)
+    return l
+  }, [raizes])
+  const linhas = useMemo(() => ligacoes(raizes), [raizes])
+  const palco = tamanhoPalco(pos)
+
+  const soltar = () => {
+    if (!arrasto) return
+    if (arrasto.moveu) {
+      engoliClique.current = true
+      setTimeout(() => { engoliClique.current = false }, 0)
+      const final = new Map(base)
+      final.set(arrasto.chave, naGrade(arrasto.agora))
+      onMover(final, arrasto.chave)
+    }
+    setArrasto(null)
+  }
+
+  return (
+    <div style={{ position: 'relative', width: palco.largura, height: palco.altura }}>
+      <svg width={palco.largura} height={palco.altura} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} aria-hidden="true">
+        {linhas.map(({ de, para }) => {
+          const a = pos.get(de), b = pos.get(para)
+          if (!a || !b) return null
+          return <path key={`${de}>${para}`} d={caminhoLinha(a, b)} fill="none" stroke="var(--org-linha, #cbd5e1)" strokeWidth={2} strokeLinejoin="round" />
+        })}
+      </svg>
+      {nos.map((n) => {
+        const p = pos.get(n.pessoa.chave)
+        if (!p) return null
+        const meu = arrasto?.chave === n.pessoa.chave
+        return (
+          <div key={n.pessoa.chave}
+            style={{ position: 'absolute', left: p.x, top: p.y, zIndex: meu ? 5 : 1, touchAction: editar ? 'none' : 'auto', cursor: editar ? (meu ? 'grabbing' : 'grab') : 'pointer', transition: meu ? 'none' : 'left .15s, top .15s' }}
+            onClickCapture={(e) => { if (engoliClique.current) { e.stopPropagation(); e.preventDefault() } }}
+            onPointerDown={editar ? (e) => {
+              if (e.button !== 0) return
+              e.currentTarget.setPointerCapture(e.pointerId)
+              setArrasto({ chave: n.pessoa.chave, inicio: p, ponteiro: { x: e.clientX, y: e.clientY }, agora: p, moveu: false })
+            } : undefined}
+            onPointerMove={editar ? (e) => {
+              if (!arrasto || arrasto.chave !== n.pessoa.chave) return
+              const dx = e.clientX - arrasto.ponteiro.x, dy = e.clientY - arrasto.ponteiro.y
+              const moveu = arrasto.moveu || Math.abs(dx) + Math.abs(dy) > 5
+              setArrasto({ ...arrasto, moveu, agora: { x: Math.max(0, arrasto.inicio.x + dx), y: Math.max(0, arrasto.inicio.y + dy) } })
+            } : undefined}
+            onPointerUp={editar ? soltar : undefined}
+            onPointerCancel={editar ? () => setArrasto(null) : undefined}>
+            <Cartao n={n} arrastavel={false} altura={CARTAO_A} />
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
@@ -692,6 +772,10 @@ export default function Organograma() {
   const [modo, setModo] = useState<'arvore' | 'tarefas' | 'funcoes'>('arvore')
   const [fichaAberta, setFichaAberta] = useState<string | null>(null)
   const [arrastando, setArrastando] = useState<string | null>(null)
+  const [jeito, setJeitoState] = useState<'auto' | 'livre'>(() => {
+    try { return typeof window !== 'undefined' && localStorage.getItem('org-arvore-jeito') === 'livre' ? 'livre' : 'auto' } catch { return 'auto' }
+  })
+  const setJeito = (j: 'auto' | 'livre') => { setJeitoState(j); try { localStorage.setItem('org-arvore-jeito', j) } catch { /* sem armazenamento */ } }
   const [movendo, setMovendo] = useState(false)
   const [avisoMover, setAvisoMover] = useState<{ txt: string; ok: boolean } | null>(null)
 
@@ -739,6 +823,38 @@ export default function Organograma() {
         return { ...d, vinculos: [...resto, ...novos, j.vinculo as VinculoOrg] }
       })
       setAvisoMover({ txt: pos === 'dentro' ? `${nome(pessoa)} agora responde a ${nome(alvo)} ✓` : `${nome(pessoa)} foi para ${pos === 'antes' ? 'antes' : 'depois'} de ${nome(alvo)} ✓`, ok: true })
+    } catch (e) { setAvisoMover({ txt: (e as Error).message, ok: false }) } finally { setMovendo(false) }
+  }
+
+  /** Modo Livre: soltou um cartão. Grava ele e "congela" quem ainda estava no automático, para nada pular. */
+  const moverLivre = async (pos: Map<string, Ponto>, movido: string) => {
+    if (!dados) return
+    const salvos = new Set(dados.vinculos.filter((v) => v.pos_x != null).map((v) => v.pessoa_chave))
+    const itens = [...pos.entries()].filter(([k]) => k === movido || !salvos.has(k)).map(([k, p]) => ({ pessoa_chave: k, x: p.x, y: p.y }))
+    const antes = dados.vinculos
+    const porChave = new Map(itens.map((i) => [i.pessoa_chave, i]))
+    const novos: VinculoOrg[] = dados.vinculos.map((v) => (porChave.has(v.pessoa_chave) ? { ...v, pos_x: porChave.get(v.pessoa_chave)!.x, pos_y: porChave.get(v.pessoa_chave)!.y } : v))
+    for (const i of itens) if (!novos.some((v) => v.pessoa_chave === i.pessoa_chave)) novos.push({ pessoa_chave: i.pessoa_chave, gestor_chave: null, topo: false, fora: false, cargo: null, ordem: 0, pos_x: i.x, pos_y: i.y })
+    setDados({ ...dados, vinculos: novos })
+    setAvisoMover(null)
+    try {
+      const r = await fetch('/api/organograma', { method: 'PATCH', headers: { ...(await authHeaders()), 'Content-Type': 'application/json' }, body: JSON.stringify({ posicoes: itens }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || `Erro ${r.status}`)
+    } catch (e) {
+      setDados((d) => d && ({ ...d, vinculos: antes }))
+      setAvisoMover({ txt: (e as Error).message, ok: false })
+    }
+  }
+  const arrumarAutomatico = async () => {
+    if (!dados || !window.confirm('Voltar todos os cartões para o desenho automático? As posições arrastadas serão apagadas.')) return
+    setMovendo(true); setAvisoMover(null)
+    try {
+      const r = await fetch('/api/organograma', { method: 'PATCH', headers: { ...(await authHeaders()), 'Content-Type': 'application/json' }, body: JSON.stringify({ limparPosicoes: true }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || `Erro ${r.status}`)
+      setDados((d) => d && ({ ...d, vinculos: d.vinculos.map((v) => ({ ...v, pos_x: null, pos_y: null })) }))
+      setAvisoMover({ txt: 'Cartões de volta ao desenho automático ✓', ok: true })
     } catch (e) { setAvisoMover({ txt: (e as Error).message, ok: false }) } finally { setMovendo(false) }
   }
 
@@ -821,7 +937,29 @@ export default function Organograma() {
 
       {modo === 'arvore' && (
         <>
-          <p style={{ ...sub, marginBottom: 10 }}>{dados.podeEditar
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+            <div role="group" aria-label="Desenho da árvore" style={{ display: 'inline-flex', gap: 2, padding: 3, borderRadius: 10, border: '1px solid var(--portal-border)', background: 'var(--portal-bg-card)' }}>
+              {(['auto', 'livre'] as const).map((j) => (
+                <button key={j} onClick={() => setJeito(j)} aria-pressed={jeito === j}
+                  style={{ minHeight: 40, padding: '6px 14px', fontSize: 12, fontWeight: 700, border: 'none', cursor: 'pointer', fontFamily: 'Inter', borderRadius: 8, background: jeito === j ? '#0369A1' : 'transparent', color: jeito === j ? '#fefefe' : 'var(--portal-text-muted)' }}>
+                  {j === 'auto' ? 'Automático' : 'Livre'}
+                </button>
+              ))}
+            </div>
+            {jeito === 'livre' && dados.podeEditar && !dados.posicaoFaltando && (
+              <button onClick={arrumarAutomatico} disabled={movendo} style={{ ...inp, minHeight: 40, padding: '6px 12px', cursor: 'pointer', fontSize: 12 }}>Arrumar de novo</button>
+            )}
+          </div>
+          {jeito === 'livre' && dados.podeEditar && dados.posicaoFaltando && (
+            <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 12, padding: '10px 16px', marginBottom: 12, fontSize: 12, color: '#92400e' }}>
+              Para salvar a posição dos cartões, falta aplicar <code>sql/organograma-posicao-livre.sql</code> no Supabase. Até lá o modo Livre mostra o desenho automático.
+            </div>
+          )}
+          <p style={{ ...sub, marginBottom: 10 }}>{jeito === 'livre'
+            ? (dados.podeEditar && !dados.posicaoFaltando
+              ? <>Modo Livre: <strong>arraste o cartão para qualquer lugar</strong> (mouse ou dedo) e a linha até o chefe acompanha. A posição fica salva para todos. Para trocar o chefe, clique na pessoa.</>
+              : 'Modo Livre: os cartões ficam onde o administrador arrumou. Clique numa pessoa para ver o detalhe.')
+            : dados.podeEditar
             ? <>Clique numa pessoa para escolher o chefe e ver as tarefas. <strong>Arraste o cartão</strong>: solte no meio de alguém para pôr na equipe dele, ou na borda de cima/baixo para mudar a ordem (no celular, use Antes/Depois na janela da pessoa).</>
             : 'Clique numa pessoa para ver o detalhe e as tarefas.'}
             {movendo && <span style={{ marginLeft: 8, fontWeight: 700 }}>Salvando…</span>}
@@ -829,11 +967,18 @@ export default function Organograma() {
           </p>
           {arvore!.raizes.length > 0 ? (
             <div style={{ ...card, marginBottom: 16, ['--org-linha' as string]: '#cbd5e1' }}>
-              <div className={css.palco}>
-                <div className={css.arvore}>
-                  <ul>{arvore!.raizes.map((n) => <Ramo key={n.pessoa.chave} n={n} />)}</ul>
+              {jeito === 'livre' ? (
+                <div className={css.palco} style={{ overflow: 'auto', maxHeight: '78vh' }}>
+                  <ArvoreLivre raizes={arvore!.raizes} vinculos={dados.vinculos} onMover={moverLivre}
+                    editar={dados.podeEditar && !dados.migracaoFaltando && !dados.posicaoFaltando && !movendo} />
                 </div>
-              </div>
+              ) : (
+                <div className={css.palco}>
+                  <div className={css.arvore}>
+                    <ul>{arvore!.raizes.map((n) => <Ramo key={n.pessoa.chave} n={n} />)}</ul>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div style={{ ...card, padding: '18px 20px', marginBottom: 16, fontSize: 13, color: 'var(--portal-text-muted)', lineHeight: 1.5 }}>

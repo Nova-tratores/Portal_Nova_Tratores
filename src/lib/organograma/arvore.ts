@@ -43,6 +43,9 @@ export interface VinculoOrg {
   fora: boolean;
   cargo: string | null;
   ordem: number;
+  /** Posição do cartão no modo Livre (vazio = desenho automático). */
+  pos_x?: number | null;
+  pos_y?: number | null;
 }
 
 export interface NoOrg { pessoa: PessoaOrg; filhos: NoOrg[] }
