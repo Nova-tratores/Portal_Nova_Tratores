@@ -482,7 +482,7 @@ export async function ultimaSincronizacao(tipo: string, conta: Conta): Promise<s
 /** Títulos EM ABERTO de uma empresa+tipo (lidos do espelho, não da Omie ao vivo). */
 export async function titulosAbertos(tipo: string, conta: Conta): Promise<any> {
   const nomeCol = colNomeContraparte(tipo);
-  const cols = `conta_omie, codigo_lancamento, valor_documento, valor_pago, data_emissao, data_vencimento, data_previsao, numero_documento, numero_documento_fiscal, numero_parcela, status_titulo, ${nomeCol}, codigo_cliente_fornecedor, descricao_categoria, observacao, id_origem:raw->>id_origem`;
+  const cols = `conta_omie, codigo_lancamento, valor_documento, valor_pago, data_emissao, data_vencimento, data_previsao, numero_documento, numero_documento_fiscal, numero_parcela, status_titulo, ${nomeCol}, codigo_cliente_fornecedor, descricao_categoria, observacao, id_origem:raw->>id_origem, chave_nfe:raw->>chave_nfe`;
   const [rows, sincronizadoEm] = await Promise.all([
     lerContas(tipo, { conta, statusIn: STATUS_ABERTO }, cols),
     ultimaSincronizacao(tipo, conta),
@@ -511,6 +511,8 @@ export async function titulosAbertos(tipo: string, conta: Conta): Promise<any> {
       categoria: r.descricao_categoria || null,
       observacao: r.observacao || null,
       idOrigem: r.id_origem || null, // COMP = duplicata da NF; RPTP = manual
+      // chave da NF-e que gerou o título (a tela abre a nota pelo arquivo de notas)
+      chaveNfe: /^\d{44}$/.test(String(r.chave_nfe || '').replace(/\D/g, '')) ? String(r.chave_nfe).replace(/\D/g, '') : null,
     };
   });
   return { tipo, conta, total: titulos.length, titulos, sincronizadoEm };
