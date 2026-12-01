@@ -1010,7 +1010,7 @@ async function calcularVendasPorModelo(conta, meses, desde, familiaFiltro, model
 
   const dataRaw = await selectPaginado(() => {
     let q = supabase.from('vendas_itens')
-      .select('codigo_produto,descricao,valor_total,quantidade,cmc_unitario,mes,ano,familia,conta_omie,numero_pedido');
+      .select('codigo_produto,descricao,valor_total,quantidade,cmc_unitario,mes,ano,familia,conta_omie,numero_pedido,codigo_cliente');
     const orFilter = mesesList.map(m => `and(ano.eq.${m.ano},mes.eq.${m.mes})`).join(',');
     q = q.or(orFilter);
     if (contaSlug) q = q.ilike('conta_omie', contaSlug);
@@ -1018,7 +1018,9 @@ async function calcularVendasPorModelo(conta, meses, desde, familiaFiltro, model
   });
   // Filtra pedidos invalidos (cancelados/devolvidos)
   const invalidos = await carregarPedidosInvalidos();
-  const data = dataRaw.filter(v => !pedidoEhInvalido(invalidos, v.conta_omie, v.numero_pedido));
+  // e as vendas entre as empresas do grupo (a mesma maquina contaria duas vezes)
+  const grupo = await carregarClientesGrupo();
+  const data = dataRaw.filter(v => !pedidoEhInvalido(invalidos, v.conta_omie, v.numero_pedido) && !vendaEntreLojas(grupo, v.codigo_cliente));
 
   // Mapa codigo_produto -> { modelo, familia_nome } de produtos
   const codigos = Array.from(new Set(data.map(v => String(v.codigo_produto))));
@@ -2234,6 +2236,38 @@ function getPedidosInvalidosState(conta) {
   return PEDIDOS_INVALIDOS_STATE[conta];
 }
 
+// Clientes que sao as proprias empresas do grupo (venda entre lojas): Nova
+// vendendo para a Castro e vice-versa. A mesma maquina sai das duas empresas
+// (a Castro "vende" a Nova pelo custo e a Nova revende ao cliente), entao a
+// venda entre lojas nao conta como venda. CNPJs da tela /estoque/ignorar-clientes
+// + os dois do grupo; o codigo do cliente e um em CADA Omie (cache 5min).
+const CNPJS_GRUPO = ['31463139000103', '23268241000111'];
+let cacheClientesGrupo = { ts: 0, set: new Set() };
+async function carregarClientesGrupo() {
+  if (Date.now() - cacheClientesGrupo.ts < 5 * 60 * 1000) return cacheClientesGrupo.set;
+  const set = new Set();
+  if (!supabase) { cacheClientesGrupo = { ts: Date.now(), set }; return set; }
+  try {
+    const cnpjs = new Set(CNPJS_GRUPO);
+    const { data: ign } = await supabase.from('ignorar_clientes').select('cnpj');
+    (ign || []).forEach(r => { const d = String(r.cnpj || '').replace(/\D/g, ''); if (d.length === 14) cnpjs.add(d); });
+    const fmt = d => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+    const docs = [];
+    cnpjs.forEach(d => { docs.push(d, fmt(d)); });
+    const { data: cad } = await supabase.from('portal_nt_clientes_cadastro_omie').select('cod_cli').in('cnpj_cpf', docs);
+    (cad || []).forEach(r => { if (r.cod_cli) set.add(String(r.cod_cli)); });
+    const { data: cli } = await supabase.from('Clientes_Omie').select('id').in('"cpf/cnpj"', docs);
+    (cli || []).forEach(r => { if (r.id) set.add(String(r.id)); });
+  } catch (e) {
+    console.warn('[clientes-grupo] erro ao carregar:', e.message);
+  }
+  cacheClientesGrupo = { ts: Date.now(), set };
+  return set;
+}
+function vendaEntreLojas(set, codigoCliente) {
+  return !!codigoCliente && set.has(String(codigoCliente));
+}
+
 // Helper compartilhado: carrega set de pedidos invalidos (cache 5min).
 // Chave: 'conta|numero_pedido' (lowercase conta).
 let cachePedidosInvalidos = { ts: 0, set: new Set() };
@@ -2526,6 +2560,8 @@ module.exports = {
   PEDIDOS_INVALIDOS_STATE,
   getPedidosInvalidosState,
   carregarPedidosInvalidos,
+  carregarClientesGrupo,
+  vendaEntreLojas,
   pedidoEhInvalido,
   listarPedidosSuspeitos,
   validarPedidoOmie,

@@ -16,6 +16,7 @@ import { supabase } from './supabase';
 import * as cache from './cache';
 import { obterMovimentosProduto } from './omie';
 import { buscarVendasLista } from '../estoque/produtos';
+import { marcarTransferencias, type TransferenciaRef } from './transferencias';
 
 // ---- Autocomplete de produto (tabela produtos; conta_omie MINÚSCULA) ----
 
@@ -86,6 +87,8 @@ export interface MovimentoProduto {
   qtdeAtual: number | null;       // saldo após o movimento (kardex)
   cmcAnterior: number | null;
   cmcAtual: number | null;
+  /** Movimento com a outra empresa do grupo (Nova ↔ Castro) e o mesmo item lá. */
+  transferencia?: TransferenciaRef | null;
 }
 
 export interface ResumoMovimentacao {
@@ -314,6 +317,14 @@ export async function obterMovimentacaoProduto(
       cmcAtual: m.cmcAtual ?? null,
     };
   });
+
+  // Movimentos com a outra empresa do grupo (venda/remessa entre lojas): marca
+  // e acha o mesmo item no cadastro da outra empresa (a tela mostra a história lá).
+  try {
+    await marcarTransferencias(conta, idProd,
+      { codigo: (prodRow as any)?.codigo ?? null, descricao: (prodRow as any)?.descricao ?? null },
+      movs as any[], movimentos);
+  } catch { /* best-effort */ }
 
   // Resumo sobre os NÃO-cancelados (cancelado não movimenta estoque).
   const validos = movimentos.filter((m) => !m.cancelado);

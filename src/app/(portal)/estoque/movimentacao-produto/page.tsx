@@ -22,6 +22,12 @@ interface Movimento {
   cancelado: boolean; devolucao: boolean;
   qtdeAnterior: number | null; qtdeAtual: number | null;
   cmcAnterior: number | null; cmcAtual: number | null;
+  transferencia?: Transferencia | null;
+}
+// Movimento com a outra empresa do grupo (Nova <-> Castro) — ver lib/ajustes/transferencias.ts
+interface Transferencia {
+  outraConta: string; sentido: 'entrada' | 'saida';
+  outroProduto: { codigoProduto: number; codigo: string | null; descricao: string | null } | null;
 }
 interface Resumo {
   saldoAnterior: number | null; custoInicial: number | null; totalEntradas: number; totalSaidas: number;
@@ -42,6 +48,11 @@ function fmtBRL(n: number | null | undefined): string {
 function fmtNum(n: number | null | undefined, dec = 0): string {
   if (n == null || isNaN(Number(n))) return '-';
   return Number(n).toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+const nomeEmpresa = (c: string | null | undefined) => (String(c || '').toUpperCase() === 'CASTRO' ? 'Castro' : 'Nova');
+function isoMenosAnos(iso: string, anos: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  return m ? `${Number(m[1]) - anos}-${m[2]}-${m[3]}` : iso;
 }
 function isoOffset(dias: number): string {
   const d = new Date(Date.now() - dias * 86400000);
@@ -96,6 +107,29 @@ export default function MovimentacaoProdutoPage() {
   const [erro, setErro] = useState('');
   const deepLinkFeito = useRef(false);
 
+  // história do mesmo item na outra empresa (venda/remessa entre Nova e Castro)
+  interface PainelOutra { conta: string; produto: NonNullable<Transferencia['outroProduto']>; carregando: boolean; dados: MovPayload | null; erro: string }
+  const [outra, setOutra] = useState<PainelOutra | null>(null);
+  const painelOutraRef = useRef<HTMLDivElement | null>(null);
+  const verNaOutra = useCallback(async (t: Transferencia) => {
+    if (!t.outroProduto) return;
+    const prod = t.outroProduto;
+    setOutra({ conta: t.outraConta, produto: prod, carregando: true, dados: null, erro: '' });
+    setTimeout(() => painelOutraRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    try {
+      // 3 anos antes do período: a máquina costuma ficar na outra empresa bem antes
+      let qs = `conta=${encodeURIComponent(t.outraConta)}&idProd=${prod.codigoProduto}`;
+      if (de) qs += '&de=' + encodeURIComponent(isoMenosAnos(de, 3));
+      if (ate) qs += '&ate=' + encodeURIComponent(ate);
+      const r = await fetchAuth(`/api/ajustes/movimentacao?${qs}`);
+      const d = (await r.json()) as MovPayload;
+      setOutra((o) => (o && o.produto.codigoProduto === prod.codigoProduto
+        ? { ...o, carregando: false, dados: d.erro ? null : d, erro: d.erro || '' } : o));
+    } catch (ex) {
+      setOutra((o) => (o ? { ...o, carregando: false, erro: (ex as Error).message } : o));
+    }
+  }, [de, ate]);
+
   // snapshot compartilhável (?s=<hash>)
   interface SnapInfo { criadoPor: string | null; criadoEm: string; expiraEm: string }
   const [snapInfo, setSnapInfo] = useState<SnapInfo | null>(null);
@@ -139,7 +173,7 @@ export default function MovimentacaoProdutoPage() {
       const r = await fetchAuth(`/api/ajustes/movimentacao?${qs}`);
       const d = (await r.json()) as MovPayload;
       if (d.erro) { setErro(d.erro); setStatusMsg(''); setDados(null); return; }
-      setDados(d);
+      setDados(d); setOutra(null);
       const n = (d.movimentos || []).length;
       setStatusMsg(`${fmtNum(n)} movimento(s)${d.fonte === 'cache' ? ' (cache)' : ''}${d.duracaoMs ? ' · ' + (d.duracaoMs / 1000).toFixed(1) + 's' : ''}`);
     } catch (ex) {
@@ -473,6 +507,77 @@ export default function MovimentacaoProdutoPage() {
         </div>
       )}
 
+      {/* Movimentos com a outra empresa do grupo */}
+      {(() => {
+        const trs = (dados?.movimentos || []).filter((m) => m.transferencia && !m.cancelado);
+        if (trs.length === 0) return null;
+        const alvo = trs.find((m) => m.transferencia?.outroProduto)?.transferencia || null;
+        const nomeOutra = nomeEmpresa(trs[0].transferencia?.outraConta);
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#f5f3ff', border: '1px solid #ddd6fe', color: '#5b21b6', borderRadius: 8, padding: '10px 14px', marginBottom: 12, fontSize: '.8rem' }}>
+            <span style={{ flex: '1 1 260px' }}>
+              <b>{trs.length} movimento(s) com a {nomeOutra}.</b> Venda ou remessa entre as duas empresas: a outra parte da história deste item
+              está na {nomeOutra}, com outro código de produto.
+            </span>
+            {alvo && (
+              <button onClick={() => verNaOutra(alvo)} style={{ minHeight: 40, padding: '6px 14px', background: '#7c3aed', color: '#fefefe', border: 'none', borderRadius: 6, fontSize: '.8rem', cursor: 'pointer' }}>
+                Ver a história na {nomeOutra}
+              </button>
+            )}
+          </div>
+        );
+      })()}
+
+      {outra && (
+        <div ref={painelOutraRef} style={{ background: '#fff', border: '2px solid #c4b5fd', borderRadius: 8, marginBottom: 14, overflow: 'hidden', scrollMarginTop: 96 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', background: '#f5f3ff', borderBottom: '1px solid #ddd6fe' }}>
+            <div style={{ flex: '1 1 260px', fontSize: '.82rem', color: '#4c1d95' }}>
+              <b>Na {nomeEmpresa(outra.conta)}</b>{' · '}
+              <span style={{ fontFamily: 'monospace' }}>{outra.produto.codigo || outra.produto.codigoProduto}</span>{' '}
+              {outra.produto.descricao || ''}
+              {outra.dados && <span style={{ color: '#6d28d9' }}> · {outra.dados.dataDeBR} a {outra.dados.dataAteBR}</span>}
+            </div>
+            <button onClick={() => setOutra(null)} style={{ minHeight: 40, padding: '6px 12px', background: '#ede9fe', color: '#5b21b6', border: 'none', borderRadius: 6, fontSize: '.78rem', cursor: 'pointer' }}>Fechar</button>
+          </div>
+          {outra.carregando ? (
+            <div style={{ padding: 20, color: '#6d28d9', fontSize: '.8rem' }}>buscando os movimentos na {nomeEmpresa(outra.conta)}…</div>
+          ) : outra.erro ? (
+            <div style={{ padding: 14, color: '#dc2626', fontSize: '.8rem' }}>{outra.erro}</div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={thStyle}>Data</th><th style={thStyle}>Origem</th><th style={thStyle}>Cliente / Fornecedor</th><th style={thStyle}>NF</th>
+                    <th style={{ ...thStyle, textAlign: 'right' }}>Entrada</th><th style={{ ...thStyle, textAlign: 'right' }}>Saída</th>
+                    <th style={{ ...thStyle, textAlign: 'right' }}>CMC unit.</th><th style={{ ...thStyle, textAlign: 'right' }}>Vlr venda tot.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(outra.dados?.movimentos || []).filter((m) => !m.cancelado).length === 0 ? (
+                    <tr><td colSpan={8} style={{ padding: 20, textAlign: 'center', color: '#94a3b8' }}>Nenhum movimento no período.</td></tr>
+                  ) : (outra.dados?.movimentos || []).filter((m) => !m.cancelado).map((m, i) => (
+                    <tr key={i} style={{ background: m.transferencia ? '#faf5ff' : undefined }}>
+                      <td style={{ ...tdStyle, fontSize: '.76rem', whiteSpace: 'nowrap' }}>{m.data || '-'}</td>
+                      <td style={{ ...tdStyle, fontSize: '.78rem' }}>
+                        {m.origem || m.codOrigem || '-'}
+                        {m.transferencia && <SeloTransf t={m.transferencia} conta={outra.conta} />}
+                      </td>
+                      <td style={{ ...tdStyle, fontSize: '.78rem' }}>{m.clienteFornecedor || '—'}</td>
+                      <td style={{ ...tdStyle, fontFamily: 'monospace', fontSize: '.74rem' }}>{m.numDoc || '-'}</td>
+                      <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600, color: '#16a34a' }}>{m.qtdeEntrada ? '+' + fmtNum(Math.abs(m.qtdeEntrada)) : ''}</td>
+                      <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600, color: '#dc2626' }}>{m.qtdeSaida ? '-' + fmtNum(Math.abs(m.qtdeSaida)) : ''}</td>
+                      <td style={{ ...tdStyle, textAlign: 'right', fontSize: '.76rem' }}>{m.entradaCMC ? fmtBRL(m.entradaCMC) : ''}</td>
+                      <td style={{ ...tdStyle, textAlign: 'right', fontSize: '.76rem', fontWeight: 600 }}>{m.valorVendaTotal ? fmtBRL(m.valorVendaTotal) : ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
       {!conta && !dados ? (
         <div style={{ background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', borderRadius: 8, padding: 16, fontSize: '.85rem' }}>
           Esta tela precisa de uma conta especifica. Selecione <b>NOVA</b> ou <b>CASTRO</b> no menu acima.
@@ -524,6 +629,13 @@ export default function MovimentacaoProdutoPage() {
                               {m.origem || m.codOrigem || '-'}
                               {m.devolucao && <span style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 4, fontSize: '.66rem', background: '#fff7ed', color: '#c2410c', border: '1px solid #fed7aa' }}>devolução</span>}
                               {m.cancelado && <span style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 4, fontSize: '.66rem', background: '#f1f5f9', color: '#64748b' }}>cancelado</span>}
+                              {m.transferencia && <SeloTransf t={m.transferencia} conta={contaEfetiva} />}
+                              {m.transferencia?.outroProduto && (
+                                <button onClick={() => verNaOutra(m.transferencia as Transferencia)} title={`Abrir a movimentação deste item na ${nomeEmpresa(m.transferencia.outraConta)}`}
+                                  style={{ display: 'block', marginTop: 2, background: 'none', border: 'none', padding: 0, color: '#7c3aed', fontSize: '.7rem', textDecoration: 'underline', cursor: 'pointer' }}>
+                                  ver na {nomeEmpresa(m.transferencia.outraConta)}
+                                </button>
+                              )}
                             </td>
                             <td style={{ ...tdStyle, fontSize: '.78rem', ...riscado }}>{m.clienteFornecedor || '—'}</td>
                             <td style={{ ...tdStyle, fontFamily: 'monospace', fontSize: '.74rem', ...riscado }}>
@@ -564,5 +676,18 @@ export default function MovimentacaoProdutoPage() {
         </div>
       )}
     </div>
+  );
+}
+
+// Selo da linha que é com a outra empresa: "Castro → Nova" / "Nova → Castro".
+function SeloTransf({ t, conta }: { t: Transferencia; conta: string }) {
+  const daqui = nomeEmpresa(conta);
+  const dela = nomeEmpresa(t.outraConta);
+  const txt = t.sentido === 'entrada' ? `${dela} → ${daqui}` : `${daqui} → ${dela}`;
+  return (
+    <span title="Movimento entre as empresas do grupo (não é cliente/fornecedor de fora)"
+      style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 4, fontSize: '.66rem', background: '#ede9fe', color: '#5b21b6', border: '1px solid #ddd6fe', whiteSpace: 'nowrap' }}>
+      entre lojas · {txt}
+    </span>
   );
 }
