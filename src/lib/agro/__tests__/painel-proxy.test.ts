@@ -33,12 +33,13 @@ describe('rota de dados do Dashboard Agro', () => {
     expect(avaliarPedido('DELETE', ['v1', 'pecuaria'], p()).ok).toBe(false);
   });
 
-  it('Clientes_Omie: só nome, telefone e cidade, sem filtro', () => {
-    expect(avaliarPedido('GET', ['v1', 'Clientes_Omie'], p('select=nome,telefone,cidade&limit=1000&offset=0')).ok).toBe(true);
-    expect(avaliarPedido('GET', ['v1', 'Clientes_Omie'], p('select=*')).ok).toBe(false);
-    expect(avaliarPedido('GET', ['v1', 'Clientes_Omie'], p()).ok).toBe(false);
-    expect(avaliarPedido('GET', ['v1', 'Clientes_Omie'], p('select=nome,email')).ok).toBe(false);
-    expect(avaliarPedido('GET', ['v1', 'Clientes_Omie'], p('select=nome&cpf/cnpj=eq.123')).ok).toBe(false);
+  it('cadastro Omie: só razão social, telefone e cidade, sem filtro', () => {
+    expect(avaliarPedido('GET', ['v1', 'portal_nt_clientes_cadastro_omie'], p('select=razao_social,telefone,cidade&limit=1000&offset=0')).ok).toBe(true);
+    expect(avaliarPedido('GET', ['v1', 'portal_nt_clientes_cadastro_omie'], p('select=*')).ok).toBe(false);
+    expect(avaliarPedido('GET', ['v1', 'Clientes_Omie'], p('select=nome,telefone,cidade')).ok).toBe(false);
+    expect(avaliarPedido('GET', ['v1', 'portal_nt_clientes_cadastro_omie'], p()).ok).toBe(false);
+    expect(avaliarPedido('GET', ['v1', 'portal_nt_clientes_cadastro_omie'], p('select=razao_social,email')).ok).toBe(false);
+    expect(avaliarPedido('GET', ['v1', 'portal_nt_clientes_cadastro_omie'], p('select=razao_social&cnpj_cpf=eq.123')).ok).toBe(false);
   });
 
   it('nega caminho estranho', () => {

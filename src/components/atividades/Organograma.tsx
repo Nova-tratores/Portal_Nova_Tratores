@@ -4,9 +4,9 @@
 // Tarefas (listas do Pós-vendas e do Mariano, por função → pessoa; lista e matriz) e Funções
 // (admin diz quem é "Auxiliar Adm 1" etc.). Admin escolhe o chefe na janela da pessoa.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { RefreshCw, X, Crown, EyeOff, Eye, Network, ListChecks, Users, Pencil, Search } from 'lucide-react'
+import { RefreshCw, X, Crown, EyeOff, Eye, Network, ListChecks, Users, Pencil, Search, ArrowUp, ArrowDown } from 'lucide-react'
 import { authHeaders } from '@/lib/auth/client'
-import { montarArvore, contarEquipe, criaCiclo, semAcento, type NoOrg, type PessoaOrg, type VinculoOrg } from '@/lib/organograma/arvore'
+import { montarArvore, contarEquipe, criaCiclo, semAcento, planejarMover, type NoOrg, type PessoaOrg, type VinculoOrg, type PosicaoSoltar } from '@/lib/organograma/arvore'
 import { ligarFuncoes, tarefasPorPessoa, funcoesDaPessoa, tarefasSemPessoa, ORIGENS, alternarOrdem, ordenarPor, type Ordem, type TarefaOrg, type LigacaoFuncao } from '@/lib/organograma/tarefas'
 import { fichaVazia, nomeDaFicha, tipoPadrao, type FichaFuncao } from '@/lib/organograma/fichas'
 import FichaFuncaoJanela from './FichaFuncao'
@@ -36,8 +36,20 @@ const sub: React.CSSProperties = { fontSize: '12px', color: 'var(--portal-text-m
 const inp: React.CSSProperties = { padding: '8px 12px', borderRadius: '10px', background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', color: 'var(--portal-text)', fontSize: '13px', fontFamily: 'Inter', outline: 'none' }
 const rotuloSecao: React.CSSProperties = { fontSize: 11, fontWeight: 700, color: 'var(--portal-text-muted)', textTransform: 'uppercase', letterSpacing: 1 }
 
-type Ctx = { sel: string | null; onSel: (c: string) => void; nTarefas: Map<string, number> }
-const CtxOrg = createContext<Ctx>({ sel: null, onSel: () => {}, nTarefas: new Map() })
+type Ctx = {
+  sel: string | null; onSel: (c: string) => void; nTarefas: Map<string, number>
+  /** admin com a migration: pode arrastar os cartões */
+  arrastar: boolean; arrastando: string | null; setArrastando: (c: string | null) => void
+  onSoltar: (pessoa: string, alvo: string, pos: PosicaoSoltar) => void
+}
+const CtxOrg = createContext<Ctx>({ sel: null, onSel: () => {}, nTarefas: new Map(), arrastar: false, arrastando: null, setArrastando: () => {}, onSoltar: () => {} })
+
+/** Borda de cima/baixo do cartão = ao lado (antes/depois); meio = vira da equipe. */
+function posicaoNoCartao(e: React.DragEvent<HTMLElement>): PosicaoSoltar {
+  const r = e.currentTarget.getBoundingClientRect()
+  const y = (e.clientY - r.top) / r.height
+  return y < 0.28 ? 'antes' : y > 0.72 ? 'depois' : 'dentro'
+}
 
 function Avatar({ p, tam = 36 }: { p: PessoaOrg; tam?: number }) {
   const [erro, setErro] = useState(false)
@@ -48,13 +60,28 @@ function Avatar({ p, tam = 36 }: { p: PessoaOrg; tam?: number }) {
   return <span className={css.avatar} style={{ background: corDe(p.setor), width: tam, height: tam, flexBasis: tam }}>{iniciais(p.nome)}</span>
 }
 
-function Cartao({ n }: { n: NoOrg }) {
-  const { sel, onSel, nTarefas } = useContext(CtxOrg)
+function Cartao({ n, arrastavel = true }: { n: NoOrg; arrastavel?: boolean }) {
+  const { sel, onSel, nTarefas, arrastar, arrastando, setArrastando, onSoltar } = useContext(CtxOrg)
+  const [sobre, setSobre] = useState<PosicaoSoltar | null>(null)
   const p = n.pessoa
   const equipe = contarEquipe(n)
   const nt = nTarefas.get(p.chave) || 0
+  const pode = arrastar && arrastavel
+  const alvoValido = pode && !!arrastando && arrastando !== p.chave
+  const marca: React.CSSProperties = sobre && alvoValido
+    ? sobre === 'dentro' ? { outline: '2.5px dashed #0369a1', outlineOffset: 2 } : { boxShadow: `0 ${sobre === 'antes' ? -5 : 5}px 0 0 #0369a1` }
+    : {}
   return (
-    <button type="button" onClick={() => onSel(p.chave)} className={`${css.cartao} ${sel === p.chave ? css.cartaoSel : ''}`} style={{ borderTop: `4px solid ${corDe(p.setor)}` }}>
+    <div role="button" tabIndex={0} onClick={() => onSel(p.chave)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSel(p.chave) } }}
+      draggable={pode}
+      onDragStart={pode ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.chave); setArrastando(p.chave) } : undefined}
+      onDragEnd={pode ? () => { setArrastando(null); setSobre(null) } : undefined}
+      onDragOver={alvoValido ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const pos = posicaoNoCartao(e); if (pos !== sobre) setSobre(pos) } : undefined}
+      onDragLeave={alvoValido ? () => setSobre(null) : undefined}
+      onDrop={alvoValido ? (e) => { e.preventDefault(); const pos = posicaoNoCartao(e); setSobre(null); setArrastando(null); onSoltar(arrastando!, p.chave, pos) } : undefined}
+      title={pode ? 'Arraste: solte no meio de alguém para pôr na equipe dele; na borda de cima/baixo para pôr antes/depois' : undefined}
+      className={`${css.cartao} ${sel === p.chave ? css.cartaoSel : ''}`}
+      style={{ borderTop: `4px solid ${corDe(p.setor)}`, cursor: pode ? 'grab' : 'pointer', opacity: arrastando === p.chave ? 0.45 : 1, ...marca }}>
       <div className={css.topoCartao}>
         <Avatar p={p} />
         <div style={{ minWidth: 0 }}>
@@ -70,7 +97,7 @@ function Cartao({ n }: { n: NoOrg }) {
         {equipe > 0 && <span className={css.selo} style={{ background: '#e0f2fe', color: '#075985' }}>equipe {equipe}</span>}
         {p.origem === 'rh' && <span className={css.selo} style={{ background: '#f1f5f9', color: '#475569' }} title="Está no RH, sem login no portal">sem login</span>}
       </div>
-    </button>
+    </div>
   )
 }
 
@@ -113,9 +140,10 @@ function ChipsFuncao({ funcoes, ligacoes, pessoas }: { funcoes: string[]; ligaco
   )
 }
 
-function Janela({ p, dados, salvando, erro, tarefas, funcoes, onFechar, onSalvar }: {
+function Janela({ p, dados, salvando, erro, tarefas, funcoes, vizinhos, onFechar, onSalvar, onMover }: {
   p: PessoaOrg; dados: Resp; salvando: boolean; erro: string; tarefas: TarefaOrg[]; funcoes: string[]
-  onFechar: () => void; onSalvar: (m: Partial<VinculoOrg>) => Promise<boolean>
+  vizinhos: { antes: string | null; depois: string | null }
+  onFechar: () => void; onSalvar: (m: Partial<VinculoOrg>) => Promise<boolean>; onMover: (alvo: string, pos: PosicaoSoltar) => void
 }) {
   const v = dados.vinculos.find((x) => x.pessoa_chave === p.chave)
   const chefeAtual = v?.topo ? '__topo' : (v?.gestor_chave || '')
@@ -196,6 +224,13 @@ function Janela({ p, dados, salvando, erro, tarefas, funcoes, onFechar, onSalvar
               {salvo && <span style={{ fontSize: 12, color: '#047857', fontWeight: 700 }}>Salvo ✓</span>}
               {!salvo && mudou && !salvando && <span style={{ fontSize: 12, color: 'var(--portal-text-muted)' }}>alterações não salvas</span>}
             </div>
+            {!v?.fora && (vizinhos.antes || vizinhos.depois) && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, fontWeight: 700, color: 'var(--portal-text)' }}>
+                Posição entre os colegas
+                <button disabled={salvando || !vizinhos.antes} onClick={() => vizinhos.antes && onMover(vizinhos.antes, 'antes')} style={{ ...inp, minHeight: 40, padding: '6px 12px', cursor: 'pointer', display: 'inline-flex', gap: 4, alignItems: 'center', opacity: vizinhos.antes ? 1 : 0.4 }}><ArrowUp size={14} /> Antes</button>
+                <button disabled={salvando || !vizinhos.depois} onClick={() => vizinhos.depois && onMover(vizinhos.depois, 'depois')} style={{ ...inp, minHeight: 40, padding: '6px 12px', cursor: 'pointer', display: 'inline-flex', gap: 4, alignItems: 'center', opacity: vizinhos.depois ? 1 : 0.4 }}><ArrowDown size={14} /> Depois</button>
+              </div>
+            )}
             <button disabled={salvando} onClick={() => onSalvar({ fora: !v?.fora })} style={{ ...inp, cursor: 'pointer', fontSize: 12, display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
               {v?.fora ? <><Eye size={14} /> Voltar para o organograma</> : <><EyeOff size={14} /> Tirar do organograma (não é da equipe / saiu)</>}
             </button>
@@ -656,6 +691,9 @@ export default function Organograma() {
   const [verFora, setVerFora] = useState(false)
   const [modo, setModo] = useState<'arvore' | 'tarefas' | 'funcoes'>('arvore')
   const [fichaAberta, setFichaAberta] = useState<string | null>(null)
+  const [arrastando, setArrastando] = useState<string | null>(null)
+  const [movendo, setMovendo] = useState(false)
+  const [avisoMover, setAvisoMover] = useState<{ txt: string; ok: boolean } | null>(null)
 
   const carregar = useCallback(async () => {
     setCarregando(true); setErro('')
@@ -677,6 +715,47 @@ export default function Organograma() {
   const mudarFicha = (funcao: string, patch: Partial<FichaFuncao>) => setDados((d) => d && ({
     ...d, funcoes: [...d.funcoes.filter((x) => x.funcao !== funcao), { ...(d.funcoes.find((x) => x.funcao === funcao) || fichaVazia(funcao)), ...patch }],
   }))
+
+  /** Arrastou `pessoa` e soltou em `alvo`: grava o novo chefe e a ordem dos colegas. */
+  const mover = async (pessoa: string, alvo: string, pos: PosicaoSoltar) => {
+    if (!dados || movendo) return
+    const plano = planejarMover(dados.pessoas, dados.vinculos, pessoa, alvo, pos)
+    if ('erro' in plano) { setAvisoMover({ txt: plano.erro, ok: false }); return }
+    const nome = (c: string) => dados.pessoas.find((x) => x.chave === c)?.nome || 'alguém'
+    setMovendo(true); setAvisoMover(null)
+    try {
+      const r = await fetch('/api/organograma', {
+        method: 'PATCH', headers: { ...(await authHeaders()), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pessoa_chave: pessoa, nome: nome(pessoa), gestor_chave: plano.gestor_chave, topo: plano.topo, irmaos: plano.irmaos }),
+      })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.error || `Erro ${r.status}`)
+      const ordens = (j.ordens || {}) as Record<string, number>
+      setDados((d) => {
+        if (!d) return d
+        const resto = d.vinculos.filter((v) => v.pessoa_chave !== pessoa).map((v) => (v.pessoa_chave in ordens ? { ...v, ordem: ordens[v.pessoa_chave] } : v))
+        const novos = Object.entries(ordens).filter(([c]) => !resto.some((v) => v.pessoa_chave === c))
+          .map(([c, o]) => ({ pessoa_chave: c, gestor_chave: plano.gestor_chave, topo: plano.topo, fora: false, cargo: null, ordem: o }))
+        return { ...d, vinculos: [...resto, ...novos, j.vinculo as VinculoOrg] }
+      })
+      setAvisoMover({ txt: pos === 'dentro' ? `${nome(pessoa)} agora responde a ${nome(alvo)} ✓` : `${nome(pessoa)} foi para ${pos === 'antes' ? 'antes' : 'depois'} de ${nome(alvo)} ✓`, ok: true })
+    } catch (e) { setAvisoMover({ txt: (e as Error).message, ok: false }) } finally { setMovendo(false) }
+  }
+
+  /** Colega de cima e de baixo na árvore (mesmo chefe, mesmo grupo: com equipe × sem equipe). */
+  const vizinhos = useMemo(() => {
+    const out = new Map<string, { antes: string | null; depois: string | null }>()
+    if (!arvore) return out
+    const grupo = (lista: NoOrg[]) => {
+      for (const tipo of [true, false]) {
+        const g = lista.filter((n) => (n.filhos.length > 0) === tipo)
+        g.forEach((n, i) => out.set(n.pessoa.chave, { antes: g[i - 1]?.pessoa.chave || null, depois: g[i + 1]?.pessoa.chave || null }))
+      }
+      for (const n of lista) grupo(n.filhos)
+    }
+    grupo(arvore.raizes); grupo(arvore.aPosicionar)
+    return out
+  }, [arvore])
 
   const salvar = async (m: Partial<VinculoOrg>): Promise<boolean> => {
     if (!sel || !dados) return false
@@ -704,7 +783,7 @@ export default function Organograma() {
   )
 
   return (
-    <CtxOrg.Provider value={{ sel, onSel: setSel, nTarefas }}>
+    <CtxOrg.Provider value={{ sel, onSel: setSel, nTarefas, arrastar: dados.podeEditar && !dados.migracaoFaltando && !movendo, arrastando, setArrastando, onSoltar: mover }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <div style={{ display: 'inline-flex', gap: 2, padding: 3, borderRadius: 10, border: '1px solid var(--portal-border)', background: 'var(--portal-bg-card)' }}>
           {botao('arvore', 'Árvore', <Network size={13} />)}
@@ -742,7 +821,12 @@ export default function Organograma() {
 
       {modo === 'arvore' && (
         <>
-          <p style={{ ...sub, marginBottom: 10 }}>{dados.podeEditar ? 'Clique numa pessoa para escolher o chefe e ver as tarefas.' : 'Clique numa pessoa para ver o detalhe e as tarefas.'}</p>
+          <p style={{ ...sub, marginBottom: 10 }}>{dados.podeEditar
+            ? <>Clique numa pessoa para escolher o chefe e ver as tarefas. <strong>Arraste o cartão</strong>: solte no meio de alguém para pôr na equipe dele, ou na borda de cima/baixo para mudar a ordem (no celular, use Antes/Depois na janela da pessoa).</>
+            : 'Clique numa pessoa para ver o detalhe e as tarefas.'}
+            {movendo && <span style={{ marginLeft: 8, fontWeight: 700 }}>Salvando…</span>}
+            {avisoMover && !movendo && <span style={{ marginLeft: 8, fontWeight: 700, color: avisoMover.ok ? '#047857' : '#b91c1c' }}>{avisoMover.txt}</span>}
+          </p>
           {arvore!.raizes.length > 0 ? (
             <div style={{ ...card, marginBottom: 16, ['--org-linha' as string]: '#cbd5e1' }}>
               <div className={css.palco}>
@@ -776,7 +860,7 @@ export default function Organograma() {
               <button onClick={() => setVerFora(!verFora)} style={{ ...inp, padding: '4px 10px', cursor: 'pointer', fontSize: 12 }}>{verFora ? 'Esconder' : 'Ver'} {arvore!.fora.length} fora do organograma</button>
               {verFora && (
                 <div className={css.solta} style={{ marginTop: 10 }}>
-                  {arvore!.fora.map((p) => <Cartao key={p.chave} n={{ pessoa: p, filhos: [] }} />)}
+                  {arvore!.fora.map((p) => <Cartao key={p.chave} n={{ pessoa: p, filhos: [] }} arrastavel={false} />)}
                 </div>
               )}
             </div>
@@ -797,7 +881,8 @@ export default function Organograma() {
       {pessoaSel && (
         <Janela key={pessoaSel.chave} p={pessoaSel} dados={dados} salvando={salvando} erro={erroSalvar}
           tarefas={porPessoa.get(pessoaSel.chave) || []} funcoes={funcoesDaPessoa(pessoaSel.chave, ligacoes)}
-          onFechar={() => { setSel(null); setErroSalvar('') }} onSalvar={salvar} />
+          vizinhos={vizinhos.get(pessoaSel.chave) || { antes: null, depois: null }}
+          onFechar={() => { setSel(null); setErroSalvar('') }} onSalvar={salvar} onMover={(alvo, pos) => mover(pessoaSel.chave, alvo, pos)} />
       )}
     </CtxOrg.Provider>
   )

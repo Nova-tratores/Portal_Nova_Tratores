@@ -102,7 +102,10 @@ describe('busca livre (Tudo)', () => {
   it('por campo', () => {
     expect(filtroBusca('001602', 'os')).toBe('os_num.eq.1602');
     expect(filtroBusca('7198', 'pedido')).toBe('pedido_num.eq.7198');
-    expect(filtroBusca('515688', 'nota')).toBe('numero.eq.515688');
+    expect(filtroBusca('515688', 'nota')).toBe('numero.eq.515688,and(origem_tabela.eq.recebimentos_nfe,numero.like.515688*)');
+    // CT-e da Rodonaves: o papel mostra "647685", o número é 64768503
+    expect(filtroBusca('647685', 'nota')).toContain('numero.like.647685*');
+    expect(filtroBusca('1234', 'nota')).toBe('numero.eq.1234');
     expect(filtroBusca('35261044552685000154550030005156881813887116', 'nota')).toBe('chave_nfe.ilike.*35261044552685000154550030005156881813887116*');
     expect(filtroBusca('Mabraco', 'cliente')).toBe('parte_nome.ilike."*Mabraco*"');
     expect(filtroBusca('44552685000154', 'cliente')).toBe('parte_doc.ilike.*44552685000154*');

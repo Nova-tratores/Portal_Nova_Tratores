@@ -4,11 +4,12 @@
 export const TABELAS_LEITURA: ReadonlySet<string> = new Set([
   'lupa_maquinas', 'lupa_uso_solo', 'pecuaria', 'lavouras_temporarias', 'lavouras_permanentes',
   'municipio_pontos', 'municipio_relevo', 'hidrologia_municipio', 'temperatura_municipio',
-  'tratores', 'renagro_registros', 'Clientes_Omie',
+  'tratores', 'renagro_registros', 'portal_nt_clientes_cadastro_omie',
 ]);
 /** Tabelas com dado pessoal: só estas colunas, e sem filtro (nada de procurar por CPF). */
 const COLUNAS_LIMITADAS: Record<string, ReadonlySet<string>> = {
-  Clientes_Omie: new Set(['nome', 'telefone', 'cidade']), // telefone e cidade do cliente na aba Vendas
+  // telefone e cidade do cliente na aba Vendas (era a Clientes_Omie, aposentada em 12/2026)
+  portal_nt_clientes_cadastro_omie: new Set(['razao_social', 'telefone', 'cidade']),
 };
 const PARAMS_SEM_FILTRO = new Set(['select', 'limit', 'offset', 'order']);
 export const FUNCOES: ReadonlySet<string> = new Set([

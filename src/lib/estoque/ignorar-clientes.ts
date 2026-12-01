@@ -1,8 +1,8 @@
 // Filtro de clientes ignorados (CNPJs a não contabilizar — vendas entre lojas).
 // Portado de server.js (getIgnorarClientes/getIgnorarFiltro/invalidarIgnorarCache).
 //
-// Coluna em Clientes_Omie é `cpf/cnpj` (com BARRA no nome) → usar .filter(),
-// não .eq(); e a máscara BR é obrigatória. Ver memória clientes_omie_schema.
+// CNPJ → código/nome pelo cadastro Omie (portal_nt_clientes_cadastro_omie,
+// coluna cnpj_cpf com a máscara BR). A antiga Clientes_Omie saiu de uso em 12/2026.
 
 import { supabase } from './supabase';
 import { fmtCnpjBR } from './utils';
@@ -41,21 +41,8 @@ export async function getIgnorarClientes(conta: ContaFiltro): Promise<IgnorarCli
   const nomesResolvidos: string[] = [];
   for (const cnpj of cnpjs) {
     const fmt = fmtCnpjBR(cnpj);
-    try {
-      const { data: cli } = await supabase
-        .from('Clientes_Omie')
-        .select('id,nome')
-        .filter('cpf/cnpj', 'eq', fmt);
-      for (const c of (cli || []) as Array<{ id?: unknown; nome?: unknown }>) {
-        if (c.id) codigos.push(String(c.id));
-        if (c.nome) nomesResolvidos.push(String(c.nome));
-      }
-    } catch {
-      /* ignora */
-    }
-    // O mesmo CNPJ tem um código de cliente em CADA Omie (Nova e Castro).
-    // Clientes_Omie só traz o da Nova — sem isto a venda da Castro para a Nova
-    // (código 5234748319 na Castro) continuava contando como venda.
+    // O mesmo CNPJ tem um código de cliente em CADA Omie (Nova e Castro); o
+    // cadastro traz os dois (a venda da Castro para a Nova é o código 5234748319).
     try {
       const { data: cad } = await supabase
         .from('portal_nt_clientes_cadastro_omie')

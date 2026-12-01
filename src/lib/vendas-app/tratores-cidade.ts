@@ -1,7 +1,7 @@
 // Cidade de um trator vendido (tabela `tratores`, controle de revisões). Lá o
 // cliente e a cidade são digitados à mão e a cidade erra bastante (o Uguccione
 // está como PIRAJU e é de Carlópolis; o Laudair como RIBEIRÃO BONITO). Regra:
-// achou o cliente no Clientes_Omie pelo nome → vale a cidade do Omie; senão, a
+// achou o cliente no cadastro Omie pelo nome → vale a cidade do Omie; senão, a
 // digitada. Mesma regra do app de vendas (vendas-pwa/src/lib/tratoresCidade.js),
 // aqui comparando município por `chaveMunicipio`. Regras puras.
 import { chaveMunicipio } from './tratores-territorio';
@@ -28,7 +28,7 @@ export function umaLetraDeDiferenca(a: string, b: string): boolean {
 
 export interface ClienteOmieIdx { k: string; cidade: string }
 
-/** Linhas do Clientes_Omie ({ nome, cidade }) prontas para procurar. */
+/** Linhas do cadastro Omie ({ nome, cidade }) prontas para procurar. */
 export function indexarClientesOmie(rows: { nome: string | null; cidade: string | null }[]): ClienteOmieIdx[] {
   return (rows || []).map((c) => ({ k: nomeChave(c.nome), cidade: String(c.cidade || '').trim() }))
     .filter((c) => c.k.length > 2 && c.cidade);

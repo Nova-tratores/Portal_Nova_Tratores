@@ -1,8 +1,8 @@
 // /financeiro/notas — regras PURAS (client-safe) do tipo da nota, dos filtros do
 // cabeçalho da tabela e dos relatórios exportáveis (José, 10/11/2026).
 //
-// Tipo: NFS-e · NF-e Peças · NF-e Máquinas · NF-e Peças e Máquinas · NF-e outras · Entrada
-// (coluna `categoria`, sql/notas-fiscais-categoria.sql). Sem a migration a tela cai para
+// Tipo: NFS-e · NF-e Peças · NF-e Máquinas · NF-e Peças e Máquinas · NF-e outras · Entrada ·
+// CT-e (frete) (coluna `categoria`, sql/notas-fiscais-categoria.sql + sql/notas-fiscais-cte.sql). Sem a migration a tela cai para
 // o `tipo` cru (NFS-e / NF-e / Entrada).
 //
 // Os filtros do cabeçalho viram operações do PostgREST (`opsFiltrosColuna`) — a lista é
@@ -12,9 +12,12 @@ import { type LinhaDoc, type TipoNota, chassiPrincipal, semZeros } from './cache
 // ---------------------------------------------------------------------------
 // Tipo da nota
 // ---------------------------------------------------------------------------
-export type Categoria = 'nfs' | 'nfe_pecas' | 'nfe_maquinas' | 'nfe_mista' | 'nfe_outras' | 'entrada';
+export type Categoria = 'nfs' | 'nfe_pecas' | 'nfe_maquinas' | 'nfe_mista' | 'nfe_outras' | 'entrada' | 'cte';
 
-export const CATEGORIAS: Categoria[] = ['nfs', 'nfe_pecas', 'nfe_maquinas', 'nfe_mista', 'nfe_outras', 'entrada'];
+export const CATEGORIAS: Categoria[] = ['nfs', 'nfe_pecas', 'nfe_maquinas', 'nfe_mista', 'nfe_outras', 'entrada', 'cte'];
+
+/** Categorias que moram em tipo = 'entrada' (só quem tem Recebimentos vê). */
+export const CATEGORIAS_ENTRADA: Categoria[] = ['entrada', 'cte'];
 
 export const ROTULO_CATEGORIA: Record<Categoria, string> = {
   nfs: 'NFS-e',
@@ -23,6 +26,7 @@ export const ROTULO_CATEGORIA: Record<Categoria, string> = {
   nfe_mista: 'NF-e Peças e Máquinas',
   nfe_outras: 'NF-e outras',
   entrada: 'Entrada',
+  cte: 'CT-e (frete)',
 };
 
 export const DICA_CATEGORIA: Record<Categoria, string> = {
@@ -32,6 +36,7 @@ export const DICA_CATEGORIA: Record<Categoria, string> = {
   nfe_mista: 'Nota de produto com peças e máquinas juntas',
   nfe_outras: 'Nota de produto sem itens de venda no portal (remessa, devolução, pedido fora da pasta…)',
   entrada: 'Nota de entrada (compra)',
+  cte: 'Conhecimento de transporte recebido (só os dados: a Omie não entrega o PDF/XML do CT-e de terceiros)',
 };
 
 export const COR_CATEGORIA: Record<Categoria, string> = {
@@ -41,6 +46,7 @@ export const COR_CATEGORIA: Record<Categoria, string> = {
   nfe_mista: '#9333ea',
   nfe_outras: '#64748b',
   entrada: '#047857',
+  cte: '#a16207',
 };
 
 export function ehCategoria(v: unknown): v is Categoria {
@@ -63,14 +69,14 @@ export function rotuloCategoria(l: Pick<LinhaDoc, 'tipo' | 'categoria'>): string
 
 /** `tipo` do banco que contém a categoria (filtro quando a coluna não existe). */
 export function tipoDaCategoria(c: Categoria): TipoNota {
-  return c === 'nfs' ? 'saida_servico' : c === 'entrada' ? 'entrada' : 'saida_produto';
+  return c === 'nfs' ? 'saida_servico' : CATEGORIAS_ENTRADA.includes(c) ? 'entrada' : 'saida_produto';
 }
 
 /** Categorias que fazem sentido na aba (Saída · Entrada · Todas). */
 export function categoriasDaAba(aba: 'saida' | 'entrada' | 'todas', podeEntrada: boolean): Categoria[] {
-  if (aba === 'entrada') return ['entrada'];
-  if (aba === 'saida') return CATEGORIAS.filter((c) => c !== 'entrada');
-  return podeEntrada ? CATEGORIAS : CATEGORIAS.filter((c) => c !== 'entrada');
+  if (aba === 'entrada') return [...CATEGORIAS_ENTRADA];
+  if (aba === 'saida') return CATEGORIAS.filter((c) => !CATEGORIAS_ENTRADA.includes(c));
+  return podeEntrada ? CATEGORIAS : CATEGORIAS.filter((c) => !CATEGORIAS_ENTRADA.includes(c));
 }
 
 // ---------------------------------------------------------------------------

@@ -33,19 +33,19 @@ export function OPTIONS(req: NextRequest) {
 
 type Quem = { tipo: 'vendedor'; vendedorId: number } | { tipo: 'supervisor' } | null;
 
-// Clientes_Omie (nome → cidade) para corrigir a cidade dos tratores vendidos.
+// Cadastro Omie (portal_nt_clientes_cadastro_omie, NOVA + CASTRO; nome → cidade) para corrigir a cidade dos tratores vendidos.
 // ~3 mil linhas, muda pouco: 6 h no processo. Falhou = cidade digitada (como antes).
 let cacheOmie: { at: number; idx: ClienteOmieIdx[] } | null = null;
 async function clientesOmie(): Promise<ClienteOmieIdx[]> {
   if (cacheOmie && Date.now() - cacheOmie.at < 6 * 3600_000) return cacheOmie.idx;
   try {
-    const { data: rows, error } = await paginar<{ nome: string | null; cidade: string | null }>((de, ate) =>
-      supabaseAdmin.from('Clientes_Omie').select('nome, cidade').order('id').range(de, ate));
+    const { data: rows, error } = await paginar<{ razao_social: string | null; cidade: string | null }>((de, ate) =>
+      supabaseAdmin.from('portal_nt_clientes_cadastro_omie').select('razao_social, cidade').order('cod_cli').range(de, ate));
     if (error) throw new Error(error.message);
-    cacheOmie = { at: Date.now(), idx: indexarClientesOmie(rows) };
+    cacheOmie = { at: Date.now(), idx: indexarClientesOmie((rows || []).map((r) => ({ nome: r.razao_social, cidade: r.cidade }))) };
     return cacheOmie.idx;
   } catch (e) {
-    console.warn('[territorio] Clientes_Omie:', e);
+    console.warn('[territorio] cadastro Omie:', e);
     return cacheOmie?.idx || [];
   }
 }

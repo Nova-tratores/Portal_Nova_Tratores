@@ -90,7 +90,7 @@ export function diasUteisAteHojeNoAno(ano: number): number {
   return count;
 }
 
-/** Máscara CNPJ BR (00.000.000/0000-00) — usada para casar com Clientes_Omie. */
+/** Máscara CNPJ BR (00.000.000/0000-00) — usada para casar com o cnpj_cpf do cadastro Omie. */
 export function fmtCnpjBR(cnpj: string | null | undefined): string {
   const d = (cnpj || '').replace(/\D/g, '');
   if (d.length !== 14) return cnpj || '';

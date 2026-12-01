@@ -2256,8 +2256,6 @@ async function carregarClientesGrupo() {
     cnpjs.forEach(d => { docs.push(d, fmt(d)); });
     const { data: cad } = await supabase.from('portal_nt_clientes_cadastro_omie').select('cod_cli').in('cnpj_cpf', docs);
     (cad || []).forEach(r => { if (r.cod_cli) set.add(String(r.cod_cli)); });
-    const { data: cli } = await supabase.from('Clientes_Omie').select('id').in('"cpf/cnpj"', docs);
-    (cli || []).forEach(r => { if (r.id) set.add(String(r.id)); });
   } catch (e) {
     console.warn('[clientes-grupo] erro ao carregar:', e.message);
   }

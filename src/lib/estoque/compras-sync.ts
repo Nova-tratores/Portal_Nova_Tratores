@@ -345,14 +345,14 @@ async function popularComprasConta(conta: Conta, de: string, ate: string, janela
     const codsFornArr = [...codsFornecedor];
     for (let i = 0; i < codsFornArr.length; i += 50) {
       const lote = codsFornArr.slice(i, i + 50);
-      const { data: clientes } = await supabase.from('Clientes_Omie').select('id,nome').in('id', lote);
-      if (clientes) (clientes as Array<{ id: unknown; nome?: string }>).forEach((c) => { if (c.nome) nomeFornMap[String(c.id)] = c.nome; });
+      const { data: clientes } = await supabase.from('portal_nt_clientes_cadastro_omie').select('cod_cli,razao_social').in('cod_cli', lote);
+      if (clientes) (clientes as Array<{ cod_cli: unknown; razao_social?: string }>).forEach((c) => { if (c.razao_social) nomeFornMap[String(c.cod_cli)] = c.razao_social; });
     }
     const codsEmit = [...new Set(notasCompletas.map((n) => n.ncod_emp_emit).filter(Boolean))] as number[];
     for (let i = 0; i < codsEmit.length; i += 50) {
       const lote = codsEmit.slice(i, i + 50);
-      const { data: clientes } = await supabase.from('Clientes_Omie').select('id,nome').in('id', lote);
-      if (clientes) (clientes as Array<{ id: unknown; nome?: string }>).forEach((c) => { if (c.nome) nomeFornMap[String(c.id)] = c.nome; });
+      const { data: clientes } = await supabase.from('portal_nt_clientes_cadastro_omie').select('cod_cli,razao_social').in('cod_cli', lote);
+      if (clientes) (clientes as Array<{ cod_cli: unknown; razao_social?: string }>).forEach((c) => { if (c.razao_social) nomeFornMap[String(c.cod_cli)] = c.razao_social; });
     }
 
     notasCompletas.forEach((n) => {

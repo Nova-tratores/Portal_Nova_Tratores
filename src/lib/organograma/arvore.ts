@@ -154,3 +154,47 @@ export function montarArvore(pessoas: PessoaOrg[], vinculos: VinculoOrg[]): { ra
 export function contarEquipe(n: NoOrg): number {
   return n.filhos.reduce((s, f) => s + 1 + contarEquipe(f), 0);
 }
+
+/** Onde o cartão foi solto: no meio de outro (vira da equipe dele) ou na borda (fica ao lado, antes/depois). */
+export type PosicaoSoltar = 'dentro' | 'antes' | 'depois';
+
+export interface PlanoMover {
+  gestor_chave: string | null;
+  topo: boolean;
+  /** Ordem final dos colegas sob o mesmo chefe (inclui a pessoa movida). */
+  irmaos: string[];
+}
+
+/**
+ * Arrastar e soltar no organograma: diz o novo chefe da pessoa e a ordem dos colegas.
+ * Colegas = mesmo chefe (ou todos do topo / todos "a posicionar"), na ordem em que a árvore mostra.
+ */
+export function planejarMover(
+  pessoas: PessoaOrg[], vinculos: VinculoOrg[], pessoa: string, alvo: string, pos: PosicaoSoltar,
+): PlanoMover | { erro: string } {
+  if (pessoa === alvo) return { erro: 'Solte em outra pessoa.' };
+  const vinc = new Map(vinculos.map((v) => [v.pessoa_chave, v]));
+  const va = vinc.get(alvo);
+  let gestor: string | null;
+  let topo: boolean;
+  if (pos === 'dentro') { gestor = alvo; topo = false; }
+  else if (va?.topo) { gestor = null; topo = true; }
+  else { gestor = va?.gestor_chave || null; topo = false; }
+  if (criaCiclo(pessoa, gestor, vinculos.filter((v) => v.pessoa_chave !== pessoa))) {
+    return { erro: 'Essa pessoa está acima de quem você escolheu — não dá para pô-la abaixo da própria equipe.' };
+  }
+  const nome = new Map(pessoas.map((p) => [p.chave, p.nome]));
+  const mesmoLugar = (chave: string) => {
+    const v = vinc.get(chave);
+    if (v?.fora) return false;
+    if (topo) return !!v?.topo;
+    if (gestor) return v?.gestor_chave === gestor && !v?.topo;
+    return !v?.topo && !v?.gestor_chave;
+  };
+  const colegas = pessoas.map((p) => p.chave).filter((c) => c !== pessoa && mesmoLugar(c))
+    .sort((a, b) => (vinc.get(a)?.ordem || 0) - (vinc.get(b)?.ordem || 0) || (nome.get(a) || '').localeCompare(nome.get(b) || '', 'pt-BR'));
+  const i = colegas.indexOf(alvo);
+  if (pos === 'dentro' || i < 0) colegas.push(pessoa);
+  else colegas.splice(pos === 'antes' ? i : i + 1, 0, pessoa);
+  return { gestor_chave: gestor, topo, irmaos: colegas };
+}

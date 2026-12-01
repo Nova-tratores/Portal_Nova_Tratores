@@ -14,6 +14,7 @@
 import { supabaseAdmin } from '@/lib/server/supabase-admin';
 import { obterIdNfePorChave, obterDanfeDfe, obterUrlDanfe, obterUrlNFSePdf } from '@/lib/ajustes/omie';
 import type { Conta } from '@/lib/ajustes/conta';
+import { ehCte } from '@/lib/ajustes/recebimento-regras';
 import {
   type LinhaDoc, type Cobertura, MAX_TENTATIVAS, caminhoArquivo, proximaTentativa, adiarPendente,
   ehPdf, ehBloqueioOmie, ehOmieFora, ehNaoConcluida, pareceUrl, desescaparXml,
@@ -84,6 +85,8 @@ async function vincularNotas(r: ResultadoIndexar, desde?: string | null): Promis
   const v = await supabaseAdmin.rpc('notas_fiscais_vincular', { p_desde: desde ?? null });
   // notas de ENTRADA: chassis dos itens (sql/notas-maquina-entrada.sql; sem ela, só pula)
   await supabaseAdmin.rpc('notas_fiscais_vincular_entrada', { p_desde: desde ?? null }).then(() => {}, () => {});
+  // CT-e recebidos (espelho dos Recebimentos) — sql/notas-fiscais-cte.sql; sem ela, só pula
+  await supabaseAdmin.rpc('notas_fiscais_indexar_cte').then(() => {}, () => {});
   // tipo da nota (NF-e peças/máquinas/mista…) pelos itens do pedido — sql/notas-fiscais-categoria.sql; sem ela, só pula
   await supabaseAdmin.rpc('notas_fiscais_categorizar', { p_desde: desde ?? null }).then(() => {}, () => {});
   if (v.error) return { ...r, vinculosErro: v.error.message };
@@ -151,6 +154,8 @@ export async function obterDocumentoOmie(l: LinhaDoc): Promise<DocumentoOmie> {
     const xml = await obterXml(r?.xml);   // cXmlNFSe é uma URL temporária
     return { pdf, xml, motivo: !pdf && !xml ? 'ObterNFSe sem PDF/XML' : undefined };
   }
+  // CT-e de terceiros: a Omie não entrega PDF/XML (sondado 01/12/2026) — não gasta chamada
+  if (ehCte(l.chave_nfe)) return { pdf: null, xml: null, motivo: 'CT-e: a Omie não entrega o PDF/XML do CT-e de terceiros' };
   // NF-e (entrada ou saída de produto): DfeDocs/ObterNfe pelo id interno
   let nId: number | null = Number(l.n_cod_nf) || null;
   let d: Awaited<ReturnType<typeof obterDanfeDfe>> | null = null;
@@ -304,7 +309,8 @@ export async function lerArquivo(path: string): Promise<Buffer | null> {
 /** Contagens para a faixa de cobertura. */
 export async function cobertura(conta?: string, opts: { semEntrada?: boolean } = {}): Promise<Cobertura> {
   const base = () => {
-    let q = supabaseAdmin.from('notas_fiscais_docs').select('id', { count: 'exact', head: true });
+    // CT-e fica fora: a Omie não entrega o documento, não é "falta guardar"
+    let q = supabaseAdmin.from('notas_fiscais_docs').select('id', { count: 'exact', head: true }).neq('origem_tabela', 'recebimentos_nfe');
     if (conta) q = q.eq('conta_omie', String(conta).toUpperCase());
     if (opts.semEntrada) q = q.neq('tipo', 'entrada'); // quem não tem recebimentos não vê entrada
     return q;
