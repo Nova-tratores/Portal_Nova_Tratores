@@ -529,11 +529,15 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
                         </span>
                       </td>
                       <td style={{ ...td, whiteSpace: 'nowrap' }}>
+                        {n.categoria === 'cte' ? (
+                          <span style={{ fontSize: 13.5, color: apagado }} title="A Omie não entrega o PDF/XML do CT-e de terceiros. O DACTE fica com quem recebeu o frete.">só os dados</span>
+                        ) : (
                         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                           <button onClick={() => verPdf(n)} style={linkBtn} title={n.pdf_path ? 'PDF guardado no portal' : 'Busca na Omie e guarda'}><FileText size={13} /> Ver PDF</button>
                           {podeXml && <button onClick={() => baixarXml(n)} disabled={ocupado === n.id} style={linkBtn} title={n.xml_path ? 'XML guardado no portal' : 'Busca na Omie e guarda'}><Download size={13} /> XML</button>}
                           {s !== 'completa' && <button onClick={() => guardarAgora(n)} disabled={ocupado === n.id} style={{ ...linkBtn, color: apagado }} title="Guardar agora: busca o PDF e o XML desta nota na Omie" aria-label="Guardar agora"><RefreshCw size={13} className={ocupado === n.id ? 'animate-spin' : ''} /></button>}
                         </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -554,8 +558,9 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
         <>
           <div style={{ position: 'fixed', inset: 0, zIndex: 60 }} onClick={() => setMenuNf(null)} />
           <div role="menu" className="nf-menu" style={{ left: menuNf.x, top: menuNf.y }}>
-            <button type="button" role="menuitem" onClick={() => { verPdf(menuNf.n); setMenuNf(null); }}><FileText size={15} /> Ver PDF</button>
-            {podeXml && <button type="button" role="menuitem" disabled={ocupado === menuNf.n.id} onClick={() => { baixarXml(menuNf.n); setMenuNf(null); }}><Download size={15} /> Baixar XML</button>}
+            {menuNf.n.categoria === 'cte' && <div style={{ fontSize: 13, padding: '6px 11px', color: apagado }}>CT-e: a Omie não entrega PDF/XML</div>}
+            {menuNf.n.categoria !== 'cte' && <button type="button" role="menuitem" onClick={() => { verPdf(menuNf.n); setMenuNf(null); }}><FileText size={15} /> Ver PDF</button>}
+            {podeXml && menuNf.n.categoria !== 'cte' && <button type="button" role="menuitem" disabled={ocupado === menuNf.n.id} onClick={() => { baixarXml(menuNf.n); setMenuNf(null); }}><Download size={15} /> Baixar XML</button>}
           </div>
         </>
       )}

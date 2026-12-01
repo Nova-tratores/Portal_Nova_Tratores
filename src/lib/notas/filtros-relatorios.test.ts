@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { colunaBanco } from './cache-regras';
 import {
-  categoriaDe, rotuloCategoria, categoriasDaAba, lerFiltrosColuna, escreverFiltrosColuna, contarFiltrosColuna, opsFiltrosColuna,
+  categoriaDe, rotuloCategoria, categoriasDaAba, tipoDaCategoria, lerFiltrosColuna, escreverFiltrosColuna, contarFiltrosColuna, opsFiltrosColuna,
   numeroBR, somar, montarRelatorio, relatorioCsv, FILTROS_VAZIOS, type LinhaRel,
 } from './filtros-relatorios';
 
@@ -20,7 +20,10 @@ describe('tipo da nota', () => {
     expect(rotuloCategoria({ tipo: 'saida_produto', categoria: 'nfe_mista' })).toBe('NF-e Peças e Máquinas');
   });
   it('categorias da aba', () => {
-    expect(categoriasDaAba('entrada', true)).toEqual(['entrada']);
+    expect(categoriasDaAba('entrada', true)).toEqual(['entrada', 'cte']);
+    expect(categoriasDaAba('saida', true)).not.toContain('cte');
+    expect(categoriasDaAba('todas', false)).not.toContain('cte');
+    expect(tipoDaCategoria('cte')).toBe('entrada');
     expect(categoriasDaAba('saida', true)).not.toContain('entrada');
     expect(categoriasDaAba('todas', false)).not.toContain('entrada');
   });

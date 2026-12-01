@@ -192,6 +192,12 @@ function ilike(col: string, texto: string): string {
 /** Monta o `or=` do PostgREST para a busca. `campo` restringe a coluna; em
  *  `auto` um número procura nota, pedido e OS ao mesmo tempo (e CNPJ só com
  *  6+ dígitos — "6075" casaria qualquer CNPJ que contenha 6075). */
+/** CT-e: algumas transportadoras imprimem só o começo do número (Rodonaves:
+ *  "647685" do CT-e 64768503). Com 5+ dígitos, o CT-e também casa pelo começo. */
+function cteComeco(n: string): string[] {
+  return n.length >= 5 ? [`and(origem_tabela.eq.recebimentos_nfe,numero.like.${n}*)`] : [];
+}
+
 export function filtroBusca(q: string, campo: CampoBusca = 'auto', opts: { semVinculos?: boolean } = {}): string | null {
   const t = String(q || '').trim();
   if (!t) return null;
@@ -204,7 +210,7 @@ export function filtroBusca(q: string, campo: CampoBusca = 'auto', opts: { semVi
   switch (campo) {
     case 'nota':
       if (soDigitos && digitos.length >= 20) return `chave_nfe.ilike.*${digitos}*`;
-      if (soDigitos) return `numero.eq.${n}`;
+      if (soDigitos) return [`numero.eq.${n}`, ...cteComeco(n)].join(',');
       return ilike('chave_nfe', t);
     case 'pedido':
       return soDigitos ? `pedido_num.eq.${n}` : ilike('pedido_num', t);
@@ -219,6 +225,7 @@ export function filtroBusca(q: string, campo: CampoBusca = 'auto', opts: { semVi
       if (soDigitos && digitos.length >= 11) return `parte_doc.ilike.*${digitos}*,chave_nfe.ilike.*${digitos}*`;
       if (soDigitos) {
         const partes = opts.semVinculos ? [`numero.eq.${n}`] : [`numero.eq.${n}`, `pedido_num.eq.${n}`, `os_num.eq.${n}`];
+        partes.push(...cteComeco(n));
         if (digitos.length >= 6) partes.push(`parte_doc.ilike.*${digitos}*`);
         return partes.join(',');
       }
