@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { juntarPessoas, montarArvore, criaCiclo, contarEquipe, type UsuarioPortal, type FuncionarioRHOrg, type VinculoOrg, type PessoaOrg } from '../arvore';
+import { juntarPessoas, montarArvore, criaCiclo, contarEquipe, planejarMover, type UsuarioPortal, type FuncionarioRHOrg, type VinculoOrg, type PessoaOrg } from '../arvore';
 
 const u = (id: string, nome: string, extra: Partial<UsuarioPortal> = {}): UsuarioPortal =>
   ({ id, nome, email: null, funcao: null, avatar_url: null, ativo: true, ...extra });
@@ -72,5 +72,24 @@ describe('montarArvore', () => {
   it('a posicionar leva a equipe junto', () => {
     const c = montarArvore([p('A'), p('B')], [v('B', 'A')]);
     expect(c.aPosicionar.map((n) => [n.pessoa.chave, n.filhos.length])).toEqual([['A', 1]]);
+  });
+});
+
+describe('planejarMover', () => {
+  const p = (chave: string, nome: string): PessoaOrg => ({ chave, nome, foto: null, cargo: null, setor: null, empresa: null, origem: 'portal', papeis: [], pratica: [] });
+  const pessoas = [p('d', 'Dougras'), p('l', 'Larissa'), p('a', 'Danilo'), p('b', 'Fernando'), p('vc', 'Vinicius'), p('t', 'Topo')];
+  const vinc = [v('t', null, { topo: true }), v('d', 't'), v('l', 'd'), v('a', 'l'), v('b', 'l'), v('vc', 'l')];
+  it('soltar na borda de cima põe antes do colega (Vinicius logo abaixo da Larissa)', () => {
+    expect(planejarMover(pessoas, vinc, 'vc', 'a', 'antes')).toEqual({ gestor_chave: 'l', topo: false, irmaos: ['vc', 'a', 'b'] });
+  });
+  it('soltar no meio vira da equipe e vai para o fim', () => {
+    expect(planejarMover(pessoas, vinc, 'b', 'd', 'dentro')).toEqual({ gestor_chave: 'd', topo: false, irmaos: ['l', 'b'] });
+  });
+  it('ao lado de quem está no topo vira topo', () => {
+    expect(planejarMover(pessoas, vinc, 'd', 't', 'depois')).toEqual({ gestor_chave: null, topo: true, irmaos: ['t', 'd'] });
+  });
+  it('não deixa pôr o chefe dentro da própria equipe', () => {
+    expect(planejarMover(pessoas, vinc, 'd', 'a', 'dentro')).toHaveProperty('erro');
+    expect(planejarMover(pessoas, vinc, 'a', 'a', 'antes')).toHaveProperty('erro');
   });
 });

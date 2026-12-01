@@ -1,11 +1,12 @@
 // Organograma (aba Processos de /atividades → "Organograma").
 // GET: pessoas (portal + RH), responsabilidades, uso e chefes — admin ou módulo `atividades`.
-// PATCH: grava o chefe / topo / fora / cargo de uma pessoa — só admin. Recusa círculo (409).
+// PATCH: grava o chefe / topo / fora / cargo de uma pessoa e, com `irmaos`, a ordem entre os
+// colegas (arrastar e soltar) — só admin. Recusa círculo (409).
 import { NextRequest, NextResponse } from 'next/server';
 import { autenticar } from '@/lib/auth/server';
 import { supabaseAdmin } from '@/lib/server/supabase-admin';
 import { registrarAuditLog } from '@/lib/server/audit-notify';
-import { criaCiclo } from '@/lib/organograma/arvore';
+import { criaCiclo, type VinculoOrg } from '@/lib/organograma/arvore';
 import { gravarVinculo, lerAcessos, lerOrganograma, lerVinculos, telasParaMarcar } from '@/lib/organograma/server';
 import { esquecerPapeis } from '@/lib/organograma/papeis';
 
@@ -40,11 +41,20 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Chefe inválido' }, { status: 400 });
   }
   if (b?.cargo != null && (typeof b.cargo !== 'string' || b.cargo.length > 80)) return NextResponse.json({ error: 'Cargo até 80 letras' }, { status: 400 });
+  // Arrastar e soltar: a ordem final dos colegas sob o mesmo chefe (inclui a pessoa).
+  let irmaos: string[] | null = null;
+  if (b?.irmaos != null) {
+    if (!Array.isArray(b.irmaos) || b.irmaos.length > 300 || !b.irmaos.every((c) => typeof c === 'string' && CHAVE.test(c)) || !b.irmaos.includes(pessoa)) {
+      return NextResponse.json({ error: 'Ordem inválida' }, { status: 400 });
+    }
+    irmaos = [...new Set(b.irmaos as string[])];
+  }
 
   try {
     const vinculos = await lerVinculos();
     const atual = vinculos.find((v) => v.pessoa_chave === pessoa);
-    const novo = {
+    const novo: VinculoOrg = {
+      ordem: atual?.ordem ?? 0,
       pessoa_chave: pessoa,
       gestor_chave: atual?.gestor_chave ?? null,
       topo: atual?.topo ?? false,
@@ -59,7 +69,19 @@ export async function PATCH(req: NextRequest) {
     if (criaCiclo(pessoa, novo.gestor_chave, vinculos.filter((v) => v.pessoa_chave !== pessoa))) {
       return NextResponse.json({ error: 'Essa pessoa já está acima de quem você escolheu como chefe — escolha outra.' }, { status: 409 });
     }
+    if (irmaos) novo.ordem = irmaos.indexOf(pessoa) + 1;
     await gravarVinculo(novo, auth.userId);
+    const ordens: Record<string, number> = {};
+    if (irmaos) {
+      const porChave = new Map(vinculos.map((v) => [v.pessoa_chave, v]));
+      for (const [i, c] of irmaos.entries()) {
+        if (c === pessoa) continue;
+        ordens[c] = i + 1;
+        const v = porChave.get(c);
+        if (v && v.ordem === i + 1) continue;
+        await gravarVinculo({ pessoa_chave: c, gestor_chave: v?.gestor_chave ?? null, topo: v?.topo ?? false, fora: v?.fora ?? false, cargo: v?.cargo ?? null, ordem: i + 1 }, auth.userId);
+      }
+    }
     esquecerPapeis(); // cargo mudou: a Administração e as telas por cargo releem
 
     const { data: eu } = await supabaseAdmin.from('financeiro_usu').select('nome').eq('id', auth.userId).maybeSingle();
@@ -68,7 +90,7 @@ export async function PATCH(req: NextRequest) {
       entidade: 'pessoa', entidadeId: pessoa, entidadeLabel: typeof b?.nome === 'string' ? b.nome : pessoa,
       detalhes: { de: atual || null, para: novo },
     }).catch(() => {});
-    return NextResponse.json({ ok: true, vinculo: novo });
+    return NextResponse.json({ ok: true, vinculo: novo, ordens });
   } catch (e) {
     if ((e as { faltando?: boolean }).faltando) return NextResponse.json({ error: SEM_MIGRACAO, migracaoFaltando: true }, { status: 503 });
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
