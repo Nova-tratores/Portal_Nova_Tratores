@@ -157,7 +157,10 @@ export const TELAS: Tela[] = [
     ['Mapa dos imóveis (CAR)', '/dashboard-agro?tab=mapa'],
   ]),
   ...t('Outros', 'conhecimento', undefined, [['Base de conhecimento', '/conhecimento', ['ajuda', 'manual']]]),
-  ...t('Outros', 'configuracoes', 'admin', [['Administração', '/admin', ['usuários', 'permissões']]]),
+  ...t('Outros', 'configuracoes', 'admin', [
+    ['Administração', '/admin', ['usuários', 'permissões']],
+    ['Currículos', '/admin/curriculos', ['currículo', 'candidatos', 'vagas', 'rh', 'contratação']],
+  ]),
 ]
 
 /** Sem acento e minúsculo — "orcamento" acha "Orçamentos". */
