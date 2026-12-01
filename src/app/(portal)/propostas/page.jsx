@@ -6,7 +6,7 @@ import SemPermissao from '@/components/SemPermissao'
 import { useAuditLog } from '@/hooks/useAuditLog'
 import { supabase } from '@/lib/supabase'
 import { fetchAuth } from '@/lib/auth/client'
-import { Plus, Trash2, RefreshCw, Factory, Users, FileDown, Menu, ChevronDown, List, LayoutGrid, Check, BarChart3, Tag, Tractor, ShoppingCart, Truck, ExternalLink } from 'lucide-react'
+import { Plus, Trash2, RefreshCw, Factory, Users, FileDown, Menu, ChevronDown, List, LayoutGrid, Check, BarChart3, Tag, Tractor, ShoppingCart, Truck, Send, Inbox } from 'lucide-react'
 import { MSG_SEM_PERMISSAO } from '@/lib/permissoes/ui'
 import dynamic from 'next/dynamic'
 
@@ -29,6 +29,7 @@ const AutopropelidoEditModal = dynamic(() => import('@/components/propostas/Auto
 const Lixeira = dynamic(() => import('@/components/propostas/Lixeira'), { ssr: false })
 const ResumoPropostas = dynamic(() => import('@/components/propostas/ResumoPropostas'), { ssr: false })
 const ModalTags = dynamic(() => import('@/components/propostas/ModalTags'), { ssr: false })
+const PedidosVendedores = dynamic(() => import('@/components/propostas/PedidosVendedores'), { ssr: false })
 
 // Parse seguro de valor monetário
 function parseValor(val) {
@@ -45,7 +46,11 @@ function formatBRL(val) {
   return parseValor(val).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-const STATUS_ABERTO_CLI = ['Enviar Proposta', 'AGUARDANDO RESPOSTA CLIENTE', 'AGUARDANDO RESPOSTA BANCO']
+// Abas que vão no ?aba= da URL (a de propostas cliente é a padrão, sem parâmetro).
+const ABAS_NA_URL = ['pedidos', 'compras', 'demos', 'remessas', 'pedidos-vendedores']
+const TelaRemessas = dynamic(() => import('@/components/propostas/remessas/TelaRemessas'), { ssr: false })
+
+const STATUS_ABERTO_CLI =['Enviar Proposta', 'AGUARDANDO RESPOSTA CLIENTE', 'AGUARDANDO RESPOSTA BANCO']
 const STATUS_ABERTO_FAB = ['Proposta solicitada', 'Proposta Recebida', 'Pedido Feito / Aguardando Maq']
 
 function PropostaComercialPageInner() {
@@ -56,6 +61,8 @@ function PropostaComercialPageInner() {
   const vePedidos = temAcesso('pedidos-maquinas')
   // Solicitação de Compras virou aba daqui (30/11/2026); a permissão continua a da Central (tickets).
   const veCompras = temAcesso('tickets')
+  // Remessas (com as Demonstrações) mora aqui desde 01/12/2026; a permissão continua a do módulo Remessas.
+  const veRemessas = temAcesso('remessas') || pode('consulta-estoque', 'remessas') || pode('ajustes', 'remessas')
   const podeCriar = pode('propostas', 'criar')
   const podeEditar = pode('propostas', 'editar')
   const podeExcluir = pode('propostas', 'excluir')
@@ -64,14 +71,14 @@ function PropostaComercialPageInner() {
   const [view, setViewEstado] = useState(() => {
     if (typeof window === 'undefined') return 'clientes'
     const aba = new URLSearchParams(window.location.search).get('aba')
-    return aba === 'pedidos' || aba === 'compras' ? aba : 'clientes'
+    return ABAS_NA_URL.includes(aba) ? aba : 'clientes'
   })
-  // a aba vai na URL (?aba=pedidos | ?aba=compras) para os links abrirem direto nela
+  // a aba vai na URL (?aba=pedidos | compras | demos | remessas) para os links abrirem direto nela
   const setView = (v) => {
     setViewEstado(v)
     const u = new URLSearchParams(window.location.search)
-    u.delete('pvm'); u.delete('vista'); u.delete('proposta'); u.delete('fab')
-    if (v === 'pedidos' || v === 'compras') u.set('aba', v)
+    for (const k of ['pvm', 'vista', 'proposta', 'fab', 'rm', 'ficha']) u.delete(k)
+    if (ABAS_NA_URL.includes(v)) u.set('aba', v)
     else u.delete('aba')
     window.history.replaceState(null, '', `${window.location.pathname}${u.toString() ? `?${u}` : ''}`)
   }
@@ -80,9 +87,11 @@ function PropostaComercialPageInner() {
     if (vePropostas) return
     if (view === 'pedidos' && vePedidos) return
     if (view === 'compras' && veCompras) return
+    if ((view === 'demos' || view === 'remessas') && veRemessas) return
     if (vePedidos) setViewEstado('pedidos')
     else if (veCompras) setViewEstado('compras')
-  }, [vePropostas, vePedidos, veCompras, view])
+    else if (veRemessas) setViewEstado('remessas')
+  }, [vePropostas, vePedidos, veCompras, veRemessas, view])
   const [modals, setModals] = useState({
     newFab: false, editFab: false, newCli: false, editCli: false,
     client: false, equip: false, trator: false, autopropelido: false,
@@ -96,6 +105,9 @@ function PropostaComercialPageInner() {
   const [menuEnt, setMenuEnt] = useState(null) // entidade expandida no menu (cliente/trator/implemento)
   const [modoVisao, setModoVisao] = useState('tabela') // 'tabela' | 'kanban' (só na aba de propostas cliente)
   const [showTags, setShowTags] = useState(false)
+  const [versao, setVersao] = useState(0) // muda -> a lista recarrega (sem recarregar a página)
+  const recarregarLista = () => setVersao(v => v + 1)
+  const [pedidoMontar, setPedidoMontar] = useState(null) // pedido do vendedor virando proposta
   const menuRef = useRef(null)
   const fecharMenu = () => { setMenuOpen(false); setMenuEnt(null) }
   useEffect(() => {
@@ -117,6 +129,12 @@ function PropostaComercialPageInner() {
     if (type === 'fab') setModals({ ...modals, editFab: true })
     else setModals({ ...modals, editCli: true })
     log({ sistema: 'Proposta Comercial', acao: 'visualizar', entidade: type === 'fab' ? 'proposta_fabrica' : 'proposta', entidade_id: String(p.id), entidade_label: p.Cliente || p.cliente })
+  }
+
+  // Abre outra proposta (ex.: "outras propostas deste cliente" dentro da edição).
+  const abrirProposta = async (id) => {
+    const { data } = await supabase.from('v_formulario').select('*').eq('id', id).maybeSingle()
+    if (data) { setSelected(data); setModals(m => ({ ...m, editCli: true })) }
   }
 
   // Deep-link /propostas?id=<id> (ex.: "Abrir" no Pedido de Máquinas) abre a proposta do cliente.
@@ -274,9 +292,14 @@ function PropostaComercialPageInner() {
     ...(vePropostas ? [
       { id: 'clientes', label: 'Propostas Cliente', icon: <Users size={14} /> },
       { id: 'fabrica', label: 'Pedidos Fabrica', icon: <Factory size={14} /> },
+      { id: 'pedidos-vendedores', label: 'Pedidos dos vendedores', icon: <Inbox size={14} /> },
     ] : []),
     ...(veCompras ? [{ id: 'compras', label: 'Solicitação de Compras', icon: <ShoppingCart size={14} /> }] : []),
     ...(vePedidos ? [{ id: 'pedidos', label: 'Pedidos de Máquinas', icon: <Tractor size={10} /> }] : []),
+    ...(veRemessas ? [
+      { id: 'demos', label: 'Demonstrações', icon: <Truck size={14} /> },
+      { id: 'remessas', label: 'Remessas', icon: <Send size={14} /> },
+    ] : []),
     ...(vePropostas ? [{ id: 'resumo', label: 'Resumo', icon: <BarChart3 size={10} /> }] : []),
     ...(vePropostas && podeExcluir ? [{ id: 'lixeira', label: 'Lixeira', icon: <Trash2 size={14} /> }] : []),
   ]
@@ -333,19 +356,12 @@ function PropostaComercialPageInner() {
                   {tab.icon} {tab.label}
                 </button>
               ))}
-              {/* atalho para as demonstrações de máquina (módulo Remessas) */}
-              {vePropostas && (
-                <a href="/remessas?aba=demos" className="chrome-tab" style={{ textDecoration: 'none' }}
-                  title="Abre as demonstrações de máquina no módulo Remessas">
-                  <Truck size={14} /> Demonstrações <ExternalLink size={12} />
-                </a>
-              )}
             </div>
             <div className="chrome-tabs-base" />
           </div>
 
           {/* BARRA DE ACOES */}
-          {view !== 'lixeira' && view !== 'resumo' && view !== 'pedidos' && view !== 'compras' && (
+          {(view === 'clientes' || view === 'fabrica') && (
           <div className="bg-white border border-zinc-200 p-3 rounded-xl">
             <div className="flex items-center gap-2 flex-wrap">
               {/* MENU (Cadastrar/Editar + utilitários) */}
@@ -423,7 +439,11 @@ function PropostaComercialPageInner() {
 
       {/* CONTEUDO */}
       <div className="px-3 md:px-6 mt-4 w-full">
-        {view === 'compras' ? (
+        {view === 'pedidos-vendedores' ? (
+          <PedidosVendedores versao={versao} podeCriar={podeCriar} onMontar={setPedidoMontar} onAbrirProposta={abrirProposta} />
+        ) : view === 'demos' || view === 'remessas' ? (
+          <Suspense fallback={<div className="p-6 text-zinc-400">Carregando…</div>}><TelaRemessas key={view} soDemos={view === 'demos'} /></Suspense>
+        ) : view === 'compras' ? (
           <PipelineCompras embutida />
         ) : view === 'pedidos' ? (
           <Suspense fallback={null}><TelaPedidosMaquinas embutida /></Suspense>
@@ -434,7 +454,7 @@ function PropostaComercialPageInner() {
         ) : view === 'fabrica' ? (
           <FactoryKanban onCardClick={(p) => handleCardClick(p, 'fab')} />
         ) : (
-          <Kanban onCardClick={(p) => handleCardClick(p, 'cli')} modo={modoVisao} />
+          <Kanban onCardClick={(p) => handleCardClick(p, 'cli')} modo={modoVisao} versao={versao} />
         )}
       </div>
 
@@ -442,8 +462,9 @@ function PropostaComercialPageInner() {
       {showTags && <ModalTags open={showTags} onClose={() => setShowTags(false)} />}
       {modals.newFab && <FactoryFormModal onClose={() => setModals({ ...modals, newFab: false })} />}
       {modals.editFab && <FactoryEditModal order={selected} onClose={() => setModals({ ...modals, editFab: false })} onConvert={convertToCli} />}
-      {modals.newCli && <FormModal initialData={selected} onClose={() => { setModals({ ...modals, newCli: false }); setSelected(null) }} />}
-      {modals.editCli && <EditModal proposal={selected} onClose={() => setModals({ ...modals, editCli: false })} />}
+      {pedidoMontar && <FormModal pedido={pedidoMontar} onSaved={recarregarLista} onClose={() => setPedidoMontar(null)} />}
+      {modals.newCli && <FormModal initialData={selected} onSaved={recarregarLista} onClose={() => { setModals(m => ({ ...m, newCli: false })); setSelected(null) }} />}
+      {modals.editCli && <EditModal key={selected?.id} proposal={selected} onSaved={recarregarLista} onAbrir={(p) => abrirProposta(p.id)} onClose={() => setModals(m => ({ ...m, editCli: false }))} />}
       {modals.client && <ClientModal onClose={() => setModals({ ...modals, client: false })} />}
       {modals.trator && <TratorModal onClose={() => setModals({ ...modals, trator: false })} />}
       {modals.equip && <EquipamentoModal onClose={() => setModals({ ...modals, equip: false })} />}
@@ -458,7 +479,8 @@ function PropostaComercialPageInner() {
 
 export default function PropostaComercialPage() {
   const { userProfile } = useAuth();
-  const { temAcesso, loading: loadingPerm } = usePermissoes(userProfile?.id);
-  if (!loadingPerm && userProfile && !temAcesso('propostas') && !temAcesso('pedidos-maquinas') && !temAcesso('tickets')) return <SemPermissao />;
+  const { temAcesso, pode, loading: loadingPerm } = usePermissoes(userProfile?.id);
+  const veRemessas = temAcesso('remessas') || pode('consulta-estoque', 'remessas') || pode('ajustes', 'remessas');
+  if (!loadingPerm && userProfile && !temAcesso('propostas') && !temAcesso('pedidos-maquinas') && !temAcesso('tickets') && !veRemessas) return <SemPermissao />;
   return <PropostaComercialPageInner />;
 }

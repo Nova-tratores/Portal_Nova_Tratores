@@ -35,13 +35,18 @@ function textoCol(x: LinhaRemessa, col: Col): string {
 }
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export default function TelaRemessas() {
+// Mora dentro da Proposta Comercial desde 01/12/2026 (/remessas redireciona):
+//   /propostas?aba=remessas[&rm=demos|historico|nova]  -> tela completa
+//   /propostas?aba=demos[&rm=nova]                     -> soDemos: só demonstrações
+// A sub-aba vai em ?rm= porque o ?aba= é da página de propostas.
+export default function TelaRemessas({ soDemos = false }: { soDemos?: boolean } = {}) {
   const { userProfile } = useAuth();
   const { temAcesso, pode, loading } = usePermissoes(userProfile?.id);
   const router = useRouter();
-  const pathname = usePathname() || '/remessas';
+  const pathname = usePathname() || '/propostas';
   const sp = useSearchParams();
-  const [aba, setAba] = useState<Aba>((sp.get('aba') as Aba) || 'abertas');
+  const rm = sp.get('rm') as Aba | null;
+  const [aba, setAba] = useState<Aba>(soDemos ? (rm === 'nova' ? 'nova' : 'demos') : (rm || 'abertas'));
   const [linhas, setLinhas] = useState<LinhaRemessa[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -80,7 +85,7 @@ export default function TelaRemessas() {
     for (const [k, v] of Object.entries(patch)) { if (v) u.set(k, v); else u.delete(k); }
     router.replace(`${pathname}${u.toString() ? `?${u}` : ''}`, { scroll: false });
   }, [router, sp, pathname]);
-  const irAba = (a: Aba) => { setAba(a); trocarUrl({ aba: a === 'abertas' ? null : a }); };
+  const irAba = (a: Aba) => { setAba(a); trocarUrl({ rm: a === (soDemos ? 'demos' : 'abertas') ? null : a }); };
   const abrir = (l: { conta: string; idRemessa: number } | null) => {
     const k = l ? `${l.conta}-${l.idRemessa}` : null;
     setFicha(k); trocarUrl({ ficha: k });
@@ -148,9 +153,9 @@ export default function TelaRemessas() {
     <div className="rm-tela">
       <style>{CSS_RM}</style>
       <div className="rm-faixa print:hidden">
-        <button className={`rm-guia ${aba === 'abertas' ? 'on' : ''}`} onClick={() => irAba('abertas')}><ListChecks size={16} /> Em aberto <span className="rm-n">{abertas.length}</span></button>
-        <button className={`rm-guia ${aba === 'demos' ? 'on' : ''}`} onClick={() => irAba('demos')}><Clock size={16} /> Demonstrações <span className={`rm-n ${atrasadas ? 'alerta' : ''}`}>{demos.length}</span></button>
-        <button className={`rm-guia ${aba === 'historico' ? 'on' : ''}`} onClick={() => irAba('historico')}><History size={16} /> Histórico</button>
+        {!soDemos && <button className={`rm-guia ${aba === 'abertas' ? 'on' : ''}`} onClick={() => irAba('abertas')}><ListChecks size={16} /> Em aberto <span className="rm-n">{abertas.length}</span></button>}
+        <button className={`rm-guia ${aba === 'demos' ? 'on' : ''}`} onClick={() => irAba('demos')}><Clock size={16} /> {soDemos ? 'Máquinas em demonstração' : 'Demonstrações'} <span className={`rm-n ${atrasadas ? 'alerta' : ''}`}>{demos.length}</span></button>
+        {!soDemos && <button className={`rm-guia ${aba === 'historico' ? 'on' : ''}`} onClick={() => irAba('historico')}><History size={16} /> Histórico</button>}
         {podeEmitir && <button className={`rm-guia ${aba === 'nova' ? 'on' : ''}`} onClick={() => irAba('nova')}><Plus size={16} /> Nova demonstração</button>}
         <div className="rm-faixa-dir">
           <button className="rm-btn branco" onClick={() => setAjuda((a) => !a)} aria-label="Como ler esta tela"><HelpCircle size={16} /><span className="rm-txt-longo">Como ler</span></button>

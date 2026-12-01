@@ -685,7 +685,12 @@ export const TAREFAS: Record<string, Tarefa> = {
     if (desligada('VENDAS_PUSH')) return { pular: 'desligado (VENDAS_PUSH=off)' };
     const momento = parametros?.momento === 'tarde' ? 'tarde' : 'manha';
     const { rodarAvisosVendas } = await import('@/lib/vendas-app/push-server');
-    return rodarAvisosVendas(momento);
+    if (momento !== 'manha') return rodarAvisosVendas(momento);
+    // manhã: também a véspera/dia do próximo contato das PROPOSTAS (01/12/2026) — vai ao sino do app mesmo sem push
+    const { lembretesPropostas } = await import('@/lib/vendas-app/avisos-propostas-server');
+    const props = await lembretesPropostas().catch((e) => ({ resumo: `propostas: ${e instanceof Error ? e.message : e}` }));
+    const visitas = await rodarAvisosVendas(momento);
+    return { resumo: [('resumo' in visitas ? visitas.resumo : `visitas: ${visitas.pular}`), props.resumo].filter(Boolean).join(' · ') };
   },
 
   'recebimentos-esquecidos': async () => {
