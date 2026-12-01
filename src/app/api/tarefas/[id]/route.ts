@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { supabaseAdmin as supabase } from '@/lib/server/supabase-admin'; // segurança 01/12/2026: chave de servidor (a pública foi fechada no banco)
 import { protegerRota } from '@/lib/ajustes/permissao-server'
 
 const TBL = 'portal_tarefas'

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { supabaseAdmin as supabase } from "@/lib/server/supabase-admin"; // segurança 01/12/2026: chave de servidor (a pública foi fechada no banco)
 
 const CRON_SECRET = process.env.CRON_SECRET || "";
 

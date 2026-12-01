@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
+import { supabaseAdmin as supabase } from "@/lib/server/supabase-admin"; // segurança 01/12/2026: chave de servidor (a pública foi fechada no banco)
 import { TBL_LOUSA, TBL_LOUSA_CONFIG, TBL_OS, TBL_CLIENTES } from "@/lib/pos/constants";
 import { sanitizarFiltro } from "@/lib/busca-segura";
 import { protegerRota, autorDe } from "@/lib/ajustes/permissao-server";
