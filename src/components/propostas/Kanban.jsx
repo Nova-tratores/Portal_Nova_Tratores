@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Search, X, Printer, AlertTriangle } from 'lucide-react'
 import { gerarPdfLista, hojeISO } from '@/lib/propostas/pdf-lista'
@@ -154,12 +154,35 @@ const TH = 'text-left px-4 py-3 text-[12.5px] font-semibold text-zinc-800 whites
 
 // Um número do resumo: valor grande primeiro, rótulo e explicação embaixo.
 // Com onClick vira atalho de filtro (fica marcado quando ativo).
-function Numero({ titulo, valor, sub, destaque = false, alerta = false, ativo = false, onClick }) {
+// Conta de onde estava até o valor novo (0,7 s). Sem animação para quem pediu menos movimento.
+function useContador(alvo) {
+  const [mostrado, setMostrado] = useState(0)
+  const atual = useRef(0)
+  useEffect(() => {
+    const de = atual.current
+    const reduzir = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    let raf = 0
+    const t0 = performance.now()
+    const passo = (t) => {
+      const k = reduzir ? 1 : Math.min(1, (t - t0) / 700)
+      const v = de + (alvo - de) * (1 - Math.pow(1 - k, 3))
+      atual.current = v
+      setMostrado(v)
+      if (k < 1) raf = requestAnimationFrame(passo)
+    }
+    raf = requestAnimationFrame(passo)
+    return () => cancelAnimationFrame(raf)
+  }, [alvo])
+  return mostrado
+}
+
+function Numero({ titulo, valor, sub, destaque = false, alerta = false, ativo = false, onClick, indice = 0 }) {
   const Tag = onClick ? 'button' : 'div'
+  const contado = useContador(valor)
   return (
-    <Tag onClick={onClick} aria-pressed={onClick ? ativo : undefined} title={onClick ? (ativo ? 'Clique para tirar o filtro' : 'Clique para ver estas propostas na lista') : undefined}
-      className={`group text-left bg-white border rounded-xl px-4 py-3.5 transition-all ${onClick ? 'cursor-pointer hover:border-zinc-300 hover:shadow-sm' : ''} ${ativo ? 'border-zinc-900 ring-1 ring-zinc-900' : 'border-zinc-200'}`}>
-      <div className={`text-[22px] font-bold tabular-nums leading-tight ${destaque ? 'text-red-600' : alerta ? 'text-amber-600' : 'text-zinc-900'}`}>R$ {formatBRL(valor)}</div>
+    <Tag onClick={onClick} style={{ animationDelay: `${indice * 70}ms` }} aria-pressed={onClick ? ativo : undefined} title={onClick ? (ativo ? 'Clique para tirar o filtro' : 'Clique para ver estas propostas na lista') : undefined}
+      className={`anim-entrar group text-left bg-white border rounded-xl px-4 py-3.5 transition-all ${onClick ? 'cursor-pointer hover:border-zinc-300 hover:shadow-md hover:-translate-y-0.5' : ''} ${ativo ? 'border-zinc-900 ring-1 ring-zinc-900' : 'border-zinc-200'}`}>
+      <div className={`text-[22px] font-bold tabular-nums leading-tight ${destaque ? 'text-red-600' : alerta ? 'text-amber-600' : 'text-zinc-900'}`}>R$ {formatBRL(contado)}</div>
       <div className="text-[13px] font-semibold text-zinc-700 mt-0.5">{titulo}</div>
       <div className="text-[12px] text-zinc-800 leading-snug">{sub}</div>
       {onClick && (
@@ -388,10 +411,16 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0, antes
         [data-theme="dark"] .kb-st.bg-violet-100 { background-color: rgb(167 139 250 / .15) !important; color: #c4b5fd !important; }
         [data-theme="dark"] .kb-st.bg-emerald-100 { background-color: rgb(52 211 153 / .15) !important; color: #6ee7b7 !important; }
         [data-theme="dark"] .kb-st.bg-zinc-100 { background-color: rgb(163 163 163 / .15) !important; color: #d4d4d4 !important; }
+        @keyframes entrar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+        .anim-entrar { animation: entrar .45s cubic-bezier(.2,.8,.2,1) both; }
+        @keyframes crescer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        .anim-barra { transform-origin: left center; animation: crescer .8s cubic-bezier(.2,.8,.2,1) both; }
+        @media (prefers-reduced-motion: reduce) { .anim-entrar, .anim-barra { animation: none; } }
         @keyframes pulsoAlerta { 0%, 100% { box-shadow: 0 0 0 0 rgb(245 158 11 / .45); } 60% { box-shadow: 0 0 0 6px rgb(245 158 11 / 0); } }
         .pulso-alerta { animation: pulsoAlerta 2s ease-out infinite; }
         @keyframes pulsoProblema { 0%, 100% { box-shadow: 0 0 0 0 rgb(220 38 38 / .28); } 60% { box-shadow: 0 0 0 7px rgb(220 38 38 / 0); } }
         .pulso-problema { animation: pulsoProblema 2.4s ease-out infinite; }
+        .anim-entrar.pulso-problema { animation: entrar .45s cubic-bezier(.2,.8,.2,1) both, pulsoProblema 2.4s ease-out 1s infinite; }
         @media (prefers-reduced-motion: reduce) { .pulso-alerta, .pulso-problema { animation: none; } }
         [data-theme="dark"] .kb-tag { color: color-mix(in srgb, var(--tag-c) 50%, #ffffff) !important; }
       `}</style>
@@ -404,13 +433,13 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0, antes
           <Numero titulo="Em negociação" valor={resumo.ativaV}
             sub={`${resumo.ativaN} proposta${resumo.ativaN !== 1 ? 's' : ''} que andaram nos últimos ${DIAS_ATIVA} dias`}
             ativo={alerta === 'ativa'} onClick={() => setAlerta(alerta === 'ativa' ? '' : 'ativa')} />
-          <Numero titulo="Previsão de faturamento" valor={resumo.prevV} destaque
+          <Numero indice={1} titulo="Previsão de faturamento" valor={resumo.prevV} destaque
             sub="das em negociação, pela chance de fechar"
             ativo={alerta === 'ativa'} onClick={() => setAlerta(alerta === 'ativa' ? '' : 'ativa')} />
-          <Numero titulo={`Paradas há +${DIAS_ATIVA} dias`} valor={resumo.paradaV} alerta={resumo.paradaN > 0}
+          <Numero indice={2} titulo={`Paradas há +${DIAS_ATIVA} dias`} valor={resumo.paradaV} alerta={resumo.paradaN > 0}
             sub={`${resumo.paradaN} proposta${resumo.paradaN !== 1 ? 's' : ''} sem mudar de fase · cobrar ou encerrar`}
             ativo={alerta === 'parada30'} onClick={() => setAlerta(alerta === 'parada30' ? '' : 'parada30')} />
-          <Numero titulo={`Vendidas nos últimos ${DIAS_ATIVA} dias`} valor={resumo.vend30V}
+          <Numero indice={3} titulo={`Vendidas nos últimos ${DIAS_ATIVA} dias`} valor={resumo.vend30V}
             sub={`${resumo.vend30N} proposta${resumo.vend30N !== 1 ? 's' : ''}`}
             ativo={alerta === 'vend30'} onClick={() => setAlerta(alerta === 'vend30' ? '' : 'vend30')} />
         </div>
@@ -551,85 +580,54 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0, antes
           })}
         </div>
         <div className="hidden md:block bg-white border border-zinc-200 rounded-xl overflow-x-auto">
-          <table className="w-full min-w-[1200px] border-collapse">
+          {/* lista enxuta: o resto (chance, criada em, tag) fica na proposta e no PDF da lista */}
+          <table className="w-full min-w-[860px] border-collapse">
             <thead>
-              <tr className="border-b-2 border-zinc-200">
-                <Th k="id" label="ID" className={TH} />
+              <tr className="border-b border-zinc-200">
+                <Th k="id" label="Nº" className={TH} />
                 <Th k="Cliente" label="Cliente" className={TH} />
-                <Th k="vendedor_nome" label="Vendedor" className={TH} />
-                <Th k="maquina" label="Marca / Modelo" className={TH} />
-                <Th k="Cidade" label="Cidade" className={TH} />
-                <th className={TH}>Tag</th>
+                <Th k="maquina" label="Máquina" className={TH} />
                 <Th k="valor" label="Valor" className={`${TH} !text-right`} />
-                <Th k="status" label="Status" className={TH} />
-                <Th k="dias_na_fase" label="Parado há" className={TH} />
-                <Th k="termometro" label="Chance" className={TH} />
-                <Th k="criado_em" label="Criada em" className={TH} />
-                <th className={`${TH} w-[190px]`}>Alterar</th>
-              </tr>
-              {/* 2ª linha: filtro por coluna (AND) — mesmo padrão de /ajustes/alertas */}
-              <tr className="border-b border-zinc-200 bg-zinc-50/60">
-                {COLS_LISTA.map(col => (
-                  <th key={col.k} className="px-3 pb-2.5 pt-0.5">
-                    <input type="text" value={filtrosCol[col.k] || ''} placeholder="filtrar…" aria-label={`Filtrar ${col.label}`}
-                      onChange={e => setFiltrosCol(f => ({ ...f, [col.k]: e.target.value }))} onClick={e => e.stopPropagation()}
-                      className="w-full min-w-[70px] bg-white text-zinc-700 text-xs font-normal rounded-md px-2 py-1.5 outline-none border border-zinc-200 focus:ring-2 focus:ring-red-500/40 placeholder:text-zinc-400" />
-                  </th>
-                ))}
-                <th className="px-3 pb-2.5 pt-0.5" />
+                <Th k="dias_na_fase" label="Fase" className={TH} />
+                <th className={`${TH} w-[200px]`}>Mudar fase</th>
               </tr>
             </thead>
             <tbody>
               {filtradas.length === 0 ? (
-                <tr><td colSpan={12} className="text-center py-12 text-zinc-700 text-base font-medium">Nenhuma proposta encontrada</td></tr>
+                <tr><td colSpan={6} className="text-center py-12 text-zinc-800 text-base font-medium">Nenhuma proposta encontrada</td></tr>
               ) : (
                 ordenadas.map(card => {
                   const isFromFactory = card.fabrica_pedido_id != null
+                  const sub = [nomeBonito(card.vendedor_nome) || 'sem vendedor', nomeBonito(card.Cidade)].filter(Boolean).join(' · ')
                   return (
-                    <tr key={card.id} onClick={() => onCardClick(card)} className="border-b border-zinc-200 hover:bg-red-50/50 cursor-pointer transition-colors group">
-                      <td className="px-4 py-3 align-top">
+                    <tr key={card.id} onClick={() => onCardClick(card)} className="border-b border-zinc-100 hover:bg-red-50/50 cursor-pointer transition-colors group">
+                      <td className="pl-4 pr-2 py-3 align-top w-[90px]">
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
                           <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-red-50 text-red-700 font-bold tabular-nums text-[15px]">{card.id}</span>
                           {isFromFactory && <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">FAB</span>}
                         </div>
                       </td>
-                      <td className="px-4 py-3 align-top min-w-[200px]">
+                      <td className="px-3 py-3 align-top">
                         <div className="text-[15px] font-semibold text-zinc-900 leading-snug group-hover:text-red-600 transition-colors">{nomeBonito(card.Cliente) || 'Sem nome'}</div>
-                        {card.proximo_contato && emAberto(card) && (
-                          <div className={`text-[12px] mt-0.5 ${contatoAtrasado(card) ? 'text-red-600 font-semibold' : 'text-zinc-800'}`}>
-                            próx. contato {fmtDia(card.proximo_contato)}{contatoAtrasado(card) ? ' (atrasado)' : ''}
-                          </div>
-                        )}
+                        <div className="text-[12.5px] text-zinc-800 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span>{sub}</span>
+                          {card.tag_nome && <span className="kb-tag" style={{ '--tag-c': card.tag_cor || '#64748b', background: (card.tag_cor || '#64748b') + '22', color: card.tag_cor || '#64748b', padding: '0 8px', borderRadius: 6, fontSize: 11.5, fontWeight: 700 }}>{card.tag_nome}</span>}
+                          {card.proximo_contato && emAberto(card) && (
+                            <span className={contatoAtrasado(card) ? 'text-red-600 font-semibold' : ''}>· contato {fmtDia(card.proximo_contato)}{contatoAtrasado(card) ? ' (atrasado)' : ''}</span>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3 align-top">
-                        <span className="text-[14px] text-zinc-800">{nomeBonito(card.vendedor_nome) || <span className="text-zinc-700">—</span>}</span>
-                      </td>
-                      <td className="px-4 py-3 align-top">
-                        <span className="text-[14px] text-zinc-700">{card.Marca} {card.Modelo}</span>
-                      </td>
-                      <td className="px-4 py-3 align-top">
-                        <span className="text-[14px] text-zinc-800">{nomeBonito(card.Cidade) || '—'}</span>
-                      </td>
-                      <td className="px-4 py-3 align-top">
-                        {card.tag_nome
-                          ? <span className="kb-tag" style={{ '--tag-c': card.tag_cor || '#64748b', background: (card.tag_cor || '#64748b') + '22', color: card.tag_cor || '#64748b', padding: '2px 10px', borderRadius: 8, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{card.tag_nome}</span>
-                          : <span className="text-zinc-700">—</span>}
-                      </td>
-                      <td className="px-4 py-3 align-top text-right whitespace-nowrap">
+                      <td className="px-3 py-3 align-top text-[14px] text-zinc-900">{`${card.Marca || ''} ${card.Modelo || ''}`.trim() || '—'}</td>
+                      <td className="px-3 py-3 align-top text-right whitespace-nowrap">
                         <span className="text-[15px] font-semibold text-zinc-900 tabular-nums">R$ {formatBRL(card.Valor_Total)}</span>
-                        {isFromFactory && card.fabrica_custo != null && <div className="text-[11px] text-zinc-700">custo fáb: R$ {formatBRL(card.fabrica_custo)}</div>}
                       </td>
-                      <td className="px-4 py-3 align-top">
-                        <span className={`text-[12.5px] font-semibold px-2 py-1 rounded-md whitespace-nowrap ${getStatusStyle(card.status)}`}>{statusLabel(card.status)}</span>
+                      <td className="px-3 py-3 align-top whitespace-nowrap">
+                        <span className={`text-[12.5px] font-semibold px-2 py-1 rounded-md ${getStatusStyle(card.status)}`}>{statusLabel(card.status)}</span>
+                        <div className={`text-[12px] mt-1.5 ${agingCor(card.dias_na_fase)}`}>parada há {agingTexto(card.dias_na_fase)}</div>
                       </td>
-                      <td className="px-4 py-3 align-top whitespace-nowrap">
-                        <span className={`text-[13px] ${agingCor(card.dias_na_fase)}`}>{agingTexto(card.dias_na_fase)}</span>
-                      </td>
-                      <td className="px-4 py-3 align-top"><TermoBar v={termoValor(card)} /></td>
-                      <td className="px-4 py-3 align-top whitespace-nowrap"><span className="text-[13px] text-zinc-800">{fmtData(card.criado_em)}</span></td>
-                      <td className="px-4 py-3 align-top" onClick={e => e.stopPropagation()}>
+                      <td className="pl-3 pr-4 py-3 align-top" onClick={e => e.stopPropagation()}>
                         <select
-                          className="w-full bg-zinc-50 border border-zinc-200 text-zinc-800 text-[13px] font-medium p-2 rounded-md outline-none cursor-pointer focus:ring-2 focus:ring-red-500/40"
+                          className="w-full bg-white border border-zinc-200 text-zinc-900 text-[13px] font-medium p-2 rounded-md outline-none cursor-pointer hover:border-red-300 focus:ring-2 focus:ring-red-500/40"
                           value={card.status}
                           onChange={(e) => updateStatus(card.id, e.target.value, e)}
                         >

@@ -20,8 +20,6 @@ import { gerarPdfProposta, nomeArquivoPdf } from '@/lib/propostas/pdf-proposta'
 const COLS_VIEW = ['status_ui', 'dias_na_fase', 'dias_total', 'cor_hex', 'em_aberto', 'status_ordem', 'probabilidade', 'vendedor_nome', 'fabrica_custo', 'fabrica_pedido_id', 'tag_nome', 'tag_cor']
 const semColsView = (obj) => { const o = { ...obj }; for (const k of COLS_VIEW) delete o[k]; return o }
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-const dataHora = (iso) => { try { return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) } catch { return '' } }
-const CANAL = { whatsapp: 'WhatsApp', email: 'e-mail', pdf: 'PDF baixado' }
 // Fora do componente: declarado dentro, o React remontaria o input a cada letra (perde o foco).
 function Campo({ l, children, className = '' }) {
   return <label className={`flex flex-col gap-1 ${className}`}><span className="text-[11px] font-semibold text-zinc-800">{l}</span>{children}</label>
@@ -166,6 +164,7 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
     const faltas = []
     if (!String(formData.Cliente || '').trim()) faltas.push('Falta o nome do cliente.')
     if (!formData.vendedor_id) faltas.push('Escolha o vendedor da proposta.')
+    if (!formData.tag_id) faltas.push('Escolha de onde veio o cliente (tag: Vendedor, WhatsApp, Instagram, Site…).')
     faltas.push(...conferirItens(itens))
     if (formData.status === STATUS_PERDIDO && !formData.motivo_perda_id) faltas.push('Proposta perdida: escolha o motivo da perda (seção 6).')
     setErros(faltas)
@@ -262,10 +261,10 @@ export default function EditModal({ proposal, onClose, onSaved, onAbrir, soPdf =
       <div className="bg-white w-[95%] max-w-[1100px] h-[95vh] rounded-2xl flex flex-col border border-zinc-200 shadow-2xl overflow-hidden">
         <div className="px-4 md:px-8 py-4 bg-white border-b border-zinc-200 flex flex-wrap justify-between items-center gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-zinc-900">Proposta <span className="text-red-600">#{formData.id}</span> · <span className="font-normal">{formData.Cliente}</span></h2>
-            <p className="text-[12.5px] text-zinc-800">
-              {formData.enviada_em ? `Enviada em ${dataHora(formData.enviada_em)} por ${CANAL[formData.enviada_canal] || formData.enviada_canal}` : 'Ainda não enviada ao cliente pelo portal'}
-            </p>
+            <h2 className="flex items-center gap-2.5 text-lg font-semibold text-zinc-900 min-w-0">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-red-50 text-red-700 font-bold tabular-nums shrink-0">{formData.id}</span>
+              <span className="truncate">{formData.Cliente}</span>
+            </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => setShowHist(true)} className={`${btn} bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100`}><History size={15} /> Histórico</button>

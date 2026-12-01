@@ -84,6 +84,7 @@ export default function PipelineCompras({ embutida = false }: { embutida?: boole
 
   return (
     <div style={{ padding: embutida ? 0 : 'clamp(12px, 2.5vw, 20px)' }}>
+      <style>{CSS_SC}</style>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: embutida ? 'flex-end' : 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
         {!embutida && (
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 18, fontWeight: 800, color: 'var(--portal-text,#111)', margin: 0 }}>
@@ -123,28 +124,22 @@ export default function PipelineCompras({ embutida = false }: { embutida?: boole
               const info = SC_ETAPA_INFO[etapa]
               const lista = porEtapa[etapa] || []
               return (
-                <div key={etapa} style={{ background: 'var(--portal-bg,#f9fafb)', borderRadius: 12, padding: 10, minWidth: 220 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, padding: '0 4px' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 800, color: info.cor }}>
-                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: info.cor }} /> {info.label}
-                    </span>
-                    <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--portal-text-muted,#999)' }}>{lista.length}</span>
+                <div key={etapa} className="sc-col" style={{ ['--cor' as string]: info.cor, animationDelay: `${COLUNAS.indexOf(etapa) * 70}ms` }}>
+                  <div className="sc-col-cab">
+                    <span className="sc-col-nome"><span className="sc-bolinha" /> {info.label}</span>
+                    <span className="sc-col-n">{lista.length}</span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {lista.length === 0 && (
-                      <div style={{ padding: '18px 8px', textAlign: 'center', fontSize: 12, color: 'var(--portal-text-muted,#aaa)' }}>—</div>
+                      <div className="sc-vazio">Nenhuma solicitação aqui</div>
                     )}
                     {lista.map((t) => {
                       const p = (t.payload || {}) as PayloadSC
                       const dias = diasParado(t.ultima_atividade_em)
                       return (
-                        <button key={t.id} onClick={() => setAberto(t.id)}
-                          style={{
-                            display: 'block', width: '100%', textAlign: 'left', padding: 11, borderRadius: 10, cursor: 'pointer',
-                            border: '1px solid var(--portal-border,#e5e7eb)', background: 'var(--portal-surface,#fff)',
-                          }}>
+                        <button key={t.id} onClick={() => setAberto(t.id)} className="sc-cartao">
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 5 }}>
-                            <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--portal-text-muted,#999)' }}>#{t.numero}</span>
+                            <span className="sc-num">{t.numero}</span>
                             <span title="Dias sem movimento" style={{
                               display: 'flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 700,
                               color: dias >= 5 ? '#dc2626' : dias >= 2 ? '#d97706' : 'var(--portal-text-muted,#999)',
@@ -188,7 +183,7 @@ export default function PipelineCompras({ embutida = false }: { embutida?: boole
 
           {concluidas.length > 0 && (
             <div style={{ marginTop: 20 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--portal-text-muted,#999)', textTransform: 'uppercase', letterSpacing: .4, marginBottom: 8 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--portal-text,#111)', marginBottom: 8 }}>
                 Encerradas recentemente
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -196,10 +191,9 @@ export default function PipelineCompras({ embutida = false }: { embutida?: boole
                   const p = (t.payload || {}) as PayloadSC
                   const info = SC_ETAPA_INFO[(t.sc_etapa || 'concluida') as ScEtapa]
                   return (
-                    <button key={t.id} onClick={() => setAberto(t.id)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderRadius: 999, cursor: 'pointer', border: '1px solid var(--portal-border,#e5e7eb)', background: 'var(--portal-surface,#fff)', fontSize: 12.5 }}>
+                    <button key={t.id} onClick={() => setAberto(t.id)} className="sc-encerrada">
                       <span style={{ width: 7, height: 7, borderRadius: '50%', background: info.cor }} />
-                      <span style={{ fontWeight: 700, color: 'var(--portal-text,#111)' }}>#{t.numero}</span>
+                      <span className="sc-num">{t.numero}</span>
                       <span style={{ color: 'var(--portal-text-muted,#888)' }}>{p.produto || t.titulo}</span>
                       <span style={{ color: info.cor, fontWeight: 700 }}>{info.label}</span>
                     </button>
@@ -219,3 +213,20 @@ export default function PipelineCompras({ embutida = false }: { embutida?: boole
     </div>
   )
 }
+
+// Visual (01/12/2026): colunas em cartão com a cor da etapa, cartões que sobem no hover, nº em selo.
+const CSS_SC = `
+@keyframes scEntrar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.sc-col { background: var(--portal-surface, #fff); border: 1px solid var(--portal-border, #e5e7eb); border-top: 4px solid var(--cor); border-radius: 12px; padding: 12px; min-width: 220px; animation: scEntrar .4s cubic-bezier(.2,.8,.2,1) both; }
+.sc-col-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.sc-col-nome { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 700; color: var(--portal-text, #111); }
+.sc-bolinha { width: 9px; height: 9px; border-radius: 50%; background: var(--cor); }
+.sc-col-n { min-width: 24px; text-align: center; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; color: var(--cor); background: color-mix(in srgb, var(--cor) 12%, transparent); }
+.sc-vazio { padding: 22px 8px; text-align: center; font-size: 12.5px; color: var(--portal-text-secondary, #555); border: 1px dashed var(--portal-border, #e5e7eb); border-radius: 10px; }
+.sc-cartao { display: block; width: 100%; text-align: left; padding: 11px; border-radius: 10px; cursor: pointer; border: 1px solid var(--portal-border, #e5e7eb); background: var(--portal-surface, #fff); transition: transform .15s, box-shadow .15s, border-color .15s; }
+.sc-cartao:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -14px rgb(0 0 0 / .35); border-color: color-mix(in srgb, var(--cor) 45%, var(--portal-border, #e5e7eb)); }
+.sc-num { display: inline-flex; padding: 0 7px; border-radius: 6px; background: #fef2f2; color: #b91c1c; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sc-encerrada { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; cursor: pointer; border: 1px solid var(--portal-border, #e5e7eb); background: var(--portal-surface, #fff); font-size: 12.5px; transition: border-color .15s, background .15s; }
+.sc-encerrada:hover { border-color: #fca5a5; background: #fef2f2; }
+@media (prefers-reduced-motion: reduce) { .sc-col { animation: none; } .sc-cartao:hover { transform: none; } }
+`;

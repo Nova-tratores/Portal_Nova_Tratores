@@ -445,7 +445,7 @@ export async function avisarPrazos(): Promise<string> {
     if (!ids.length) continue;
     const titulo = nivel === 2 ? `Demonstração vencida — ${l.destinatario}` : `Demonstração vence em ${l.diasPrazo} dia(s) — ${l.destinatario}`;
     const descricao = `Remessa ${l.numero} (${l.conta.toUpperCase()}) · ${l.itens[0] || ''} · prazo ${dataBR(l.prazoAte)}. Renove, registre a volta ou marque como venda.`;
-    const { error } = await sb.from('portal_notificacoes').insert(ids.map((user_id) => ({ user_id, tipo: 'propostas', titulo: titulo.slice(0, 200), descricao: descricao.slice(0, 1000), link: `/remessas?ficha=${l.conta}-${l.idRemessa}` })));
+    const { error } = await sb.from('portal_notificacoes').insert(ids.map((user_id) => ({ user_id, tipo: 'propostas', titulo: titulo.slice(0, 200), descricao: descricao.slice(0, 1000), link: `/propostas?aba=demos&ficha=${l.conta}-${l.idRemessa}` })));
     if (error) { console.warn('[remessas] aviso:', error.message); continue; }
     await salvarControle(l.conta, l.idRemessa, { aviso_nivel: nivel });
     await evento(l.conta, l.idRemessa, 'aviso_prazo', nivel === 2 ? 'Aviso: prazo vencido' : 'Aviso: vence em até 5 dias', null, { para: ids.length });

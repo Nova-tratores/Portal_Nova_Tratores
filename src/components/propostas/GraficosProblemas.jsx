@@ -23,13 +23,13 @@ function Barras({ linhas, cor, vazio, onClicar, sufixo = '' }) {
   if (!linhas.length) return <div className="text-[13px] text-zinc-700 py-6 text-center">{vazio}</div>
   return (
     <div className="flex flex-col gap-1.5">
-      {linhas.map(l => (
+      {linhas.map((l, i) => (
         <button key={l.rotulo} type="button" onClick={onClicar ? () => onClicar(l) : undefined}
           title={`${l.rotulo}: ${l.n}${sufixo}${l.dica ? ` · ${l.dica}` : ''}`}
           className={`grid grid-cols-[minmax(0,1fr)_110px_30px] items-center gap-2.5 text-left rounded-md px-1 py-0.5 ${onClicar ? 'hover:bg-zinc-50 cursor-pointer' : 'cursor-default'}`}>
           <span className="text-[12.5px] text-zinc-700 truncate">{l.rotulo}</span>
           <span className="h-3.5 bg-zinc-100 rounded-sm overflow-hidden">
-            <span className="block h-full rounded-r-[4px]" style={{ width: `${Math.max(3, (l.n / max) * 100)}%`, background: l.cor || cor }} />
+            <span className="anim-barra block h-full rounded-r-[4px]" style={{ animationDelay: `${150 + i * 60}ms`, width: `${Math.max(3, (l.n / max) * 100)}%`, background: l.cor || cor }} />
           </span>
           <span className="text-[12.5px] font-semibold text-zinc-800 tabular-nums w-8 text-right">{l.n}</span>
         </button>
@@ -38,9 +38,9 @@ function Barras({ linhas, cor, vazio, onClicar, sufixo = '' }) {
   )
 }
 
-function Painel({ titulo, sub, alerta = false, children }) {
+function Painel({ titulo, sub, alerta = false, indice = 0, children }) {
   return (
-    <div className={`bg-white border rounded-xl p-3.5 flex flex-col gap-2 min-w-0 ${alerta ? 'pulso-problema border-red-200' : 'border-zinc-200'}`}>
+    <div style={{ animationDelay: `${120 + indice * 90}ms` }} className={`anim-entrar bg-white border rounded-xl p-3.5 flex flex-col gap-2 min-w-0 ${alerta ? 'pulso-problema border-red-200' : 'border-zinc-200'}`}>
       <div>
         <div className="text-[13.5px] font-semibold text-zinc-800">{titulo}</div>
         <div className="text-[12px] text-zinc-800">{sub}</div>
@@ -102,11 +102,11 @@ export default function GraficosProblemas({ propostas, onAbrir, onFiltrarVendedo
             <Barras linhas={dados.faixas} vazio="Nenhuma proposta em aberto." sufixo=" propostas"
               onClicar={onAbrir ? (l) => onAbrir({ titulo: `Paradas ${l.rotulo}`, propostas: l.itens, filtrar: l.ate > 30 && onFiltrarParadas ? () => onFiltrarParadas(true) : null }) : undefined} />
           </Painel>
-          <Painel alerta={dados.vendedores.length > 0} titulo="Paradas há +30 dias, por vendedor" sub="Quem precisa cobrar ou encerrar · clique para ver">
+          <Painel indice={1} alerta={dados.vendedores.length > 0} titulo="Paradas há +30 dias, por vendedor" sub="Quem precisa cobrar ou encerrar · clique para ver">
             <Barras linhas={dados.vendedores} cor="#b45309" vazio="Nenhuma proposta parada." sufixo=" paradas"
               onClicar={onAbrir ? (l) => onAbrir({ titulo: `${l.rotulo}: paradas há +30 dias`, propostas: l.itens, filtrar: l.rotulo !== 'Sem vendedor' && onFiltrarVendedor ? () => onFiltrarVendedor(l.rotulo) : null }) : undefined} />
           </Painel>
-          <Painel alerta={dados.perdas.some(l => l.rotulo.startsWith('Sem motivo'))} titulo="Por que perdemos" sub={`${dados.perdidas} proposta${dados.perdidas !== 1 ? 's' : ''} perdida${dados.perdidas !== 1 ? 's' : ''}, por motivo`}>
+          <Painel indice={2} alerta={dados.perdas.some(l => l.rotulo.startsWith('Sem motivo'))} titulo="Por que perdemos" sub={`${dados.perdidas} proposta${dados.perdidas !== 1 ? 's' : ''} perdida${dados.perdidas !== 1 ? 's' : ''}, por motivo`}>
             <Barras linhas={dados.perdas} cor="#52525b" vazio="Nenhuma proposta perdida neste filtro." sufixo=" perdas"
               onClicar={onAbrir ? (l) => onAbrir({ titulo: `Perdidas: ${l.rotulo}`, propostas: l.itens }) : undefined} />
           </Painel>

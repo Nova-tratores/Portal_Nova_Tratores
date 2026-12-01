@@ -11,6 +11,13 @@ export const TIPOS_CONTATO = [
   { v: 'whatsapp', l: 'WhatsApp' },
 ]
 
+// Tags prontas (origem do cliente) vêm primeiro, nesta ordem; as outras depois, em ordem alfabética.
+const PRONTAS = ['vendedor', 'whatsapp', 'instagram', 'site']
+export function ordenarTags(tags) {
+  const ix = (t) => { const i = PRONTAS.indexOf(String(t.nome || '').trim().toLowerCase()); return i < 0 ? 99 : i }
+  return [...(tags || [])].sort((a, b) => ix(a) - ix(b) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'))
+}
+
 const hojeISO = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
 
 export default function AcompanhamentoProposta({ dados, onChange, vendedores, tags }) {
@@ -20,7 +27,7 @@ export default function AcompanhamentoProposta({ dados, onChange, vendedores, ta
   const atrasado = dados.proximo_contato && dados.proximo_contato < hojeISO()
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <label className="flex flex-col gap-1"><span className={label}>Vendedor *</span>
           <select value={dados.vendedor_id ?? ''} onChange={e => set({ vendedor_id: e.target.value })} className={`${input} cursor-pointer ${!dados.vendedor_id ? 'border-amber-300 bg-amber-50/40' : ''}`}>
             <option value="">Escolha o vendedor…</option>
@@ -30,12 +37,24 @@ export default function AcompanhamentoProposta({ dados, onChange, vendedores, ta
         <label className="flex flex-col gap-1"><span className={label}>Previsão de fechamento</span>
           <input type="date" value={dados.previsao_fechamento || ''} onChange={e => set({ previsao_fechamento: e.target.value || null })} className={input} />
         </label>
-        <label className="flex flex-col gap-1"><span className={label}>Tag / grupo</span>
-          <select value={dados.tag_id ?? ''} onChange={e => set({ tag_id: e.target.value })} className={`${input} cursor-pointer`}>
-            <option value="">sem tag</option>
-            {tags.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
-          </select>
-        </label>
+      </div>
+
+      {/* Tag = de onde veio o cliente (obrigatória). As prontas primeiro; as outras (eventos etc.) depois. */}
+      <div className="flex flex-col gap-1.5">
+        <span className={label}>De onde veio o cliente (tag) *</span>
+        <div className={`flex flex-wrap gap-1.5 ${!dados.tag_id ? 'p-1.5 -m-1.5 rounded-xl bg-amber-50/70' : ''}`}>
+          {ordenarTags(tags).map(t => {
+            const on = String(dados.tag_id ?? '') === String(t.id)
+            const cor = t.cor || '#52525b'
+            return (
+              <button type="button" key={t.id} onClick={() => set({ tag_id: on ? '' : t.id })}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-semibold border transition-all cursor-pointer active:scale-95"
+                style={on ? { background: cor, borderColor: cor, color: '#fff' } : { background: '#fff', borderColor: cor + '55', color: cor }}>
+                <span className="w-2 h-2 rounded-full" style={{ background: on ? '#fff' : cor }} /> {t.nome}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       <div className="border border-zinc-200 rounded-xl p-3 bg-zinc-50/60">

@@ -133,6 +133,7 @@ export default function FormModal({ onClose, onSaved, initialData, pedido = null
     const faltas = []
     if (!String(formData.Cliente || '').trim()) faltas.push('Falta o cliente.')
     if (!formData.vendedor_id) faltas.push('Escolha o vendedor da proposta.')
+    if (!formData.tag_id) faltas.push('Escolha de onde veio o cliente (tag: Vendedor, WhatsApp, Instagram, Site…).')
     faltas.push(...conferirItens(itens))
     setErros(faltas)
     if (faltas.length) return
