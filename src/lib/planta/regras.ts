@@ -59,7 +59,7 @@ export const CATALOGO: Record<string, DefKpi> = {
   // Os dois abaixo vêm da Omie (tarefa planta-omie-abertos, a cada 2 h) com a mesma regra de
   // /ajustes/pedidos e /ajustes/remessas; a lista do detalhe fica gravada em detalhe.itens.
   pv_omie_aberto: { comodo: 'balcao', rotulo: 'Pedido de venda aberto na Omie', sensivel: false, fonte: 'omie', porConta: true, tela: '/ajustes/pedidos' },
-  rem_omie_aberta: { comodo: 'balcao', rotulo: 'Remessa aberta na Omie', sensivel: false, fonte: 'omie', porConta: true, tela: '/ajustes/remessas' },
+  rem_omie_aberta: { comodo: 'balcao', rotulo: 'Remessa aberta na Omie', sensivel: false, fonte: 'omie', porConta: true, tela: '/pecas/remessas/em-aberto' },
   os_por_fase: { comodo: 'oficina', rotulo: 'OS pendentes', sensivel: false, fonte: 'nativo', porConta: false, tela: '/pos' },
   os_atrasada: { comodo: 'oficina', rotulo: 'OS atrasadas', sensivel: false, fonte: 'nativo', porConta: false, tela: '/pos' },
   os_sem_faturar: { comodo: 'oficina', rotulo: 'OS concluída sem faturar', sensivel: true, fonte: 'nativo', porConta: false, tela: '/pos' },
@@ -529,7 +529,7 @@ export function itemPedidoOmie(p: PedidoOmie, conta: 'NOVA' | 'CASTRO'): ItemKpi
 export function itemRemessaOmie(r: RemessaOmie, conta: 'NOVA' | 'CASTRO'): ItemKpi {
   return { chave: `rem-${conta}-${r.idRemessa}`, titulo: semEntidades(`REM ${r.numero || r.idRemessa} · ${r.nomeCliente || 'Sem cliente'}`),
     sub: [r.origem === 'OS' && r.numeroOS ? `da OS ${r.numeroOS}` : 'manual', r.vendedorNome ? `vendedor ${r.vendedorNome}` : '', r.diasAberto != null ? `aberta há ${r.diasAberto} d` : '', conta].filter(Boolean).join(' · '),
-    valor: Number(r.valorTotal) || 0, data: r.dataPrevisao ? isoDe(r.dataPrevisao) : null, href: `/ajustes/remessas?conta=${conta}`,
+    valor: Number(r.valorTotal) || 0, data: r.dataPrevisao ? isoDe(r.dataPrevisao) : null, href: `/pecas/remessas/em-aberto?conta=${conta}`,
     criado_por: (r.criadoPorNome || '').trim() || null };
 }
 

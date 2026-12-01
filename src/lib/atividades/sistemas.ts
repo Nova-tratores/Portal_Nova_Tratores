@@ -27,7 +27,7 @@ interface Extra { nome: string; setor: SetorKey; icon?: LucideIcon }
 
 /** Sistemas que gravam no audit_log e não têm card próprio no dashboard. */
 const EXTRAS: Record<string, Extra> = {
-  'solicitacao-compras': { nome: 'Solicitação de Compras', setor: 'adicionais', icon: ShoppingCart },
+  'solicitacao-compras': { nome: 'Solicitação de Compras', setor: 'diadia', icon: ShoppingCart },
   'sugestao-compra': { nome: 'Sugestão de Compra', setor: 'pecas', icon: ShoppingCart },
   caracteristicas: { nome: 'Características (Ajustes)', setor: 'pecas', icon: Wrench },
   localizacao: { nome: 'Localização física (Ajustes)', setor: 'pecas', icon: MapPin },
@@ -35,14 +35,14 @@ const EXTRAS: Record<string, Extra> = {
   inspecoes: { nome: 'Inspeções', setor: 'posvendas', icon: Wrench },
   observacoes: { nome: 'Observações', setor: 'posvendas' },
   'crm-vendas': { nome: 'CRM de Vendas', setor: 'comercial' },
-  empresa: { nome: 'Empresa', setor: 'adicionais', icon: Building2 },
-  organograma: { nome: 'Organograma', setor: 'adicionais', icon: Users },
-  permissoes: { nome: 'Permissões (Admin)', setor: 'adicionais', icon: Shield },
-  admin: { nome: 'Administração', setor: 'adicionais', icon: Shield },
-  ideias: { nome: 'Ideias (Dev)', setor: 'adicionais', icon: Lightbulb },
-  agendamentos: { nome: 'Agendamentos (robôs)', setor: 'adicionais', icon: Settings },
-  atividades: { nome: 'Atividades', setor: 'adicionais' },
-  dashboard: { nome: 'Dashboard (busca de telas)', setor: 'adicionais' },
+  empresa: { nome: 'Empresa', setor: 'paineis', icon: Building2 },
+  organograma: { nome: 'Organograma', setor: 'administrativo', icon: Users },
+  permissoes: { nome: 'Permissões (Admin)', setor: 'ajuda', icon: Shield },
+  admin: { nome: 'Administração', setor: 'ajuda', icon: Shield },
+  ideias: { nome: 'Ideias (Dev)', setor: 'ajuda', icon: Lightbulb },
+  agendamentos: { nome: 'Agendamentos (robôs)', setor: 'ajuda', icon: Settings },
+  atividades: { nome: 'Atividades', setor: 'ajuda' },
+  dashboard: { nome: 'Dashboard (busca de telas)', setor: 'ajuda' },
   site: { nome: 'Site', setor: 'comercial' },
 }
 
@@ -61,10 +61,10 @@ export function chaveDoSistema(cru: string): string {
   return ALIAS_SISTEMA[semPrefixo] ?? semPrefixo
 }
 
-/** Nome, setor e ícone para mostrar. Sistema desconhecido: o próprio nome, setor Adicionais. */
+/** Nome, setor e ícone para mostrar. Sistema desconhecido: o próprio nome, setor Ajuda e sistema. */
 export function infoDoSistema(cru: string): SistemaInfo {
   const chave = chaveDoSistema(cru)
-  return CATALOGO[chave] ?? { chave, nome: chave || '—', setor: 'adicionais', icon: Activity }
+  return CATALOGO[chave] ?? { chave, nome: chave || '—', setor: 'ajuda', icon: Activity }
 }
 
 /** Todas as grafias que o filtro precisa procurar no banco para esta chave. */

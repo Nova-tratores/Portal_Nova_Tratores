@@ -1,4 +1,5 @@
 "use client";
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Feedbacks → Painel (23/10/2026, substitui /feedbacks/relatorios): o gerente vê a equipe.
 //   Ao vivo     = quem está em ligação, feitos hoje, notas baixas, coisas paradas, fila por motivo,
 //                 conversão da semana (AbaPainel, relê a cada 60 s e ao voltar para a aba).
@@ -6,7 +7,7 @@
 //                 satisfação por técnico, viraram serviço, dia a dia, CSV).
 // Permissão: feedbacks:relatorios (lib/feedbacks/telas). URL: ?ver=desempenho abre a 2ª.
 import { Suspense, useEffect } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissoes } from "@/hooks/usePermissoes";
 import { useHoje } from "@/components/feedbacks/hoje/useHoje";
@@ -22,7 +23,7 @@ export default function FeedbacksPainelPage() {
 function Painel() {
   const sp = useSearchParams();
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useRotaInterna();
   const ver = sp.get("ver") === "desempenho" ? "desempenho" : "vivo";
   const trocar = (v: "vivo" | "desempenho") => router.replace(v === "vivo" ? pathname : `${pathname}?ver=desempenho`, { scroll: false });
 

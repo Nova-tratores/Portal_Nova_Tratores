@@ -111,7 +111,7 @@ export default function AbaHoje({ hoje, gerente, irPainel, topo, selKey, setSelK
         return (
           <>
             {real ? (
-              <a className="fbh-rev" href="/feedbacks/tratores?aba=revisoes" style={{ ["--k" as string]: rev.cor, textDecoration: "none" }}>
+              <a className="fbh-rev" href="/pos-vendas/revisoes/radar?aba=revisoes" style={{ ["--k" as string]: rev.cor, textDecoration: "none" }}>
                 <span className="i"><i className="fa-solid fa-tractor" /></span>
                 <span className="tx">
                   <span className="r">As revisões Mahindra ficam na aba Radar Tratores</span>

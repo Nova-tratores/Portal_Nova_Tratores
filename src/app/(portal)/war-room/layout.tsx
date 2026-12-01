@@ -1,8 +1,8 @@
 'use client'
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // War Room — guarda de módulo (temAcesso('war-room')) + barra de navegação.
 // Padrão idêntico ao /tickets.
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
 import { Crosshair, Users } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { usePermissoes } from '@/hooks/usePermissoes'
@@ -11,7 +11,7 @@ import SemPermissao from '@/components/SemPermissao'
 export default function WarRoomLayout({ children }: { children: React.ReactNode }) {
   const { userProfile } = useAuth()
   const { temAcesso, isAdmin, loading } = usePermissoes(userProfile?.id)
-  const pathname = usePathname()
+  const pathname = useRotaInterna()
 
   if (!loading && userProfile && !temAcesso('war-room')) return <SemPermissao />
 

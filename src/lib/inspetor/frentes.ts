@@ -52,13 +52,13 @@ export const FRENTES: Frente[] = [
     ],
   },
   {
-    id: 'oficina', nome: 'Oficina (OS)', rotas: ['/pos', '/mecanicos', '/agenda-tecnicos', '/painel-mecanicos', '/sat', '/lousa', '/cronograma', '/agenda', '/fila'],
+    id: 'oficina', nome: 'Oficina (OS)', rotas: ['/pos', '/mecanicos', '/sat', '/lousa', '/cronograma', '/agenda', '/fila'],
     descricao: 'Entrega técnica, manutenção e serviço avulso: pedido de atendimento (SAT, WhatsApp, telefone) → OS (orçamento) → aprovação → agendamento → execução pelo técnico (app NT_Mecanicos) → relatório → Tratorilson preenche → Enviar Omie → cobrando cliente → faturada → concluída.',
     modulos: ['pos', 'mecanicos', 'agenda-tecnicos', 'painel-mecanicos', 'sat', 'lousa', 'cronograma', 'agenda', 'fila', 'servicos', 'fases', 'faturamento', 'nfse'],
     medicoes: [{ tabela: 'Ordem_Servico', rotulo: 'Ordens de serviço', fase: 'Status', data: 'Data' }],
   },
   {
-    id: 'revisao', nome: 'Revisão, garantia e satisfação', rotas: ['/revisoes', '/garantias', '/feedbacks', '/crm'],
+    id: 'revisao', nome: 'Revisão, garantia e satisfação', rotas: ['/revisoes', '/garantias', '/feedbacks'],
     descricao: 'Depois da venda e do serviço: régua de revisões por chassi (50h, 300h…), garantia com a fábrica (Mahindra/Kuhn, peças devolvidas, ressarcimento, cobrança do cliente), ligação de satisfação (CRM automático), oportunidades de nova venda.',
     modulos: ['revisoes', 'garantias', 'feedbacks', 'crm', 'garantia-cliente', 'inspecoes', 'mahindra'],
     medicoes: [{ tabela: 'garantias', rotulo: 'Garantias', fase: 'status', data: 'updated_at' }],
@@ -73,7 +73,7 @@ export const FRENTES: Frente[] = [
     ],
   },
   {
-    id: 'financeiro', nome: 'Financeiro', rotas: ['/financeiro', '/dre-financeiro', '/conferencia-custos', '/war-room', '/painel-omie', '/consulta-omie'],
+    id: 'financeiro', nome: 'Financeiro', rotas: ['/financeiro', '/dre-financeiro', '/conferencia-custos', '/war-room', '/painel-omie'],
     descricao: 'Cobrar (card de cobrança: gerar boleto → enviar ao cliente → aguardando → pago/vencido → recobrança) e pagar (contas a pagar com checklist → Omie), DRE, conferência de custos, War Room (meta R$ 2 mi até 31/12/2026), comissões.',
     modulos: ['financeiro', 'dre-financeiro', 'conferencia-custos', 'war-room', 'painel-omie', 'consulta-omie', 'recibos', 'pagamento', 'omie', 'omie-massa'],
     medicoes: [{ tabela: 'finan_pagar', rotulo: 'Contas a pagar', fase: 'status', data: 'criado_em' }],
@@ -88,7 +88,7 @@ export const FRENTES: Frente[] = [
     ],
   },
   {
-    id: 'apoio', nome: 'Frota, clientes e administração', rotas: ['/frota', '/abastecimento', '/pendencias', '/clientes', '/admin', '/empresa', '/planta', '/dashboard', '/meu-painel'],
+    id: 'apoio', nome: 'Frota, clientes e administração', rotas: ['/frota', '/pendencias', '/clientes', '/admin', '/empresa', '/planta', '/dashboard', '/meu-painel'],
     descricao: 'O que sustenta o resto: frota (carros dos técnicos e vendedores, abastecimento, pendências), pasta de clientes, administração (permissões, usuários), tela do diretor, dashboard de cada pessoa, Tratorilson.',
     modulos: ['frota', 'abastecimento', 'pendencias', 'clientes', 'admin', 'permissoes', 'empresa', 'planta', 'dashboard', 'meu-painel', 'tratorilson', 'assistente', 'dashboard-agro', 'agro', 'patrimonio', 'rh'],
   },

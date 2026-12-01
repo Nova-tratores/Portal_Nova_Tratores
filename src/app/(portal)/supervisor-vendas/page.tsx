@@ -5,6 +5,8 @@ import { usePermissoes } from '@/hooks/usePermissoes'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { gateBtn, estiloSemPermissao } from '@/lib/permissoes/ui'
 import SemPermissao from '@/components/SemPermissao'
+import VendasAbas from '@/components/supervisor/VendasAbas'
+import { useRouter } from 'next/navigation'
 import {
   BarChart3, Users, MapPin, AlertTriangle, Eye, ShoppingCart,
   RefreshCw, TrendingUp, Calendar, Clock, ChevronRight, Car, Trash2, Link2
@@ -21,6 +23,10 @@ type Tab = 'geral' | 'vendedores' | 'visitas' | 'mapa' | 'pos-vendas' | 'alertas
 export default function SupervisorVendasPage() {
   const { userProfile } = useAuth()
   const { temAcesso, pode, loading: loadingPerm } = usePermissoes(userProfile?.id)
+  const router = useRouter()
+  // quem só tem o CRM Vendas (agora aba daqui) vai direto para ele
+  const soCrm = !loadingPerm && !!userProfile && !temAcesso('supervisor-vendas') && temAcesso('crm-vendas')
+  useEffect(() => { if (soCrm) router.replace('/comercial/crm-vendas') }, [soCrm, router])
   const podeResolver = pode('supervisor-vendas', 'resolver_pos_vendas')
   const podeCarros = pode('supervisor-vendas', 'gerenciar_carros')
   const [tab, setTab] = useState<Tab>('geral')
@@ -113,6 +119,7 @@ export default function SupervisorVendasPage() {
     carregar()
   }
 
+  if (soCrm) return null
   if (!loadingPerm && userProfile && !temAcesso('supervisor-vendas')) return <SemPermissao />
 
   const fmtBRL = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}`
@@ -136,6 +143,8 @@ export default function SupervisorVendasPage() {
   }
 
   return (
+    <>
+    <VendasAbas />
     <div style={{ padding: isMobile ? '14px 10px' : '24px 32px', minHeight: '100%' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: isMobile ? 16 : 24 }}>
@@ -418,5 +427,6 @@ export default function SupervisorVendasPage() {
       {visitaSelecionada && <ModalVisita visita={visitaSelecionada} onClose={() => setVisitaSelecionada(null)} />}
       {showVincular && <VincularCarroModal onClose={() => setShowVincular(false)} onSaved={carregar} />}
     </div>
+    </>
   )
 }

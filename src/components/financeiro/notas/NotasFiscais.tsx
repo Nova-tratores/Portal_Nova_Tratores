@@ -1,4 +1,5 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Tela /financeiro/notas: lista unificada do cache de notas fiscais, faixa de
 // cobertura, filtros, selo por nota, Ver PDF (visualizador), Baixar XML,
 // Guardar agora. Quando a Omie está fora, o que está guardado continua abrindo.
@@ -6,7 +7,7 @@
 // deep-link ?campo=&q= ; colunas Pedido/OS (link pra Pasta Clientes) e Máquina.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { FileText, Download, RefreshCw, ShieldCheck, CloudOff, Search, Tractor, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import { authHeaders } from '@/lib/auth/client';
 import { useConta } from '@/components/estoque/ContaProvider';
@@ -120,7 +121,7 @@ const ESTILO_NOTAS = `
 export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: { podeXml: boolean; isAdmin: boolean; podeEntrada?: boolean }) {
   const { conta, contaParam } = useConta();
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useRotaInterna();
   const sp = useSearchParams();
   const campoUrl = sp.get('campo');
   const [tipo, setTipo] = useState(() => (ehTipoFiltro(sp.get('tipo')) ? String(sp.get('tipo')) : sp.get('q') ? '' : 'saida')); // ?tipo=entrada|saida|… (redirect das telas aposentadas)

@@ -1,11 +1,12 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Janela "Você precisa pedir a autorização" (José, 30/11/2026): quem CRIOU uma requisição de R$ 200+ e não pediu
 // a autorização (autorizacao_status = falta_pedir) vê esta janela ao entrar no portal. O Diretor só fica sabendo
 // depois do pedido, então sem isso a requisição fica parada sem ninguém ver.
 // Aparece uma vez por sessão do navegador; volta se surgir outra requisição parada.
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { parseValorBR } from '@/lib/requisicoes/autorizacao';
@@ -19,7 +20,7 @@ export default function AvisoPedirAutorizacao() {
   const { userProfile } = useAuth();
   const nome = userProfile?.nome || '';
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useRotaInterna();
   const [lista, setLista] = useState<Parada[]>([]);
 
   useEffect(() => {

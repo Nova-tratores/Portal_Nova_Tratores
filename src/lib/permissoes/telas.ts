@@ -150,10 +150,10 @@ const ALTERNATIVAS_RAIZ: Record<string, string[]> = {
 };
 
 const LIVRES: [string, string][] = [
-  ['/dashboard', ''], ['/split', ''], ['/meu-painel', ''], ['/agenda-tecnicos', ''], ['/sat', ''],
+  ['/dashboard', ''], ['/split', ''], ['/meu-painel', ''], ['/sat', ''],
   ['/avisos', 'criar/editar/excluir pedem avisos:*'], ['/opa', ''], ['/opa/pecas', 'verificação, separação e concluídas pedem opa-pecas'],
   ['/pops', 'papéis por área em pops_area_papeis'], ['/conhecimento', 'escrever/aprovar pedem conhecimento:*'],
-  ['/painel-omie', 'ponte: o app externo confere portal_permissoes'], ['/crm', ''],
+  ['/painel-omie', 'ponte: o app externo confere portal_permissoes'],
   ['/cronograma', 'páginas fora do layout da Central — sem gate'],
   ['/clientes/relatorios', ''], ['/clientes/projeto', ''], ['/requisicoes/imprimir', ''],
   ['/ppv/catalogo', ''], ['/ppv/etiquetas', ''],
@@ -182,7 +182,7 @@ export function catalogoRotas(): RotaDef[] {
   for (const a of ACOES_POR_MODULO.feedbacks) tela(`/feedbacks/${a.id}`, `feedbacks:${a.id}`);
   // Telas novas do Feedbacks (23/10/2026, lib/feedbacks/telas.ts): mesmas chaves das antigas
   tela('/feedbacks/painel', 'feedbacks:relatorios');
-  tela('/feedbacks/tratores', 'feedbacks:atendimento', ['feedbacks:crm', 'feedbacks:rfm', 'feedbacks:agenda']);
+  tela('/revisoes/radar', 'revisoes', ['feedbacks:atendimento', 'feedbacks:crm', 'feedbacks:rfm', 'feedbacks:agenda']);
   tela('/feedbacks/robo', 'feedbacks:oportunidades');
   tela('/feedbacks/clientes', 'feedbacks:clientes', ['feedbacks:atendimento']);
 

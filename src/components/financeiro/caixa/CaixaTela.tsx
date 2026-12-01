@@ -1,4 +1,5 @@
 'use client'
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Telas do antigo Caixa do Financeiro (José, 04/11/2026): Calendário, Vencidos e Baixar contas, com as rotas
 // /api/dre-financeiro/* (a conta fica só lá); aqui muda só o visual, no estilo NewPortal.
 // 06/11/2026: viraram abas da área Caixa do topo novo (FinanceiroTopoNovo + areasFinanceiro), então
@@ -7,7 +8,6 @@
 import type { ReactNode } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { usePermissoes } from '@/hooks/usePermissoes'
-import { usePathname } from 'next/navigation'
 import FinanceiroNav from '@/components/financeiro/FinanceiroNav'
 import { abaDoEndereco, podeAba, temAlgumaAba } from '@/components/financeiro/areasFinanceiro'
 
@@ -16,7 +16,7 @@ export type AbaCaixa = 'hoje' | 'compras' | 'pessoas' | 'contas-do-mes' | 'banco
 export default function CaixaTela({ children }: { aba: AbaCaixa; children: ReactNode }) {
   const { userProfile, loading: carregandoAuth } = useAuth()
   const { pode: podeAcao, loading: carregandoPerm } = usePermissoes(userProfile?.id)
-  const pathname = usePathname() || ''
+  const pathname = useRotaInterna() || ''
   // a aba aberta (/financeiro/pessoas/folha → financeiro:pessoas-folha); fora de uma aba (ex.: /financeiro/caixa,
   // que redireciona), basta ter alguma aba
   const aba = abaDoEndereco(pathname)

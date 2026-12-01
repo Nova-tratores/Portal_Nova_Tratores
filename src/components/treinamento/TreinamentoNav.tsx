@@ -1,16 +1,16 @@
 "use client";
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Faixa do módulo Treinamento: guias estilo Chrome (docs/padrao-telas.md) + "Como ler esta tela".
 // Roxo #7c3aed. Sem título ao lado das guias.
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { T2 } from "@/components/conhecimento/estiloKB";
 import "@/components/abas-modulo.css";
 
 export const ROXO = "#7c3aed";
 
 export function TreinamentoNav({ podeGerir, conta }: { podeGerir: boolean; conta?: { minhas?: number; atrasadas?: number } }) {
-  const pathname = usePathname() || "";
+  const pathname = useRotaInterna() || "";
   const guias = [
     { href: "/treinamento", rotulo: "Minhas trilhas", icone: "fa-graduation-cap", ativo: pathname === "/treinamento" || /^\/treinamento\/[^/]+$/.test(pathname) && !pathname.startsWith("/treinamento/equipe") && !pathname.startsWith("/treinamento/editar") && !pathname.startsWith("/treinamento/trilhas"), n: conta?.minhas },
     ...(podeGerir ? [

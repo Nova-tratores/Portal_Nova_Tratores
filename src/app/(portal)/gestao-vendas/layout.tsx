@@ -3,6 +3,8 @@
 // Gate de permissão no cliente (UX) — a proteção real está nas rotas
 // /api/gestao-vendas/* (login + permissão validados no servidor).
 
+import { useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { usePermissoes } from '@/hooks/usePermissoes'
 import { GvProvider } from './GvProvider'
@@ -11,11 +13,16 @@ import GvNav from './GvNav'
 export default function GestaoVendasLayout({ children }: { children: React.ReactNode }) {
   const { userProfile } = useAuth()
   const { temAcesso, loading } = usePermissoes(userProfile?.id)
+  const router = useRouter()
+  // Vendas por Modelo é aba daqui (01/12/2026): quem só tem ela vai direto para lá
+  const soModelo = !loading && !temAcesso('gestao-vendas') && temAcesso('vendas-modelo')
+  useEffect(() => { if (soModelo) router.replace('/comercial/vendas-modelo') }, [soModelo, router])
 
   if (loading) {
     return <p className="p-6 text-sm text-gray-500">Carregando permissões…</p>
   }
 
+  if (soModelo) return null
   if (!temAcesso('gestao-vendas')) {
     return (
       <div className="p-6">

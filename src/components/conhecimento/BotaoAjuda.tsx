@@ -1,11 +1,11 @@
 "use client";
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Botão "?" do cabeçalho: abre a ajuda da tela em que a pessoa está, lida da base
 // de conhecimento (artigos publicados cujas `telas` cobrem o pathname).
 // Sem artigo para a tela — ou sem a migration aplicada — o botão não aparece.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { HelpCircle, X } from "lucide-react";
 import ArtigoView from "./Artigo";
 import { artigosDaTelaApi, retornoDoLeitor } from "@/lib/conhecimento/client";
@@ -21,7 +21,7 @@ const TTL = 5 * 60 * 1000;
 const semAjuda = (pathname: string) => !pathname || pathname.startsWith("/conhecimento");
 
 export default function BotaoAjuda({ estilo }: { estilo?: React.CSSProperties }) {
-  const pathname = usePathname() || "";
+  const pathname = useRotaInterna() || "";
   const [, forcar] = useState(0);
   // "aberto" e "expandido" guardam a tela em que foram ligados: trocar de tela fecha sozinho.
   const [abertoEm, setAbertoEm] = useState<string | null>(null);

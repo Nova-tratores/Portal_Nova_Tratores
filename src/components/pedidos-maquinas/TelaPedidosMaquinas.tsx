@@ -1,9 +1,10 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Pedidos de Máquinas: o "PPV" do Comercial. Quadro (arrasta de fase) · Relação · Painel.
 // Mora numa aba de /propostas (?aba=pedidos — pedido do usuário, 13/11/2026).
 // ?pvm=PVM-0001 abre o pedido; ?vista=relacao|painel; ?proposta=<id> cria um pedido já importando a proposta.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid, Table2, BarChart3, Plus, HelpCircle, Search, Download, RefreshCw } from 'lucide-react';
 import { fetchAuth } from '@/lib/auth/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -25,7 +26,7 @@ export default function TelaPedidosMaquinas({ embutida = false }: { embutida?: b
   const { userProfile } = useAuth();
   const { temAcesso, pode, loading } = usePermissoes(userProfile?.id);
   const router = useRouter();
-  const pathname = usePathname() || '/propostas';
+  const pathname = useRotaInterna() || '/propostas';
   const sp = useSearchParams();
   const [aba, setAba] = useState<Aba>((sp.get('vista') as Aba) || 'quadro');
   const [lista, setLista] = useState<PedidoLista[]>([]);

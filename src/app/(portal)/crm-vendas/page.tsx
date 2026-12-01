@@ -3,6 +3,7 @@ import { use, useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { usePermissoes } from '@/hooks/usePermissoes'
 import SemPermissao from '@/components/SemPermissao'
+import VendasAbas from '@/components/supervisor/VendasAbas'
 import { supabase } from '@/lib/supabase'
 
 // CRM Vendas: o painel completo do supervisor do app de vendas (vendas-pwa) em iframe.
@@ -83,8 +84,11 @@ export default function CrmVendasPage({ searchParams }: { searchParams: Promise<
   if (!loading && userProfile && !temAcesso('crm-vendas')) return <SemPermissao />
 
   return (
-    // dvh = altura VISÍVEL (no celular a barra do navegador não corta o rodapé); no PC é igual a vh
-    <div style={{ position: 'relative', width: '100%', height: 'calc(100dvh - 84px)', overflow: 'hidden' }}>
+    // dvh = altura VISÍVEL (no celular a barra do navegador não corta o rodapé); no PC é igual a vh.
+    // Aba do Supervisor Vendas desde 01/12/2026 (VendasAbas em cima; a altura desconta a faixa).
+    <>
+    <VendasAbas />
+    <div style={{ position: 'relative', width: '100%', height: 'calc(100dvh - 140px)', overflow: 'hidden' }}>
       {podeVer && talvezNaoAbriu && !deuSinal && !fechouAviso && (
         <div role="status" style={{ position: 'absolute', left: 12, right: 12, bottom: 12, zIndex: 5, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', borderRadius: 12, background: 'var(--portal-bg-card, #fff)', border: '1px solid var(--portal-border, #e5e7eb)', boxShadow: '0 8px 24px rgba(0,0,0,.15)', fontSize: 14, color: 'var(--portal-text, #111)' }}>
           <span style={{ flex: '1 1 200px' }}>O CRM Vendas não carregou aqui dentro?</span>
@@ -104,5 +108,6 @@ export default function CrmVendasPage({ searchParams }: { searchParams: Promise<
         />
       )}
     </div>
+    </>
   )
 }

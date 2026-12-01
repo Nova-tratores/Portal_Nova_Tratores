@@ -10,7 +10,6 @@ export const MAPA_CENTRAL: [string, string][] = [
   ['/central/esperando', '/fila/esperando'],
   ['/central/equipe', '/fila/equipe'],
   ['/central/faxina', '/fila/faxina'],
-  ['/central/teste', '/fila/teste'],
   ['/central/todos', '/cronograma'],
   ['/central/compras', '/tickets/compras'],
   ['/central/quadros', '/tickets/quadros'],

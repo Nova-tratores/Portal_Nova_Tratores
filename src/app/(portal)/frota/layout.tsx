@@ -1,5 +1,5 @@
 'use client';
-import { usePathname } from 'next/navigation';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import SemPermissao from '@/components/SemPermissao';
@@ -26,7 +26,7 @@ const FROTA_RESPONSIVO_CSS = `
 // Gate centralizado do módulo (mesmo padrão do feedbacks/layout.tsx): módulo +
 // tela num lugar só, em vez de repetir a checagem em cada page.
 export default function FrotaLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname() ?? '';
+  const pathname = useRotaInterna() ?? '';
   const { userProfile } = useAuth();
   const { permissoes, isAdmin, temAcesso, loading } = usePermissoes(userProfile?.id);
 

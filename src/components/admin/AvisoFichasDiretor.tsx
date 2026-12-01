@@ -1,11 +1,11 @@
 'use client'
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Mudanças na ficha cadastral esperando o DIRETOR (José, 09/11/2026: "chega uma notificação para o
 // Diretor da Empresa, explicando o que está mudando ou atualizando, e quem está fazendo isso, deixa
 // tudo muito claro e simples, e após ele autorizar, aí muda, no mesmo esquema de autorizar a comissão").
 // Mesmo desenho do AvisoComissoesDiretor: cai na cara dele em qualquer tela, "lembrar depois" com
 // tempo, atalho na doca da dashboard e o link do sino (?fichas=1) abre direto. Pedido novo derruba o adiamento.
 import { useCallback, useEffect, useState } from 'react'
-import { usePathname } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import { authHeaders } from '@/lib/auth/client'
 import { DOCA_ID } from '@/components/dashboard/AtalhosDashboard'
@@ -30,7 +30,7 @@ function haQuanto(iso: string) {
 }
 
 export default function AvisoFichasDiretor() {
-  const pathname = usePathname()
+  const pathname = useRotaInterna()
   const [pend, setPend] = useState<Pedido[]>([])
   const [adiado, setAdiado] = useState<Adiado | null>(null)
   const [agora, setAgora] = useState(() => Date.now())

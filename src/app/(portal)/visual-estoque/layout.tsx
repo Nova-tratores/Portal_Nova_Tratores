@@ -1,5 +1,5 @@
 'use client'
-import { usePathname } from 'next/navigation'
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
 import { usePermissoes } from '@/hooks/usePermissoes'
@@ -18,7 +18,7 @@ const tabs = [
 ]
 
 export default function VisualEstoqueLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
+  const pathname = useRotaInterna()
   const { userProfile } = useAuth()
   const { pode, temAcesso } = usePermissoes(userProfile?.id)
 

@@ -486,7 +486,7 @@ function ResumoSemana({ conta, contaParam }: { conta: string; contaParam: string
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         <Link href="/estoque/recebimentos" style={card}>
-          <div style={lbl}>Recebimentos pendentes</div>
+          <div style={lbl}>Entradas de mercadoria pendentes</div>
           <div style={big(rc?.totalNaoProcessados ? '#b45309' : undefined)}>{rc?.erro ? '—' : rc?.totalNaoProcessados ?? '—'}</div>
           <div style={sub}>{rc?.erro ? rc.erro : [rc?.totalComSinalGarantia ? `${rc.totalComSinalGarantia} c/ sinal garantia` : '', rc?.totalItensRisco ? `${rc.totalItensRisco} itens risco` : ''].filter(Boolean).join(' · ') || 'NFs nao processadas'}</div>
         </Link>

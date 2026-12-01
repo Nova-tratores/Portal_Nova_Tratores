@@ -1,8 +1,9 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Módulo Remessas (18/11/2026): Em aberto · Demonstrações · Histórico · Nova demonstração.
 // ?aba=abertas|demos|historico|nova · ?ficha=nova-<idRemessa> abre a ficha.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { HelpCircle, Search, RefreshCw, Download, Plus, Truck, Clock, History, ListChecks, ArrowUp, ArrowDown } from 'lucide-react';
 import { fetchAuth } from '@/lib/auth/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -48,7 +49,7 @@ export default function TelaRemessas({ escopo = 'maquinas' }: { escopo?: EscopoR
   const { userProfile } = useAuth();
   const { temAcesso, pode, loading } = usePermissoes(userProfile?.id);
   const router = useRouter();
-  const pathname = usePathname() || (maquinas ? '/propostas' : '/remessas');
+  const pathname = useRotaInterna() || (maquinas ? '/propostas' : '/remessas');
   const sp = useSearchParams();
   const rm = sp.get('rm') as Aba | null;
   const abaPadrao: Aba = maquinas ? 'demos' : 'abertas';
@@ -179,7 +180,7 @@ export default function TelaRemessas({ escopo = 'maquinas' }: { escopo?: EscopoR
             <br /><b>Em aberto</b>: o que ainda está fora (demonstrações) ou sem nota emitida. <b>Demonstrações</b>: cada máquina na rua com o prazo de volta — padrão de 30 dias, verde em dia, âmbar a 5 dias, vermelho vencida.
             Na ficha dá para <b>renovar</b> (nota de volta + remessa nova, como já se fazia à mão), <b>registrar a volta</b> ou marcar que <b>virou venda</b>. <b>Histórico</b>: todas as remessas desde 2022, com filtro por período, tipo e situação.
             <br />As remessas vêm da Omie duas vezes por dia (03:15 e 13:15); o que é emitido aqui aparece na hora. O sino avisa quem acompanha a demonstração quando faltam 5 dias e quando vence.
-            Remessas de OS em aberto também podem ser devolvidas em lote em <a href="/ajustes/remessas" style={{ color: 'var(--mx-fg-red, #b91c1c)' }}>Ajustes › Remessas em aberto</a>.
+            Remessas de OS em aberto também podem ser devolvidas em lote em <a href="/pecas/remessas/em-aberto" style={{ color: 'var(--mx-fg-red, #b91c1c)' }}>Remessas › Em aberto na Omie</a>.
           </div>
         )}
         {migracao && <div className="rm-aviso">O módulo ainda não foi ativado no banco: falta aplicar <b>sql/remessas-modulo.sql</b>. A lista funciona; prazo, histórico e emissão ficam travados.</div>}

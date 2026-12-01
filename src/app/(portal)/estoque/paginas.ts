@@ -28,7 +28,8 @@ export const PAGINAS_ESTOQUE: PaginaEstoque[] = [
   { key: 'movimentacao-produto', label: 'Movimentação de Produto', href: '/estoque/movimentacao-produto', grupo: 'consulta' },
   // Entradas
   { key: 'notas-entrada', label: 'Notas de Entrada', href: '/estoque/notas-entrada', grupo: 'entradas' },
-  { key: 'recebimentos', label: 'Recebimentos', href: '/estoque/recebimentos', grupo: 'entradas' },
+  // nome novo em 01/12/2026: "Recebimentos" confundia com o Recebimentos do Financeiro (venda → dinheiro)
+  { key: 'recebimentos', label: 'Entrada de mercadoria', href: '/estoque/recebimentos', grupo: 'entradas' },
   // Análise
   { key: 'curva-abc', label: 'Curva ABC', href: '/estoque/curva-abc', grupo: 'analise' },
   { key: 'giro-estoque', label: 'Giro de Estoque', href: '/estoque/giro-estoque', grupo: 'analise' },

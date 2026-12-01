@@ -1,14 +1,14 @@
 'use client'
 // DASHBOARD POR SETOR — José, 10/11/2026.
 // Entrada: saudação + busca geral + favoritos + um cartão por setor (Comercial, Pós-Vendas, Peças,
-// Financeiro, Adicionais). Clicou → entra no setor (?setor=x na URL; o "voltar" do navegador
+// Financeiro, Administrativo, Dia a dia, Ajuda e sistema, Painéis — 01/12/2026). Clicou → entra no setor (?setor=x na URL; o "voltar" do navegador
 // funciona) e vê os módulos em cartões com frase, busca só do setor e estrela de favoritar.
 // Visual escolhido pelo José (testes de 10/11/2026): foto da fachada da loja na tela toda com véu escuro, topo do portal
-// transparente por cima da foto, saudação + busca grande no meio, "Seus atalhos" em pílulas e os setores como
+// transparente por cima da foto, saudação + busca grande no meio e os setores como
 // cartões sólidos na cor de cada um; clicar abre o bloco do setor (módulos em ícones grandes). O setor da
 // pessoa (Categoria no /admin) já começa aberto.
 // SAÍRAM de propósito ("estão poluindo"): Minha semana, atalhos redondos da Agenda/Central,
-// Faturamento ao vivo, pastas, modos de exibição, vitrine rotativa.
+// Faturamento ao vivo, pastas, modos de exibição, vitrine rotativa, "Seus atalhos" em pílulas (01/12/2026).
 // Mesmo layout no celular (responsivo) — o DashboardMobile não é mais usado aqui.
 // Lista de setores/módulos/permissões: src/lib/dashboard/setores.ts
 import { useState, useEffect, useMemo, useRef } from 'react'
@@ -19,12 +19,10 @@ import { authHeaders } from '@/lib/auth/client'
 import { supabase } from '@/lib/supabase'
 import { useAuditLog } from '@/hooks/useAuditLog'
 import { TELAS, buscarTelas, normalizar, relevancia, type Tela } from '@/lib/dashboard/telas'
-import { NAV_HREF_POR_ID } from '@/components/PortalLayout'
 import { DOCA_ID } from '@/components/dashboard/AtalhosDashboard'
-import { SETORES, SUBS_ADICIONAIS, MODULOS, corDoSetor, type ModuloDash, type SetorKey } from '@/lib/dashboard/setores'
+import { rotaNova } from '@/lib/rotas/useRotaInterna'
+import { SETORES, MODULOS, corDoSetor, estaNoSetor, podeVerModulo, type ModuloDash, type SetorKey } from '@/lib/dashboard/setores'
 import { Search, Star, ArrowLeft, ChevronRight, RefreshCw, Database, X, Check, Building2 } from 'lucide-react'
-
-const rotulo: React.CSSProperties = { fontSize: 11.5, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--ds-rotulo)', marginBottom: 8 }
 
 // nota de busca: nome novo, nome antigo (quem decorou "PPV" ou "Lousa" continua achando) e a frase
 const notaBusca = (m: ModuloDash, q: string) => Math.min(
@@ -88,6 +86,14 @@ export default function DashboardPage() {
     }, 1000)
     return () => clearInterval(t)
   }, [foco, porClique])
+  // Clicou num setor → a tela desce sozinha até o bloco que abriu (José, 01/12/2026). Só no clique:
+  // o "seu setor", que abre sozinho na entrada, não puxa a tela.
+  const painelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!foco || !porClique) return
+    const t = setTimeout(() => painelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+    return () => clearTimeout(t)
+  }, [foco, porClique])
 
   const [showSync, setShowSync] = useState(false)
   const [syncRunning, setSyncRunning] = useState(false)
@@ -149,10 +155,10 @@ export default function DashboardPage() {
   }
 
   const permitidos = useMemo(
-    () => MODULOS.filter(m => !m.modulo || (m.acao ? pode(m.modulo, m.acao) : temAcesso(m.modulo))),
+    () => MODULOS.filter(m => podeVerModulo(m, temAcesso, pode)),
     [temAcesso, pode],
   )
-  const setoresVisiveis = useMemo(() => SETORES.filter(s => permitidos.some(m => m.setor === s.key)), [permitidos])
+  const setoresVisiveis = useMemo(() => SETORES.filter(s => permitidos.some(m => estaNoSetor(m, s.key))), [permitidos])
   // Setor da pessoa (Categoria no /admin): o bloco dele já começa aberto; os outros ficam fechados.
   const meuSetor: SetorKey | null = useMemo(() => {
     const k = SETOR_DA_CATEGORIA[(permissoes?.categoria || '').trim()]
@@ -164,59 +170,14 @@ export default function DashboardPage() {
     focoIniciado.current = true
     if (meuSetor) setFoco(meuSetor)
   }, [loadingPerm, permissoes, meuSetor])
-  const doSetor = (k: SetorKey) => permitidos.filter(m => m.setor === k)
-  const favs = favoritos.map(id => permitidos.find(m => m.id === id)).filter((m): m is ModuloDash => !!m)
-  // Seus atalhos: favoritos primeiro, depois os mais usados (contagem que o menu já guarda por visita)
-  const [uso, setUso] = useState<Record<string, number>>({})
-  useEffect(() => {
-    if (!userProfile?.id) return
-    try { setUso(JSON.parse(localStorage.getItem(`portal-uso-${userProfile.id}`) || '{}')) } catch { /* sem localStorage */ }
-  }, [userProfile?.id])
-  // 30/11/2026 (José: "os atalhos não estão acompanhando o que o usuário mais usa"): o peso vem do que a pessoa
-  // ABRIU nos últimos 30 dias (servidor, vale em qualquer computador; últimos 7 dias contam dobrado), somado por
-  // módulo. Favoritos sempre entram. Sem resposta do servidor, usa a contagem antiga do navegador.
-  const [usoServ, setUsoServ] = useState<{ rota: string; peso: number }[] | null>(null)
-  useEffect(() => {
-    if (!userProfile?.id) return
-    let vivo = true
-    ;(async () => {
-      try {
-        const r = await fetch('/api/uso/meus-atalhos', { headers: await authHeaders() })
-        const j = await r.json()
-        if (vivo && Array.isArray(j.rotas)) setUsoServ(j.rotas)
-      } catch { /* fica a contagem do navegador */ }
-    })()
-    return () => { vivo = false }
-  }, [userProfile?.id])
-  const atalhos = useMemo(() => {
-    const peso = new Map<string, number>()
-    const caminho = (h: string) => h.split('?')[0]
-    if (usoServ?.length) {
-      for (const { rota, peso: p } of usoServ) {
-        // rota mais específica vence; empate (ex.: /propostas e /propostas?aba=pedidos) fica com a sem "?"
-        const m = permitidos.filter(x => !x.externo && (rota === caminho(x.href) || rota.startsWith(caminho(x.href) + '/')))
-          .sort((a, b) => caminho(b.href).length - caminho(a.href).length || Number(a.href.includes('?')) - Number(b.href.includes('?')))[0]
-        if (m) peso.set(m.id, (peso.get(m.id) || 0) + p)
-      }
-    } else {
-      for (const [id, n] of Object.entries(uso)) {
-        const m = permitidos.find(x => x.href === NAV_HREF_POR_ID[id])
-        if (m) peso.set(m.id, (peso.get(m.id) || 0) + n)
-      }
-    }
-    const p = (m: ModuloDash) => peso.get(m.id) || 0
-    const lista: ModuloDash[] = [...favs]
-    for (const m of [...permitidos].filter(x => p(x) > 0).sort((a, b) => p(b) - p(a))) {
-      if (lista.length >= Math.max(6, favs.length)) break
-      if (!lista.includes(m)) lista.push(m)
-    }
-    return lista.sort((a, b) => p(b) - p(a))
-  }, [favs, uso, usoServ, permitidos])
+  // os do próprio setor primeiro; compartilhados (`tambem`) no fim
+  const doSetor = (k: SetorKey) => permitidos.filter(m => estaNoSetor(m, k)).sort((a, b) => Number(a.setor !== k) - Number(b.setor !== k))
+  // "Seus atalhos" (pílulas acima dos setores) SAÍRAM em 01/12/2026 (José). Favoritos seguem na estrela dos cards.
 
   const abrir = (m: ModuloDash) => {
     auditLog({ sistema: m.id.replace('sistema-', ''), acao: 'acesso', entidade_label: m.nome })
     if (m.externo) window.open(m.href, '_blank')
-    else router.push(m.href)
+    else router.push(rotaNova(m.href)) // endereço novo, com o setor na frente (01/12/2026)
   }
 
   // Busca geral: módulos + telas (sub-páginas e abas que a pessoa pode abrir)
@@ -244,7 +205,7 @@ export default function DashboardPage() {
   }, [telasEncontradas, achados])
   const abrirTela = (tela: Tela) => {
     auditLog({ sistema: tela.sistema || 'dashboard', acao: 'acesso', entidade_label: tela.nome })
-    router.push(tela.href)
+    router.push(rotaNova(tela.href))
   }
 
   // Busca dentro do setor
@@ -360,23 +321,29 @@ export default function DashboardPage() {
     return l.length > 1 ? l.filter(t => !(t.href === m.href && normalizar(t.nome) === normalizar(m.nome))) : []
   }
   const [abasTodas, setAbasTodas] = useState<string[]>([])
-  const MAX_ABAS = 7
-  const blocoComAbas = (itens: ModuloDash[]) => (
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 150 : 220}px, 1fr))`, gap: 10, alignItems: 'start' }}>
-      {itens.map((m, i) => { const cor = corDoSetor(m.setor); const Ic = m.icon; const abas = abasDe(m); const todas = abasTodas.includes(m.id); const ver = todas ? abas : abas.slice(0, MAX_ABAS); return (
-        <div key={m.id} className="ds-modcard ds-tile ds-entra" style={{ ['--cor' as string]: cor, animationDelay: `${i * 25}ms`, position: 'relative', border: '1px solid var(--portal-border)', borderRadius: 14, background: 'var(--portal-bg-card)', padding: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <button onClick={() => abrir(m)} title={m.frase} className="ds-modcab"
-            style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 30px 4px 4px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', borderRadius: 10 }}>
-            <span style={{ width: 36, height: 36, borderRadius: 11, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `linear-gradient(135deg, ${cor}, ${cor}b0)`, color: '#fff' }}><Ic size={18} /></span>
-            <span className="ds-modnome" style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--portal-text)', lineHeight: 1.25 }}>{m.nome}</span>
+  // Bloco do setor aberto (redesenho 01/12/2026, José: "deixa algo mais bonito"): cards da MESMA altura —
+  // ícone + nome + frase do que se faz; as telas de dentro viram etiquetas pequenas (até MAX_ABAS, depois "+N").
+  // Módulo compartilhado (`tambem`, ex.: Orçamentos dentro de Peças) ganha o selo "Compartilhado".
+  const MAX_ABAS = 5
+  const blocoComAbas = (itens: ModuloDash[], setorAberto?: SetorKey) => (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 160 : 250}px, 1fr))`, gap: isMobile ? 10 : 12, alignItems: 'stretch' }}>
+      {itens.map((m, i) => { const cor = corDoSetor(m.setor); const Ic = m.icon; const abas = abasDe(m); const todas = abasTodas.includes(m.id); const ver = todas ? abas : abas.slice(0, MAX_ABAS); const emprestado = !!setorAberto && m.setor !== setorAberto; return (
+        <div key={m.id} className="ds-modcard ds-entra" style={{ ['--cor' as string]: cor, animationDelay: `${i * 30}ms` }}>
+          <button onClick={() => abrir(m)} title={`Abrir ${m.nome}`} className="ds-modcab">
+            <span className="ds-modico" style={{ background: `linear-gradient(135deg, ${cor}, ${cor}c0)`, boxShadow: `0 6px 14px ${cor}40` }}><Ic size={20} /></span>
+            <span style={{ minWidth: 0, flex: 1 }}>
+              <span className="ds-modnome">{m.nome}</span>
+              <span className="ds-modfrase">{m.frase}</span>
+            </span>
           </button>
-          {estrela(m, 14, { position: 'absolute', top: 12, right: 8 })}
+          {estrela(m, 14, { position: 'absolute', top: 12, right: 10 })}
+          {emprestado && <span className="ds-modselo">Compartilhado</span>}
           {ver.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', paddingLeft: 4 }}>
-              {ver.map(t => <button key={t.href + t.nome} onClick={() => abrirTela(t)} className="ds-aba">{t.nome}</button>)}
+            <div className="ds-abas">
+              {ver.map(t => <button key={t.href + t.nome} onClick={() => abrirTela(t)} className="ds-aba" title={t.nome}>{t.nome}</button>)}
               {abas.length > MAX_ABAS && (
                 <button onClick={() => setAbasTodas(a => todas ? a.filter(x => x !== m.id) : [...a, m.id])} className="ds-aba ds-aba-mais">
-                  {todas ? 'mostrar menos' : `mais ${abas.length - MAX_ABAS}`}
+                  {todas ? 'menos' : `+${abas.length - MAX_ABAS}`}
                 </button>
               )}
             </div>
@@ -415,28 +382,12 @@ export default function DashboardPage() {
       )}
     </div>
   )
-  // faixa "Seus atalhos": 1 clique até o que a pessoa mais usa
-  const blocoAtalhos = () => !soOmie && !q && atalhos.length > 0 && (
-    <div style={{ marginBottom: isMobile ? 18 : 30, marginTop: isMobile ? -6 : -10 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-        {atalhos.map((m, i) => { const Ic = m.icon; const cor = corDoSetor(m.setor); const fav = favoritos.includes(m.id); return (
-          <button key={m.id} onClick={() => abrir(m)} className="ds-chip ds-entra ds-card" title={m.frase}
-            style={{ ...VIDRO, ['--cor' as string]: cor, animationDelay: `${i * 35}ms`, display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px 6px 6px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-            <span style={{ width: 28, height: 28, borderRadius: 999, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `linear-gradient(135deg, ${cor}, ${cor}b0)`, color: '#fff' }}><Ic size={14} /></span>
-            <span style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--portal-text)', whiteSpace: 'nowrap' }}>{m.nome}</span>
-            {fav && <Star size={12} fill="#F59E0B" color="#F59E0B" />}
-          </button>
-        ) })}
-      </div>
-    </div>
-  )
   const layoutCentro = () => {
     const aberto = foco && setoresVisiveis.some(s => s.key === foco) ? SETORES.find(s => s.key === foco) ?? null : null
     const marcar = () => { mexeu.current = Date.now() }
     return (
     <div onPointerMove={marcar} onPointerDown={marcar} onKeyDown={marcar} onWheel={marcar} onFocus={marcar}>
-      {blocoAtalhos()}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : `repeat(${setoresVisiveis.length}, minmax(0, 1fr))`, gap: isMobile ? 10 : 14, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : `repeat(${Math.min(4, setoresVisiveis.length)}, minmax(0, 1fr))` /* 8 setores desde 01/12/2026: no máximo 4 por linha */, gap: isMobile ? 10 : 14, marginBottom: 16 }}>
         {setoresVisiveis.map(s => { const ativo = s.key === aberto?.key; const Ic = s.icon; const prev = doSetor(s.key).slice(0, 3).map(m => m.nome).join(', '); const meu = s.key === meuSetor; return (
           <button key={s.key} onClick={() => { setFoco(ativo ? null : s.key); setPorClique(!ativo) }} aria-expanded={ativo}
             className={`ds-item-setor ds-setor-grande ds-card ds-card-setor${ativo ? ' ds-ativo' : ''}`}
@@ -453,7 +404,7 @@ export default function DashboardPage() {
         ) })}
       </div>
       {aberto && (
-        <div key={aberto.key} className="ds-entra ds-card ds-card-painel" style={{ ...VIDRO, borderRadius: 20, padding: isMobile ? 14 : 18 }}>
+        <div key={aberto.key} ref={painelRef} className="ds-entra ds-card ds-card-painel" style={{ ...VIDRO, borderRadius: 22, padding: isMobile ? 14 : 22, scrollMarginTop: 84, borderTop: `4px solid ${aberto.cor}` }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
             {cabecaSetor(aberto)}
             <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -464,7 +415,7 @@ export default function DashboardPage() {
               </button>
             </span>
           </div>
-          {blocoComAbas(doSetor(aberto.key))}
+          {blocoComAbas(doSetor(aberto.key), aberto.key)}
         </div>
       )}
     </div>
@@ -499,7 +450,7 @@ export default function DashboardPage() {
         .ds-abrir{transition:border-color .15s,color .15s}.ds-abrir:hover{border-color:var(--cor)!important;color:var(--cor)!important}
         .ds-tile>button{transition:background .15s,border-color .15s}.ds-tile:hover>button{background:var(--ds-vidro)!important;border-color:var(--ds-vidro-borda)!important}
         .ds-tile .ds-ico{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}.ds-tile:hover .ds-ico{transform:translateY(-3px) scale(1.05)}
-        .ds-fav-h{opacity:0}.ds-tile:hover .ds-fav-h,.ds-mod:hover .ds-fav-h,.ds-fav-h:focus-visible{opacity:1}
+        .ds-fav-h{opacity:0}.ds-tile:hover .ds-fav-h,.ds-mod:hover .ds-fav-h,.ds-modcard:hover .ds-fav-h,.ds-fav-h:focus-visible{opacity:1}
         @media (hover: none){.ds-fav-h{opacity:1}}
         /* véu por cima da foto da tela toda: a foto aparece, o texto continua lendo bem */
         .ds-pagina{--ds-rotulo:var(--portal-text-secondary);--ds-veu:linear-gradient(180deg,rgba(10,14,22,.62) 0%,rgba(10,14,22,.34) 38%,rgba(10,14,22,.40) 75%,rgba(10,14,22,.62) 100%)}
@@ -526,11 +477,19 @@ export default function DashboardPage() {
         .ds-resultado{transition:transform .18s cubic-bezier(.34,1.56,.64,1),border-color .18s}.ds-resultado:hover{transform:translateY(-2px);border-color:var(--cor)!important}
         .ds-resultado .ds-ico{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}.ds-resultado:hover .ds-ico{transform:scale(1.06)}
         .ds-fav{transition:background .15s,transform .15s}.ds-fav:hover{background:#F59E0B1f!important;transform:scale(1.1)}
-        .ds-aba{display:block;width:100%;text-align:left;padding:5px 8px;border:none;border-radius:8px;background:transparent;font:inherit;font-size:13.5px;color:var(--portal-text);cursor:pointer;transition:background .15s,color .15s}
-        .ds-aba:hover,.ds-aba:focus-visible{background:color-mix(in srgb,var(--cor) 10%,transparent);color:var(--cor);outline:none}
-        .ds-aba-mais{font-weight:600;color:var(--cor)}
-        .ds-modcard{transition:border-color .18s,box-shadow .18s}.ds-modcard:hover{border-color:color-mix(in srgb,var(--cor) 45%,var(--portal-border))!important;box-shadow:0 8px 20px rgba(16,24,40,.07)}
-        .ds-modcab:hover .ds-modnome{color:var(--cor)!important}
+        .ds-modcard{position:relative;display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--portal-border);border-radius:16px;background:var(--portal-bg-card);transition:border-color .18s,box-shadow .18s,transform .18s}
+        .ds-modcard:hover{border-color:color-mix(in srgb,var(--cor) 50%,var(--portal-border));box-shadow:0 12px 28px rgba(16,24,40,.10);transform:translateY(-2px)}
+        .ds-modcab{display:flex;align-items:flex-start;gap:12px;padding:0 26px 0 0;border:none;background:transparent;cursor:pointer;font:inherit;text-align:left;color:inherit}
+        .ds-modico{width:42px;height:42px;border-radius:13px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff}
+        .ds-modnome{display:block;font-size:15px;font-weight:750;line-height:1.25;color:var(--portal-text);letter-spacing:-.1px;transition:color .15s}
+        .ds-modfrase{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px;font-size:12.5px;line-height:1.4;color:var(--portal-text-secondary)}
+        .ds-modcab:hover .ds-modnome,.ds-modcab:focus-visible .ds-modnome{color:var(--cor)}
+        .ds-modselo{position:absolute;top:-9px;left:14px;font-size:10px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#fff;background:var(--cor);padding:2px 8px;border-radius:20px}
+        .ds-abas{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:10px;border-top:1px dashed var(--portal-border)}
+        .ds-aba{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 10px;border:1px solid var(--portal-border);border-radius:999px;background:transparent;font:inherit;font-size:12px;font-weight:550;color:var(--portal-text-secondary);cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+        .ds-aba:hover,.ds-aba:focus-visible{background:color-mix(in srgb,var(--cor) 10%,transparent);border-color:color-mix(in srgb,var(--cor) 40%,transparent);color:var(--cor);outline:none}
+        .ds-aba-mais{font-weight:700;color:var(--cor);border-style:dashed}
+        @media (prefers-reduced-motion: reduce){.ds-modcard,.ds-modcard:hover{transition:none;transform:none}}
         .ds-chip{transition:transform .15s,border-color .15s}.ds-chip:hover{transform:translateY(-2px);border-color:var(--cor)!important}
         /* tema escuro: o vidro vira grafite translúcido */
         /* claro: fundo um pouco mais escuro que o resto do portal, para o vidro aparecer */
@@ -587,14 +546,6 @@ export default function DashboardPage() {
                 </button>
               </div>
             )
-          ) : setorInfo.key === 'adicionais' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              {SUBS_ADICIONAIS.map(sub => {
-                const daSub = modsSetor.filter(m => m.sub === sub)
-                if (!daSub.length) return null
-                return <div key={sub}><div style={rotulo}>{sub}</div>{blocoModulos(daSub)}</div>
-              })}
-            </div>
           ) : blocoModulos(modsSetor)}
 
           {setoresVisiveis.length > 1 && (

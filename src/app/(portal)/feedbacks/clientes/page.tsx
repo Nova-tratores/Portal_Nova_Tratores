@@ -1,4 +1,5 @@
 "use client";
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Feedbacks → Clientes (refeita 23/10/2026; antes "Histórico de atendimentos"). Achar um cliente e ver
 // tudo dele: (1) a busca no cadastro Omie abre o histórico completo (serviços, máquinas e revisões,
 // compras, requisições — ModalHistoricoCliente), mesmo de quem nunca foi atendido; (2) a lista de quem
@@ -9,7 +10,7 @@
 // Permissão: feedbacks:clientes ou feedbacks:atendimento (lib/feedbacks/telas).
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissoes } from "@/hooks/usePermissoes";
 import ClienteAutocomplete from "@/components/feedbacks/ClienteAutocomplete";
@@ -89,7 +90,7 @@ function Clientes() {
   const podeHoje = podeAba(pode, "hoje");
   const sp = useSearchParams();
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useRotaInterna();
   const ver = sp.get("ver") === "contatos" && podeCockpit ? "contatos" : "atendidos";
 
   const [registros, setRegistros] = useState<FeedbackRegistro[]>([]);

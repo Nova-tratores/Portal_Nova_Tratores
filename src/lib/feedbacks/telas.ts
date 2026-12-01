@@ -23,7 +23,8 @@ export const ACOES_HOJE = ["crm", "rfm", "atendimento", "agenda"];
 
 export const ABAS_FEEDBACKS: DefAba[] = [
   { id: "hoje", href: "/feedbacks", rotulo: "Ligações do dia", ico: "fa-headset", acoes: ACOES_HOJE },
-  { id: "tratores", href: "/feedbacks/tratores", rotulo: "Radar Tratores", ico: "fa-tractor", acoes: ACOES_HOJE },
+  // a tela MORA no Controle de Revisões desde 01/12/2026; a guia fica aqui como atalho para as atendentes
+  { id: "tratores", href: "/pos-vendas/revisoes/radar", rotulo: "Radar Tratores", ico: "fa-tractor", acoes: ACOES_HOJE },
   // Clientes saiu da faixa em 28/10/2026 (José: "remove essa aba"); a página continua para os links do Painel
   { id: "painel", href: "/feedbacks/painel", rotulo: "Painel", ico: "fa-chart-simple", acoes: ["relatorios"] },
   { id: "robo", href: "/feedbacks/robo", rotulo: "Robô", ico: "fa-robot", acoes: ["oportunidades"] },

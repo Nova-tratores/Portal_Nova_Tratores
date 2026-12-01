@@ -1,5 +1,5 @@
 'use client';
-import { usePathname } from 'next/navigation';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import SemPermissao from '@/components/SemPermissao';
@@ -10,7 +10,7 @@ import { PAGINAS_IV, podeTelaIV, slugDaPaginaIV, slugDaRotaIV } from './paginas'
 // as abas saíram. Na página única basta poder ver UMA das telas: a própria página mostra
 // só as bolinhas permitidas. As rotas antigas de cada aba redirecionam para ?m=<slug>.
 export default function InteligenciaVendasLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname() ?? '';
+  const pathname = useRotaInterna() ?? '';
   const { userProfile } = useAuth();
   const { permissoes, isAdmin, temAcesso, loading } = usePermissoes(userProfile?.id);
 

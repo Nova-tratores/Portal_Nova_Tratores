@@ -1,6 +1,6 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import { ABAS_MARKETING, GRUPOS_MKT, PAGINAS_MARKETING, slugDaPagina } from '@/app/(portal)/marketing/paginas';
@@ -12,7 +12,7 @@ import { podeTelaMarketing, slugDaRota } from '@/lib/permissoes/marketing';
 // Mostra só as telas que a pessoa pode ver; a fonte é ABAS_MARKETING / PAGINAS_MARKETING
 // (o mesmo arquivo que alimenta o gate e o catálogo de permissões). Guias estilo Chrome.
 export default function MarketingNav() {
-  const pathname = usePathname() ?? '';
+  const pathname = useRotaInterna() ?? '';
   const { userProfile } = useAuth();
   const { permissoes, isAdmin, loading } = usePermissoes(userProfile?.id);
 

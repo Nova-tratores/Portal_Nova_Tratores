@@ -1,7 +1,8 @@
 "use client";
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { useSearchParams, usePathname } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissoes } from "@/hooks/usePermissoes";
 import SemPermissao from "@/components/SemPermissao";
@@ -49,7 +50,7 @@ function PPVApp() {
   const podeRetiradas = pode('ppv', 'rastreio_liberar');
   const retiradasPendentes = useRetiradasPendentes();
   const searchParams = useSearchParams();
-  const pathname = usePathname();
+  const pathname = useRotaInterna();
 
   // Refresh ao voltar para a aba
   useRefreshOnFocus(carregarKanban);

@@ -31,20 +31,22 @@ const t = (area: string, sistema: string | undefined, modulo: string | undefined
 
 export const TELAS: Tela[] = [
   // ── Serviços
-  ...t('Serviços', 'pos', 'pos', [['Pós-Vendas (OS)', '/pos', ['ordem de serviço', 'os', 'ordens']]]),
-  ...t('Serviços', 'lousa', 'lousa', [['Lousa Virtual', '/lousa', ['agenda semanal']]]),
-  ...t('Serviços', 'garantias', 'garantias', [
+  ...t('Pós-Vendas','pos', 'pos', [['Pós-Vendas (OS)', '/pos', ['ordem de serviço', 'os', 'ordens']]]),
+  ...t('Pós-Vendas','lousa', 'lousa', [['Lousa Virtual', '/lousa', ['agenda semanal']]]),
+  ...t('Pós-Vendas','garantias', 'garantias', [
     ['Garantias', '/garantias'],
     ['Página do cliente (QR da garantia)', '/garantias?aba=cliente', ['qr code', 'adesivo']],
   ]),
-  ...t('Serviços', 'controle-revisao', 'revisoes', [
+  ...t('Pós-Vendas','controle-revisao', 'revisoes', [
     ['Controle de Revisões', '/revisoes', ['cheque de revisão', 'envio revisão']],
     ['Revisões Mahindra', '/revisoes/mahindra'],
+    // Fase 4 (01/12/2026): o Radar saiu do Feedbacks e mora aqui
+    ['Radar Tratores (vendidos e ligações 30/60/90)', '/revisoes/radar', ['trator novo', 'tratores vendidos', 'previsão de revisão', 'entrega técnica', 'radar']],
   ]),
-  ...t('Serviços', 'mecanicos', 'mecanicos', [['Gestão Pós Vendas', '/mecanicos', ['técnicos', 'gps', 'mecânicos', 'janela mecânicos']]]),
-  ...t('Serviços', 'sat', 'sat', [['SAT Digital', '/sat']]),
-  ...t('Serviços', 'mapa-geral', 'mapa', [['Mapeamento Técnico', '/mapa-geral', ['mapa']]]),
-  ...t('Serviços', 'fotos-tecnicos', 'fotos-tecnicos', [['Fotos Técnicos', '/fotos-tecnicos']]),
+  ...t('Pós-Vendas','mecanicos', 'mecanicos', [['Gestão Pós Vendas', '/mecanicos', ['técnicos', 'gps', 'mecânicos', 'janela mecânicos']]]),
+  ...t('Pós-Vendas','sat', 'sat', [['SAT Digital', '/sat']]),
+  ...t('Pós-Vendas','mapa-geral', 'mapa', [['Mapeamento Técnico', '/mapa-geral', ['mapa']]]),
+  ...t('Pós-Vendas','fotos-tecnicos', 'fotos-tecnicos', [['Fotos Técnicos', '/fotos-tecnicos']]),
   // ── Peças
   ...t('Peças', 'ppv', 'ppv', [
     ['Pré-Pedido de Venda', '/ppv', ['ppv', 'pedido de venda']],
@@ -53,8 +55,8 @@ export const TELAS: Tela[] = [
     ['Retiradas', '/ppv/unidades', ['unidades', 'retirada']],
     ['Dashboard do PPV', '/ppv?tab=dashboard'],
   ]),
-  ...t('Peças', 'orcamentos', 'orcamentos', [['Orçamentos', '/orcamentos', ['orçamento']]]),
-  ...t('Peças', 'app-requisicoes', 'requisicoes', [['Requisições', '/requisicoes', ['requisição', 'mapa de cotações', 'cotação']]]),
+  ...t('Pós-Vendas', 'orcamentos', 'orcamentos', [['Orçamentos', '/orcamentos', ['orçamento']]]),
+  ...t('Dia a dia', 'app-requisicoes', 'requisicoes', [['Requisições', '/requisicoes', ['requisição', 'mapa de cotações', 'cotação']]]),
   // ── Financeiro
   ...t('Financeiro', 'sistema-financeiro', 'financeiro', [
     ['Painel do Financeiro', '/financeiro/home-financeiro'],
@@ -93,13 +95,13 @@ export const TELAS: Tela[] = [
   ...t('Feedbacks & CRM', 'feedbacks', 'feedbacks', [
     ['Ligações do dia (feedbacks)', '/feedbacks', ['ligar', 'fila', 'atendimento', 'crm', 'rfm', 'pós-serviço', 'reativação']],
     ['Retornos combinados', '/feedbacks?motivo=retorno', ['agenda de retornos']],
-    ['Radar Tratores (vendidos e controle de revisões)', '/feedbacks/tratores', ['trator novo', 'tratores vendidos', 'controle de revisões', 'previsão de revisão', 'entrega técnica']],
     ['Painel do atendimento', '/feedbacks/painel', ['relatórios', 'performance dos atendentes'], 'relatorios'],
     ['Robô de oportunidades', '/feedbacks/robo', ['oportunidades'], 'oportunidades'],
   ]),
-  ...t('Comercial', 'clientes', 'clientes', [['Pastas Clientes', '/clientes', ['cliente', 'pasta']]]),
+  ...t('Clientes', 'clientes', 'clientes', [['Pastas Clientes', '/clientes', ['cliente', 'pasta']]]),
   ...t('Comercial', 'supervisor-vendas', 'supervisor-vendas', [['Supervisor Vendas', '/supervisor-vendas', ['visitas']]]),
-  ...t('Comercial', 'crm-vendas', 'crm-vendas', [['CRM Vendas', '/crm-vendas', ['supervisor', 'app de vendas', 'vendedores']]]),
+  // CRM Vendas é aba do Supervisor Vendas (Fase 4, 01/12/2026)
+  ...t('Comercial', 'supervisor-vendas', 'crm-vendas', [['CRM Vendas (app completo)', '/crm-vendas', ['crm', 'app de vendas', 'vendedores']]]),
   ...t('Gestão de Vendas', 'gestao-vendas', 'gestao-vendas', [
     ['Dashboard de Gestão de Vendas', '/gestao-vendas'],
     ['Vendas do Mês', '/gestao-vendas/vendas'],
@@ -107,7 +109,7 @@ export const TELAS: Tela[] = [
     ['Custos Mensais', '/gestao-vendas/custos'],
     ['Relatórios de vendas', '/gestao-vendas/relatorios'],
   ]),
-  ...t('Comercial', 'vendas-modelo', 'vendas-modelo', [['Vendas por Modelo', '/vendas-modelo']]),
+  ...t('Gestão de Vendas', 'gestao-vendas', 'vendas-modelo', [['Vendas por Modelo', '/vendas-modelo', ['modelo', 'vendas por modelo']]]), // aba da Gestão de Vendas (Fase 4)
   ...t('Comercial', 'pedidos-maquinas', 'pedidos-maquinas', [['Pedidos de Máquinas', '/propostas?aba=pedidos', ['pedido de venda', 'trator', 'faturar máquina', 'pvm']]]),
   ...t('Comercial', 'lead', 'lead', [['Captura de Leads', '/lead', ['lead']]]),
   // Marketing: as GUIAS da faixa do módulo (ABAS_MARKETING), na mesma ordem. Mudou a guia lá = muda aqui sozinho (30/11/2026).
@@ -118,15 +120,18 @@ export const TELAS: Tela[] = [
   // ── Estoque
   ...t('Visual Estoque', 'consulta-estoque', 'consulta-estoque', [
     ['Visual Estoque', '/visual-estoque'],
-    ['Showroom', '/visual-estoque/showroom'],
-    ['Pátio', '/visual-estoque/patio'],
     ['Margens (Visual Estoque)', '/visual-estoque/margens'],
     ['Alertas (Visual Estoque)', '/visual-estoque/alertas'],
+  ]),
+  // máquinas = Comercial (card "Pátio", 01/12/2026); as telas ainda moram no Visual Estoque
+  ...t('Comercial', 'patio-maquinas', 'consulta-estoque', [
+    ['Pátio', '/visual-estoque/patio', ['máquinas no pátio', 'tratores parados'], 'patio'],
+    ['Showroom', '/visual-estoque/showroom', ['vitrine de máquinas'], 'showroom'],
   ]),
   ...t('Estoque', 'remessas', 'remessas', [['Remessas', '/remessas', ['remessa', 'demonstração', 'demonstracao', 'nota de demonstração', 'renovar demonstração', '5.912', 'retorno']]]),
   { nome: 'Consulta de produto', href: '/estoque', area: 'Estoque', sistema: 'consulta-omie', modulo: 'estoque', sinonimos: ['consulta estoque', 'produto', 'saldo'] },
   ...PAGINAS_ESTOQUE.map((p) => ({ nome: p.label, href: p.href, area: 'Estoque', sistema: 'consulta-omie', modulo: 'estoque', acao: p.key })),
-  ...PAGINAS_AJUSTES.map((p) => ({ nome: p.label, href: p.href, area: 'Ajustes', sistema: 'ajustes', modulo: 'ajustes', acao: p.key.split(':')[1] })),
+  ...PAGINAS_AJUSTES.map((p) => ({ nome: p.label, href: p.href, area: p.foraDoNav ? 'Remessas' : 'Ajustes', sistema: p.href.startsWith('/remessas') ? 'remessas' : 'ajustes', modulo: 'ajustes', acao: p.key.split(':')[1] })),
   // abas das áreas do Financeiro novo (10/11/2026), cada uma pela sua chave
   ...CHAVES_ABAS_FINANCEIRO.filter((c) => !/^\/financeiro\/(notas|rastreio|contas-cliente|kanban-financeiro)$/.test(c.href))
     .map((c) => ({ nome: `${c.aba} (Financeiro › ${c.area})`, href: c.href, area: 'Financeiro', modulo: 'financeiro', acao: c.chave })),
@@ -145,11 +150,10 @@ export const TELAS: Tela[] = [
   ]),
   ...t('Outros', 'agenda', undefined, [['Agenda coletiva', '/agenda', ['agenda', 'calendário', 'compromisso', 'google agenda', 'setor', 'técnicos']]]),
   ...t('Outros', 'salas', undefined, [['Sala de reunião (agenda)', '/salas', ['sala', 'reservar sala', 'agenda da sala', 'reserva']]]),
-  ...t('Outros', 'opa', 'opa', [
-    ['Opa', '/opa'],
-    ['Peças S/Estoque (Opa)', '/opa/pecas', ['peça não identificada', 'pni']],
-  ]),
-  ...t('Outros', 'opa', 'patrimonio', [['Patrimônio Loja (Opa)', '/opa/patrimonio', ['patrimônio', 'bens da loja', 'ferramentas', 'inventário']]]),
+  ...t('Outros', 'opa', 'opa', [['Opa', '/opa']]),
+  // ganharam card próprio (Peças e Administrativo) em 01/12/2026; as telas seguem dentro do Opa
+  ...t('Peças', 'opa-pecas', 'opa', [['Peças S/Estoque', '/opa/pecas', ['peça não identificada', 'pni']]]),
+  ...t('Administrativo', 'patrimonio', 'patrimonio', [['Patrimônio Loja', '/opa/patrimonio', ['patrimônio', 'bens da loja', 'ferramentas', 'inventário de bens']]]),
   ...t('Outros', 'avisos', 'avisos', [['Avisos', '/avisos']]),
   ...t('Outros', 'dashboard-agro', 'dashboard-agro', [
     ['Dashboard Agro', '/dashboard-agro'],
@@ -157,10 +161,8 @@ export const TELAS: Tela[] = [
     ['Mapa dos imóveis (CAR)', '/dashboard-agro?tab=mapa'],
   ]),
   ...t('Outros', 'conhecimento', undefined, [['Base de conhecimento', '/conhecimento', ['ajuda', 'manual']]]),
-  ...t('Outros', 'configuracoes', 'admin', [
-    ['Administração', '/admin', ['usuários', 'permissões']],
-    ['Currículos', '/admin/curriculos', ['currículo', 'candidatos', 'vagas', 'rh', 'contratação']],
-  ]),
+  ...t('Outros', 'configuracoes', 'admin', [['Administração', '/admin', ['usuários', 'permissões']]]),
+  ...t('Administrativo', 'curriculos', 'curriculos', [['Currículos', '/admin/curriculos', ['currículo', 'candidatos', 'vagas', 'rh', 'contratação']]]),
 ]
 
 /** Sem acento e minúsculo — "orcamento" acha "Orçamentos". */

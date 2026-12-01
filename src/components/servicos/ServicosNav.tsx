@@ -1,29 +1,34 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Faixa do módulo SERVIÇOS: todos os sistemas do grupo viram guias estilo
 // Chrome numa faixa azul-céu — igual ao esquema do Peças/Frota/Financeiro.
 // Injetada de uma vez pelo layout do route group (portal)/(servicos).
 // Só mostra as guias que a pessoa tem permissão de ver (módulos do Admin).
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { rotaNova } from '@/lib/rotas/useRotaInterna';
 import { useEffect, useRef } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import '@/components/abas-modulo.css';
 
-const ABAS = [
+const ABAS: { modulo: string; label: string; href: string; livre?: boolean; alternativas?: string[] }[] = [
   { modulo: 'pos', label: 'Pós-Vendas (OS)', href: '/pos' },
   { modulo: 'lousa', label: 'Lousa Virtual', href: '/lousa' },
+  // compartilhado com Peças (01/12/2026): no PPV abre com ?de=pecas e mostra a faixa de Peças
+  { modulo: 'orcamentos', label: 'Orçamentos', href: '/orcamentos' },
   { modulo: 'garantias', label: 'Garantias', href: '/garantias' },
   { modulo: 'revisoes', label: 'Revisões', href: '/revisoes' },
   { modulo: 'clientes', label: 'Clientes', href: '/clientes' },
   { modulo: 'mecanicos', label: 'Gestão Pós Vendas', href: '/mecanicos' },
-  { modulo: 'sat', label: 'SAT', href: '/sat' },
-  { modulo: 'mapa-geral', label: 'Mapa Técnico', href: '/mapa-geral' },
+  // SAT: aberto a todo logado (a tela e o card não têm trava) — antes a guia pedia 'sat' (01/12/2026)
+  { modulo: 'sat', label: 'SAT', href: '/sat', livre: true },
+  // Mapa: mesma regra da tela (mapa OU frota). Antes pedia 'mapa-geral', chave que ninguém usa.
+  { modulo: 'mapa', alternativas: ['frota'], label: 'Mapa Técnico', href: '/mapa-geral' },
   { modulo: 'fotos-tecnicos', label: 'Fotos Técnicos', href: '/fotos-tecnicos' },
 ];
 
 export default function ServicosNav() {
-  const pathname = usePathname() ?? '';
+  const pathname = useRotaInterna() ?? '';
   const { userProfile } = useAuth();
   const { temAcesso, loading } = usePermissoes(userProfile?.id);
   // celular: a faixa rola de lado e a guia do módulo aberto ficava fora da tela — rola só a faixa até ela
@@ -36,7 +41,7 @@ export default function ServicosNav() {
   }, [pathname, loading, userProfile]);
 
   if (loading || !userProfile) return null;
-  const visiveis = ABAS.filter((a) => temAcesso(a.modulo));
+  const visiveis = ABAS.filter((a) => a.livre || temAcesso(a.modulo) || !!a.alternativas?.some((x) => temAcesso(x)));
   if (visiveis.length <= 1) return null; // só uma tela liberada → faixa não ajuda
 
   return (
@@ -58,7 +63,7 @@ export default function ServicosNav() {
         return (
           <Link
             key={a.href}
-            href={a.href}
+            href={rotaNova(a.href)}
             aria-current={ativo ? 'page' : undefined}
             className={`aba-guia${ativo ? ' aba-ativa' : ''}`}
             style={{

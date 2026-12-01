@@ -1,6 +1,6 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import { useIsMobile } from '@/hooks/useIsMobile';
@@ -15,7 +15,7 @@ import { ajudaFrota } from '@/lib/frota/ajuda';
 // sub-guias da aba ativa quando ela tem mais de uma página. Mostra só o que a
 // pessoa pode ver — a fonte é PAGINAS_FROTA (a mesma do gate e do catálogo).
 export default function FrotaNav() {
-  const pathname = usePathname() ?? '';
+  const pathname = useRotaInterna() ?? '';
   const { userProfile } = useAuth();
   const { permissoes, isAdmin, loading } = usePermissoes(userProfile?.id);
   // celular: guias numa linha só, rolando DENTRO da faixa (sem empilhar linhas)

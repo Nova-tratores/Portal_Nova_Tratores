@@ -59,7 +59,7 @@ export default function RadarTratorOS({ osId }: { osId: string }) {
     <div style={{ marginTop: 12, borderTop: "1px dashed #c7d2fe", paddingTop: 10, display: "grid", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <b style={{ color: "#1d4ed8", fontSize: 12.5 }}>Radar de tratores novos · {t.modelo}</b>
-        <a href="/feedbacks/tratores" target="_blank" rel="noreferrer" style={{ marginLeft: "auto", fontSize: 12, color: "#1d4ed8" }}>ver no radar</a>
+        <a href="/pos-vendas/revisoes/radar" target="_blank" rel="noreferrer" style={{ marginLeft: "auto", fontSize: 12, color: "#1d4ed8" }}>ver no radar</a>
       </div>
 
       <div style={{ display: "grid", gap: 3 }}>

@@ -1,12 +1,13 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Barra do SETOR PEÇAS (José, 10/11/2026: "o que tem nessa barra tem que ser igual ao que aparece na dashboard").
 // Guias de cima = os módulos do setor Peças da dashboard (src/lib/dashboard/setores.ts), mesmos nomes, mesma
-// ordem e mesma regra de permissão — Requisições saiu (fica em Adicionais). As telas DE DENTRO de um módulo
+// ordem e mesma regra de permissão, mais os módulos COMPARTILHADOS com Peças (`tambem`, ex.: Orçamentos — abre em /pecas/orcamentos, que mostra esta faixa). As telas DE DENTRO de um módulo
 // (ex.: Pré-Pedido, Dashboard, Catálogo, Etiquetas e Retiradas no Pedidos de Peças) vêm na prop `sub` e
 // aparecem numa segunda linha, menor, embaixo das guias.
 import type { ReactNode } from 'react';
-import { MODULOS } from '@/lib/dashboard/setores';
-import { usePathname } from 'next/navigation';
+import { MODULOS, estaNoSetor, podeVerModulo } from '@/lib/dashboard/setores';
+import { rotaNova } from '@/lib/rotas/useRotaInterna';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 
@@ -61,13 +62,14 @@ export function subAbasPPV(o: {
 export interface SubAbaPecas { chave: string; label: string; icone: string; ativo: boolean; onClick?: () => void; href?: string; titulo?: string; extra?: ReactNode }
 
 export default function PecasNav({ sub }: { sub?: SubAbaPecas[] } = {}) {
-  const pathname = usePathname() ?? '';
+  const pathname = useRotaInterna() ?? '';
   const { userProfile } = useAuth();
   const { temAcesso, pode, loading } = usePermissoes(userProfile?.id);
 
   if (loading || !userProfile) return null;
 
-  const modulos = MODULOS.filter((m) => m.setor === 'pecas' && (!m.modulo || (m.acao ? pode(m.modulo, m.acao) : temAcesso(m.modulo))));
+  const modulos = MODULOS.filter((m) => estaNoSetor(m, 'pecas') && podeVerModulo(m, temAcesso, pode))
+    .sort((a, b) => Number(a.setor !== 'pecas') - Number(b.setor !== 'pecas')); // compartilhados no fim
   // guia ativa = módulo de rota mais específica que bate com a página (/estoque/recebimentos ganha de /estoque)
   const ativo = modulos
     .filter((m) => pathname === m.href || pathname.startsWith(m.href + '/'))
@@ -82,7 +84,7 @@ export default function PecasNav({ sub }: { sub?: SubAbaPecas[] } = {}) {
             {modulos.map((m) => {
               const Ic = m.icon;
               return (
-                <a key={m.id} href={m.href} className={`ppv-topbar-nav-btn ${m.id === ativo ? 'active' : ''}`} style={{ textDecoration: 'none' }} title={m.frase}>
+                <a key={m.id} href={m.setor === 'pecas' ? rotaNova(m.href) : `/pecas${m.href}`} className={`ppv-topbar-nav-btn ${m.id === ativo ? 'active' : ''}`} style={{ textDecoration: 'none' }} title={m.frase}>
                   <Ic size={16} /> {m.nome}
                 </a>
               );

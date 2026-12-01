@@ -15,6 +15,8 @@ export interface PaginaAjustes {
   grupo: GrupoAjustes;         // mantido (ordenação/histórico); o nav agrupa por `departamento`
   departamento: Departamento;
   funcao?: string;             // sub-linha dentro do departamento (ordem em FUNCOES)
+  /** Mudou para outro módulo: some do submenu do Ajustes, mas a chave segue no Admin (Fase 4, 01/12/2026). */
+  foraDoNav?: boolean;
 }
 
 export const GRUPOS_AJUSTES: GrupoAjustes[] = ['Início', 'Edição', 'Visualização', 'Informação'];
@@ -52,7 +54,8 @@ export const PAGINAS_AJUSTES: PaginaAjustes[] = [
   { key: 'ajustes:negativos', label: 'Estoque negativo', href: '/ajustes/negativos', grupo: 'Visualização', departamento: 'Estoque', funcao: 'Quantidade' },
   // 'recebimentos' migrou para o módulo Estoque (rota /estoque/recebimentos, chave 'estoque:recebimentos').
   { key: 'ajustes:pedidos', label: 'Pedidos abertos', href: '/ajustes/pedidos', grupo: 'Visualização', departamento: 'Venda' },
-  { key: 'ajustes:remessas', label: 'Remessas em aberto', href: '/ajustes/remessas', grupo: 'Visualização', departamento: 'Estoque', funcao: 'Notas e relatórios' },
+  // mora em Remessas › Em aberto desde 01/12/2026 (a chave de permissão não mudou)
+  { key: 'ajustes:remessas', label: 'Remessas em aberto', href: '/remessas/em-aberto', grupo: 'Visualização', departamento: 'Estoque', funcao: 'Notas e relatórios', foraDoNav: true },
   // 'movimentacao-produto' migrou para o módulo Estoque (chave 'estoque:movimentacao-produto').
   { key: 'ajustes:antecipacoes', label: 'Antecipações', href: '/ajustes/antecipacoes', grupo: 'Visualização', departamento: 'Financeiro' },
   { key: 'ajustes:mahindra', label: 'Arquivo Mahindra', href: '/ajustes/mahindra', grupo: 'Visualização', departamento: 'Estoque', funcao: 'Notas e relatórios' },

@@ -1,11 +1,11 @@
 "use client";
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Faixa do módulo Feedbacks (redesenho "Caminho B", José 23/10/2026): guias estilo Chrome na
 // faixa vermelha do módulo — Hoje · Clientes · Painel · Robô (docs/padrao-telas.md §2 e §3:
 // sem título ao lado das guias). As telas antigas (CRM, RFM, Agenda, Atendimento, Relatórios,
 // Oportunidades) redirecionam para estas; a guia acesa vem de abaDaRota (lib/feedbacks/telas).
 // Mostra só o que a pessoa pode ver (mesma regra do layout).
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissoes } from "@/hooks/usePermissoes";
 import { abaDaRota, abasVisiveis } from "@/lib/feedbacks/telas";
@@ -27,7 +27,7 @@ const ESTILO = `
 `;
 
 export default function FeedbackTabs() {
-  const pathname = usePathname() ?? "";
+  const pathname = useRotaInterna() ?? "";
   const { userProfile } = useAuth();
   const { pode, loading } = usePermissoes(userProfile?.id);
   const ativa = abaDaRota(pathname);

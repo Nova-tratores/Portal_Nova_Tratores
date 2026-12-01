@@ -1,9 +1,10 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // /financeiro/notas em abas: Notas (a tela de sempre + totais de hoje e do mês) ·
 // Problemas (notas rejeitadas/presas) · Envios ao Omie (o que falhou ao gravar na Omie).
 // Só VER: cada linha leva para a tela do caso. Plano: docs/painel-notas-e-erros-omie.md
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { RefreshCw, ExternalLink } from 'lucide-react';
 import { authHeaders } from '@/lib/auth/client';
@@ -271,7 +272,7 @@ function CartaoPorta({ porta }: { porta: Porta }) {
 export default function PainelNotas({ podeXml, isAdmin, podeEntrada, podeProblemas, carregandoPermissoes = false }: { podeXml: boolean; isAdmin: boolean; podeEntrada: boolean; podeProblemas: boolean; carregandoPermissoes?: boolean }) {
   const sp = useSearchParams();
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useRotaInterna();
   const pedida = sp.get('aba');
   const aba: Aba = podeProblemas && (pedida === 'problemas' || pedida === 'envios') ? pedida : 'notas';
   const { contaParam } = useConta();

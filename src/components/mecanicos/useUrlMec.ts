@@ -1,13 +1,14 @@
 'use client'
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Endereço próprio para cada aba, janela e card do Centro do Pós-Vendas (José, 20/10/2026: "sempre que a
 // gente clicar em card ou aba tem que mudar a URL, para cada um ter a sua própria").
 // /mecanicos?aba=mecanicos&tecnico=Danilo%20de%20Souza&secao=os&mes=2026-09 · &janela=tribunal
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation';
 
 export function useUrlMec() {
   const sp = useSearchParams()
   const router = useRouter()
-  const pathname = usePathname()
+  const pathname = useRotaInterna()
   const pegar = (k: string) => sp.get(k)
   /** muda os parâmetros (null apaga); empilha no histórico (o "voltar" do navegador desfaz) */
   const mudar = (mods: Record<string, string | null | undefined>, empilhar = true) => {

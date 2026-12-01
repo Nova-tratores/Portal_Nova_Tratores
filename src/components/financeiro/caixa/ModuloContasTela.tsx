@@ -1,10 +1,10 @@
 'use client'
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Tela das áreas de blocos do Financeiro novo (06/11/2026): Pessoas (P1–P4) e Contas do mês (F1–F4).
 // Mês com setas, um número por bloco (cada bloco é uma aba com endereço próprio, <base>/<slug>), as contas a
 // pagar do Omie do bloco no mês e, ao lado, o painel "no portal" que cada área passa em `painel`.
 // Fica no layout da área: trocar de aba não perde o mês nem recarrega.
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { NOME_EMPRESA_FIN, useEmpresaFinanceiro, type EmpresaFin } from '../empresaFinanceiro'
 import type { BlocoModulo, ContaModulo } from '@/lib/financeiro/modulosContas'
@@ -36,7 +36,7 @@ export default function ModuloContasTela<R extends { contas: ContaModulo[] }>({ 
 }) {
   const [conta] = useEmpresaFinanceiro()
   const [mes, setMes] = useState(() => hojeISO().slice(0, 7))
-  const slug = usePathname()?.slice(base.length + 1).split('/')[0]
+  const slug = useRotaInterna()?.slice(base.length + 1).split('/')[0]
   const info = blocos.find((b) => b.slug === slug) ?? blocos[0]
   const bloco = info.codigo
   const [dados, setDados] = useState<R | null>(null)

@@ -1,10 +1,10 @@
 'use client'
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Topo do Financeiro novo (José, 06/11/2026): "Áreas" (o menu do Financeiro, em /financeiro) e as abas da área
 // aberta (areasFinanceiro.ts); a empresa fica no LADO DIREITO da faixa, em texto, NOVA vermelha e CASTRO azul
 // (09/11/2026 — as duas logos lado a lado ficavam desencontradas). Só para Dev e função Financeiro;
 // Pós-Vendas e Peças seguem com a faixa deles. A empresa vale para todas as telas (useEmpresaFinanceiro).
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { NOME_EMPRESA_FIN, useEmpresaFinanceiro } from './empresaFinanceiro'
 import { abaAtiva, abasVisiveis, areaDoEndereco, type AbaArea } from './areasFinanceiro'
@@ -12,7 +12,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { usePermissoes } from '@/hooks/usePermissoes'
 
 export default function FinanceiroTopoNovo({ comNotas, children }: { comNotas: boolean; children?: ReactNode }) {
-  const pathname = usePathname() || ''
+  const pathname = useRotaInterna() || ''
   const [empresa, setEmpresa] = useEmpresaFinanceiro()
   const area = areaDoEndereco(pathname)
   const { userProfile } = useAuth()

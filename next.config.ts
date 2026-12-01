@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { redirectsCentral, rewritesCentral } from "./src/lib/trabalho/rotas-central";
+import { redirectsSetores, rewritesSetores } from "./src/lib/rotas/setores-url";
 
 // Domínio do Chatwoot que pode embutir a página /chatwoot-app num iframe.
 const CHATWOOT_ORIGIN =
@@ -40,8 +41,24 @@ const nextConfig: NextConfig = {
       // antigos (/site?id=... dos pedidos) seguem valendo — a query vai junto.
       { source: "/site", destination: "/marketing/pedidos", permanent: false },
       { source: "/site/:caminho*", destination: "/marketing/:caminho*", permanent: false },
+      // Limpeza da reorganização (01/12/2026, docs/reorganizacao-modulos.md): telas mortas apagadas;
+      // quem tinha o endereço salvo cai na tela que ficou no lugar.
+      { source: "/crm", destination: "/comercial/feedbacks", permanent: false },
+      { source: "/crm/:caminho*", destination: "/comercial/feedbacks", permanent: false },
+      { source: "/consulta-omie", destination: "/pecas/estoque", permanent: false },
+      { source: "/abastecimento", destination: "/administrativo/frota/abastecimento", permanent: false },
+      { source: "/abastecimento/flex", destination: "/administrativo/frota/abastecimento/flex", permanent: false },
+      { source: "/agenda-tecnicos", destination: "/pos-vendas/lousa", permanent: false },
+      { source: "/painel-mecanicos", destination: "/pos-vendas/gestao", permanent: false },
+      // Fase 4: o Radar Tratores mora no Controle de Revisões (a ?aba=revisoes vai junto)
+      { source: "/feedbacks/tratores", destination: "/pos-vendas/revisoes/radar", permanent: false },
+      { source: "/revisoes/vendidos", destination: "/pos-vendas/revisoes/radar", permanent: false },
+      // Remessas em aberto saiu do Ajustes para o módulo Remessas (a ?conta= vai junto)
+      { source: "/ajustes/remessas", destination: "/pecas/remessas/em-aberto", permanent: false },
       // Central de Trabalho em /central/... (27/11/2026): endereços antigos levam para os novos.
       ...redirectsCentral(),
+      // Setor na frente de tudo (01/12/2026): /ppv → /pecas/ppv, /pos → /pos-vendas/os… (lib/rotas/setores-url.ts)
+      ...redirectsSetores(),
     ];
   },
   async rewrites() {
@@ -57,6 +74,8 @@ const nextConfig: NextConfig = {
       { source: "/black-friday", destination: "/black-friday/index.html" },
       // Central de Trabalho: /central/... serve as telas das pastas antigas (lib/trabalho/rotas-central.ts).
       ...rewritesCentral(),
+      // Setor na frente de tudo: /pecas/ppv serve a pasta /ppv (lib/rotas/setores-url.ts)
+      ...rewritesSetores(),
     ];
   },
   async headers() {

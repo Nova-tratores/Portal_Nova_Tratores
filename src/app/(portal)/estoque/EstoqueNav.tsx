@@ -1,10 +1,10 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Submenu interno do módulo Estoque (aparece em todas as páginas /estoque via layout).
 // Agrupado por GRUPO (Consulta / Entradas / Análise / Admin), com divisor gráfico.
 // Mostra só as páginas que o usuário pode acessar (pode('estoque', key); admin/total veem todas).
 import { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import { PAGINAS_ESTOQUE, GRUPOS_ESTOQUE } from './paginas';
@@ -12,7 +12,7 @@ import { PAGINAS_ESTOQUE, GRUPOS_ESTOQUE } from './paginas';
 export default function EstoqueNav() {
   const { userProfile } = useAuth();
   const { pode, loading } = usePermissoes(userProfile?.id);
-  const pathname = usePathname();
+  const pathname = useRotaInterna();
   // celular: o menu inteiro (6 linhas) ocupava a 1ª tela — fica fechado num botão com a página atual
   // guarda em qual página foi aberto: trocou de página, fecha sozinho
   const [abertoEm, setAbertoEm] = useState<string | null>(null);

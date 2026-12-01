@@ -1,5 +1,5 @@
 "use client";
-import { usePathname } from "next/navigation";
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissoes } from "@/hooks/usePermissoes";
 import SemPermissao from "@/components/SemPermissao";
@@ -9,7 +9,7 @@ import { podeSegmento, segmentoDaRota } from "@/lib/feedbacks/telas";
 export default function FeedbacksLayout({ children }: { children: React.ReactNode }) {
   const { userProfile } = useAuth();
   const { temAcesso, pode, loading } = usePermissoes(userProfile?.id);
-  const pathname = usePathname() ?? "";
+  const pathname = useRotaInterna() ?? "";
 
   // Mesmo pattern do garantias/page.tsx: só bloqueia depois que tudo carregou.
   // Durante loading, renderiza o layout normal — evita mudar a árvore de

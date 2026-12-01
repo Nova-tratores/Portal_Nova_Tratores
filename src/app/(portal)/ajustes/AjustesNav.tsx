@@ -1,9 +1,9 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Submenu interno do módulo Ajustes (aparece em todas as páginas /ajustes via layout).
 // Agrupado por DEPARTAMENTO (Financeiro / Estoque / Venda), com divisor gráfico entre eles.
 // Mostra só as páginas que o usuário pode acessar (pode('ajustes', '<x>'); admin/total veem todas).
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
@@ -22,13 +22,13 @@ function porFuncao(dep: Departamento, itens: PaginaAjustes[]): { funcao: string;
 export default function AjustesNav() {
   const { userProfile } = useAuth();
   const { pode, loading } = usePermissoes(userProfile?.id);
-  const pathname = usePathname();
+  const pathname = useRotaInterna();
   // celular: o menu vem recolhido (aberto ocupava a 1ª tela inteira; auditoria 06/11/2026) e fecha ao trocar de página
   const [aberto, setAberto] = useState({ em: pathname, on: false });
   const menuAberto = aberto.em === pathname && aberto.on;
 
   if (loading) return null;
-  const visiveis = PAGINAS_AJUSTES.filter((p) => pode('ajustes', p.key.slice('ajustes:'.length)));
+  const visiveis = PAGINAS_AJUSTES.filter((p) => !p.foraDoNav && pode('ajustes', p.key.slice('ajustes:'.length)));
   if (visiveis.length === 0) return null;
 
   // Blocos por departamento (na ordem de DEPARTAMENTOS), só os que têm páginas visíveis.

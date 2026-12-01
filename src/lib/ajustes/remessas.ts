@@ -383,7 +383,7 @@ export async function iniciarDevolucaoLote(conta: Conta, args: IniciarDevolucaoA
         tipo: 'ajustes',
         titulo: 'Remessas devolvidas em lote',
         descricao: `${conta}: ${resumoTxt} (${criadoPor})`,
-        link: '/ajustes/remessas',
+        link: '/pecas/remessas/em-aberto',
         excludeUserName: criadoPor,
       });
 

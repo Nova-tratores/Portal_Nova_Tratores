@@ -980,11 +980,11 @@ function DashboardAgrupadoInner() {
             </div>
             <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
               <a
-                href="/revisoes/vendidos"
-                title="Tratores vendidos recentemente: 30, 60 e 90 dias da venda, cliente, localização e se já estão no controle"
+                href="/pos-vendas/revisoes/radar"
+                title="Radar Tratores: vendidos nos últimos 30, 60 e 90 dias, ligações e controle de revisões"
                 className="px-5 py-2.5 bg-white border border-zinc-300 text-zinc-700 rounded-lg font-medium hover:bg-zinc-50 transition-colors text-sm"
               >
-                Tratores vendidos
+                Radar Tratores
               </a>
               <a
                 href="/revisoes/mahindra"

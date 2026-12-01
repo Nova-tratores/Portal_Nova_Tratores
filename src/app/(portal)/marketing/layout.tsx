@@ -1,5 +1,5 @@
 'use client';
-import { usePathname } from 'next/navigation';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import SemPermissao from '@/components/SemPermissao';
@@ -27,7 +27,7 @@ const ESTILO_LEGIVEL = `
 // Gate centralizado do Controle Marketing (Site + Marketing & Eventos, 18/11/2026):
 // módulo + tela num lugar só, em vez de repetir a checagem em cada page.
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname() ?? '';
+  const pathname = useRotaInterna() ?? '';
   const { userProfile } = useAuth();
   const { permissoes, isAdmin, temAcesso, loading } = usePermissoes(userProfile?.id);
   const slug = slugDaRota(pathname);

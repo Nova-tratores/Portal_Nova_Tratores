@@ -1,9 +1,10 @@
 'use client'
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Peças Não Identificadas (aba do Opa) — peças comuns às telas: abas do Opa,
 // sub-navegação, selos, carregamento base (permissão + cadastros) e miniaturas.
 
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ArrowLeft, ChevronDown, GitCompare, Landmark, LayoutList, Map as MapaIcone, Package, PackageOpen, Plus, Printer } from 'lucide-react'
 import { authHeaders } from '@/lib/auth/client'
@@ -122,7 +123,7 @@ function useVoltar(pathname: string) {
  * página, igual em /opa e na Moldura de /opa/pecas).
  */
 export function OpaBarra({ acao, podeGerir = false }: { acao?: React.ReactNode; podeGerir?: boolean }) {
-  const pathname = usePathname() || ''
+  const pathname = useRotaInterna() || ''
   const isMobile = useIsMobile()
   const emPecas = pathname.startsWith('/opa/pecas')
   // Patrimônio Loja: aba só para quem tem o módulo 'patrimonio' (Admin/Dev sempre)
@@ -239,7 +240,7 @@ function GuiaChrome({ href, ativo, cor, icone, titulo, curto, conta, dica, mobil
 
 /** Menu suspenso: etapas 1–4 (com o que está esperando em cada), lista completa e etiquetas. */
 function MenuEtapas({ podeGerir, c, mobile = false }: { podeGerir: boolean; c: Contagens | null; mobile?: boolean }) {
-  const pathname = usePathname() || ''
+  const pathname = useRotaInterna() || ''
   const [aberto, setAberto] = useState(false)
   const botaoRef = useRef<HTMLButtonElement>(null)
   const [topo, setTopo] = useState(0) // celular: onde o menu começa (logo abaixo do botão)

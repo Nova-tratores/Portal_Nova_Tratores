@@ -304,7 +304,7 @@ export default function NotasEntradaPage() {
                 ? '. Foi cancelada no Recebimento de NF-e da Omie, por isso não consta aqui.'
                 : '. Ela está no Recebimento de NF-e da Omie; só vira nota de entrada depois que alguém concluir o recebimento (etapa 60). '}
               {!p.cancelada && (pode('estoque', 'recebimentos') || pode('ajustes', 'recebimentos')) && (
-                <Link href="/estoque/recebimentos" style={{ color: '#b45309', fontWeight: 700 }}>Abrir Recebimentos →</Link>
+                <Link href="/estoque/recebimentos" style={{ color: '#b45309', fontWeight: 700 }}>Abrir Entrada de mercadoria →</Link>
               )}
             </div>
           ))}

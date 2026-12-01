@@ -1,11 +1,11 @@
 'use client'
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Comissões esperando o DIRETOR (José, 28/10/2026): "assim que gerar o pedido, tem que cair na cara dele, informando
 // para ele autorizar as comissões para dar continuidade. Se ele escolher lembrar depois, pergunta em quantas horas ou
 // minutos. E fica um atalho para ele na dashboard — só na dashboard, sem sobrepor nada — até ele confirmar."
 // Montado no PortalLayout: aparece em qualquer tela. "Autorizar agora" abre a janela de autorização ali mesmo
 // (o diretor não precisa ter a Janela Mecânicos). Pedido NOVO derruba o "lembrar depois" e o aviso volta.
 import { useCallback, useEffect, useState } from 'react'
-import { usePathname } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import { authHeaders } from '@/lib/auth/client'
 import { DOCA_ID } from '@/components/dashboard/AtalhosDashboard'
@@ -29,7 +29,7 @@ const daquiA = (min: number) => Date.now() + min * 60_000
 const RAPIDOS: { rot: string; min: number }[] = [{ rot: '15 min', min: 15 }, { rot: '30 min', min: 30 }, { rot: '1 hora', min: 60 }, { rot: '2 horas', min: 120 }, { rot: '4 horas', min: 240 }]
 
 export default function AvisoComissoesDiretor() {
-  const pathname = usePathname()
+  const pathname = useRotaInterna()
   const [pend, setPend] = useState<Pendente[]>([])
   const [adiado, setAdiado] = useState<Adiado | null>(null)
   const [agora, setAgora] = useState(() => Date.now())

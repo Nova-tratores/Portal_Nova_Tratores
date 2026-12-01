@@ -1,9 +1,9 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Botões de troca dentro de uma guia do módulo Site (ex.: Pedidos | Catálogo, 12/11/2026). Cada um é um endereço,
 // então o Voltar do navegador funciona. 25/11/2026: aba de rede mostra a logo de verdade (LogoRede) e a página
 // recebe o EstiloNP (animações das telas de Redes).
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import type { RedeId } from '@/lib/marketing/redes/redes';
 import { LogoRede } from './LogoRede';
 import { EstiloNP, SUP2, T1, T2 } from './np';
@@ -11,7 +11,7 @@ import { EstiloNP, SUP2, T1, T2 } from './np';
 export type SubAba = { label: string; href: string; icone: string; ativo?: (path: string) => boolean; rede?: RedeId };
 
 export default function SubAbas({ abas }: { abas: SubAba[] }) {
-  const path = usePathname() ?? '';
+  const path = useRotaInterna() ?? '';
   // 27/11/2026 (docs/design-marketing.md): seletor em pílula — fundo areia, ativo branco com texto café (sem laranja)
   return (
     <nav style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 999, background: SUP2, width: 'fit-content', maxWidth: '100%', overflowX: 'auto' }}>

@@ -1,6 +1,6 @@
 'use client';
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import '@/components/abas-modulo.css';
@@ -8,7 +8,7 @@ import { PAGINAS_IV, podeTelaIV, slugDaPaginaIV, slugDaRotaIV } from '@/app/(por
 
 // Guias estilo Chrome na faixa vermelha do Comercial (mesmo molde do Marketing/Frota).
 export default function IVNav() {
-  const pathname = usePathname() ?? '';
+  const pathname = useRotaInterna() ?? '';
   const { userProfile } = useAuth();
   const { permissoes, isAdmin, loading } = usePermissoes(userProfile?.id);
   if (loading) return null;

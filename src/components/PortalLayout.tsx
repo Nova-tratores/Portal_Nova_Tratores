@@ -1,4 +1,5 @@
 'use client'
+import { useRotaInterna, rotaInterna, rotaNova } from '@/lib/rotas/useRotaInterna'
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react'
 import { useAuth, revalidarSessao } from '@/hooks/useAuth'
 import { usePermissoes } from '@/hooks/usePermissoes'
@@ -7,7 +8,7 @@ import { useChat } from '@/hooks/useChat'
 import { useNotificacoes } from '@/hooks/useNotificacoes'
 import { useRefreshOnFocus } from '@/hooks/useRefreshOnFocus'
 import AcessoBloqueado from '@/components/AcessoBloqueado'
-import { usePathname, useRouter } from 'next/navigation'
+import { useRouter, usePathname } from 'next/navigation';
 import TratorinoChat from '@/components/TratorinoChat'
 import PainelDoDia from '@/components/trabalho/PainelDoDia'
 import CentralNav from '@/components/trabalho/CentralNav'
@@ -22,10 +23,10 @@ import {
   LayoutDashboard, Bell, ChevronRight, ChevronDown, Activity, Lock, MessageCircle, Columns,
   CheckCheck, Trash2, ExternalLink, Calendar, Users, Calculator, BarChart3, Eye, Camera, Wheat, Megaphone,
   Sun, Moon, Volume2, Check, MapPin, ShieldCheck, Building, SlidersHorizontal, AlertCircle, Headset,
-  LayoutGrid, List, CircleDot, Clock, Truck, Bot, Ticket, Cctv, GraduationCap, UserPlus, Tags, Tractor,
+  LayoutGrid, List, CircleDot, Clock, Truck, Bot, Ticket, Cctv, GraduationCap, UserPlus, Tractor,
   ListPlus, CircleCheckBig, MessageSquarePlus, BadgeCheck
 } from 'lucide-react'
-import { MailCheck as IconEnviosEmail, BookOpen, Lightbulb as IconIdeias, CalendarClock, CalendarDays, LineChart, Radar, Search, EyeOff, Mail, Copy, Globe } from 'lucide-react'
+import { MailCheck as IconEnviosEmail, BookOpen, Lightbulb as IconIdeias, CalendarClock, CalendarDays, Radar, Search, EyeOff, Mail, Copy, Globe, Armchair, PackageX, UserSearch } from 'lucide-react'
 import BotaoAjuda from '@/components/conhecimento/BotaoAjuda'
 import IlhaNotificacao, { AjustesIlha, type AvisoIlha } from '@/components/notif/IlhaNotificacao'
 import { AvisosAparelho } from '@/components/notif/AvisosAparelho'
@@ -43,7 +44,8 @@ import JornadaQuery from './uso/JornadaQuery'
 import dynamic from 'next/dynamic'
 import MontaAoAbrir from './comum/MontaAoAbrir'
 import PopNaTela from './pops/PopNaTela'
-import { MODULOS as MODULOS_DASH } from '@/lib/dashboard/setores'
+import PopsDoLider from './pops/PopsDoLider'
+import { MODULOS as MODULOS_DASH, SETORES as SETORES_DASH, podeVerModulo, type ModuloDash } from '@/lib/dashboard/setores'
 // 03/11/2026 (memória): painéis que só aparecem quando alguém abre (chat, lembretes, solicitações, preferências)
 // ou só para alguns (câmeras, dev) são baixados sob demanda, não em toda página do portal
 const VigiaCameras = dynamic(() => import('@/components/VigiaCameras'), { ssr: false })
@@ -69,19 +71,16 @@ interface NavItem {
   cor?: { label?: string; color: string; gradient: string }
 }
 
+// Grupos do menu = os SETORES do dashboard (lib/dashboard/setores.ts), mesma ordem, nome e cor (01/12/2026).
+// Antes o menu tinha grupos próprios (Serviços, Estoque, Frota, Outros) e discordava do dashboard.
+// 'geral' = só o item Dashboard, no topo, sem rótulo.
 const GROUP_CONFIG: Record<string, { label: string; color: string; gradient: string }> = {
-  geral:      { label: '',            color: '#dc2626', gradient: 'linear-gradient(135deg, #dc2626, #b91c1c)' },
-  servicos:   { label: 'SERVIÇOS',    color: '#0EA5E9', gradient: 'linear-gradient(135deg, #0EA5E9, #0369A1)' },
-  pecas:      { label: 'PEÇAS',       color: '#F97316', gradient: 'linear-gradient(135deg, #F97316, #EA580C)' },
-  financeiro: { label: 'FINANCEIRO',  color: '#10B981', gradient: 'linear-gradient(135deg, #10B981, #059669)' },
-  comercial:  { label: 'COMERCIAL',   color: '#DC2626', gradient: 'linear-gradient(135deg, #DC2626, #991B1B)' },
-  estoque:    { label: 'ESTOQUE',     color: '#94A3B8', gradient: 'linear-gradient(135deg, #CBD5E1, #94A3B8)' },
-  frota:      { label: 'FROTA',       color: '#1E40AF', gradient: 'linear-gradient(135deg, #1D4ED8, #1E3A8A)' },
-  outros:     { label: 'OUTROS',      color: '#6B7280', gradient: 'linear-gradient(135deg, #6B7280, #4B5563)' },
+  geral: { label: '', color: '#dc2626', gradient: 'linear-gradient(135deg, #dc2626, #b91c1c)' },
+  ...Object.fromEntries(SETORES_DASH.map(s => [s.key, { label: s.nome.toUpperCase(), color: s.cor, gradient: `linear-gradient(135deg, ${s.cor}, ${s.cor}cc)` }])),
 }
 
 // ⚠️ Um grupo que não esteja AQUI não renderiza (o groupedNav itera esta lista).
-const GROUP_ORDER = ['geral', 'servicos', 'pecas', 'financeiro', 'comercial', 'estoque', 'frota', 'outros']
+const GROUP_ORDER = ['geral', ...SETORES_DASH.map(s => s.key)]
 
 const navItems: NavItem[] = [
   // Geral
@@ -124,10 +123,8 @@ const navItems: NavItem[] = [
   { id: 'feedbacks', name: 'Feedbacks & CRM', href: '/feedbacks', icon: <Megaphone size={18} />, tag: 'CRM', gradient: '', group: 'comercial' },
   { id: 'clientes', name: 'Clientes', href: '/clientes', icon: <Building size={18} />, tag: 'CLIENTES', gradient: '', group: 'servicos' },
   { id: 'supervisor-vendas', name: 'Supervisor Vendas', href: '/supervisor-vendas', icon: <SlidersHorizontal size={18} />, tag: 'VENDAS', gradient: '', group: 'comercial' },
-  // Painel completo do supervisor do app de vendas (vendas-pwa) em iframe.
-  { id: 'crm-vendas', name: 'CRM Vendas', href: '/crm-vendas', icon: <LineChart size={18} />, tag: 'CRM', gradient: '', group: 'comercial' },
-  // Mesma tela de /dre-financeiro/vendas-modelo; o id É o módulo (gate do menu usa item.id).
-  { id: 'vendas-modelo', name: 'Vendas por Modelo', href: '/vendas-modelo', icon: <Tags size={18} />, tag: 'MODELOS', gradient: '', group: 'comercial' },
+  // CRM Vendas (app dos vendedores em iframe) virou aba do Supervisor Vendas (Fase 4, 01/12/2026) — sem item próprio
+  // Vendas por Modelo virou aba da Gestão de Vendas (Fase 4, 01/12/2026) — sem item próprio
   // o "PPV" das máquinas: pedido de venda montado no portal e mandado para a Omie (13/11/2026)
   { id: 'pedidos-maquinas', name: 'Pedidos de Máquinas', href: '/propostas?aba=pedidos', icon: <Tractor size={18} />, tag: 'PEDIDOS', gradient: '', group: 'comercial' },
   { id: 'marketing', name: 'Controle Marketing', href: '/marketing', icon: <Megaphone size={18} />, tag: 'MARKETING', gradient: '', group: 'comercial' },
@@ -152,7 +149,25 @@ const navItems: NavItem[] = [
   { id: 'atividades', name: 'Atividades', href: '/atividades', icon: <Activity size={18} />, tag: 'LOGS', gradient: '', group: 'outros' },
   { id: 'planta', name: 'Planta Viva', href: '/planta', icon: <LayoutGrid size={18} />, tag: 'PLANTA', gradient: '', group: 'outros' },
   { id: 'dashboard-agro', name: 'Dashboard Agro', href: '/dashboard-agro', icon: <Wheat size={18} />, tag: 'AGRO', gradient: '', group: 'outros' },
+
+  // Ganharam card no dashboard na reorganização de 01/12/2026 (o id é a permissão: o filtro usa temAcesso(id))
+  { id: 'opa-pecas', name: 'Peças S/Estoque', href: '/opa/pecas', icon: <PackageX size={18} />, tag: 'SEM CADASTRO', gradient: '', group: 'outros' },
+  { id: 'patrimonio', name: 'Patrimônio Loja', href: '/opa/patrimonio', icon: <Armchair size={18} />, tag: 'BENS', gradient: '', group: 'outros' },
+  { id: 'curriculos', name: 'Currículos', href: '/admin/curriculos', icon: <UserSearch size={18} />, tag: 'RH', gradient: '', group: 'outros' },
 ]
+
+// O grupo de cada item vem do setor do card no dashboard (fonte única: lib/dashboard/setores.ts).
+// Acha o card pelo endereço; senão pelo id; 'tickets' (menu) = 'tarefas' (card da Central de Trabalho).
+// Item sem card cai em "Ajuda e sistema" — então, módulo novo: crie o card em setores.ts.
+const ID_DO_CARD: Record<string, string> = { tickets: 'tarefas' }
+// Card do dashboard de cada item: dá o GRUPO e também a PERMISSÃO (podeVerModulo, a mesma regra dos cards).
+const CARD_DO_ITEM: Record<string, ModuloDash | undefined> = {}
+for (const item of navItems) {
+  if (item.id === 'dashboard') { item.group = 'geral'; continue }
+  const card = MODULOS_DASH.find(m => m.href === item.href) ?? MODULOS_DASH.find(m => m.id === (ID_DO_CARD[item.id] ?? item.id))
+  CARD_DO_ITEM[item.id] = card
+  item.group = card?.setor ?? 'ajuda'
+}
 
 /** id do menu → rota: a dashboard usa para transformar a contagem de uso (portal-uso-<id>) em atalhos. */
 export const NAV_HREF_POR_ID: Record<string, string> = Object.fromEntries(navItems.map(i => [i.id, i.href]))
@@ -269,7 +284,7 @@ function jaMostrouAviso(id: string): boolean {
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const { userProfile, setUserProfile, loading, handleLogout, bloqueio } = useAuth()
-  const { permissoes, isAdmin, isDev, temAcesso, loading: loadingPerm } = usePermissoes(userProfile?.id)
+  const { permissoes, isAdmin, isDev, temAcesso, pode, loading: loadingPerm } = usePermissoes(userProfile?.id)
   // texto embaixo do nome: setor + cargo; Diretor ganha ("Diretor Comercial") — José, 16/11/2026
   const cargoTopo = cargoExibicao({ setor: userProfile?.funcao || permissoes?.categoria, modulos: permissoes?.modulos_permitidos, isDiretor: !!permissoes?.is_diretor })
   // Vigia das câmeras: SÓ dev ou quem recebeu o módulo `cameras` no Admin
@@ -422,7 +437,10 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const lastSysNotifIdRef = useRef<string | null>(null)
   const bellRef = useRef<HTMLDivElement>(null)
   const notifBtnRef = useRef<HTMLButtonElement>(null)
-  const pathname = usePathname()
+  // pathname = a pasta real (/ppv), para as regras do portal; caminhoNavegador = o que está na barra (/pecas/ppv),
+  // para acender o item do menu e os atalhos do topo, cujos links já saem no endereço novo (01/12/2026).
+  const pathname = useRotaInterna()
+  const caminhoNavegador = usePathname() ?? ''
   // Telas da Central de Trabalho: a barra dela fica no layout (não pisca ao trocar de aba).
   // /central/... = endereços novos da Central (27/11/2026); os antigos continuam na lista (redirecionam).
   const naCentral = /^\/(central|fila|tickets|cronograma|agenda|salas|reunioes|ideias|tarefas)(\/|$)/.test(pathname || '')
@@ -719,12 +737,14 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const totalBell = notifData.naoLidas + chatData.totalNaoLidas
 
   const filteredNavItems = useMemo(() => navItems.filter(item => {
-    if (item.id === 'dashboard' || item.id === 'opa' || item.id === 'sat' || item.id === 'conhecimento' || item.id === 'treinamento' || item.id === 'pops' || item.id === 'salas' || item.id === 'agenda') return true
-    if (item.id === 'reunioes') return temAcesso('tickets')
+    if (item.id === 'dashboard') return true
+    // Item com card no dashboard: a MESMA regra do card (01/12/2026). Card sem `modulo` = todo logado.
+    const card = CARD_DO_ITEM[item.id]
+    if (card) return podeVerModulo(card, temAcesso, pode)
     if (temAcesso(item.id)) return true
     // Visibilidade quando o usuário tem permissão por sub-página (ex.: 'ajustes:inventario')
     return (permissoes?.modulos_permitidos || []).some(m => m.startsWith(item.id + ':'))
-  }), [temAcesso, permissoes])
+  }), [temAcesso, pode, permissoes])
 
   // ══ Atalhos dos apps mais usados (ao lado da logo) ══
   // Contamos a VISITA da rota, não o clique no card do dashboard: assim entra na
@@ -742,8 +762,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     let atual: Record<string, number> = {}
     try { atual = JSON.parse(localStorage.getItem(usoKey) || '{}') } catch { }
     const item = navItems
-      .filter(i => !i.external && i.href !== '/dashboard' && (pathname === i.href || pathname.startsWith(i.href + '/')))
-      .sort((a, b) => b.href.length - a.href.length)[0]   // rota mais específica vence
+      .filter(i => !i.external && i.href !== '/dashboard' && (pathname === rotaInterna(i.href) || pathname.startsWith(rotaInterna(i.href) + '/')))
+      .sort((a, b) => rotaInterna(b.href).length - rotaInterna(a.href).length)[0]   // rota mais específica vence
     if (item) {
       atual = { ...atual, [item.id]: (atual[item.id] || 0) + 1 }
       localStorage.setItem(usoKey, JSON.stringify(atual))
@@ -777,7 +797,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const itensAtalho = useMemo<ItemAtalho[]>(() => filteredNavItems
     .filter(i => !i.external && i.id !== 'dashboard')
     .map(i => ({
-      id: i.id, name: i.name, href: i.href, icon: i.icon,
+      id: i.id, name: i.name, href: rotaNova(i.href), icon: i.icon,
       cor: i.cor?.color || GROUP_CONFIG[i.group]?.color || '#dc2626',
       curto: NOME_NOVO_POR_HREF[i.href] || i.name.replace(/\s*\(.*?\)\s*/g, '').trim(),
     })), [filteredNavItems])
@@ -893,12 +913,12 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           </Link>
 
           {/* Atalhos ao lado da logo: a pessoa escolhe no ★ entre os mais usados e os favoritos
-              dela (salvo no Supabase, components/topo/AtalhosTopo.tsx). Na dashboard os atalhos
-              já aparecem em "Seus atalhos" — não repete no topo. */}
+              dela (salvo no Supabase, components/topo/AtalhosTopo.tsx). Na dashboard não aparecem
+              (José, 01/12/2026: tirou os atalhos da dashboard). */}
           {pathname !== '/dashboard' && userProfile?.id && (
             <AtalhosTopo
               itens={itensAtalho}
-              pathname={pathname}
+              pathname={caminhoNavegador}
               userId={userProfile.id}
               usoLocal={uso}
               mostrarFaixa
@@ -911,6 +931,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
           {/* POP onde o trabalho acontece: só aparece nas telas que têm processo no Mapa de POPs (01/12/2026) */}
           {userProfile?.id && <PopNaTela pathname={pathname} />}
+          {userProfile?.id && <PopsDoLider />}
 
           {/* Vigia das câmeras — o botão saiu do header (abre pelo Menu),
               mas o componente fica montado pro modal + som em tempo real.
@@ -1460,12 +1481,13 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 </p>
               )}
               {group.items.map((item) => {
-                const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href))
+                const link = rotaNova(item.href)
+                const isActive = caminhoNavegador === link || (item.href !== '/dashboard' && caminhoNavegador.startsWith(link + '/'))
                 const gc = item.cor || group.config
                 return (
                   <Link
                     key={item.id}
-                    href={item.external ? '#' : item.href}
+                    href={item.external ? '#' : link}
                     onClick={(e) => {
                       setSidebarOpen(false)
                       if (item.external) {

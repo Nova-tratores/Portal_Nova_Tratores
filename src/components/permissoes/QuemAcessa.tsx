@@ -1,9 +1,9 @@
 'use client'
+import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 // Botão flutuante (só Dev): "Quem acessa esta página?" — abre um painel com
 // quem tem e quem não tem acesso à rota atual, com nível e origem (v2) e o
 // resultado de hoje (portal_permissoes). Diferença entre os dois = selo vermelho.
 import { useCallback, useEffect, useState } from 'react'
-import { usePathname } from 'next/navigation'
 import { KeyRound, X } from 'lucide-react'
 import { authHeaders } from '@/lib/auth/client'
 
@@ -23,7 +23,7 @@ interface Resposta {
 const ACESSO_TXT = { livre: 'Qualquer usuário logado', admin: 'Só admin/dev', dev: 'Só dev' }
 
 export default function QuemAcessa() {
-  const pathname = usePathname()
+  const pathname = useRotaInterna()
   const [aberto, setAberto] = useState(false)
   const [dados, setDados] = useState<Resposta | null>(null)
   const [erro, setErro] = useState('')
