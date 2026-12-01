@@ -178,9 +178,15 @@ td.cli .sub { font-size: 8.4pt; color: #6b7280; margin-top: 1px } td.cli .sub .d
 .acordo .ac-grade { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16mm; align-items: end }
 .acordo .ac-data { font-size: 10.4pt; padding-bottom: 6px } .acordo .ac-papel { font-size: 9pt; color: #166534; margin-top: 4px }
 .acordo .ac-contestou { font-size: 9.6pt; color: #991b1b; margin: 0 0 12px; padding: 8px 10px; background: #fef2f2; border-left: 3px solid #dc2626 }
+.ass-tec { margin-top: 14mm; align-items: end } .ass-data { font-size: 10.4pt; padding-bottom: 6px }
+.barra-imp { position: sticky; top: 0; z-index: 5; display: flex; justify-content: flex-end; padding: 10px 0; background: #fff }
+.barra-imp button { font: 500 10.5pt "IBM Plex Sans", Arial, sans-serif; color: #fff; background: #c8102e; border: 0; border-radius: 8px; padding: 9px 18px; cursor: pointer }
+.barra-imp button:hover { background: #a50d26 }
+@media print { .barra-imp { display: none } }
 ${d.anexo?.css || ''}
 .marca { position: fixed; top: 46%; left: 0; right: 0; text-align: center; transform: rotate(-22deg); font-size: 48pt; color: rgba(217,119,6,.08); letter-spacing: 6px; pointer-events: none }
 </style></head><body><div class="folha">
+<div class="barra-imp"><button type="button" onclick="window.print()">Imprimir</button></div>
 ${autorizada ? '' : '<div class="marca">AGUARDANDO AUTORIZAÇÃO</div>'}
 <header class="cab">
   <img src="${esc(d.logo)}" alt="Nova Tratores">
@@ -221,7 +227,9 @@ ${(() => {
   ${blocoAssinatura(d.solicitante, d.solicitante.papel)}
   ${blocoAssinatura(d.diretor, d.diretor?.papel || 'Diretor', d.diretor?.observacao)}
 </section>
-${autorizada ? blocoDeAcordo(d, nome, t.total, conta.liquido, conta.ds.length > 0 || conta.cx > 0) : ''}
+${autorizada ? blocoDeAcordo(d, nome, t.total, conta.liquido, conta.ds.length > 0 || conta.cx > 0)
+  // antes da autorização o técnico já pode conferir e assinar no papel (01/12/2026)
+  : `<section class="assinaturas ass-tec"><div class="ass"><div class="ass-img"></div><div class="ass-linha"></div><div class="ass-nome">${esc(nome)}</div><div class="ass-papel">Técnico · conferiu as ordens</div></div><div class="ass-data">Data: ______ / ______ / __________</div></section>`}
 <div class="verif">Documento gerado pelo Portal Nova Tratores. As assinaturas foram feitas na tela do portal, com data, hora e endereço de rede registrados. Código ${esc(d.codigo)}.</div>
 </div>${d.anexo?.html || ''}</body></html>`
 }
