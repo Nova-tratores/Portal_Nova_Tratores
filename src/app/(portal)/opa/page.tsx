@@ -27,9 +27,9 @@ import type { Local } from '@/lib/opa-pecas/tipos'
 import { SETORES, rotuloSetor } from '@/lib/avisos/destino'
 import OpaDoLider from '@/components/opa/OpaDoLider'
 
-/** Opa privado (de departamento): só quem abriu, o líder, o indicado e o admin veem. */
-const podeVerOpa = (o: Pick<Opa, 'privado' | 'criado_por' | 'lider_id' | 'executor_id'>, userId: string | undefined, isAdmin: boolean) =>
-  !o.privado || isAdmin || (!!userId && (o.criado_por === userId || o.lider_id === userId || o.executor_id === userId))
+/** Opa privado (de departamento): só quem abriu, o líder, o indicado, quem o líder compartilhou e o admin veem. */
+const podeVerOpa = (o: Pick<Opa, 'privado' | 'criado_por' | 'lider_id' | 'executor_id' | 'compartilhado_com'>, userId: string | undefined, isAdmin: boolean) =>
+  !o.privado || isAdmin || (!!userId && (o.criado_por === userId || o.lider_id === userId || o.executor_id === userId || !!o.compartilhado_com?.includes(userId)))
 
 const VERMELHO = '#dc2626'
 
@@ -77,6 +77,7 @@ interface Opa {
   privado?: boolean | null
   executor_id?: string | null
   executor_nome?: string | null
+  compartilhado_com?: string[] | null   // o líder compartilhou com essas pessoas (sql/opa-compartilhar.sql)
   created_at: string
   anexos: OpaAnexo[]
   views: OpaView[]

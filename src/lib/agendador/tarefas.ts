@@ -74,6 +74,14 @@ export const TAREFAS: Record<string, Tarefa> = {
   // Inspetor do Portal (José, 30/11/2026): 4 vezes por dia lê uma etapa da jornada da empresa (código, números,
   // uso, OPAs) e aponta bugs, fluxos mal feitos, design fora do padrão e ideias. Só lê. INSPETOR_PORTAL=off desliga.
   // parametros.etapa (opcional) força uma etapa (ids em src/lib/inspetor/frentes.ts).
+  // Opa de departamento sem andamento em 24h → avisa o Diretor, uma vez por Opa (José, 01/12/2026).
+  // OPA_COBRANCA=off desliga. Ver src/lib/opa/cobranca-server.ts.
+  'opa-cobranca-24h': async () => {
+    if (desligada('OPA_COBRANCA')) return { pular: 'desligada (OPA_COBRANCA=off)' }
+    const { cobrarOpasParados } = await import('@/lib/opa/cobranca-server')
+    return cobrarOpasParados()
+  },
+
   'inspetor-portal': async (p) => {
     const { rodarInspetor } = await import('@/lib/inspetor/inspetor-server');
     return rodarInspetor(p);

@@ -12,6 +12,7 @@ interface Opa {
   criado_por_nome: string | null
   created_at: string
   anexos?: OpaAnexo[]
+  setor?: string | null   // Opa de departamento: só o líder resolve (com foto), no /opa
 }
 
 function timeAgo(date: string) {
@@ -43,7 +44,9 @@ export default function OpaLembrete({
       .eq('status', 'aberto')
       .order('created_at', { ascending: false })
     if (!todos) { setOpas([]); return }
-    const lista = (todos as (Opa & { privado?: boolean | null })[]).filter(o => !o.privado)
+    // ... a não ser que o líder tenha compartilhado com esta pessoa (sql/opa-compartilhar.sql)
+    const lista = (todos as (Opa & { privado?: boolean | null; compartilhado_com?: string[] | null })[])
+      .filter(o => !o.privado || (!!userId && !!o.compartilhado_com?.includes(userId)))
     const ids = lista.map(o => o.id)
     let anexos: OpaAnexo[] = []
     if (ids.length) {
@@ -174,7 +177,7 @@ export default function OpaLembrete({
                 >
                   <Check size={16} /> {marcando === o.id ? 'Marcando...' : 'Li, marcar como lido'}
                 </button>
-                <button
+                {!o.setor && <button
                   disabled={resolvendo === o.id}
                   onClick={() => resolver(o.id)}
                   title="Resolver (some para todos)"
@@ -186,9 +189,9 @@ export default function OpaLembrete({
                   }}
                 >
                   <CheckCheck size={16} /> Resolvido
-                </button>
+                </button>}
                 <button
-                  onClick={() => router.push('/opa')}
+                  onClick={() => router.push(o.setor ? `/opa?id=${o.id}` : '/opa')}
                   title="Ver todos"
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center',

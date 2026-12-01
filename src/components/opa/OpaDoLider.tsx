@@ -4,7 +4,8 @@
 // ser feito"), a linha do tempo e, para o líder/admin: registrar ação, ligar
 // requisição, indicar quem resolve e RESOLVER (texto + foto da solução obrigatórios).
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Check, CheckCircle2, ClipboardList, Clock, Film, Image as ImageIcon, MessageSquare, Paperclip, Target, User, UserPlus, X } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Clock, Film, Image as ImageIcon, MessageSquare, Paperclip, Share2, Target, User, UserPlus, Users, X } from 'lucide-react'
+import { rotuloSetor } from '@/lib/avisos/destino'
 import { supabase } from '@/lib/supabase'
 import { fetchAuth } from '@/lib/auth/client'
 
@@ -15,6 +16,7 @@ interface OpaL {
   criado_por_nome: string | null; setor: string | null; lider_id: string | null; lider_nome: string | null
   o_que_fazer: string | null; executor_id: string | null; executor_nome: string | null
   solucao: string | null; resolvido_at: string | null; ultimo_andamento_at: string | null
+  compartilhado_com?: string[] | null; compartilhado_setores?: string[] | null   // sql/opa-compartilhar.sql
 }
 
 const VERDE = '#059669'
@@ -34,6 +36,7 @@ export default function OpaDoLider({ opaId, usuarioId, isAdmin, mostrarProblema,
   const [andamentos, setAndamentos] = useState<Andamento[]>([])
   const [usuarios, setUsuarios] = useState<{ id: string; nome: string }[]>([])
   const [acao, setAcao] = useState<'' | 'acao' | 'requisicao' | 'indicacao' | 'resolver'>('')
+  const [compartilhando, setCompartilhando] = useState(false)
   const [erro, setErro] = useState('')
 
   const carregar = useCallback(async () => {
@@ -86,6 +89,11 @@ export default function OpaDoLider({ opaId, usuarioId, isAdmin, mostrarProblema,
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12, fontSize: 12.5 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700 }}><User size={13} /> Líder: {opa.lider_nome || 'sem líder no Organograma'}</span>
         {opa.executor_nome && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, color: '#1E40AF' }}><UserPlus size={13} /> Indicado: {opa.executor_nome}</span>}
+        {(opa.compartilhado_com?.length || 0) > 0 && (
+          <span title={(opa.compartilhado_setores || []).map(rotuloSetor).join(', ')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, color: '#6D28D9' }}>
+            <Users size={13} /> Compartilhado com {opa.compartilhado_com!.length}
+          </span>
+        )}
         {semAndamento && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 800, color: '#B91C1C', background: '#FEF2F2', padding: '2px 8px', borderRadius: 6 }}><AlertTriangle size={13} /> Sem andamento há mais de 24h</span>}
       </div>
 
@@ -125,6 +133,7 @@ export default function OpaDoLider({ opaId, usuarioId, isAdmin, mostrarProblema,
               <button type="button" style={btn} onClick={() => setAcao('acao')}><MessageSquare size={14} /> Registrar ação</button>
               <button type="button" style={btn} onClick={() => setAcao('requisicao')}><ClipboardList size={14} /> Ligar requisição</button>
               <button type="button" style={btn} onClick={() => setAcao('indicacao')}><UserPlus size={14} /> Indicar quem resolve</button>
+              <button type="button" style={btn} onClick={() => setCompartilhando(true)}><Share2 size={14} /> Compartilhar</button>
               <button type="button" style={{ ...btn, background: '#10B981', color: '#fff', border: 'none' }} onClick={() => setAcao('resolver')}><Check size={14} /> Resolver</button>
             </div>
           ) : acao === 'resolver' ? (
@@ -134,9 +143,95 @@ export default function OpaDoLider({ opaId, usuarioId, isAdmin, mostrarProblema,
           )}
         </div>
       )}
+      {compartilhando && <JanelaCompartilhar opaId={opa.id} onFechar={() => setCompartilhando(false)} onFeito={() => { setCompartilhando(false); depois() }} />}
       {aberto && !podeAgir && (
         <p style={{ fontSize: 12.5, color: 'var(--portal-text-muted, #888)', marginTop: 12 }}>Quem dá andamento e resolve é o líder do setor ({opa.lider_nome || '—'}).</p>
       )}
+    </div>
+  )
+}
+
+/** O líder escolhe os setores e, dentro de cada um, quem vê o Opa (portal, app dos mecânicos, NT Vendas). */
+function JanelaCompartilhar({ opaId, onFechar, onFeito }: { opaId: string; onFechar: () => void; onFeito: () => void }) {
+  const [setores, setSetores] = useState<{ setor: string; rotulo: string; pessoas: { id: string; nome: string }[] }[] | null>(null)
+  const [marcados, setMarcados] = useState<Set<string>>(new Set())
+  const [abertos, setAbertos] = useState<Set<string>>(new Set())
+  const [erro, setErro] = useState('')
+  const [salvando, setSalvando] = useState(false)
+
+  useEffect(() => {
+    fetchAuth(`/api/opa/compartilhar?opa_id=${encodeURIComponent(opaId)}`)
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}))
+        if (!r.ok) { setErro(j.error || 'Não deu para carregar os setores.'); return }
+        setSetores(j.setores || [])
+        setMarcados(new Set(j.marcados || []))
+      })
+      .catch(() => setErro('Sem conexão.'))
+  }, [opaId])
+
+  const alternarPessoa = (id: string) => setMarcados((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const alternarSetor = (ids: string[], todos: boolean) => setMarcados((m) => { const n = new Set(m); ids.forEach((id) => (todos ? n.delete(id) : n.add(id))); return n })
+  const alternarAberto = (s: string) => setAbertos((a) => { const n = new Set(a); if (n.has(s)) n.delete(s); else n.add(s); return n })
+
+  const salvar = async () => {
+    if (!setores) return
+    setSalvando(true)
+    const comAlguem = setores.filter((g) => g.pessoas.some((p) => marcados.has(p.id))).map((g) => g.setor)
+    const e = await postar('/api/opa/compartilhar', { opa_id: opaId, user_ids: [...marcados], setores: comAlguem })
+    setSalvando(false)
+    if (e) setErro(e); else onFeito()
+  }
+
+  return (
+    <div onClick={onFechar} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.55)', zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
+      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Compartilhar Opa" style={{ background: 'var(--portal-bg-card, #fff)', borderRadius: 16, width: '100%', maxWidth: 480, maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--portal-border, #eee)' }}>
+          <Share2 size={18} color="#6D28D9" />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 15.5, fontWeight: 700 }}>Compartilhar o Opa</div>
+            <div style={{ fontSize: 12, color: 'var(--portal-text-muted, #888)' }}>Quem você marcar vê no portal, no app dos mecânicos ou no NT Vendas.</div>
+          </div>
+          <button type="button" aria-label="Fechar" onClick={onFechar} style={{ border: 'none', background: 'var(--portal-bg-secondary, #f3f3f3)', borderRadius: 8, width: 32, height: 32, cursor: 'pointer', display: 'grid', placeItems: 'center' }}><X size={16} /></button>
+        </div>
+        <div style={{ flex: 1, overflowY: 'auto', padding: '10px 18px' }}>
+          {erro && <div role="alert" style={{ padding: 8, borderRadius: 8, background: '#FEF2F2', color: '#991B1B', fontSize: 13, marginBottom: 8 }}>{erro}</div>}
+          {!setores && !erro && <p style={{ fontSize: 13, color: 'var(--portal-text-muted, #888)' }}>Carregando setores…</p>}
+          {setores?.map((g) => {
+            const ids = g.pessoas.map((p) => p.id)
+            const qtd = ids.filter((id) => marcados.has(id)).length
+            const todos = qtd === ids.length
+            const aberto = abertos.has(g.setor)
+            return (
+              <div key={g.setor} style={{ borderBottom: '1px solid var(--portal-border, #eee)', padding: '8px 0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input type="checkbox" checked={todos} ref={(el) => { if (el) el.indeterminate = qtd > 0 && !todos }} onChange={() => alternarSetor(ids, todos)} style={{ width: 18, height: 18, accentColor: '#6D28D9' }} aria-label={`Setor ${g.rotulo}`} />
+                  <button type="button" onClick={() => alternarAberto(g.setor)} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--portal-text, #111)', textAlign: 'left', padding: 0 }}>
+                    {g.rotulo}
+                    <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--portal-text-muted, #888)' }}>{qtd ? `${qtd} de ${ids.length}` : `${ids.length} pessoa(s)`}</span>
+                    <span style={{ marginLeft: 'auto', display: 'flex' }}>{aberto ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</span>
+                  </button>
+                </div>
+                {aberto && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '6px 0 2px 26px' }}>
+                    {g.pessoas.map((p) => (
+                      <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, cursor: 'pointer' }}>
+                        <input type="checkbox" checked={marcados.has(p.id)} onChange={() => alternarPessoa(p.id)} style={{ width: 16, height: 16, accentColor: '#6D28D9' }} />
+                        {p.nome}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 18px', borderTop: '1px solid var(--portal-border, #eee)' }}>
+          <span style={{ flex: 1, fontSize: 12.5, color: 'var(--portal-text-muted, #888)' }}>{marcados.size ? `${marcados.size} pessoa(s) vão ver` : 'Ninguém marcado: o Opa fica privado'}</span>
+          <button type="button" onClick={onFechar} style={cancelBtn}>Cancelar</button>
+          <button type="button" disabled={salvando || !setores} onClick={salvar} style={okBtn('#6D28D9', salvando || !setores)}><Share2 size={14} /> {salvando ? 'Salvando…' : 'Compartilhar'}</button>
+        </div>
+      </div>
     </div>
   )
 }

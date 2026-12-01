@@ -6,9 +6,10 @@
 import { setorComFuncao, funcaoNoSetor, trocarFuncaoSetor } from '@/lib/permissoes/funcoes-setor'
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ShieldCheck, Copy, Smartphone, Wrench, LayoutGrid, Check, IdCard, Activity, Briefcase } from 'lucide-react';
+import { ShieldCheck, Copy, Smartphone, Wrench, LayoutGrid, Check, IdCard, Activity, Briefcase, AlertTriangle } from 'lucide-react';
 import FichaCadastral from './FichaCadastral';
 import AtividadesUsuario from './AtividadesUsuario';
+import OpasResolvidosUsuario from '@/components/opa/OpasResolvidosUsuario';
 import PermissoesLista from './PermissoesLista';
 import { fetchAuth } from '@/lib/auth/client';
 import { MOTIVOS_RAPIDOS, selosPorTela, type Selo } from '@/lib/permissoes/origem-tela';
@@ -38,7 +39,7 @@ export default function DistribuirAcessos(p: Props) {
   // abas (José, 10/11/2026): os apps (Mecânicos e NT Vendas) ficam DENTRO de Permissões
   const verFicha = !!p.userId && (p.comFicha ?? !p.soPermissoes);
   const verAtividades = !!p.userId && !p.soPermissoes && !p.soFicha;
-  const [aba, setAba] = useState<'portal' | 'funcao' | 'ficha' | 'atividades'>(verFicha ? 'ficha' : 'portal');
+  const [aba, setAba] = useState<'portal' | 'funcao' | 'ficha' | 'atividades' | 'opas'>(verFicha ? 'ficha' : 'portal');
   const [copiar, setCopiar] = useState('');
 
   // De onde vem cada tela + motivo das exceções (13/11/2026). A rota é só de Admin:
@@ -95,6 +96,7 @@ export default function DistribuirAcessos(p: Props) {
         {!p.soFicha && <button type="button" className={aba === 'portal' ? 'on' : ''} onClick={() => setAba('portal')}><LayoutGrid size={15} />Permissões</button>}
         {setor && !p.soFicha && <button type="button" className={aba === 'funcao' ? 'on' : ''} onClick={() => setAba('funcao')}><Briefcase size={15} />{setor.nome}<em className={funcao ? 'ok' : ''}>{funcao?.rot.replace(' do Pós-Vendas', '') || 'sem função'}</em></button>}
         {verAtividades && <button type="button" className={aba === 'atividades' ? 'on' : ''} onClick={() => setAba('atividades')}><Activity size={15} />Atividades</button>}
+        {verAtividades && <button type="button" className={aba === 'opas' ? 'on' : ''} onClick={() => setAba('opas')}><AlertTriangle size={15} />Opas resolvidos</button>}
       </div>
 
       {pendente && (
@@ -116,6 +118,7 @@ export default function DistribuirAcessos(p: Props) {
       {/* fica montada nas outras abas: trocar de aba não apaga o que foi digitado (10/11/2026) */}
       {verFicha && p.userId && <div hidden={aba !== 'ficha'}><FichaCadastral userId={p.userId} nome={p.nome} cargo={p.funcao} email={p.email} /></div>}
       {aba === 'atividades' && verAtividades && p.userId && <AtividadesUsuario userId={p.userId} qtdModulos={new Set(p.modulos.map((m) => m.split(':')[0])).size} />}
+      {aba === 'opas' && verAtividades && p.userId && <OpasResolvidosUsuario userId={p.userId} />}
 
       {aba === 'portal' && !p.soFicha && (
         <div className="da-portal">
