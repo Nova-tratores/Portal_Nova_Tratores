@@ -35,7 +35,7 @@ interface Resp {
 /** Cabeçalho da tabela: `col` = ordenável clicando (A→Z / Z→A). */
 const CABECALHO: Array<{ label: string; col?: ColunaOrdem }> = [
   { label: 'Tipo', col: 'tipo' }, { label: 'Nº / Série', col: 'numero' }, { label: 'Emissão', col: 'data_emissao' },
-  { label: 'Cliente / Fornecedor', col: 'parte_nome' }, { label: 'Pedido / OS', col: 'pedido' }, { label: 'Máquina', col: 'maquina' },
+  { label: 'Cliente / Fornecedor', col: 'parte_nome' }, { label: 'Categoria' }, { label: 'Pedido / OS', col: 'pedido' }, { label: 'Máquina', col: 'maquina' },
   { label: 'Valor', col: 'valor' }, { label: 'Documento' }, { label: '' },
 ];
 
@@ -417,7 +417,7 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
             {resp.numeroComoTexto && ordem.coluna === 'numero' ? <span style={{ color: '#b45309' }}> · nº ordenado como texto (aplicar sql/notas-fiscais-ordem.sql para ordem numérica)</span> : null}
           </div>
           <div style={{ ...cartao, overflowX: 'auto' }}>
-            <table style={{ width: '100%', minWidth: 1240, borderCollapse: 'collapse' }}>
+            <table style={{ width: '100%', minWidth: 1440, borderCollapse: 'collapse' }}>
               <thead><tr>
                 {CABECALHO.map((h, i) => {
                   if (!h.col) return <th key={i} style={th}>{h.label}</th>;
@@ -451,6 +451,7 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
                     style={{ ...inpF, ...ativoF(!!de || !!ate), padding: '0 4px', minWidth: 130 }} />
                 </th>
                 <th style={thFiltro}><input value={filtros.parte} onChange={(e) => setF({ parte: e.target.value })} placeholder="nome ou CNPJ" aria-label="Filtrar cliente ou fornecedor" style={{ ...inpF, ...ativoF(!!filtros.parte) }} /></th>
+                <th style={thFiltro} />
                 <th style={thFiltro}><input value={filtros.pedido} onChange={(e) => setF({ pedido: e.target.value })} placeholder="nº PV ou OS" aria-label="Filtrar pedido ou OS" style={{ ...inpF, ...ativoF(!!filtros.pedido) }} /></th>
                 <th style={thFiltro}><input value={filtros.maquina} onChange={(e) => setF({ maquina: e.target.value })} placeholder="chassi/modelo" aria-label="Filtrar máquina" style={{ ...inpF, ...ativoF(!!filtros.maquina) }} /></th>
                 <th style={thFiltro}>
@@ -500,6 +501,9 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
                         {n.parte_nome || <span style={{ color: apagado }}>—</span>}
                         {n.parte_doc && <div style={{ fontSize: 14.5, color: apagado, marginTop: 2 }}>{fmtDoc(n.parte_doc)}</div>}
                       </td>
+                      <td style={{ ...td, maxWidth: 220, fontSize: 15 }} title={n.categoria_omie ? `Categoria na Omie: ${n.categoria_omie}` : 'Categoria não encontrada (nota sem conta a receber, ou entrada sem categoria)'}>
+                        {n.categoria_omie || <span style={{ color: apagado }}>—</span>}
+                      </td>
                       <td style={{ ...td, whiteSpace: 'nowrap' }}>
                         {n.pedido_num && (
                           <div style={{ fontSize: 15.5 }}>
@@ -542,7 +546,7 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
                     </tr>
                   );
                 })}
-                {resp.notas.length === 0 && <tr><td style={{ ...td, color: apagado, textAlign: 'center', padding: 24 }} colSpan={9}>Nenhuma nota com esses filtros.{q.trim() && (de || ate) ? ' O período está limitando — clique em "Tudo" no período para procurar em todas.' : ''}</td></tr>}
+                {resp.notas.length === 0 && <tr><td style={{ ...td, color: apagado, textAlign: 'center', padding: 24 }} colSpan={10}>Nenhuma nota com esses filtros.{q.trim() && (de || ate) ? ' O período está limitando — clique em "Tudo" no período para procurar em todas.' : ''}</td></tr>}
               </tbody>
             </table>
           </div>

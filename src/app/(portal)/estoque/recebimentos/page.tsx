@@ -65,6 +65,8 @@ interface Recebimento {
   chaveNFe?: string | null;
   etapa?: string | null;
   naturezaOperacao?: string | null;
+  /** categoria da Omie (plano de contas), ex.: "2.01.97 · Compras de Peças para Revenda" */
+  categoriaOmie?: string | null;
   fornecedorNome?: string | null;
   cte?: boolean;
   remetente?: string | null;
@@ -173,11 +175,12 @@ function Chip({ label, count, active, onClick }: { label: string; count?: number
 }
 
 // ---------- cabecalho ordenavel + filtro por coluna (padrao de /ajustes/alertas + caracteristicas) ----------
-type SortKey = 'nf' | 'fornecedor' | 'natureza' | 'tipo' | 'emissao' | 'total' | 'itens' | 'sinal' | 'responsavel';
+type SortKey = 'nf' | 'fornecedor' | 'natureza' | 'categoria' | 'tipo' | 'emissao' | 'total' | 'itens' | 'sinal' | 'responsavel';
 const COLS_RECEB: { key: SortKey; label: string; num?: boolean; flex: number; min: number }[] = [
   { key: 'nf', label: 'NF', flex: 1.2, min: 100 },
   { key: 'fornecedor', label: 'Fornecedor', flex: 2.4, min: 170 },
   { key: 'natureza', label: 'Natureza', flex: 2.2, min: 150 },
+  { key: 'categoria', label: 'Categoria', flex: 2, min: 150 },
   { key: 'tipo', label: 'Tipo', flex: 1, min: 95 },
   { key: 'emissao', label: 'Emissao', flex: 1, min: 90 },
   { key: 'total', label: 'Total', num: true, flex: 1, min: 95 },
@@ -205,6 +208,7 @@ function valTexto(r: Recebimento, key: SortKey): string {
     case 'nf': return `${r.numeroNFe || ''}${r.serieNFe ? '/' + r.serieNFe : ''}`;
     case 'fornecedor': return r.fornecedorNome || '';
     case 'natureza': return r.naturezaOperacao || '';
+    case 'categoria': return r.categoriaOmie || '';
     case 'tipo': return r.tipo ? (TIPO_LABEL[r.tipo] || r.tipo) : '';
     case 'emissao': return r.dataEmissao || '';
     case 'total': return r.valorNFe != null ? String(r.valorNFe) : '';
@@ -988,6 +992,9 @@ function CardReceb({ r, conta, modo, resultado, abrindo, usuarios, mostrarProdut
           </div>
           <div className="rec-wide" data-l="Natureza" style={cell} title={r.naturezaOperacao || ''}>
             {r.naturezaOperacao ? <span style={{ ...ellip, fontSize: '.7rem', padding: '2px 8px', borderRadius: 6, background: '#e2e8f0', color: '#475569' }}>{r.naturezaOperacao}</span> : <span style={{ color: '#cbd5e1' }}>—</span>}
+          </div>
+          <div className="rec-wide" data-l="Categoria" style={cell} title={r.categoriaOmie ? `Categoria na Omie: ${r.categoriaOmie}` : 'A nota ainda não tem categoria na Omie'}>
+            {r.categoriaOmie ? <span style={{ ...ellip, fontSize: '.72rem', color: '#475569' }}>{r.categoriaOmie}</span> : <span style={{ color: '#cbd5e1' }}>—</span>}
           </div>
           <div data-l="Tipo" style={cell}>
             <select value={r.tipo || ''} onChange={(e) => onTipoChange(e.target.value)} title={r.tipoManual ? 'Tipo escolhido à mão' : 'Tipo automático — troque se estiver errado'}

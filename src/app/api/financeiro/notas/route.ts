@@ -10,6 +10,7 @@ import { cobertura, migracaoFaltando, ultimaRodada } from '@/lib/notas/cache-doc
 import { podeVerEntrada } from '@/lib/notas/cache-regras';
 import { somar, type LinhaSoma } from '@/lib/notas/filtros-relatorios';
 import { buscarTodasNotas, colsSoma, comFallback, lerParamsNotas, montarConsultaNotas, ordenar } from '@/lib/notas/consulta-server';
+import { categoriasDasNotas } from '@/lib/notas/categoria-omie-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,8 +52,13 @@ export async function GET(req: NextRequest) {
       } catch (e) { somaErro = (e as Error).message; }
     } else somaErro = `Mais de ${TETO_SOMA.toLocaleString('pt-BR')} notas no filtro — filtre mais para ver o total.`;
 
+    // Coluna "Categoria" (plano de contas da Omie) — só da página mostrada
+    const pagina_ = (res.data || []) as Array<{ id: number; conta_omie: string; tipo: string; numero: string | null }>;
+    const cats = await categoriasDasNotas(pagina_);
+    const notas = pagina_.map((n) => ({ ...n, categoria_omie: cats.get(n.id) || null }));
+
     return NextResponse.json({
-      notas: res.data || [],
+      notas,
       total,
       pagina,
       porPagina: POR_PAGINA,
