@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { supabase } from '@/lib/supabase'
 import { mostrarAvisoLocal, pushAtivo, renovarPushSilencioso } from '@/lib/push/portal-client'
+import { atrasoReconexao, pedeReconexao } from '@/lib/realtime/reconexao'
 
 export interface Notificacao {
   id: string
@@ -102,15 +103,29 @@ export function useNotificacoes(userId: string | undefined) {
     carregar()
 
     let currentChannel: ReturnType<typeof supabase.channel> | null = null
+    let encerrado = false
+    let tentativa = 0
+
+    const agendarReconexao = (motivo: string) => {
+      if (encerrado) return
+      if (retryRef.current) clearTimeout(retryRef.current)
+      const espera = atrasoReconexao(tentativa++)
+      console.warn(`[Notificações] ${motivo}; nova tentativa em ${espera / 1000}s`)
+      retryRef.current = setTimeout(() => { retryRef.current = null; subscribe() }, espera)
+    }
 
     const subscribe = () => {
-      // Remove canal anterior se existir
-      if (currentChannel) {
-        supabase.removeChannel(currentChannel)
-      }
+      if (encerrado) return
+      // Remove canal anterior se existir. O CLOSED que isso dispara no canal
+      // antigo é ignorado abaixo (não é mais o canal atual).
+      const anterior = currentChannel
+      currentChannel = null
+      if (anterior) supabase.removeChannel(anterior)
 
       const channelName = 'notif-' + userId + '-' + Date.now()
-      currentChannel = supabase.channel(channelName)
+      const canal = supabase.channel(channelName)
+      currentChannel = canal
+      canal
         .on('postgres_changes', {
           event: 'INSERT',
           schema: 'public',
@@ -132,18 +147,13 @@ export function useNotificacoes(userId: string | undefined) {
           })
         })
         .subscribe((status, err) => {
+          // Aviso de um canal que já saiu de cena (removido por nós): ignora.
+          if (encerrado || canal !== currentChannel) return
           if (status === 'SUBSCRIBED') {
+            tentativa = 0
             console.log('[Notificações] Realtime conectado')
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            console.error('[Notificações] Erro na conexão realtime:', status, err?.message)
-            // Retry após 3 segundos
-            retryRef.current = setTimeout(() => {
-              console.log('[Notificações] Reconectando...')
-              subscribe()
-            }, 3000)
-          } else if (status === 'CLOSED') {
-            console.warn('[Notificações] Canal fechado, reconectando...')
-            retryRef.current = setTimeout(() => subscribe(), 3000)
+          } else if (pedeReconexao(status)) {
+            agendarReconexao(`Realtime ${status}${err?.message ? ` (${err.message})` : ''}`)
           }
         })
     }
@@ -189,9 +199,12 @@ export function useNotificacoes(userId: string | undefined) {
     document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
-      if (retryRef.current) clearTimeout(retryRef.current)
+      encerrado = true
+      if (retryRef.current) { clearTimeout(retryRef.current); retryRef.current = null }
       clearInterval(pollInterval)
-      if (currentChannel) supabase.removeChannel(currentChannel)
+      const canal = currentChannel
+      currentChannel = null
+      if (canal) supabase.removeChannel(canal)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [userId, carregar])

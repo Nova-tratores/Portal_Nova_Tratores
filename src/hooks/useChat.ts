@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
+import { atrasoReconexao, pedeReconexao } from '@/lib/realtime/reconexao'
 
 // ==================== TYPES ====================
 
@@ -384,11 +385,27 @@ export function useChat(userId: string | undefined): UseChatReturn {
     carregarUsuarios()
 
     let currentChannel: ReturnType<typeof supabase.channel> | null = null
+    let encerrado = false
+    let tentativa = 0
+
+    const agendarReconexao = (motivo: string) => {
+      if (encerrado) return
+      if (retryRef.current) clearTimeout(retryRef.current)
+      const espera = atrasoReconexao(tentativa++)
+      console.warn(`[Chat] ${motivo}; nova tentativa em ${espera / 1000}s`)
+      retryRef.current = setTimeout(() => { retryRef.current = null; subscribe() }, espera)
+    }
 
     const subscribe = () => {
-      if (currentChannel) supabase.removeChannel(currentChannel)
+      if (encerrado) return
+      // O CLOSED que o removeChannel dispara no canal antigo é ignorado abaixo.
+      const anterior = currentChannel
+      currentChannel = null
+      if (anterior) supabase.removeChannel(anterior)
 
-      currentChannel = supabase.channel('chat-realtime-' + userId + '-' + Date.now())
+      const canal = supabase.channel('chat-realtime-' + userId + '-' + Date.now())
+      currentChannel = canal
+      canal
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',
@@ -476,17 +493,13 @@ export function useChat(userId: string | undefined): UseChatReturn {
         }
       })
       .subscribe((status, err) => {
+        // Aviso de um canal que já saiu de cena (removido por nós): ignora.
+        if (encerrado || canal !== currentChannel) return
         if (status === 'SUBSCRIBED') {
+          tentativa = 0
           console.log('[Chat] Realtime conectado')
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          console.error('[Chat] Erro realtime:', status, err?.message)
-          retryRef.current = setTimeout(() => {
-            console.log('[Chat] Reconectando...')
-            subscribe()
-          }, 3000)
-        } else if (status === 'CLOSED') {
-          console.warn('[Chat] Canal fechado, reconectando...')
-          retryRef.current = setTimeout(() => subscribe(), 3000)
+        } else if (pedeReconexao(status)) {
+          agendarReconexao(`Realtime ${status}${err?.message ? ` (${err.message})` : ''}`)
         }
       })
     }
@@ -502,8 +515,11 @@ export function useChat(userId: string | undefined): UseChatReturn {
     document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
-      if (retryRef.current) clearTimeout(retryRef.current)
-      if (currentChannel) supabase.removeChannel(currentChannel)
+      encerrado = true
+      if (retryRef.current) { clearTimeout(retryRef.current); retryRef.current = null }
+      const canal = currentChannel
+      currentChannel = null
+      if (canal) supabase.removeChannel(canal)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [userId, carregarChats, carregarUsuarios, marcarComoLido])
