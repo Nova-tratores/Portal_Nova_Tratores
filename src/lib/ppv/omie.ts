@@ -6,6 +6,7 @@
 import { refOSNoPedido, ehCastro } from "@/lib/pos/pedido-cliente";
 import { impostoCst60, cfopPadrao, semCfop } from "./cst60";
 import { fiscalItemGarantia, divergenciasItemGarantia, freteCerto, FRETE_GARANTIA, type ItemRemessaLido } from "./remessa-garantia";
+import { FRETE_PADRAO_REMESSA } from "./remessa-omie";
 import { supabaseFetch } from "./supabase";
 import { diasDoNumParcelas } from "@/lib/ppv/parcelas-condicao";
 import { resolverContaCorrente, resolverDepartamentos, type ContaDestino, type DeptoDestino } from "./conta-corrente";
@@ -110,7 +111,7 @@ export async function alinharRemessaDaOS(idPPV: string): Promise<{ mudou: string
   const daOS = await dadosDaOSParaRemessa(osId, acc);
   if (!daOS) return { mudou: [] };
   const numOS = osId ? (await numeroOSOmieDe(osId)) || "" : "";
-  const rc = await omieCall<{ cabec?: { nCodRem?: number; nCodCli?: number; dPrevisao?: string }; infAdic?: { cNumCtr?: string; nCodProj?: number; cPedido?: string }; frete?: { cTpFrete?: string }; produtos?: Array<ItemRemessaLido & { cCodItInt?: string }> }>(
+  const rc = await omieCall<{ cabec?: { nCodRem?: number; nCodCli?: number; dPrevisao?: string }; infAdic?: { cNumCtr?: string; nCodProj?: number; cPedido?: string }; frete?: { cTpFrete?: string } & Record<string, unknown>; produtos?: Array<ItemRemessaLido & { cCodItInt?: string }> }>(
     "/produtos/remessa/", "ConsultarRemessa", { cCodIntRem: `RM-${idPPV}` }, acc.key, acc.secret);
   const nCodRem = Number(rc.cabec?.nCodRem || 0);
   if (!nCodRem) return { mudou: [], aviso: `${idPPV}: não li a remessa no Omie.` };
@@ -133,10 +134,12 @@ export async function alinharRemessaDaOS(idPPV: string): Promise<{ mudou: string
   let produtos: Record<string, unknown>[] | null = null;
   if (await osEhGarantia(osId)) {
     const uf = await ufDoClienteOmie(Number(rc.cabec?.nCodCli || 0), acc);
-    if (!freteCerto(rc.frete?.cTpFrete)) { frete = { cTpFrete: FRETE_GARANTIA }; mudou.push("frete por conta do remetente"); }
+    const cfopEsc = detalhes?.remessaOmie?.cfop || "";
+    // manda o frete INTEIRO (peso/volumes que já estão lá) e troca só o tipo
+    if (!freteCerto(rc.frete?.cTpFrete)) { frete = { ...(rc.frete || {}), cTpFrete: FRETE_GARANTIA }; mudou.push("frete por conta do remetente"); }
     const itens = rc.produtos || [];
-    if (itens.some((i) => divergenciasItemGarantia(i, uf).length)) {
-      const f = fiscalItemGarantia(uf);
+    if (itens.some((i) => divergenciasItemGarantia(i, uf, cfopEsc).length)) {
+      const f = fiscalItemGarantia(uf, cfopEsc);
       // manda TODOS os itens (com o nCodIt) para nenhum sumir na alteração
       produtos = itens.map((i) => ({
         nCodIt: i.nCodIt, ...(i.cCodItInt ? { cCodItInt: i.cCodItInt } : {}), nCodProd: i.nCodProd, nQtde: i.nQtde, nValUnit: i.nValUnit,
@@ -235,6 +238,7 @@ export async function pendenciasFiscaisRemessa(idPPV: string): Promise<string[]>
   const osIdRem = String(cab.Id_Os || "");
   const garantia = await osEhGarantia(osIdRem);
   const ufCli = garantia ? await ufDoClienteOmie(nCodCli, st.acc) : "";
+  const cfopEscRem = garantia ? ((await buscarPPVPorId(idPPV).catch(() => null))?.remessaOmie?.cfop || "") : "";
   const conta = /castro/i.test(st.acc.name) ? "castro" : "nova";
   const empresa = /castro/i.test(st.acc.name) ? "Castro" : "Nova";
   const nomes = new Map<number, string>();
@@ -254,7 +258,7 @@ export async function pendenciasFiscaisRemessa(idPPV: string): Promise<string[]>
     if (!String(i.cCFOP || "").trim()) falta.push("o CFOP");
     if (falta.length) problemas.push(`Remessa ${sem0Rem(st.st.cNumeroRemessa) || idPPV} (${empresa}), "${nome}": falta ${falta.join(", ")} no cadastro do produto no Omie.`);
     else if (garantia) {
-      const d = divergenciasItemGarantia(i, ufCli);
+      const d = divergenciasItemGarantia(i, ufCli, cfopEscRem);
       if (d.length) problemas.push(`Remessa de garantia ${sem0Rem(st.st.cNumeroRemessa) || idPPV} (${empresa}), "${nome}": ${d.join(", ")} — o Omie não aceitou o ajuste automático; corrija o item na remessa do Omie.`);
     }
   }
@@ -402,6 +406,17 @@ export function montarParcelasOmie(numParcelas: string, previsaoISO: string, tot
 }
 // Bloco fiscal do item a partir do perfil salvo (produto_fiscal). null = deixa o
 // Omie calcular pelo Cenário Fiscal (não força nada).
+/** Peso da remessa pelo cadastro do Omie (peso do produto × quantidade). null = nenhum produto tem peso. */
+async function pesoDosItensNoOmie(acc: OmieAccount, itens: Array<{ codigoProdutoOmie: number; qtde: number }>): Promise<{ liq: number; bruto: number } | null> {
+  let liq = 0, bruto = 0;
+  for (const it of itens) {
+    const p = await omieCall<{ peso_liq?: number; peso_bruto?: number }>("/geral/produtos/", "ConsultarProduto", { codigo_produto: it.codigoProdutoOmie }, acc.key, acc.secret).catch(() => null);
+    liq += (Number(p?.peso_liq) || 0) * it.qtde;
+    bruto += (Number(p?.peso_bruto) || 0) * it.qtde;
+  }
+  return liq || bruto ? { liq, bruto } : null;
+}
+
 async function impostoDoProdutoFiscal(conta: string, codigoProduto: number): Promise<{ cfop?: string; imposto?: Record<string, Record<string, unknown>> } | null> {
   try {
     const rows = await supabaseFetch<Record<string, unknown>[]>(
@@ -556,10 +571,16 @@ export async function buscarNcodVend(tecnico: string, acc: OmieAccount): Promise
   // Prioridade: (1) EXATO de um técnico só (sem "//"); (2) substring de um técnico
   // só; (3) qualquer substring. Assim "Danilo de Souza" pega "Técnico: Danilo de
   // Souza" e NÃO "Técnicos: Danilo de Souza // Fernando Leonel".
+  // (4) por PALAVRAS: "Matheus Mello" (portal) = "Técnico: Matheus de Melo" (Omie) —
+  // ignora de/da/do/dos/das e letra dobrada (REM-0013, 24/11/2026: foi sem vendedor).
+  const palavras = (s: string) => s.replace(/[^a-z ]/g, " ").split(/\s+/)
+    .filter((w) => w && !["de", "da", "do", "dos", "das", "e"].includes(w)).map((w) => w.replace(/(.)\1+/g, "$1"));
+  const pt = palavras(nt);
   const achado =
     vendedores.find((v) => !combinado(v.nome) && limpar(v.nome) === nt) ||
     vendedores.find((v) => !combinado(v.nome) && limpar(v.nome).includes(nt)) ||
-    vendedores.find((v) => norm(v.nome).includes(nt));
+    vendedores.find((v) => norm(v.nome).includes(nt)) ||
+    (pt.length >= 2 ? vendedores.find((v) => { const pv = palavras(limpar(v.nome)); return !combinado(v.nome) && pv[0] === pt[0] && pt.every((w) => pv.includes(w)); }) : undefined);
 
   if (achado) {
     cacheVendedores.set(cacheKey, achado.codigo);
@@ -852,6 +873,25 @@ export async function enviarPPVParaOmie(idPPV: string, opcoes?: { remessa?: bool
       const fiscalGar = garantia ? fiscalItemGarantia(ufCli) : null;
       // remessa normal: 5.910 dentro de SP, 6.910 fora (antes ia sempre 5.910 — UF desconhecida vale SP)
       const cfopRemessa = ufCli && ufCli !== "SP" ? "6.910" : OMIE_CFOP_REMESSA;
+      // O que a pessoa escolheu na tela (CFOP + frete). Vazio = automático.
+      const esc = detalhes.remessaOmie || {};
+      const cfopEscolhido = String(esc.cfop || "").trim();
+      // Frete SEMPRE vai (antes só na garantia; sem ele o Omie punha o padrão dele).
+      // Garantia continua forçando o "3" (regra do José); fora dela vale o escolhido, padrão "3".
+      let pesoLiq = Number(esc.pesoLiq) || 0, pesoBruto = Number(esc.pesoBruto) || 0;
+      if (!pesoLiq && !pesoBruto) {
+        const p = await pesoDosItensNoOmie(acc, itens).catch(() => null);
+        if (p) { pesoLiq = p.liq; pesoBruto = p.bruto; }
+      }
+      const frete: Record<string, unknown> = {
+        cTpFrete: fiscalGar ? FRETE_GARANTIA : (String(esc.tipoFrete || "").trim() || FRETE_PADRAO_REMESSA),
+        ...(pesoLiq ? { nPesoLiq: Math.round(pesoLiq * 1000) / 1000 } : {}),
+        ...(pesoBruto ? { nPesoBruto: Math.round(pesoBruto * 1000) / 1000 } : {}),
+        ...(Number(esc.qtdVol) ? { nQtdVol: Number(esc.qtdVol) } : {}),
+        ...(esc.especie ? { cEspVol: String(esc.especie).slice(0, 60) } : {}),
+      };
+      // Observações do portal (aba Observações) vão nas "Observações da Remessa", antes dos links
+      const obsRemessa = [String(detalhes.observacao || "").trim(), obsVenda].filter(Boolean).join("\n\n");
       // ── REMESSA de verdade (/produtos/remessa/ IncluirRemessa) ──
       // Itens de remessa vão com CFOP 5.910 (Remessa em Bonificação/Doação/Brinde).
       const remessaPayload: Record<string, unknown> = {
@@ -871,8 +911,8 @@ export async function enviarPPVParaOmie(idPPV: string, opcoes?: { remessa?: bool
           ...(detalhes.contato ? { cContato: detalhes.contato } : {}),
           ...(detalhes.dadosNF ? { cDadosAdic: detalhes.dadosNF } : {}),
         },
-        obs: { cObs: obsVenda },
-        ...(fiscalGar ? { frete: { cTpFrete: FRETE_GARANTIA } } : {}),
+        obs: { cObs: obsRemessa },
+        frete,
         produtos: itens.map((it) => ({
           cCodItInt: it.codInt,
           nCodProd: it.codigoProdutoOmie,
@@ -880,6 +920,8 @@ export async function enviarPPVParaOmie(idPPV: string, opcoes?: { remessa?: bool
           nValUnit: it.preco,
           cCFOP: cfopRemessa,
           ...(fiscalGar || {}),
+          // CFOP escolhido na tela manda sobre o automático (e sobre o da garantia)
+          ...(cfopEscolhido ? { cCFOP: cfopEscolhido } : {}),
         })),
       };
       // Se o IncluirRemessa falhar (resposta perdida, "já cadastrada"…), a remessa RM-<PPV> pode

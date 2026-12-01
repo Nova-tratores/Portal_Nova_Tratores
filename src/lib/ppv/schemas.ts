@@ -61,6 +61,8 @@ export const editarPedidoSchema = z.object({
   dadosNF: z.string().optional(),
   consumoFinal: z.boolean().optional(),
   departamentos: z.array(z.object({ codigo: z.string(), perc: z.number() })).optional(),
+  // só da Remessa: CFOP + frete (peso, volumes) — limpo por lerRemessaOmie na rota
+  remessaOmie: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 export const movimentacaoSchema = z.object({

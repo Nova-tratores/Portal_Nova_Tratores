@@ -7,6 +7,7 @@
 import { supabaseFetch, getValorInsensivel, formatarDataBR } from "./supabase";
 import { TBL_PEDIDOS, TBL_ITENS, TBL_LOGS, TBL_OS, TBL_CLIENTES, TBL_PRODUTOS } from "./constants";
 import type { PPVDetalhes } from "./types";
+import { lerRemessaOmie } from "./remessa-omie";
 import { filtroBuscaProdutos } from "@/lib/ppv/busca-produtos";
 
 // =============================================
@@ -57,6 +58,7 @@ export async function buscarPPVPorId(id: string): Promise<PPVDetalhes | null> {
     dadosNF: String(getValorInsensivel(d, "dados_nf") || ""),
     consumoFinal: !!getValorInsensivel(d, "consumo_final"),
     departamentos: Array.isArray(getValorInsensivel(d, "departamentos")) ? (getValorInsensivel(d, "departamentos") as { codigo: string; perc: number }[]) : [],
+    remessaOmie: lerRemessaOmie(getValorInsensivel(d, "remessa_omie")),
     produtos: [],
     devolucoes: [],
     kits: [],

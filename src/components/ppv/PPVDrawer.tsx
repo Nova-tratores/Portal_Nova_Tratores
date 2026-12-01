@@ -7,6 +7,7 @@ import { useAlteracoesPendentes } from "@/lib/rascunho/pendencias";
 import MaquinasClienteIcone from "@/components/MaquinasClienteIcone";
 import { createPortal } from "react-dom";
 import type { PPVDetalhes, LogEntry } from "@/lib/ppv/types";
+import { CFOPS_REMESSA, TIPOS_FRETE, FRETE_PADRAO_REMESSA, type RemessaOmie } from "@/lib/ppv/remessa-omie";
 import type { ComunicacaoSefaz } from "@/lib/ppv/omie";
 import { formatarDataFrontend, formatarMoeda } from "@/lib/ppv/utils";
 import { normalizarStatus } from "@/lib/ppv/utils";
@@ -285,6 +286,9 @@ export default function PPVDrawer({
   const [infoContato, setInfoContato] = useState("");
   const [infoDadosNF, setInfoDadosNF] = useState("");
   const [infoConsumoFinal, setInfoConsumoFinal] = useState(true); // sempre consumo final (José, 14/10/2026)
+  // Só da Remessa: CFOP + frete (tipo, peso, volumes) que vão pro Omie no envio
+  const [remOmie, setRemOmie] = useState<RemessaOmie>({});
+  const setRem = (p: Partial<RemessaOmie>) => { setRemOmie((r) => ({ ...r, ...p })); setEditou(true); };
 
   // Carregar listas para dropdown de substituto
   useEffect(() => {
@@ -351,6 +355,7 @@ export default function PPVDrawer({
       setInfoContato(d.contato || "");
       setInfoDadosNF(d.dadosNF || "");
       setInfoConsumoFinal(true); // sempre consumo final — peças no CST 60
+      setRemOmie(d.remessaOmie || {});
       if (Array.isArray(d.departamentos) && d.departamentos.length > 0) {
         setDistDeptos(Object.fromEntries(d.departamentos.map((x) => [x.codigo, x.perc])));
       }
@@ -699,6 +704,7 @@ export default function PPVDrawer({
         categoriaPedido: infoCategoria, contaCorrente: infoContaCorrente, cenarioFiscal, previsaoFaturamento: previsaoFat || hojeSP(), numParcelas,
         numContrato: infoNumContrato, contato: infoContato, dadosNF: infoDadosNF, consumoFinal: infoConsumoFinal,
         departamentos: Object.entries(distDeptos).map(([codigo, perc]) => ({ codigo, perc })),
+        ...(tipoPedido === "Remessa" ? { remessaOmie: { ...remOmie } } : {}),
       });
       if (!previsaoFat) setPrevisaoFat(hojeSP());
       showToast("success", "Atualizado com sucesso!");
@@ -886,7 +892,8 @@ export default function PPVDrawer({
     if (!podeOmie) { showToast("error", "Sem permissão para enviar ao Omie."); return; }
     if (!ppvId) return;
     // trocou Pedido ⇄ Remessa e não salvou: grava antes (o envio lê o tipo do banco)
-    if (tipoPedido !== (details?.tipoPedido || "Pedido")) await salvar();
+    // remessa com CFOP/frete/observação mexidos e não salvos: grava antes também (o envio lê do banco)
+    if (tipoPedido !== (details?.tipoPedido || "Pedido") || (tipoPedido === "Remessa" && editou)) await salvar();
     setEnviandoOmie(true);
     try {
       const res = await api.enviarParaOmie(ppvId, userProfile?.nome || "");
@@ -921,7 +928,7 @@ export default function PPVDrawer({
       setAutoSalvando(true); // mostra "Salvando alterações…" na tela
       const t0 = Date.now();
       try {
-        await api.editarPedido({ id: ppvId!, status, observacao, tecnico, cliente, clienteDocumento, motivoCancelamento, pedidoOmie, osId: modalOSId, tipoPedido, projeto, usarProjetoOS, motivoSaida, userName: userProfile?.nome || "", substitutoTipo: temSubstituto ? substitutoTipo : null, substitutoId: temSubstituto ? substitutoId : null, desconto, categoriaPedido: infoCategoria, contaCorrente: infoContaCorrente, cenarioFiscal, previsaoFaturamento: previsaoFat || hojeSP(), numParcelas, numContrato: infoNumContrato, contato: infoContato, dadosNF: infoDadosNF, consumoFinal: infoConsumoFinal, departamentos: Object.entries(distDeptos).map(([codigo, perc]) => ({ codigo, perc })) });
+        await api.editarPedido({ id: ppvId!, status, observacao, tecnico, cliente, clienteDocumento, motivoCancelamento, pedidoOmie, osId: modalOSId, tipoPedido, projeto, usarProjetoOS, motivoSaida, userName: userProfile?.nome || "", substitutoTipo: temSubstituto ? substitutoTipo : null, substitutoId: temSubstituto ? substitutoId : null, desconto, categoriaPedido: infoCategoria, contaCorrente: infoContaCorrente, cenarioFiscal, previsaoFaturamento: previsaoFat || hojeSP(), numParcelas, numContrato: infoNumContrato, contato: infoContato, dadosNF: infoDadosNF, consumoFinal: infoConsumoFinal, departamentos: Object.entries(distDeptos).map(([codigo, perc]) => ({ codigo, perc })), ...(tipoPedido === "Remessa" ? { remessaOmie: { ...remOmie } } : {}) });
         onDirty?.();
         setEditou(false);
       } catch { /* fecha mesmo se o auto-save falhar */ }
@@ -1399,6 +1406,40 @@ export default function PPVDrawer({
                       <input type="checkbox" checked readOnly disabled title="Sempre ligado: as peças saem no CST 60 (ICMS cobrado anteriormente por ST)" />
                       Nota Fiscal para Consumo Final
                     </label>
+
+                    {/* ── Só da REMESSA: CFOP + frete (reclamação de 01/12/2026) ── */}
+                    {tipoPedido === "Remessa" && (() => {
+                      const travado = !!pedidoOmie; // já está no Omie: muda lá
+                      const numOuVazio = (v: string) => { const n = Number(v.replace(",", ".")); return v.trim() && Number.isFinite(n) && n > 0 ? n : null; };
+                      return (
+                        <>
+                          <div className="ppv-info-grupo">Remessa: CFOP e frete</div>
+                          {travado && <div className="ppv-info-dica" style={{ marginTop: 0, marginBottom: 8 }}>A remessa já foi para o Omie: para mudar CFOP ou frete agora, mude direto no Omie.</div>}
+                          <div className="ppv-g-empilha ppv-info-linha" style={{ gridTemplateColumns: "1fr 1fr" }}>
+                            <div>
+                              <label>CFOP dos itens</label>
+                              <select disabled={travado} value={remOmie.cfop || ""} onChange={(e) => setRem({ cfop: e.target.value })} style={{ marginBottom: 0 }}>
+                                <option value="">Automático (5.910 em SP / 6.910 fora; garantia 5.949 / 6.949)</option>
+                                {CFOPS_REMESSA.map((c) => <option key={c.valor} value={c.valor}>{c.nome}</option>)}
+                              </select>
+                            </div>
+                            <div>
+                              <label>Tipo de frete</label>
+                              <select disabled={travado} value={remOmie.tipoFrete || FRETE_PADRAO_REMESSA} onChange={(e) => setRem({ tipoFrete: e.target.value })} style={{ marginBottom: 0 }}>
+                                {TIPOS_FRETE.map((t) => <option key={t.valor} value={t.valor}>{t.nome}</option>)}
+                              </select>
+                            </div>
+                          </div>
+                          <div className="ppv-g-empilha ppv-info-linha" style={{ gridTemplateColumns: "1fr 1fr 1fr 1fr", marginTop: 12 }}>
+                            <div><label>Peso líquido (kg)</label><input type="text" inputMode="decimal" disabled={travado} defaultValue={remOmie.pesoLiq ?? ""} key={`pl-${ppvId}-${remOmie.pesoLiq ?? ""}`} onBlur={(e) => setRem({ pesoLiq: numOuVazio(e.target.value) })} placeholder="ex.: 12,5" style={{ marginBottom: 0 }} /></div>
+                            <div><label>Peso bruto (kg)</label><input type="text" inputMode="decimal" disabled={travado} defaultValue={remOmie.pesoBruto ?? ""} key={`pb-${ppvId}-${remOmie.pesoBruto ?? ""}`} onBlur={(e) => setRem({ pesoBruto: numOuVazio(e.target.value) })} placeholder="ex.: 13" style={{ marginBottom: 0 }} /></div>
+                            <div><label>Volumes</label><input type="text" inputMode="numeric" disabled={travado} defaultValue={remOmie.qtdVol ?? ""} key={`qv-${ppvId}-${remOmie.qtdVol ?? ""}`} onBlur={(e) => { const n = numOuVazio(e.target.value); setRem({ qtdVol: n ? Math.round(n) : null }); }} placeholder="ex.: 1" style={{ marginBottom: 0 }} /></div>
+                            <div><label>Espécie</label><input type="text" disabled={travado} value={remOmie.especie || ""} onChange={(e) => setRem({ especie: e.target.value.toUpperCase() })} placeholder="CAIXA, VOLUME…" maxLength={60} style={{ marginBottom: 0 }} /></div>
+                          </div>
+                          <div className="ppv-info-dica">Peso em branco: o portal soma o peso do cadastro das peças no Omie (muitas estão sem peso lá, então o melhor é digitar).</div>
+                        </>
+                      );
+                    })()}
                     <style>{`
                       .ppv-info-grupo { font-size: 11px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #c2570a; margin: 18px 0 8px; padding-bottom: 6px; border-bottom: 1px solid #f1e6d8; }
                       .ppv-info-grupo:first-of-type { margin-top: 4px; }
@@ -1413,6 +1454,7 @@ export default function PPVDrawer({
                   <div className="ppv-card">
                     <div className="ppv-card-title"><i className="fas fa-align-left" /> Observações</div>
                     <textarea rows={6} value={observacao} onChange={(e) => setObservacao(e.target.value)} placeholder="Notas sobre o pedido..." style={{ marginBottom: 0 }} />
+                    {tipoPedido === "Remessa" && <div style={{ fontSize: 11.5, color: "#94a3b8", marginTop: 6 }}>Na remessa, este texto vai para as &quot;Observações da Remessa&quot; no Omie. O que deve sair impresso na nota vai em Informações › Dados adicionais da NF-e.</div>}
                   </div>
                   )}
 
@@ -1706,6 +1748,12 @@ export default function PPVDrawer({
                         )}
                       </div>
                       <div style={{ fontSize: 12.5, color: "#94a3b8", marginBottom: 10 }}>Distribui o valor do pedido ({formatarMoeda(totalFinal)}) entre os departamentos.</div>
+                      {tipoPedido === "Remessa" && (
+                        <div style={{ fontSize: 12.5, color: "#92400e", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, padding: "8px 10px", marginBottom: 10 }}>
+                          <i className="fas fa-circle-info" style={{ marginRight: 6 }} />
+                          Na <b>remessa</b> o Omie não tem departamento: o que marcar aqui fica só no portal. Se precisar no Omie, lance lá na mão.
+                        </div>
+                      )}
                       <div className="ppv-x-scroll">
                       <div style={{ border: "1px solid #E2E8F0", borderRadius: 10, overflow: "hidden", minWidth: 420 }}>
                         <div style={{ display: "grid", gridTemplateColumns: "44px 1fr 160px 120px", background: "#F1F5F9", padding: "10px 14px", fontSize: 12, fontWeight: 700, color: "#64748b" }}>

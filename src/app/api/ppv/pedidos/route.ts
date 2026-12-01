@@ -301,6 +301,13 @@ export async function PATCH(req: NextRequest) {
     const userName = dados.userName || "Sistema";
 
     await supabaseFetch(`${TBL_PEDIDOS}?id_pedido=eq.${dados.id}`, "PATCH", payload);
+    // Remessa: CFOP + frete num PATCH À PARTE — se a coluna remessa_omie ainda não existir
+    // no banco (sql/ppv-remessa-omie.sql não rodado), o resto do pedido salva igual.
+    if (dados.remessaOmie !== undefined) {
+      const { lerRemessaOmie } = await import("@/lib/ppv/remessa-omie");
+      await supabaseFetch(`${TBL_PEDIDOS}?id_pedido=eq.${dados.id}`, "PATCH", { remessa_omie: lerRemessaOmie(dados.remessaOmie) })
+        .catch((e) => console.warn(`[PPV ${dados.id}] remessa_omie não salvou (rodou o sql/ppv-remessa-omie.sql?):`, e instanceof Error ? e.message : e));
+    }
     // desconto do PPV muda o total da OS ligada (capa do card do POS)
     if (dados.desconto !== undefined) { const { recalcularOSDoPPV } = await import("@/lib/pos/valor-total"); await recalcularOSDoPPV(dados.id); }
     // osId "" / "Nenhuma" = DESVINCULAR: o vincularPPVnaOS com ordem vazia

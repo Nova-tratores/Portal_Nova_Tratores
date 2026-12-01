@@ -94,6 +94,7 @@ export const api = {
     previsaoFaturamento?: string; numParcelas?: string; numContrato?: string;
     contato?: string; dadosNF?: string; consumoFinal?: boolean;
     departamentos?: { codigo: string; perc: number }[];
+    remessaOmie?: Record<string, unknown> | null;
   }) => patch<{ success: boolean }>("/api/ppv/pedidos", dados),
 
   // --- Movimentações ---

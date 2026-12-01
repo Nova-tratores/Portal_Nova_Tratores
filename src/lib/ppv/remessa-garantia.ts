@@ -29,18 +29,19 @@ export interface ItemRemessaLido {
 }
 
 /** campos fiscais que o item de remessa de garantia leva (no IncluirRemessa e no AlterarRemessa) */
-export function fiscalItemGarantia(ufCliente: string | null | undefined) {
+export function fiscalItemGarantia(ufCliente: string | null | undefined, cfopEscolhido?: string) {
   return {
-    cCFOP: cfopRemessaGarantia(ufCliente),
+    cCFOP: (cfopEscolhido || '').trim() || cfopRemessaGarantia(ufCliente),
     ICMS: { cSitTrib: CST_GARANTIA, nAliq: 0, nBC: 0, nValor: 0 },
     infAdicItem: { codigo_benef: BENEFICIO_GARANTIA },
   };
 }
 
 /** o que está diferente do esperado num item já gravado no Omie (vazio = certo) */
-export function divergenciasItemGarantia(item: ItemRemessaLido, ufCliente: string | null | undefined): string[] {
+export function divergenciasItemGarantia(item: ItemRemessaLido, ufCliente: string | null | undefined, cfopEscolhido?: string): string[] {
   const out: string[] = [];
-  const cfop = cfopRemessaGarantia(ufCliente);
+  // CFOP escolhido na tela do PPV manda sobre o automático
+  const cfop = (cfopEscolhido || '').trim() || cfopRemessaGarantia(ufCliente);
   if (String(item.cCFOP || '').trim() !== cfop) out.push(`CFOP ${item.cCFOP || 'vazio'} (deveria ser ${cfop})`);
   if (String(item.ICMS?.cSitTrib || '').trim() !== CST_GARANTIA) out.push(`CST do ICMS ${item.ICMS?.cSitTrib || 'vazio'} (deveria ser ${CST_GARANTIA})`);
   if (String(item.infAdicItem?.codigo_benef || '').trim() !== BENEFICIO_GARANTIA) out.push('código de benefício fiscal preenchido (deveria ficar vazio no CST 60)');

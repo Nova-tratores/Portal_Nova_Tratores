@@ -87,6 +87,9 @@ export interface Devolucao {
   preco: number;
 }
 
+import type { RemessaOmie } from "./remessa-omie";
+export type { RemessaOmie };
+
 export interface PPVDetalhes {
   id: string;
   cliente: string;
@@ -123,6 +126,8 @@ export interface PPVDetalhes {
   dadosNF?: string;
   consumoFinal?: boolean;
   departamentos?: { codigo: string; perc: number }[];
+  /** Só da REMESSA: CFOP escolhido e dados do frete que vão pro Omie (coluna remessa_omie) */
+  remessaOmie?: RemessaOmie | null;
   produtos: ProdutoDetalhe[];
   devolucoes: Devolucao[];
   kits?: KitImportado[];
