@@ -515,7 +515,7 @@ export default function MapaOpaPage() {
               ) : (
                 <section style={{ ...cartao, fontSize: 13, color: 'var(--portal-text-secondary)', lineHeight: 1.55 }}>
                   <h2 style={titulo}>Como ler o mapa</h2>
-                  Cada forma colorida é um lugar da loja, pintado com a cor do departamento. O número vermelho é quantos Opas estão abertos ali.
+                  Cada bloco colorido é um lugar da loja: a cor diz o departamento (veja a legenda em cima, com o gestor de cada um). O cinza tracejado é a área/setor em volta. O número vermelho é quantos Opas estão abertos ali. Passe o mouse num bloco para ver o nome completo.
                   Toque num lugar para ver os Opas e quem é o gestor. Use <b>Subir</b>/<b>Descer</b> para trocar de andar.
                   {foraDoMapa.length > 0 && <div style={{ marginTop: 8, color: '#B45309' }}>{foraDoMapa.length} lugar(es) ainda fora do mapa{pode ? ' — use "Editar mapa".' : '.'}</div>}
                 </section>

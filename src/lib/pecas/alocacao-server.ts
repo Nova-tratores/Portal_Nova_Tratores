@@ -306,6 +306,7 @@ export async function sincronizarAlocacao(opts: { gravar?: boolean; desde?: stri
  * gravação da locação não pode falhar por causa disto.
  */
 export async function fecharSeAlocada(conta: string, codigoProduto: number | string, autor?: AutorAlocacao): Promise<number> {
+  esquecerPosicoes(); // a posição desta peça mudou: a lista de lugares ocupados relê
   try {
     const label = String(conta).toUpperCase();
     const cp = Number(codigoProduto) || codigoProduto;
@@ -346,13 +347,10 @@ export async function listarAbertas(opts: { userId?: string | null } = {}): Prom
     const espelho = await lerEspelho([...new Set(abertas.map((p) => p.codigo_produto))]);
     const fechar = abertas.filter((p) => locacaoCompleta(espelho.get(chaveProduto(p.conta_omie, p.codigo_produto))?.caracteristicas));
     if (fechar.length > 0) {
-      const feitos = new Set<string>();
-      for (const p of fechar) {
-        const k = chaveProduto(p.conta_omie, p.codigo_produto);
-        if (feitos.has(k)) continue;
-        feitos.add(k);
-        await fecharSeAlocada(p.conta_omie, p.codigo_produto);
-      }
+      // uma vez por peça, todas ao mesmo tempo (antes: uma por uma, em fila)
+      const porPeca = new Map<string, PendenciaAlocacao>();
+      for (const p of fechar) porPeca.set(chaveProduto(p.conta_omie, p.codigo_produto), p);
+      await Promise.all([...porPeca.values()].map((p) => fecharSeAlocada(p.conta_omie, p.codigo_produto)));
       const idsFechados = new Set(fechar.map((p) => p.id));
       abertas = abertas.filter((p) => !idsFechados.has(p.id));
     }
@@ -410,27 +408,57 @@ export async function reabrir(alvo: { conta: string; codigoProduto: number | str
  * posições e avisar quando o lugar está ocupado — ~1.600 linhas em vez das 10 mil da
  * matriz inteira (usado pela tela de guardar peças do Opa, que abre no celular).
  */
-export async function listarPosicoes(): Promise<Array<{ empresa: string; codigo_produto: number | string; codigo?: string; descricao?: string; caracteristicas: Record<string, string> }>> {
+type Posicao = { empresa: string; codigo_produto: number | string; codigo?: string; descricao?: string; caracteristicas: Record<string, string> };
+
+// Velocidade (01/12/2026): as páginas da matriz vêm EM PARALELO (antes eram 10 pedidos em
+// fila) e o resultado fica 1 minuto na memória do servidor — a lista, o número da guia e
+// quem abre a tela no celular logo depois não releem as 10 mil linhas.
+const VALIDADE_POSICOES_MS = 60_000;
+let cachePosicoes: { quando: number; dados: Posicao[] } | null = null;
+let lendoPosicoes: Promise<Posicao[]> | null = null;
+
+/** Esquece as posições guardadas (chamar depois de gravar uma locação). */
+export function esquecerPosicoes(): void { cachePosicoes = null; }
+
+export async function listarPosicoes(): Promise<Posicao[]> {
+  if (cachePosicoes && Date.now() - cachePosicoes.quando < VALIDADE_POSICOES_MS) return cachePosicoes.dados;
+  if (lendoPosicoes) return lendoPosicoes;
+  lendoPosicoes = lerPosicoes()
+    .then((dados) => { cachePosicoes = { quando: Date.now(), dados }; return dados; })
+    .finally(() => { lendoPosicoes = null; });
+  return lendoPosicoes;
+}
+
+async function lerPosicoes(): Promise<Posicao[]> {
   const CHAVES = new Set(['PRATELEIRA', 'ANDAR', 'CAIXA']);
   const nome = (k: string) => k.replace(/[#:\s]/g, '').toUpperCase();
-  const out: Array<{ empresa: string; codigo_produto: number | string; codigo?: string; descricao?: string; caracteristicas: Record<string, string> }> = [];
   const PAGE = 1000;
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from('produtos_caracteristicas')
-      .select('conta_omie, codigo_produto, codigo, descricao, caracteristicas')
-      .order('conta_omie', { ascending: true }).order('codigo_produto', { ascending: true })
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    for (const r of data || []) {
-      const car: Record<string, string> = {};
-      for (const [k, v] of Object.entries((r.caracteristicas || {}) as Record<string, unknown>)) {
-        if (CHAVES.has(nome(k)) && String(v ?? '').trim()) car[k] = String(v);
-      }
-      if (Object.keys(car).length) {
-        out.push({ empresa: r.conta_omie, codigo_produto: r.codigo_produto, codigo: r.codigo ?? undefined, descricao: r.descricao ?? undefined, caracteristicas: car });
-      }
+  const pagina = (from: number) => supabase.from('produtos_caracteristicas')
+    .select('conta_omie, codigo_produto, codigo, descricao, caracteristicas', from === 0 ? { count: 'exact' } : undefined)
+    .order('conta_omie', { ascending: true }).order('codigo_produto', { ascending: true })
+    .range(from, from + PAGE - 1);
+
+  // 1ª página já diz quantas linhas há; as outras vão todas juntas
+  const primeira = await pagina(0);
+  if (primeira.error) throw new Error(primeira.error.message);
+  const total = primeira.count ?? (primeira.data || []).length;
+  const resto = await Promise.all(
+    Array.from({ length: Math.max(0, Math.ceil(total / PAGE) - 1) }, (_, i) => pagina((i + 1) * PAGE)),
+  );
+  const linhas = [primeira, ...resto].flatMap((r) => {
+    if (r.error) throw new Error(r.error.message);
+    return r.data || [];
+  });
+
+  const out: Posicao[] = [];
+  for (const r of linhas) {
+    const car: Record<string, string> = {};
+    for (const [k, v] of Object.entries((r.caracteristicas || {}) as Record<string, unknown>)) {
+      if (CHAVES.has(nome(k)) && String(v ?? '').trim()) car[k] = String(v);
     }
-    if (!data || data.length < PAGE) break;
+    if (Object.keys(car).length) {
+      out.push({ empresa: r.conta_omie, codigo_produto: r.codigo_produto, codigo: r.codigo ?? undefined, descricao: r.descricao ?? undefined, caracteristicas: car });
+    }
   }
   return out;
 }

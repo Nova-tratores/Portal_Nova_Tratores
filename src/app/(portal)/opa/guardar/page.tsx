@@ -28,7 +28,7 @@ export default function GuardarPecasPage() {
     if (loading || !permitido) return
     let vivo = true
     authHeaders()
-      .then((h) => fetch('/api/pecas/alocacao?posicoes=1', { headers: { ...h } }))
+      .then((h) => fetch('/api/pecas/alocacao?so=posicoes', { headers: { ...h } }))
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo && d && Array.isArray(d.posicoes)) setPosicoes(d.posicoes) })
       .catch(() => { /* sem sugestões: dá para alocar mesmo assim */ })

@@ -35,12 +35,15 @@ export default function OpaLembrete({
 
   // Carregar opas abertos + anexos + o que este usuário já leu
   const carregar = useCallback(async () => {
-    const { data: lista } = await supabase
+    // select('*') + filtro aqui: funciona com ou sem a coluna "privado" (sql/opa-lider-tarefa.sql).
+    // Opa de departamento é PRIVADO: vira tarefa do líder, não lembrete para todo mundo.
+    const { data: todos } = await supabase
       .from('portal_opas')
-      .select('id, titulo, descricao, criado_por_nome, created_at')
+      .select('*')
       .eq('status', 'aberto')
       .order('created_at', { ascending: false })
-    if (!lista) { setOpas([]); return }
+    if (!todos) { setOpas([]); return }
+    const lista = (todos as (Opa & { privado?: boolean | null })[]).filter(o => !o.privado)
     const ids = lista.map(o => o.id)
     let anexos: OpaAnexo[] = []
     if (ids.length) {

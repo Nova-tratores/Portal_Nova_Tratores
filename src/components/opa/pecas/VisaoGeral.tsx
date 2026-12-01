@@ -31,8 +31,13 @@ function filtrosSalvos(): Filtros {
   return FILTROS_VAZIOS
 }
 
+// A última lista fica guardada enquanto o portal está aberto: voltar para a aba mostra
+// as peças NA HORA e atualiza por trás (velocidade, 01/12/2026).
+let ultimaLista: Item[] | null = null
+
 export default function VisaoGeral({ base }: { base: Base }) {
-  const [itens, setItens] = useState<Item[] | null>(null)
+  const [itens, setItensEstado] = useState<Item[] | null>(() => ultimaLista)
+  const setItens = useCallback((l: Item[]) => { ultimaLista = l; setItensEstado(l) }, [])
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [f, setF] = useState<Filtros>(FILTROS_VAZIOS)
@@ -56,7 +61,7 @@ export default function VisaoGeral({ base }: { base: Base }) {
     } catch (e) {
       setErro(mensagemErro(e))
     }
-  }, [])
+  }, [setItens])
 
   useEffect(() => {
     // filtros lembrados neste navegador (lidos depois da montagem: SSR não tem localStorage)

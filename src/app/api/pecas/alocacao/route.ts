@@ -22,17 +22,21 @@ export async function GET(req: NextRequest) {
   const acesso = await protegerRota(req, ACESSO);
   if (acesso.resposta) return acesso.resposta;
   try {
-    const lista = await listarAbertas({ userId: acesso.user.id });
-    const comEncerradas = req.nextUrl.searchParams.get('encerradas') === '1';
+    const sp = req.nextUrl.searchParams;
+    const comEncerradas = sp.get('encerradas') === '1';
     // ?posicoes=1: peças já locadas (sugestão de posição e aviso de ocupado) — tela do Opa
-    const comPosicoes = req.nextUrl.searchParams.get('posicoes') === '1';
-    return NextResponse.json({
-      ok: true,
-      ...lista,
-      meuUserId: acesso.user.id,
-      encerradas: comEncerradas ? await listarEncerradas(100) : undefined,
-      posicoes: comPosicoes ? await listarPosicoes() : undefined,
-    });
+    const comPosicoes = sp.get('posicoes') === '1';
+    // ?so=posicoes: SÓ as posições (a tela de guardar já pediu a lista em outro pedido)
+    if (sp.get('so') === 'posicoes') {
+      return NextResponse.json({ ok: true, posicoes: await listarPosicoes() });
+    }
+    // tudo ao mesmo tempo (antes: um depois do outro)
+    const [lista, encerradas, posicoes] = await Promise.all([
+      listarAbertas({ userId: acesso.user.id }),
+      comEncerradas ? listarEncerradas(100) : Promise.resolve(undefined),
+      comPosicoes ? listarPosicoes() : Promise.resolve(undefined),
+    ]);
+    return NextResponse.json({ ok: true, ...lista, meuUserId: acesso.user.id, encerradas, posicoes });
   } catch (e) {
     return NextResponse.json({ ok: false, erro: (e as Error).message }, { status: 500 });
   }

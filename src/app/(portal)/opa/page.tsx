@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Building2, Car, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, Eye, Film, Image as ImageIcon,
+  AlertTriangle, Building2, Camera, Car, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, Eye, Film, Image as ImageIcon,
   MapPin, Paperclip, Plus, Send, Trash2, User, X,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
@@ -17,13 +17,19 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { supabase } from '@/lib/supabase'
 import { authHeaders } from '@/lib/auth/client'
 import Link from 'next/link'
-import { BotaoPrincipal, BTN_FAIXA, OpaBarra } from '@/components/opa/pecas/comum'
+import { avisarMudanca, BotaoPrincipal, BTN_FAIXA, OpaBarra } from '@/components/opa/pecas/comum'
 import { Janela } from '@/components/opa/pecas/Moldura'
 import TabelaFiltravel, { SeletorVisao, useListaFiltrada, useModoVisao, type ColunaTabela } from '@/components/opa/pecas/TabelaFiltravel'
 import { SeletorLocal } from '@/components/opa/pecas/Campos'
 import EscolherNoMapa from '@/components/opa/mapa/EscolherNoMapa'
 import { agruparLocais, mapaNomesLocais, textoLocal } from '@/lib/opa-pecas/regras'
 import type { Local } from '@/lib/opa-pecas/tipos'
+import { SETORES, rotuloSetor } from '@/lib/avisos/destino'
+import OpaDoLider from '@/components/opa/OpaDoLider'
+
+/** Opa privado (de departamento): só quem abriu, o líder, o indicado e o admin veem. */
+const podeVerOpa = (o: Pick<Opa, 'privado' | 'criado_por' | 'lider_id' | 'executor_id'>, userId: string | undefined, isAdmin: boolean) =>
+  !o.privado || isAdmin || (!!userId && (o.criado_por === userId || o.lider_id === userId || o.executor_id === userId))
 
 const VERMELHO = '#dc2626'
 
@@ -34,6 +40,7 @@ interface OpaAnexo {
   url: string
   tipo: string | null
   tamanho: number | null
+  momento?: string | null   // 'problema' | 'solucao' (sql/opa-lider-tarefa.sql)
 }
 
 interface OpaView { nome: string; quando: string }
@@ -62,6 +69,14 @@ interface Opa {
   local?: string | null
   local_tecnico?: string | null
   departamento?: string | null
+  // Opa por departamento → tarefa do líder (sql/opa-lider-tarefa.sql). setor nulo = Opa antigo
+  setor?: string | null
+  lider_id?: string | null
+  lider_nome?: string | null
+  o_que_fazer?: string | null
+  privado?: boolean | null
+  executor_id?: string | null
+  executor_nome?: string | null
   created_at: string
   anexos: OpaAnexo[]
   views: OpaView[]
@@ -175,31 +190,34 @@ export default function OpaPage() {
   const [novo, setNovo] = useState(false)
   const [expandido, setExpandido] = useState<string | null>(null)
   const [usuarios, setUsuarios] = useState<string[]>([])
+  const [janela, setJanela] = useState<string | null>(null)   // Opa aberto na janela (modo Lista ou /opa?id=)
 
+  // UM pedido só ao banco: os anexos e quem viu vêm junto (as tabelas têm chave para portal_opas).
+  // Antes eram 3 pedidos, repetidos a cada mudança (velocidade, 01/12/2026).
   const carregar = useCallback(async () => {
-    const { data: lista } = await supabase.from('portal_opas').select('*').order('created_at', { ascending: false })
+    const { data: lista } = await supabase.from('portal_opas')
+      .select('*, portal_opas_anexos(*), portal_opas_views(user_nome, visto_at)')
+      .order('created_at', { ascending: false })
     if (!lista) { setCarregando(false); return }
-    const ids = lista.map((o) => o.id as string)
-    const [{ data: anexos }, { data: views }] = ids.length
-      ? await Promise.all([
-        supabase.from('portal_opas_anexos').select('*').in('opa_id', ids),
-        supabase.from('portal_opas_views').select('opa_id, user_nome, visto_at').in('opa_id', ids),
-      ])
-      : [{ data: [] }, { data: [] }]
-
-    const anexosPor: Record<string, OpaAnexo[]> = {}
-    for (const a of (anexos || []) as OpaAnexo[]) (anexosPor[a.opa_id] ||= []).push(a)
-    const viewsPor: Record<string, OpaView[]> = {}
-    for (const v of (views || []) as { opa_id: string; user_nome: string | null; visto_at: string }[]) {
-      (viewsPor[v.opa_id] ||= []).push({ nome: v.user_nome || 'Usuário', quando: v.visto_at })
+    type Linha = Omit<Opa, 'anexos' | 'views'> & {
+      portal_opas_anexos: OpaAnexo[] | null
+      portal_opas_views: { user_nome: string | null; visto_at: string }[] | null
     }
-    setOpas((lista as Omit<Opa, 'anexos' | 'views'>[]).map((o) => ({
+    setOpas((lista as Linha[]).map(({ portal_opas_anexos, portal_opas_views, ...o }) => ({
       ...o,
-      anexos: anexosPor[o.id] || [],
-      views: (viewsPor[o.id] || []).sort((a, b) => a.quando.localeCompare(b.quando)),
+      anexos: portal_opas_anexos || [],
+      views: (portal_opas_views || []).map((v) => ({ nome: v.user_nome || 'Usuário', quando: v.visto_at }))
+        .sort((a, b) => a.quando.localeCompare(b.quando)),
     })))
     setCarregando(false)
   }, [])
+  // várias mudanças seguidas (criar + anexos + aviso) viram UMA recarga
+  const esperaRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const recarregarLogo = useCallback(() => {
+    if (esperaRef.current) clearTimeout(esperaRef.current)
+    esperaRef.current = setTimeout(() => { esperaRef.current = null; carregar() }, 400)
+  }, [carregar])
+  const mudou = useCallback(() => { carregar(); avisarMudanca() }, [carregar])
 
   useEffect(() => { Promise.resolve().then(carregar) }, [carregar])
 
@@ -212,17 +230,19 @@ export default function OpaPage() {
   // realtime: cards atualizam sozinhos ao criar/resolver
   useEffect(() => {
     const canal = supabase.channel('opas_rt')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'portal_opas' }, () => carregar())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'portal_opas' }, () => recarregarLogo())
       .subscribe()
     return () => { supabase.removeChannel(canal) }
-  }, [carregar])
+  }, [recarregarLogo])
 
-  const registrarView = async (opa: Opa) => {
+  // abrir um cartão: marca "vi" no banco e só neste Opa na tela (não recarrega a lista toda)
+  const registrarView = (opa: Opa) => {
     if (!userProfile || opa.views.some((v) => v.nome === userProfile.nome)) return
-    await supabase.from('portal_opas_views').upsert({
-      opa_id: opa.id, user_id: userProfile.id, user_nome: userProfile.nome || 'Usuário', visto_at: new Date().toISOString(),
-    }, { onConflict: 'opa_id,user_id' })
-    carregar()
+    const nome = userProfile.nome || 'Usuário'
+    const quando = new Date().toISOString()
+    setOpas((l) => l.map((o) => (o.id === opa.id ? { ...o, views: [...o.views, { nome, quando }] } : o)))
+    supabase.from('portal_opas_views').upsert({ opa_id: opa.id, user_id: userProfile.id, user_nome: nome, visto_at: quando }, { onConflict: 'opa_id,user_id' })
+      .then(() => null)
   }
 
   const alternar = (opa: Opa) => {
@@ -235,12 +255,16 @@ export default function OpaPage() {
   const [filtroLocal, setFiltroLocal] = useState('')
   // vindo do Mapa ("Ver em Ocorrências"): /opa?local=<id> já abre filtrado
   useEffect(() => {
-    const l = new URLSearchParams(window.location.search).get('local')
+    const q = new URLSearchParams(window.location.search)
+    const l = q.get('local')
     if (l) Promise.resolve().then(() => setFiltroLocal(l))
+    // vindo do aviso do sino ("Novo Opa para você"): /opa?id=<opa> já abre a janela
+    const id = q.get('id')
+    if (id) Promise.resolve().then(() => setJanela(id))
   }, [])
   const casa =(valor: string | null | undefined, filtro: string) =>
     !filtro || (filtro === SEM_INFO ? !valor : valor === filtro)
-  const filtrados = opas.filter((o) => casa(o.local, filtroLocal))
+  const filtrados = opas.filter((o) => podeVerOpa(o, userProfile?.id, isAdmin) && casa(o.local, filtroLocal))
   // território: os locais do Opa agrupados por área ("Oficina · Box Técnico"); inativos só se algum Opa usa
   const [locais] = useLocais()
   const usados = new Set(opas.map((o) => o.local).filter(Boolean))
@@ -257,10 +281,9 @@ export default function OpaPage() {
   // Cards (como sempre foi) × Lista (tabela com filtro e A→Z/Z→A no cabeçalho)
   const [modoSalvo, setModo] = useModoVisao('opa-ocorrencias-visao')
   const modo = modoSalvo ?? 'cards'
-  const [janela, setJanela] = useState<string | null>(null)
   const colunas = useColunasOpa(isAdmin, locais)
   const tabela = useListaFiltrada('opa-ocorrencias-lista', lista, colunas)
-  const opaJanela = janela ? opas.find((o) => o.id === janela) || null : null
+  const opaJanela = janela ? opas.find((o) => o.id === janela && podeVerOpa(o, userProfile?.id, isAdmin)) || null : null
   const abrirNaJanela = (opa: Opa) => { setJanela(opa.id); registrarView(opa) }
 
   return (
@@ -317,7 +340,7 @@ export default function OpaPage() {
           {lista.map((opa) => (
             <CartaoOpa key={opa.id} opa={opa} aberto={expandido === opa.id} onAlternar={() => alternar(opa)}
               isAdmin={isAdmin} usuarioId={userProfile?.id} usuarioNome={userProfile?.nome} usuarios={usuarios}
-              onMudou={carregar} auditLog={auditLog} />
+              onMudou={mudou} auditLog={auditLog} />
           ))}
         </div>
       )}
@@ -326,13 +349,13 @@ export default function OpaPage() {
         <Janela titulo={opaJanela.titulo} onFechar={() => setJanela(null)} largura={760}>
           <CartaoOpa opa={opaJanela} aberto onAlternar={() => setJanela(null)}
             isAdmin={isAdmin} usuarioId={userProfile?.id} usuarioNome={userProfile?.nome} usuarios={usuarios}
-            onMudou={carregar} auditLog={auditLog} />
+            onMudou={mudou} auditLog={auditLog} />
         </Janela>
       )}
 
       {novo && userProfile && (
         <NovoOpa usuarioId={userProfile.id} usuarioNome={userProfile.nome || 'Usuário'} onFechar={() => setNovo(false)}
-          onCriado={(id, titulo) => { auditLog({ sistema: 'opa', acao: 'criar', entidade: 'opa', entidade_id: id, entidade_label: `Opa: ${titulo}` }); setNovo(false); carregar() }} />
+          onCriado={(id, titulo) => { auditLog({ sistema: 'opa', acao: 'criar', entidade: 'opa', entidade_id: id, entidade_label: `Opa: ${titulo}` }); setNovo(false); mudou() }} />
       )}
     </div>
   )
@@ -363,6 +386,8 @@ function useColunasOpa(isAdmin: boolean, locais: Local[]): ColunaTabela<Opa>[] {
         render: (o) => (o.vinculo_tipo === 'veiculo' && o.vinculo_ref
           ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, color: '#1E40AF', whiteSpace: 'nowrap' }}><Car size={12} /> {o.vinculo_ref}</span>
           : <span style={{ color: 'var(--portal-text-muted)' }}>Geral</span>) },
+      { chave: 'setor', titulo: 'Departamento', ordem: (o) => (o.setor ? rotuloSetor(o.setor) : o.departamento || ''),
+        render: (o) => <span style={{ whiteSpace: 'nowrap', fontWeight: o.setor ? 700 : 400 }}>{vazio(o.setor ? rotuloSetor(o.setor) : o.departamento)}</span> },
       { chave: 'local', titulo: 'Território', ordem: (o) => textoTerritorio(o, locais), valores: (o) => [textoTerritorio(o, locais)],
         render: (o) => <span style={{ whiteSpace: 'nowrap' }}>{vazio(textoTerritorio(o, locais))}</span> },
       { chave: 'origem', titulo: 'Origem', ordem: (o) => (o.origem === 'mecanico' ? 'Mecânico' : 'Portal'),
@@ -411,7 +436,10 @@ function CartaoOpa({ opa, aberto, onAlternar, isAdmin, usuarioId, usuarioNome, u
   const [erroEdicao, setErroEdicao] = useState<string | null>(null)
   const [locais] = useLocais()
   const resolvido = opa.status === 'resolvido'
-  const podeEditar = isAdmin || (!!usuarioId && opa.criado_por === usuarioId)
+  // Opa de departamento: andamento/resolver ficam no painel do líder (OpaDoLider)
+  const deDepto = !!opa.setor
+  const podeEditar = !deDepto && (isAdmin || (!!usuarioId && opa.criado_por === usuarioId))
+  const fotosProblema = opa.anexos.filter((a) => a.momento !== 'solucao')
 
   const resolver = async () => {
     if (!usuarioId) return
@@ -488,6 +516,8 @@ function CartaoOpa({ opa, aberto, onAlternar, isAdmin, usuarioId, usuarioNome, u
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--portal-text)', marginRight: 2 }}>{opa.titulo}</span>
             {opa.origem === 'mecanico' && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 4, background: '#FEF3C7', color: '#92400E' }}>MECÂNICO</span>}
+            {deDepto && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 4, background: '#FEE2E2', color: '#991B1B', textTransform: 'uppercase' }}>{rotuloSetor(opa.setor!)}</span>}
+            {opa.privado && <span title="Só quem abriu, o líder, o indicado e o admin veem" style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 4, background: '#F3F4F6', color: '#374151' }}>PRIVADO</span>}
             {opa.publico && opa.publico !== 'todos' && SELO_PUBLICO[opa.publico] && (
               <span title={PUBLICOS.find((p) => p.v === opa.publico)?.dica} style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 4, background: SELO_PUBLICO[opa.publico].bg, color: SELO_PUBLICO[opa.publico].cor }}>
                 SÓ {SELO_PUBLICO[opa.publico].txt}
@@ -520,9 +550,9 @@ function CartaoOpa({ opa, aberto, onAlternar, isAdmin, usuarioId, usuarioNome, u
         <div style={{ padding: isMobile ? '0 12px 14px' : '0 16px 16px', borderTop: '1px solid var(--portal-border)' }}>
           {opa.descricao && <p style={{ margin: '12px 0 0', fontSize: 14, lineHeight: 1.65, color: 'var(--portal-text-secondary)', whiteSpace: 'pre-wrap' }}>{opa.descricao}</p>}
 
-          {opa.anexos.length > 0 && (
+          {fotosProblema.length > 0 && (
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 90 : 110}px, 1fr))`, gap: 8, marginTop: 12 }}>
-              {opa.anexos.map((a) => {
+              {fotosProblema.map((a) => {
                 const video = a.tipo?.startsWith('video')
                 return (
                   <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer" style={{ display: 'block', aspectRatio: '1', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--portal-border)', position: 'relative', background: '#000' }}>
@@ -537,8 +567,10 @@ function CartaoOpa({ opa, aberto, onAlternar, isAdmin, usuarioId, usuarioNome, u
             </div>
           )}
 
-          {/* Responsável + solução (criador ou admin) */}
-          {editando ? (
+          {deDepto && <OpaDoLider key={`${opa.id}-${opa.status}`} opaId={opa.id} usuarioId={usuarioId} isAdmin={isAdmin} onMudou={onMudou} />}
+
+          {/* Responsável + solução (criador ou admin) — só nos Opas antigos, sem departamento */}
+          {deDepto ? null : editando ? (
             <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: 'var(--portal-bg-secondary)' }}>
               {erroEdicao && <div role="alert" style={{ padding: 8, borderRadius: 8, background: '#FEF2F2', color: '#991B1B', fontSize: 13, fontWeight: 600, marginBottom: 10 }}>{erroEdicao}</div>}
               <label style={rotulo}>Para quem?</label>
@@ -575,12 +607,12 @@ function CartaoOpa({ opa, aberto, onAlternar, isAdmin, usuarioId, usuarioNome, u
           )}
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--portal-border)' }}>
-            {!resolvido && (
+            {!resolvido && !deDepto && (
               <button type="button" disabled={resolvendo} onClick={resolver} style={{ ...btnSec, background: '#10B981', color: '#fff', border: 'none', fontWeight: 700, opacity: resolvendo ? 0.6 : 1 }}>
                 <Check size={15} /> {resolvendo ? 'Resolvendo…' : 'Marcar como resolvido'}
               </button>
             )}
-            {resolvido && opa.resolvido_at && <span style={{ fontSize: 12, color: '#059669', fontWeight: 600, ...meta }}><CheckCircle2 size={14} /> Resolvido em {fmtData(opa.resolvido_at)}</span>}
+            {resolvido && !deDepto && opa.resolvido_at && <span style={{ fontSize: 12, color: '#059669', fontWeight: 600, ...meta }}><CheckCircle2 size={14} /> Resolvido em {fmtData(opa.resolvido_at)}</span>}
             {podeEditar && !editando && (
               <button type="button" onClick={abrirEdicao} style={btnSec}><User size={14} /> Editar (para quem, responsável, solução)</button>
             )}
@@ -606,7 +638,9 @@ function NovoOpa({ usuarioId, usuarioNome, onFechar, onCriado }: {
   const [titulo, setTitulo] = useState('')
   const [descricao, setDescricao] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
-  const [publico, setPublico] = useState<Publico>('todos')
+  const [setor, setSetor] = useState('')
+  const [oQueFazer, setOQueFazer] = useState('')
+  const [lideres, setLideres] = useState<Record<string, string[]>>({})
   const [local, setLocal] = useState('')
   const [localTecnico, setLocalTecnico] = useState('')
   const [vincTipo, setVincTipo] = useState<'' | 'veiculo'>('')
@@ -615,6 +649,19 @@ function NovoOpa({ usuarioId, usuarioNome, onFechar, onCriado }: {
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const arqRef = useRef<HTMLInputElement>(null)
+
+  // líder de cada departamento (o mesmo dos Avisos, vindo do Organograma)
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await fetch('/api/avisos/gestores', { headers: await authHeaders() })
+        const j = await r.json()
+        const mapa: Record<string, string[]> = {}
+        for (const g of (j?.gestores || []) as { setor: string; nomes: string[] }[]) mapa[g.setor] = g.nomes
+        setLideres(mapa)
+      } catch { /* sem rede: a lista aparece sem o nome do líder */ }
+    })()
+  }, [])
 
   useEffect(() => {
     if (vincTipo !== 'veiculo' || veiculos.length > 0) return
@@ -628,14 +675,15 @@ function NovoOpa({ usuarioId, usuarioNome, onFechar, onCriado }: {
   const publicar = async () => {
     const t = titulo.trim()
     if (!t) return
-    // território obrigatório: é por ele que o Opa chega ao gestor do departamento
+    if (!setor) { setErro('Escolha o departamento.'); return }
     if (!local) { setErro('Escolha onde está o problema (território).'); return }
     setEnviando(true)
     setErro(null)
     const comVinculo = vincTipo === 'veiculo' && !!placa
     const registro: Record<string, unknown> = {
       titulo: t, descricao: descricao.trim() || null, criado_por: usuarioId, criado_por_nome: usuarioNome, origem: 'portal',
-      ...(publico !== 'todos' ? { publico } : {}),
+      // vai para o líder do departamento como tarefa; ninguém mais vê (sql/opa-lider-tarefa.sql)
+      setor, o_que_fazer: oQueFazer.trim() || null, privado: true,
       ...(local ? { local } : {}),
       ...(local && localTecnico ? { local_tecnico: localTecnico } : {}),
       ...(comVinculo ? { vinculo_tipo: 'veiculo', vinculo_ref: placa } : {}),
@@ -646,15 +694,14 @@ function NovoOpa({ usuarioId, usuarioNome, onFechar, onCriado }: {
       delete registro.local_tecnico
       ;({ data: opa, error } = await supabase.from('portal_opas').insert(registro).select().single())
     }
-    // banco sem a coluna "publico" (migração opa-publico não rodou)? não cria
-    // calado como "todos" — o Opa do escritório iria para os mecânicos
-    if (error && faltaColunaLocalDep(error.message)) {
-      setErro(MSG_FALTA_LOCAL_DEP)
+    // banco sem sql/opa-lider-tarefa.sql: NÃO cria (sairia público, para todo mundo)
+    if (error && /setor|privado|o_que_fazer/i.test(error.message || '')) {
+      setErro('O banco ainda não tem o Opa por departamento (sql/opa-lider-tarefa.sql). Peça para aplicar a migração.')
       setEnviando(false)
       return
     }
-    if (error && /publico/i.test(error.message || '')) {
-      setErro('O banco ainda não tem a opção "para quem" (sql/opa-publico.sql). Escolha "Todos" ou peça para aplicar a migração.')
+    if (error && faltaColunaLocalDep(error.message)) {
+      setErro(MSG_FALTA_LOCAL_DEP)
       setEnviando(false)
       return
     }
@@ -686,61 +733,116 @@ function NovoOpa({ usuarioId, usuarioNome, onFechar, onCriado }: {
     onCriado(opa.id, t)
   }
 
+  const liderEscolhido = setor ? (lideres[setor] || [])[0] || null : null
+  const falta = !titulo.trim() ? 'Diga o que aconteceu' : !setor ? 'Escolha o departamento' : !local ? 'Diga onde está o problema' : null
+  const detalhesPreenchidos = !!descricao.trim() || !!placa
+
   return (
-    <div onClick={onFechar} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: isMobile ? 'stretch' : 'center', justifyContent: 'center', zIndex: 10000 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--portal-bg-card)', borderRadius: isMobile ? 0 : 14, width: '100%', maxWidth: isMobile ? '100%' : 540, maxHeight: isMobile ? '100%' : '90vh', overflow: 'auto', boxSizing: 'border-box' }}>
-        <div style={{ position: 'sticky', top: 0, display: 'flex', alignItems: 'center', padding: '12px 16px', background: 'var(--portal-bg-card)', borderBottom: '1px solid var(--portal-border)' }}>
-          <span style={{ flex: 1, fontSize: 15, fontWeight: 800, color: 'var(--portal-text)' }}>Novo Opa</span>
-          <button type="button" aria-label="Fechar" onClick={onFechar} style={{ width: 34, height: 34, borderRadius: 8, border: 'none', background: 'var(--portal-bg-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--portal-text)' }}><X size={17} /></button>
+    <div onClick={onFechar} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: isMobile ? 'stretch' : 'center', justifyContent: 'center', zIndex: 10000 }}>
+      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Novo Opa" style={{ background: 'var(--portal-bg-card)', borderRadius: isMobile ? 0 : 18, width: '100%', maxWidth: isMobile ? '100%' : 560, maxHeight: isMobile ? '100%' : '92vh', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', boxShadow: '0 24px 60px -20px rgba(15,23,42,.5)' }}>
+        {/* topo */}
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: isMobile ? '16px 16px 12px' : '20px 24px 14px', borderBottom: '1px solid var(--portal-border)' }}>
+          <span style={{ width: 38, height: 38, borderRadius: 12, background: '#FEF2F2', color: VERMELHO, display: 'grid', placeItems: 'center', flex: 'none' }}><AlertTriangle size={19} /></span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--portal-text)' }}>Novo Opa</div>
+            <div style={{ fontSize: 12.5, color: 'var(--portal-text-muted)', marginTop: 2 }}>Vai como tarefa para o líder do setor, que tem 24h para dar andamento.</div>
+          </div>
+          <button type="button" aria-label="Fechar" onClick={onFechar} style={{ width: 34, height: 34, borderRadius: 10, border: 'none', background: 'var(--portal-bg-secondary)', cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--portal-text)', flex: 'none' }}><X size={17} /></button>
         </div>
-        <div style={{ padding: isMobile ? 16 : 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {erro && <div role="alert" style={{ padding: 10, borderRadius: 8, background: '#FEF2F2', color: '#991B1B', fontSize: 13.5, fontWeight: 600 }}>{erro}</div>}
-          <div>
-            <label style={rotulo}>O que está fora do lugar?</label>
-            <input autoFocus value={titulo} onChange={(e) => setTitulo(e.target.value)} style={inp} />
-          </div>
-          <div>
-            <label style={rotulo}>Descrição <span style={{ fontWeight: 500 }}>(opcional)</span></label>
-            <textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} style={{ ...inp, resize: 'vertical', lineHeight: 1.6 }} />
-          </div>
-          <div>
-            <label style={rotulo}>Para quem?</label>
-            <SeletorPublico valor={publico} onMudar={setPublico} />
-          </div>
-          <CampoTerritorio local={local} tecnico={localTecnico} obrigatorio onLocal={(l, t) => { setLocal(l); setLocalTecnico(t) }} />
-          <div>
-            <label style={rotulo}>Sobre o quê? <span style={{ fontWeight: 500 }}>(opcional)</span></label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-              <select value={vincTipo} onChange={(e) => { setVincTipo(e.target.value as '' | 'veiculo'); if (e.target.value !== 'veiculo') setPlaca('') }} style={{ ...inp, flex: vincTipo === 'veiculo' && !isMobile ? '0 0 45%' : 1 }}>
-                <option value="">Geral (sem vínculo)</option>
-                <option value="veiculo">Veículo da frota</option>
-              </select>
-              {vincTipo === 'veiculo' && (
-                <select value={placa} onChange={(e) => setPlaca(e.target.value)} style={{ ...inp, flex: 1 }}>
-                  <option value="">{veiculos.length ? 'Escolha o veículo…' : 'Carregando…'}</option>
-                  {veiculos.map((v) => <option key={v.placa} value={v.placa}>{v.placa}{v.modelo ? ` — ${v.modelo}` : ''}</option>)}
-                </select>
-              )}
-            </div>
-            {vincTipo === 'veiculo' && placa && (
-              <p style={{ fontSize: 12, color: '#1E40AF', margin: '6px 0 0', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Car size={13} /> Abre uma pendência no {placa} (Frota → Pendências) até este Opa ser resolvido.
-              </p>
-            )}
-          </div>
-          <div>
-            <label style={rotulo}>Fotos ou vídeos</label>
+
+        {/* perguntas */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? 16 : '18px 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {erro && <div role="alert" style={{ padding: 10, borderRadius: 10, background: '#FEF2F2', color: '#991B1B', fontSize: 13.5, fontWeight: 600 }}>{erro}</div>}
+
+          <Pergunta n={1} titulo="O que aconteceu?" feito={!!titulo.trim()}>
+            <input autoFocus value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Lanterna traseira da Saveiro quebrada" style={{ ...inp, fontSize: isMobile ? 16 : 15, padding: '12px 14px' }} />
             <input ref={arqRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { setArquivos((a) => [...a, ...Array.from(e.target.files || [])]); e.target.value = '' }} />
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 8 }}>
-              {arquivos.map((f, i) => <MiniaturaArquivo key={`${f.name}-${i}`} arquivo={f} onRemover={() => setArquivos((a) => a.filter((_, j) => j !== i))} />)}
-              <button type="button" onClick={() => arqRef.current?.click()} style={{ aspectRatio: '1', borderRadius: 8, border: '2px dashed var(--portal-border)', background: 'var(--portal-bg-secondary)', color: 'var(--portal-text-secondary)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: 12, fontWeight: 700, fontFamily: 'inherit' }}>
-                <Paperclip size={18} /> Adicionar
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+              {arquivos.map((f, i) => (
+                <div key={`${f.name}-${i}`} style={{ width: 72 }}><MiniaturaArquivo arquivo={f} onRemover={() => setArquivos((a) => a.filter((_, j) => j !== i))} /></div>
+              ))}
+              <button type="button" onClick={() => arqRef.current?.click()} style={{ height: arquivos.length ? 72 : 44, minWidth: arquivos.length ? 72 : 0, padding: '0 14px', borderRadius: 10, border: '1.5px dashed var(--portal-border)', background: 'var(--portal-bg-secondary)', color: 'var(--portal-text-secondary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', flexDirection: arquivos.length ? 'column' : 'row' }}>
+                <Camera size={17} /> {arquivos.length ? 'Mais' : 'Foto ou vídeo do problema'}
               </button>
             </div>
+          </Pergunta>
+
+          <Pergunta n={2} titulo="Para qual departamento?" feito={!!setor}>
+            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(3, 1fr)', gap: 8 }}>
+              {SETORES.filter((s) => s.key !== 'todos').map((s) => {
+                const ativo = setor === s.key
+                const lider = (lideres[s.key] || [])[0]
+                return (
+                  <button key={s.key} type="button" aria-pressed={ativo} onClick={() => setSetor(s.key)} style={{
+                    textAlign: 'left', padding: '9px 11px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit',
+                    border: `1.5px solid ${ativo ? VERMELHO : 'var(--portal-border)'}`, background: ativo ? '#FEF2F2' : 'var(--portal-bg-card)',
+                  }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 600, color: ativo ? '#991B1B' : 'var(--portal-text)' }}>{s.label}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--portal-text-muted)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {lider ? lider.split(' ').slice(0, 2).join(' ') : 'sem líder'}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+            {setor && !liderEscolhido && (
+              <p style={{ fontSize: 12, color: '#B45309', margin: '8px 0 0' }}>Esse departamento não tem líder no Organograma: a tarefa vai para o admin distribuir.</p>
+            )}
+          </Pergunta>
+
+          <Pergunta n={3} titulo="Onde está o problema?" feito={!!local}>
+            <CampoTerritorio local={local} tecnico={localTecnico} obrigatorio semTitulo onLocal={(l, t) => { setLocal(l); setLocalTecnico(t) }} />
+          </Pergunta>
+
+          <Pergunta n={4} titulo="O que precisa ser feito?" dica="vira o objetivo da tarefa" feito={!!oQueFazer.trim()}>
+            <textarea value={oQueFazer} onChange={(e) => setOQueFazer(e.target.value)} rows={2} placeholder="Ex.: Trocar a lanterna antes da próxima viagem" style={{ ...inp, resize: 'vertical', lineHeight: 1.55 }} />
+          </Pergunta>
+
+          {/* o que é opcional fica recolhido */}
+          <details open={detalhesPreenchidos} style={{ borderTop: '1px solid var(--portal-border)', paddingTop: 12 }}>
+            <summary style={{ cursor: 'pointer', fontSize: 13.5, fontWeight: 600, color: 'var(--portal-text-secondary)', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Plus size={15} /> Mais detalhes <span style={{ fontWeight: 400, color: 'var(--portal-text-muted)' }}>(descrição, veículo da frota)</span>
+            </summary>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+              <div>
+                <label style={rotulo}>Descrição</label>
+                <textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} placeholder="Conte mais, se ajudar" style={{ ...inp, resize: 'vertical', lineHeight: 1.55 }} />
+              </div>
+              <div>
+                <label style={rotulo}>É sobre um veículo da frota?</label>
+                <div style={{ display: 'flex', gap: 8, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
+                  <select value={vincTipo} onChange={(e) => { setVincTipo(e.target.value as '' | 'veiculo'); if (e.target.value !== 'veiculo') setPlaca('') }} style={{ ...inp, flex: vincTipo === 'veiculo' && !isMobile ? '0 0 45%' : 1 }}>
+                    <option value="">Não</option>
+                    <option value="veiculo">Sim, veículo da frota</option>
+                  </select>
+                  {vincTipo === 'veiculo' && (
+                    <select value={placa} onChange={(e) => setPlaca(e.target.value)} style={{ ...inp, flex: 1 }}>
+                      <option value="">{veiculos.length ? 'Escolha o veículo…' : 'Carregando…'}</option>
+                      {veiculos.map((v) => <option key={v.placa} value={v.placa}>{v.placa}{v.modelo ? ` — ${v.modelo}` : ''}</option>)}
+                    </select>
+                  )}
+                </div>
+                {vincTipo === 'veiculo' && placa && (
+                  <p style={{ fontSize: 12, color: '#1E40AF', margin: '6px 0 0', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Car size={13} /> Abre uma pendência no {placa} (Frota → Pendências) até este Opa ser resolvido.
+                  </p>
+                )}
+              </div>
+            </div>
+          </details>
+        </div>
+
+        {/* rodapé fixo: para quem vai + publicar */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: isMobile ? 'wrap' : 'nowrap', padding: isMobile ? '12px 16px' : '14px 24px', borderTop: '1px solid var(--portal-border)', background: 'var(--portal-bg-secondary)', borderRadius: isMobile ? 0 : '0 0 18px 18px' }}>
+          <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'var(--portal-text-muted)', lineHeight: 1.4 }}>
+            {falta
+              ? <>Falta: <b style={{ color: 'var(--portal-text-secondary)', fontWeight: 600 }}>{falta.toLowerCase()}</b></>
+              : <>Vai para <b style={{ color: 'var(--portal-text)', fontWeight: 600 }}>{liderEscolhido || 'o admin'}</b> · {rotuloSetor(setor)}<br />Só você, o líder e o admin veem.</>}
           </div>
-          <button type="button" onClick={publicar} disabled={enviando || !titulo.trim() || !local} style={{
-            padding: 13, borderRadius: 10, fontSize: 15, fontWeight: 800, background: VERMELHO, color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
-            opacity: enviando || !titulo.trim() || !local ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+          <button type="button" onClick={publicar} disabled={enviando || !!falta} style={{
+            height: 44, padding: '0 22px', borderRadius: 12, fontSize: 14.5, fontWeight: 700, background: VERMELHO, color: '#fff', border: 'none', fontFamily: 'inherit',
+            cursor: enviando || falta ? 'default' : 'pointer', opacity: enviando || falta ? 0.45 : 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+            width: isMobile ? '100%' : 'auto',
           }}>
             <Send size={16} /> {enviando ? 'Publicando…' : 'Publicar Opa'}
           </button>
@@ -750,28 +852,52 @@ function NovoOpa({ usuarioId, usuarioNome, onFechar, onCriado }: {
   )
 }
 
+/** Uma pergunta do Novo Opa: número (vira ✓ quando respondida) + título + o campo. */
+function Pergunta({ n, titulo, dica, feito, children }: { n: number; titulo: string; dica?: string; feito: boolean; children: React.ReactNode }) {
+  return (
+    <section>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 9 }}>
+        <span style={{ width: 22, height: 22, borderRadius: 11, display: 'grid', placeItems: 'center', fontSize: 11.5, fontWeight: 700, flex: 'none',
+          background: feito ? '#10B981' : 'var(--portal-bg-secondary)', color: feito ? '#fff' : 'var(--portal-text-secondary)' }}>
+          {feito ? <Check size={13} strokeWidth={3} /> : n}
+        </span>
+        <span style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--portal-text)' }}>{titulo}</span>
+        {dica && <span style={{ fontSize: 12, color: 'var(--portal-text-muted)' }}>· {dica}</span>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
 /** Território = os locais do Opa (pni_locais, com "+ Criar local novo" e técnico do Box Técnico).
  *  Obrigatório no Opa novo: é por ele que o Opa chega ao gestor do departamento (que fica oculto). */
-function CampoTerritorio({ local, tecnico, obrigatorio, onLocal }: {
+function CampoTerritorio({ local, tecnico, obrigatorio, semTitulo, onLocal }: {
   local: string; tecnico: string; obrigatorio?: boolean
+  /** no Novo Opa o título vem da pergunta numerada */
+  semTitulo?: boolean
   onLocal: (local: string, tecnico: string) => void
 }) {
   const { rotulo } = useEstilos()
   const [locais, recarregarLocais] = useLocais()
   const [noMapa, setNoMapa] = useState(false)
+  const botaoMapa = (
+    <button type="button" onClick={() => setNoMapa(true)} style={{
+      display: 'inline-flex', alignItems: 'center', gap: 5, height: 30, padding: '0 10px', borderRadius: 8, fontFamily: 'inherit',
+      fontSize: 12.5, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--portal-border)', background: 'var(--portal-bg-card)', color: 'var(--portal-text-secondary)',
+    }}><MapPin size={13} color={VERMELHO} /> Escolher no mapa</button>
+  )
   return (
-    <div style={{ marginBottom: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-        <label style={{ ...rotulo, marginBottom: 0, flex: 1 }}>
-          Onde está o problema? {obrigatorio && !local && <span style={{ color: VERMELHO, fontWeight: 800 }}>*</span>}
-        </label>
-        <button type="button" onClick={() => setNoMapa(true)} style={{
-          display: 'inline-flex', alignItems: 'center', gap: 5, height: 30, padding: '0 10px', borderRadius: 8, fontFamily: 'inherit',
-          fontSize: 12.5, fontWeight: 700, cursor: 'pointer', border: `1px solid ${VERMELHO}`, background: 'transparent', color: VERMELHO,
-        }}><MapPin size={13} /> Escolher no mapa</button>
-      </div>
+    <div style={{ marginBottom: semTitulo ? 0 : 10 }}>
+      {!semTitulo && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <label style={{ ...rotulo, marginBottom: 0, flex: 1 }}>
+            Onde está o problema? {obrigatorio && !local && <span style={{ color: VERMELHO, fontWeight: 800 }}>*</span>}
+          </label>
+          {botaoMapa}
+        </div>
+      )}
       <SeletorLocal locais={locais} local={local} tecnico={tecnico} onChange={onLocal} onLocalCriado={recarregarLocais} />
-      <p style={{ fontSize: 12, color: 'var(--portal-text-muted)', margin: '6px 0 0' }}>O Opa vai direto para o responsável desse lugar.</p>
+      {semTitulo && <div style={{ marginTop: 8 }}>{botaoMapa}</div>}
       {noMapa && (
         <EscolherNoMapa atual={local} onFechar={() => setNoMapa(false)}
           onEscolher={(id) => { onLocal(id, id === local ? tecnico : ''); setNoMapa(false) }} />

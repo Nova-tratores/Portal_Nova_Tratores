@@ -14,7 +14,7 @@ import {
   TIPOS_ESTRUTURA, type Andar, type Bloco, type Forma, type OpaNoMapa, type Ponto, type PosicaoLocal, type Puxador, type Retangulo, type TipoBloco,
 } from '@/lib/opa/mapa'
 import { destinoDoLocal, type Departamento, type LigacaoLocal } from '@/lib/opa/departamentos'
-import { mapaNomesLocais } from '@/lib/opa-pecas/regras'
+import { mapaNomesLocais, rotuloDoLocal } from '@/lib/opa-pecas/regras'
 import type { Local } from '@/lib/opa-pecas/tipos'
 
 export interface DadosMapa {
@@ -104,7 +104,21 @@ export default function PlantaLoja({
   const abaixo = andar ? andarVizinho(dados.andares, andar.id, -1) : null
   const depIds = dados.departamentos.map((d) => d.id)
   const nomes = mapaNomesLocais(dados.locais)
+  // no bloco vai só o nome do lugar ("Box 8 - ZECA"): o setor já é a área em volta e está no "title"
+  const curtos = Object.fromEntries(dados.locais.map((l) => [l.id, rotuloDoLocal(l)]))
   const lugares = dados.posicoes.filter((p) => p.andar_id === andar?.id)
+  // ver/escolher: as áreas ficam neutras (cinza tracejado) — cor no mapa = SÓ departamento
+  const areaNeutra = modo !== 'editar'
+  // legenda: os departamentos que aparecem neste andar, com a cor e o gestor
+  const legenda = (() => {
+    const vistos = new Map<string, { cor: string; nome: string; gestor: string | null }>()
+    for (const p of lugares) {
+      const d = destinoDoLocal(p.local_id, dados.ligacoes, dados.departamentos)
+      const chave = d.departamento?.id || '__sem__'
+      if (!vistos.has(chave)) vistos.set(chave, { cor: corDoDepartamento(d.departamento?.id, depIds), nome: d.departamento?.nome || 'Sem departamento', gestor: d.gestorNome || null })
+    }
+    return [...vistos.values()].sort((a, b) => a.nome.localeCompare(b.nome))
+  })()
   // editar sem ferramenta: tudo se pega direto (lugares, áreas e estrutura)
   const editando = modo === 'editar' && !desenhando && !colocando
   const editandoLugares = editando, editandoBlocos = editando
@@ -242,6 +256,27 @@ export default function PlantaLoja({
           style={botaoAndar(!acima)}><ChevronUp size={16} /> Subir</button>
       </div>
 
+      {/* legenda: cor = departamento (e quem é o gestor); área = cinza tracejado */}
+      {modo !== 'editar' && legenda.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', marginBottom: 8, fontSize: 12.5, color: 'var(--portal-text-secondary)' }}>
+          {legenda.map((l) => (
+            <span key={l.nome} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 14, height: 14, borderRadius: 4, border: `2px solid ${l.cor}`, background: `color-mix(in srgb, ${l.cor} 22%, transparent)`, flex: 'none' }} />
+              <span style={{ color: 'var(--portal-text)' }}>{l.nome}</span>
+              {l.gestor && <span style={{ color: 'var(--portal-text-muted)' }}>· {l.gestor.split(' ').slice(0, 2).join(' ')}</span>}
+            </span>
+          ))}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ width: 14, height: 14, borderRadius: 4, border: '1.5px dashed var(--portal-text-muted)', flex: 'none' }} />
+            Área / setor
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ minWidth: 16, height: 16, borderRadius: 8, background: '#dc2626', color: '#fefefe', fontSize: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>2</span>
+            Opas abertos
+          </span>
+        </div>
+      )}
+
       <div ref={planta} onPointerDown={desenhoDown} onPointerMove={mover} onPointerUp={soltar}
         onDragOver={(e) => { if (modo === 'editar' && e.dataTransfer.types.includes('text/opa-local')) e.preventDefault() }}
         onDrop={(e) => { const id = e.dataTransfer.getData('text/opa-local'); const c = emPct(e); if (id && c) { e.preventDefault(); onColocar?.(id, c.x, c.y) } }}
@@ -257,18 +292,20 @@ export default function PlantaLoja({
           const r = ret('bloco', b.id, b)
           const sel = editandoBlocos && eSel('bloco', b.id)
           const forma = b.forma || 'retangulo'
-          // cor própria da área (escolhida no editar) ou o cinza de sempre
-          const corBorda = sel ? '#dc2626' : b.cor ? `color-mix(in srgb, ${b.cor} 55%, transparent)` : 'var(--portal-border)'
-          const fundo = b.cor ? `color-mix(in srgb, ${b.cor} 10%, transparent)` : 'color-mix(in srgb, var(--portal-text-muted) 7%, transparent)'
+          // cor própria da área (escolhida no editar) ou o cinza de sempre; no "ver" fica sempre cinza
+          const corArea = areaNeutra ? null : b.cor
+          const corBorda = sel ? '#dc2626' : corArea ? `color-mix(in srgb, ${corArea} 55%, transparent)` : 'color-mix(in srgb, var(--portal-text-muted) 45%, transparent)'
+          const fundo = corArea ? `color-mix(in srgb, ${corArea} 10%, transparent)` : 'color-mix(in srgb, var(--portal-text-muted) 5%, transparent)'
           return (
             <div key={b.id} onPointerDown={(e) => comecar(e, 'bloco', b.id, 'mover', b)}
-              style={{ ...pos(r), borderRadius: forma === 'circulo' ? '50%' : 10, border: forma === 'retangulo' || forma === 'circulo' ? `2px ${sel || b.cor ? 'solid' : 'dashed'} ${corBorda}` : 'none',
+              style={{ ...pos(r), borderRadius: forma === 'circulo' ? '50%' : 10, border: forma === 'retangulo' || forma === 'circulo' ? `${areaNeutra ? 1.5 : 2}px ${sel || corArea ? 'solid' : 'dashed'} ${corBorda}` : 'none',
                 background: forma === 'retangulo' || forma === 'circulo' ? fundo : 'transparent', cursor: editandoBlocos ? (sel ? 'move' : 'pointer') : 'default',
                 zIndex: sel ? 4 : 1, pointerEvents: editandoBlocos ? 'auto' : 'none' }}>
               {forma !== 'retangulo' && forma !== 'circulo' && (
-                <FormaSvg forma={forma} pontos={b.pontos} preenche={fundo} borda={corBorda} tracejada={!sel && !b.cor} />
+                <FormaSvg forma={forma} pontos={b.pontos} preenche={fundo} borda={corBorda} tracejada={!sel && !corArea} />
               )}
-              <span style={{ position: 'absolute', top: 5, left: 8, fontSize: 11, fontWeight: 500, color: b.cor || 'var(--portal-text-muted)' }}>{b.nome}</span>
+              <span style={{ position: 'absolute', top: 4, left: 7, right: 7, fontSize: 10.5, fontWeight: 600, letterSpacing: 0.3, textTransform: 'uppercase',
+                color: corArea || 'var(--portal-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.nome}</span>
               {editandoBlocos && <Alcas lados={sel} onPuxar={(e, px) => comecar(e, 'bloco', b.id, px, b)} />}
             </div>
           )
@@ -283,8 +320,11 @@ export default function PlantaLoja({
           const sel = eSel('lugar', p.local_id)
           const clicavel = !desenhando && (modo !== 'editar' || editandoLugares)
           const nome = nomes[p.local_id] || p.local_id
+          const curto = curtos[p.local_id] || nome
           const forma = p.forma || 'retangulo'
           const caixa = forma === 'retangulo' || forma === 'circulo'
+          // bloco minúsculo: sem texto (o nome aparece ao passar o mouse / tocar)
+          const cabeTexto = r.w >= 4 && r.h >= 3.5
           return (
             <div key={p.local_id}
               onPointerDown={(e) => { if (editandoLugares) comecar(e, 'lugar', p.local_id, 'mover', p) }}
@@ -295,10 +335,15 @@ export default function PlantaLoja({
                 cursor: editandoLugares ? 'move' : clicavel ? 'pointer' : 'default', zIndex: sel ? 7 : 5, opacity: desenhando || colocando ? 0.45 : 1,
                 pointerEvents: desenhando || colocando ? 'none' : 'auto', boxShadow: sel && caixa ? `0 0 0 3px color-mix(in srgb, ${cor} 25%, transparent)` : 'none',
                 // editando: deixa as alças das bordas aparecerem por fora da caixa
-                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 2, overflow: editandoLugares ? 'visible' : 'hidden' }}>
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 3, overflow: editandoLugares ? 'visible' : 'hidden',
+                // a letra acompanha o tamanho do BLOCO (não da tela): bloco estreito = letra menor
+                containerType: 'size' }}>
               {!caixa && <FormaSvg forma={forma} pontos={p.pontos} preenche={`color-mix(in srgb, ${cor} ${sel ? 30 : 16}%, transparent)`} borda={cor} espessura={sel ? 3 : 2} />}
-              <span style={{ position: 'relative', fontSize: 'clamp(9px, 1.15vw, 12.5px)', fontWeight: 500, color: 'var(--portal-text)', textAlign: 'center', lineHeight: 1.15, marginTop: forma === 'triangulo' ? '30%' : forma === 'L' ? '35%' : 0 }}>{nome}</span>
-              {destino.gestorNome && <span style={{ position: 'relative', fontSize: 'clamp(8px, 0.95vw, 11px)', color: 'var(--portal-text-secondary)', textAlign: 'center', lineHeight: 1.1 }}>{destino.gestorNome.split(' ').slice(0, 2).join(' ')}</span>}
+              {cabeTexto && (
+                <span lang="pt-BR" style={{ position: 'relative', maxWidth: '100%', fontSize: 'clamp(8px, 13cqw, 12.5px)', fontWeight: 500, color: 'var(--portal-text)', textAlign: 'center', lineHeight: 1.15,
+                  display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', hyphens: 'auto', overflowWrap: 'break-word',
+                  marginTop: forma === 'triangulo' ? '30%' : forma === 'L' ? '35%' : 0 }}>{curto}</span>
+              )}
               {n > 0 && (
                 <span style={{ position: 'absolute', top: 3, right: 3, minWidth: 20, height: 20, borderRadius: 10, padding: '0 5px', background: '#dc2626', color: '#fefefe', fontSize: 11.5, fontWeight: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.3)' }}>{n}</span>
               )}

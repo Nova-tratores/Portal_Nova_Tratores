@@ -31,6 +31,11 @@ export async function PATCH(
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() }
 
     if (body.done !== undefined) {
+      // tarefa que nasceu de um Opa só fecha pelo Opa (com a foto da solução — /api/opa/resolver)
+      const { data: atual, error: eAtual } = await supabase.from(TBL).select('opa_id').eq('id', parseInt(id)).maybeSingle()
+      if (!eAtual && (atual as { opa_id?: string | null } | null)?.opa_id) {
+        return NextResponse.json({ error: 'Esta tarefa é de um Opa: abra a tarefa e resolva o Opa com a foto da solução.' }, { status: 409 })
+      }
       update.concluida = body.done
       update.concluida_em = body.done ? new Date().toISOString() : null
     }

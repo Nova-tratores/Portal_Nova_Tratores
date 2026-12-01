@@ -47,20 +47,25 @@ export interface BasePat {
 }
 
 /** Usuário, permissão e a lista (com locais, tags e categorias). */
+type DadosPat = { itens: ItemPat[]; locais: Local[]; tags: string[]; categorias: string[] }
+// A última lista fica guardada enquanto o portal está aberto: voltar para a aba mostra
+// os itens NA HORA e atualiza por trás (velocidade, 01/12/2026).
+let ultimosDados: DadosPat | null = null
+
 export function useBasePat(): BasePat {
   const { userProfile } = useAuth()
   const { pode, loading } = usePermissoes(userProfile?.id)
   const liberado = !loading && pode('patrimonio')
-  const [dados, setDados] = useState<{ itens: ItemPat[]; locais: Local[]; tags: string[]; categorias: string[] }>({ itens: [], locais: [], tags: [], categorias: [] })
-  const [carregando, setCarregando] = useState(true)
+  const [dados, setDados] = useState<DadosPat>(() => ultimosDados || { itens: [], locais: [], tags: [], categorias: [] })
+  const [carregando, setCarregando] = useState(() => !ultimosDados)
   const [erro, setErro] = useState<string | null>(null)
   const [versao, setVersao] = useState(0)
 
   useEffect(() => {
     if (!liberado) return
     let vivo = true
-    api<{ itens: ItemPat[]; locais: Local[]; tags: string[]; categorias: string[] }>('/api/patrimonio')
-      .then((d) => { if (vivo) { setDados(d); setErro(null) } })
+    api<DadosPat>('/api/patrimonio')
+      .then((d) => { ultimosDados = d; if (vivo) { setDados(d); setErro(null) } })
       .catch((e) => { if (vivo) setErro(e instanceof Error ? e.message : String(e)) })
       .finally(() => { if (vivo) setCarregando(false) })
     return () => { vivo = false }

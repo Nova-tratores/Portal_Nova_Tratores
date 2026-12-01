@@ -29,17 +29,50 @@ export function avisarMudanca() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('opa-mudou'))
 }
 
-function useContagens(): Contagens | null {
-  const pathname = usePathname()
-  const [c, setC] = useState<Contagens | null>(null)
+/**
+ * Número de uma guia guardado entre as abas do Opa (velocidade, 01/12/2026): trocar de
+ * aba NÃO pergunta de novo ao banco se o número tem menos de 1 minuto; "opa-mudou"
+ * (alguém mexeu em algo) sempre busca de novo. Um pedido só por vez, para todas as telas.
+ */
+const VALIDADE_MS = 60_000
+function criarContador<T>(buscar: () => Promise<T>) {
+  let valor: T | null = null
+  let quando = 0
+  let pedido: Promise<T> | null = null
+  const ler = (forcar = false): Promise<T> => {
+    if (!forcar && valor !== null && Date.now() - quando < VALIDADE_MS) return Promise.resolve(valor)
+    if (pedido) return pedido
+    pedido = buscar().then((v) => { valor = v; quando = Date.now(); return v }).finally(() => { pedido = null })
+    return pedido
+  }
+  return { ler, atual: () => valor }
+}
+
+const contadorOpa = criarContador(contagens)
+// /api/pecas/alocacao devolve a lista; aqui só interessa o total (o servidor já soma)
+const contadorGuardar = criarContador(async () => {
+  const r = await fetch('/api/pecas/alocacao', { headers: { ...(await authHeaders()) } })
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error('sem contagem')
+  return Number(d?.totais?.pecas) || 0
+})
+
+function useContador<T>(contador: ReturnType<typeof criarContador<T>>, ativo = true): T | null {
+  const [v, setV] = useState<T | null>(() => contador.atual())
   useEffect(() => {
+    if (!ativo) return
     let vivo = true
-    const carregar = () => { contagens().then((r) => { if (vivo) setC(r) }).catch(() => null) }
-    carregar()
-    window.addEventListener('opa-mudou', carregar)
-    return () => { vivo = false; window.removeEventListener('opa-mudou', carregar) }
-  }, [pathname])
-  return c
+    const carregar = (forcar: boolean) => { contador.ler(forcar).then((r) => { if (vivo) setV(r) }).catch(() => null) }
+    const mudou = () => carregar(true)
+    carregar(false)
+    window.addEventListener('opa-mudou', mudou)
+    return () => { vivo = false; window.removeEventListener('opa-mudou', mudou) }
+  }, [contador, ativo])
+  return v
+}
+
+function useContagens(): Contagens | null {
+  return useContador(contadorOpa)
 }
 
 /**
@@ -48,23 +81,7 @@ function useContagens(): Contagens | null {
  * Localização física); sem acesso a guia nem aparece.
  */
 function useParaGuardar(ativo: boolean): number | null {
-  const pathname = usePathname()
-  const [n, setN] = useState<number | null>(null)
-  useEffect(() => {
-    if (!ativo) return
-    let vivo = true
-    const carregar = async () => {
-      try {
-        const r = await fetch('/api/pecas/alocacao', { headers: { ...(await authHeaders()) } })
-        const d = await r.json().catch(() => ({}))
-        if (vivo && r.ok) setN(Number(d?.totais?.pecas) || 0)
-      } catch { /* sem contagem */ }
-    }
-    carregar()
-    window.addEventListener('opa-mudou', carregar)
-    return () => { vivo = false; window.removeEventListener('opa-mudou', carregar) }
-  }, [ativo, pathname])
-  return n
+  return useContador(contadorGuardar, ativo)
 }
 
 const CHAVE_NAV = 'opa-pecas-navegacao'

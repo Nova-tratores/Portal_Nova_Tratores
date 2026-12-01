@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { autenticar } from "@/lib/auth/server";
 import { destinoDoLocal, novoResponsavel, type Departamento, type LigacaoLocal } from "@/lib/opa/departamentos";
+import { encaminharAoLider, lerOpaLider } from "@/lib/opa/lider-server";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -37,6 +38,18 @@ export async function POST(req: NextRequest) {
     const opaId = String(body?.opa_id || "");
     const evento: "novo" | "local" = body?.evento === "local" ? "local" : "novo";
     if (!opaId) return NextResponse.json({ error: "opa_id obrigatório" }, { status: 400 });
+
+    // ── Opa com DEPARTAMENTO escolhido (sql/opa-lider-tarefa.sql, 01/12/2026): vai para
+    //    o líder do Organograma como TAREFA; o território só informa (não roteia) ──
+    const { data: comSetor, error: eSetor } = await supabase.from("portal_opas").select("id, setor").eq("id", opaId).maybeSingle();
+    if (!eSetor && comSetor?.setor) {
+      if (evento !== "novo") return NextResponse.json({ ok: true, enviadas: 0, roteado: true, motivo: "lider" });
+      const opa = await lerOpaLider(opaId);
+      if (!opa) return NextResponse.json({ error: "Opa não encontrado" }, { status: 404 });
+      if (opa.criado_por !== auth.userId && !auth.isAdmin) return NextResponse.json({ error: "Só quem abriu o Opa" }, { status: 403 });
+      const { tarefaId, lider } = await encaminharAoLider(opa, auth.userId);
+      return NextResponse.json({ ok: true, enviadas: lider ? 1 : 0, roteado: true, motivo: lider ? "lider" : "sem_lider", responsavel: lider?.nome || null, tarefa_id: tarefaId });
+    }
 
     // ── o Opa (com as colunas do roteamento; sem a migration, só o básico) ──
     const { data: opa, error: eOpa } = await supabase.from("portal_opas")

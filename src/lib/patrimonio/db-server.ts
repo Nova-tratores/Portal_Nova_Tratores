@@ -48,9 +48,12 @@ async function anexarPartes(itens: ItemPat[]): Promise<ItemPat[]> {
   if (!itens.length) return itens
   const por: Record<string, ParteLugar[]> = {}
   const ids = itens.map((i) => i.id)
-  for (let k = 0; k < ids.length; k += 300) {
-    const { data, error } = await supabaseAdmin.from('patrimonio_partes')
-      .select('id, item_id, quantidade, local_id, local_tecnico, responsavel, situacao').in('item_id', ids.slice(k, k + 300)).order('criado_em')
+  // os lotes de 300 vão todos juntos (antes: um depois do outro) — velocidade, 01/12/2026
+  const lotes: string[][] = []
+  for (let k = 0; k < ids.length; k += 300) lotes.push(ids.slice(k, k + 300))
+  const respostas = await Promise.all(lotes.map((lote) => supabaseAdmin.from('patrimonio_partes')
+    .select('id, item_id, quantidade, local_id, local_tecnico, responsavel, situacao').in('item_id', lote).order('criado_em')))
+  for (const { data, error } of respostas) {
     if (error) { if (semMigracao(error)) return itens; throw error }
     for (const p of (data || []) as (ParteLugar & { item_id: string })[]) {
       const { item_id, ...parte } = p

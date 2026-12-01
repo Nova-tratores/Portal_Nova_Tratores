@@ -12,6 +12,7 @@ import {
 import TransformarTarefa from '@/components/trabalho/TransformarTarefa'
 import TicketModal from '@/components/tickets/TicketModal'
 import { casaBusca } from '@/lib/texto'
+import OpaDoLider from '@/components/opa/OpaDoLider'
 
 interface PortalUser {
   id: string
@@ -37,6 +38,7 @@ interface Tarefa {
   computed_status: 'pendente' | 'atrasada' | 'concluida'
   ticket_id?: string | null        // Central de Trabalho (sql/central-trabalho.sql)
   papel_no_ticket?: string | null
+  opa_id?: string | null           // nasceu de um Opa (sql/opa-lider-tarefa.sql): fecha pelo Opa, com foto
 }
 
 const PRIORITY_MAP: Record<number, { label: string; color: string; bg: string }> = {
@@ -292,7 +294,7 @@ function TarefasPageInner() {
               <div key={t.id}>
                 <TarefaCard
                   tarefa={t}
-                  onToggleDone={() => marcarConcluida(t.id, !t.concluida)}
+                  onToggleDone={() => (t.opa_id ? setTarefaAberta(t) : marcarConcluida(t.id, !t.concluida))}
                   showAssignee={tab === 'enviadas' || tab === 'orfas'}
                   onClick={() => setTarefaAberta(t)}
                 />
@@ -335,7 +337,14 @@ function TarefasPageInner() {
               </button>
             </div>
 
-            {tarefaAberta.descricao && (
+            {tarefaAberta.opa_id && (
+              <div style={{ border:'1px solid #fecaca', borderRadius:'12px', padding:'16px', marginBottom:'24px' }}>
+                <OpaDoLider opaId={tarefaAberta.opa_id} usuarioId={userProfile?.id} isAdmin={isAdmin} mostrarProblema
+                  onMudou={recarregarSilencioso} />
+              </div>
+            )}
+
+            {tarefaAberta.descricao && !tarefaAberta.opa_id && (
               <div style={{ background:'#fafafa', border:'1px solid #f0f0f0', borderRadius:'12px', padding:'20px', marginBottom:'24px' }}>
                 <label style={{ display:'block', fontSize:'11px', fontWeight:'600', color:'#a3a3a3', marginBottom:'10px', textTransform:'uppercase', letterSpacing:'0.5px' }}>Descrição</label>
                 <p style={{ fontSize:'14px', color:'#374151', lineHeight:'1.8', margin:0, whiteSpace:'pre-wrap', wordBreak:'break-word' }}>{tarefaAberta.descricao}</p>
@@ -367,7 +376,7 @@ function TarefasPageInner() {
               </div>
             </div>
 
-            {!tarefaAberta.concluida && (
+            {!tarefaAberta.concluida && !tarefaAberta.opa_id && (
               <div style={{ marginTop:'20px', paddingTop:'16px', borderTop:'1px solid #f0f0f0' }}>
                 <label style={{ display:'block', fontSize:'11px', fontWeight:'600', color:'#a3a3a3', marginBottom:'10px', textTransform:'uppercase', letterSpacing:'0.5px' }}>Cresceu? Leve para um ticket</label>
                 <TransformarTarefa tarefa={tarefaAberta}
@@ -376,7 +385,7 @@ function TarefasPageInner() {
               </div>
             )}
 
-            <div style={{ marginTop:'24px', display:'flex', justifyContent:'center' }}>
+            {!tarefaAberta.opa_id && <div style={{ marginTop:'24px', display:'flex', justifyContent:'center' }}>
               <button onClick={() => { marcarConcluida(tarefaAberta.id, !tarefaAberta.concluida); setTarefaAberta(null); }} style={{
                 padding:'12px 28px', borderRadius:'12px', border:'none',
                 background: tarefaAberta.concluida ? '#f59e0b' : '#10b981',
@@ -387,7 +396,7 @@ function TarefasPageInner() {
               }}>
                 <CheckCircle2 size={16} /> {tarefaAberta.concluida ? 'Reabrir Tarefa' : 'Marcar como Concluída'}
               </button>
-            </div>
+            </div>}
           </div>
         </div>
       )}
