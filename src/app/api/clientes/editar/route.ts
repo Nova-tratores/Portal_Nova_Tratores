@@ -11,6 +11,7 @@ import { logAndNotify } from "@/lib/server/audit-notify";
 import {
   EMPRESAS_CLIENTE, soDigitos, mascararDocumento, validarNovoCliente, paramAlterarCliente, mensagemErroOmie, formDoCadastroOmie, alertaCepGeral, type FormNovoCliente,
 } from "@/lib/clientes/novo-cliente";
+import { camposEnderecoExtra, faltaColunaExtra } from "@/lib/clientes/cadastro-colunas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -83,7 +84,11 @@ export async function PATCH(req: NextRequest) {
         endereco: String(param.endereco || "") || null, bairro: (param.bairro as string) || null,
         cidade: String(param.cidade), estado: String(param.estado), cep: String(param.cep), updated_at: new Date().toISOString(),
       };
-      await supabase.from("portal_nt_clientes_cadastro_omie").update(linha).eq("cod_cli", cod).eq("empresa", empresa).then(() => {}, () => {});
+      const extra = camposEnderecoExtra(param);
+      const upd = await supabase.from("portal_nt_clientes_cadastro_omie").update({ ...linha, ...extra }).eq("cod_cli", cod).eq("empresa", empresa);
+      if (upd.error && faltaColunaExtra(upd.error.message)) {
+        await supabase.from("portal_nt_clientes_cadastro_omie").update(linha).eq("cod_cli", cod).eq("empresa", empresa).then(() => {}, () => {});
+      }
       const { updated_at: _u, ...semData } = linha; void _u;
       await supabase.from("portal_nt_clientes_PRINCIPAL").update({ ...semData, numero: String(param.endereco_numero || "") || null }).eq("id_omie", cod).then(() => {}, () => {});
     } catch (e) {

@@ -7,6 +7,7 @@ import {
   empresaCanonica, soDigitos, mascararDocumento, validarNovoCliente, paramIncluirCliente,
   mensagemErroOmie, type FormNovoCliente,
 } from "@/lib/clientes/novo-cliente";
+import { camposEnderecoExtra, upsertCadastroOmie } from "@/lib/clientes/cadastro-colunas";
 
 // Cria o cliente no Omie (IncluirCliente) e grava no portal — usado pela Pasta
 // Clientes e pelo atalho "Novo cliente" do POS. As regras (limites do Omie,
@@ -102,13 +103,12 @@ export async function POST(req: NextRequest) {
       cidade: String(param.cidade),
       estado: String(param.estado),
       cep: String(param.cep),
+      ...camposEnderecoExtra(param),
       inativo: "N",
       updated_at: new Date().toISOString(),
     };
 
-    const { error: dbErr } = await supabase
-      .from("portal_nt_clientes_cadastro_omie")
-      .upsert(linhaCadastro, { onConflict: "cod_cli,empresa" });
+    const { error: dbErr } = await upsertCadastroOmie(supabase, [linhaCadastro]);
 
     // Tabela PRINCIPAL (o POS lê daqui) — erro só vira aviso
     const { error: errPrincipal } = await supabase.from("portal_nt_clientes_PRINCIPAL").upsert({
