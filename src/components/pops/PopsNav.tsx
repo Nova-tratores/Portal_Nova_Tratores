@@ -1,23 +1,25 @@
 'use client'
-// POPs — faixa do módulo (guias). "Para aprovar" mostra quantas revisões estão comigo;
-// "Áreas e papéis" só para o admin do módulo.
+// POPs — faixa do módulo (guias). 01/12/2026 (José): de 8 para 5 guias, sem ícones.
+//   Mapa (processos + POPs + Novo POP com os modelos) · Minha fila (fazer + aprovar + ler) · Fora do POP ·
+//   Roteiros na OS · Painel (com Áreas e papéis e Modelos dentro).
+// O número na "Minha fila" = revisões comigo + POPs para ler.
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BarChart3, ClipboardList, Library, Network, PlayCircle, Route, Stamp, Users } from 'lucide-react'
 import { chamar, COR_POPS } from './comum'
 
 export default function PopsNav() {
   const path = usePathname() || ''
   const [pendentes, setPendentes] = useState(0)
   const [admin, setAdmin] = useState(false)
-  const [cuida, setCuida] = useState(false)   // tem o módulo ou papel numa área → vê o painel
+  const [cuida, setCuida] = useState(false)   // tem o módulo ou papel numa área → vê Painel e Fora do POP
 
   useEffect(() => {
     let vivo = true
-    const carregar = () => chamar<{ revisoes: unknown[]; admin: boolean }>('/api/pops/revisoes')
-      .then((r) => { if (vivo) { setPendentes(r.revisoes.length); setAdmin(r.admin) } })
-      .catch(() => {})
+    const carregar = () => Promise.all([
+      chamar<{ revisoes: unknown[]; admin: boolean }>('/api/pops/revisoes'),
+      chamar<{ pendentes: unknown[] }>('/api/pops/ciencia').catch(() => ({ pendentes: [] })),
+    ]).then(([r, c]) => { if (vivo) { setPendentes(r.revisoes.length + c.pendentes.length); setAdmin(r.admin) } }).catch(() => {})
     chamar<{ eu: { admin: boolean; papeis: unknown[] } }>('/api/pops/areas')
       .then((r) => { if (vivo) setCuida(r.eu.admin || r.eu.papeis.length > 0) }).catch(() => {})
     carregar()
@@ -25,15 +27,13 @@ export default function PopsNav() {
     return () => { vivo = false; window.removeEventListener('pops-mudou', carregar) }
   }, [])
 
-  const guias = [
-    { href: '/pops', label: 'POPs', icone: <ClipboardList size={15} />, ativa: path === '/pops' || (/^\/pops\/[0-9a-f-]{36}/.test(path)) },
-    { href: '/pops/processos', label: 'Mapa de processos', icone: <Network size={15} />, ativa: path.startsWith('/pops/processos') },
-    { href: '/pops/minhas', label: 'Minhas execuções', icone: <PlayCircle size={15} />, ativa: path.startsWith('/pops/minhas') },
-    { href: '/pops/roteiros', label: 'Roteiros na OS', icone: <Route size={15} />, ativa: path.startsWith('/pops/roteiros') },
-    { href: '/pops/modelos', label: 'Modelos', icone: <Library size={15} />, ativa: path.startsWith('/pops/modelos') },
-    { href: '/pops/aprovar', label: 'Para aprovar', icone: <Stamp size={15} />, ativa: path.startsWith('/pops/aprovar'), n: pendentes },
-    ...(cuida || admin ? [{ href: '/pops/painel', label: 'Painel', icone: <BarChart3 size={15} />, ativa: path.startsWith('/pops/painel') }] : []),
-    ...(admin ? [{ href: '/pops/areas', label: 'Áreas e papéis', icone: <Users size={15} />, ativa: path.startsWith('/pops/areas') }] : []),
+  const noMapa = path === '/pops' || path.startsWith('/pops/processos') || path.startsWith('/pops/modelos') || /^\/pops\/[0-9a-f-]{36}/.test(path)
+  const guias: { href: string; label: string; ativa: boolean; n?: number }[] = [
+    { href: '/pops', label: 'Mapa', ativa: noMapa },
+    { href: '/pops/minhas', label: 'Minha fila', ativa: path.startsWith('/pops/minhas') || path.startsWith('/pops/aprovar'), n: pendentes },
+    ...(cuida || admin ? [{ href: '/pops/fora', label: 'Fora do POP', ativa: path.startsWith('/pops/fora') }] : []),
+    { href: '/pops/roteiros', label: 'Roteiros na OS', ativa: path.startsWith('/pops/roteiros') },
+    ...(cuida || admin ? [{ href: '/pops/painel', label: 'Painel', ativa: path.startsWith('/pops/painel') || path.startsWith('/pops/areas') }] : []),
   ]
 
   // Na execução (celular) a tela é toda do passo a passo.
@@ -41,22 +41,17 @@ export default function PopsNav() {
 
   return (
     <div style={{ background: `linear-gradient(135deg, #14b8a6, ${COR_POPS})`, padding: '10px 16px 0' }}>
-      <div style={{ maxWidth: 1180, margin: '0 auto', display: 'flex', alignItems: 'flex-end', gap: 4, overflowX: 'auto' }}>
-        <span style={{ color: '#fefefe', fontWeight: 900, fontSize: 15, marginRight: 14, paddingBottom: 9, whiteSpace: 'nowrap' }}>
-          Procedimentos (POP)
-        </span>
+      <div style={{ padding: '0 clamp(0px, 1vw, 12px)', display: 'flex', alignItems: 'flex-end', gap: 4, overflowX: 'auto' }}>
         {guias.map((g) => (
           <Link key={g.href} href={g.href}
             style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: '10px 10px 0 0',
-              fontSize: 13, fontWeight: 800, textDecoration: 'none', whiteSpace: 'nowrap',
+              display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: '10px 10px 0 0',
+              fontSize: 14, fontWeight: 500, textDecoration: 'none', whiteSpace: 'nowrap',
               background: g.ativa ? 'var(--portal-bg,#f6f7f9)' : 'rgba(255,255,255,.18)',
-              color: g.ativa ? 'var(--portal-text,#111)' : '#111111',
+              color: g.ativa ? 'var(--portal-text,#111)' : '#111111', transition: 'background .15s',
             }}>
-            {g.icone} {g.label}
-            {'n' in g && g.n ? (
-              <span style={{ background: '#dc2626', color: '#fefefe', borderRadius: 999, fontSize: 11, padding: '1px 7px' }}>{g.n}</span>
-            ) : null}
+            {g.label}
+            {g.n ? <span style={{ background: '#dc2626', color: '#fefefe', borderRadius: 999, fontSize: 11, padding: '1px 7px' }}>{g.n}</span> : null}
           </Link>
         ))}
       </div>

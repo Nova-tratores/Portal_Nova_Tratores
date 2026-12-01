@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, Clock } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
-import { COR_POPS, br, campo, cartao, chamar, pagina, primeiroNome, vazio, type AreasResp, type UsuarioMapa } from '@/components/pops/comum'
+import { COR_POPS, botaoClaro, br, campo, cartao, chamar, pagina, primeiroNome, vazio, type AreasResp, type UsuarioMapa } from '@/components/pops/comum'
 
 interface Painel {
   periodo: { de: string; ate: string; dias: number }
@@ -54,6 +54,11 @@ export default function PainelPops() {
   const t = p?.totais || {}
   return (
     <div style={pagina}>
+      {/* 01/12/2026: Áreas e papéis e Modelos saíram das guias e moram aqui */}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+        {areas?.eu.admin && <Link href="/pops/areas" style={{ ...botaoClaro(), textDecoration: 'none' }}>Áreas e papéis</Link>}
+        <Link href="/pops/modelos" style={{ ...botaoClaro(), textDecoration: 'none' }}>Modelos</Link>
+      </div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
         <select value={area} onChange={(e) => setArea(e.target.value)} style={{ ...campo, width: 'auto' }}>
           <option value="">Todas as áreas</option>

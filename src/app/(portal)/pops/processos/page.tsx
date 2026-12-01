@@ -1,8 +1,6 @@
-'use client'
-// POPs — Mapa de processos (um POP para cada processo). Ler é de todo usuário logado,
-// como os POPs publicados; quem edita é decidido na rota /api/pops/processos.
-import MapaProcessos from '@/components/pops/MapaProcessos'
+// POPs — o Mapa de processos virou a entrada do módulo (/pops) em 01/12/2026. Link antigo continua valendo.
+import { redirect } from 'next/navigation'
 
 export default function MapaProcessosPage() {
-  return <MapaProcessos />
+  redirect('/pops')
 }

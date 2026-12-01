@@ -42,6 +42,7 @@ import SatLembrete from './sat/SatLembrete'
 import JornadaQuery from './uso/JornadaQuery'
 import dynamic from 'next/dynamic'
 import MontaAoAbrir from './comum/MontaAoAbrir'
+import PopNaTela from './pops/PopNaTela'
 import { MODULOS as MODULOS_DASH } from '@/lib/dashboard/setores'
 // 03/11/2026 (memória): painéis que só aparecem quando alguém abre (chat, lembretes, solicitações, preferências)
 // ou só para alguns (câmeras, dev) são baixados sob demanda, não em toda página do portal
@@ -907,6 +908,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
         {/* Right: chat + sino + user (nunca encolhe) */}
         <div className="portal-header-right" style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 'none' }}>
+
+          {/* POP onde o trabalho acontece: só aparece nas telas que têm processo no Mapa de POPs (01/12/2026) */}
+          {userProfile?.id && <PopNaTela pathname={pathname} />}
 
           {/* Vigia das câmeras — o botão saiu do header (abre pelo Menu),
               mas o componente fica montado pro modal + som em tempo real.

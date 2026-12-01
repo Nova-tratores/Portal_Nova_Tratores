@@ -9,6 +9,7 @@ import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { migrationFaltou } from '@/lib/marketing/erros'
 import { filtrarDestinatarios, type PrefsDestinatario } from '@/lib/notif/prefs'
 import type { Autenticado } from '@/lib/auth/server'
+import { gestoresDoSetor, type LinhaOrg, type PermUsuario } from '@/lib/avisos/destino'
 import { temModuloPops, type Ator, type EstadoVersao, type PopRef } from './regras'
 
 export const BUCKET_MIDIA = 'pops-midia'
@@ -87,12 +88,52 @@ export async function atorDe(auth: Autenticado): Promise<Ator> {
   const { data, error } = await supabaseAdmin
     .from('pops_area_papeis').select('area_id, papel').eq('user_id', auth.userId)
   if (error && !migrationFaltou(error)) throw error
+  const papeis = (data || []) as Ator['papeisArea']
+  // Líder de equipe (Organograma) edita os POPs da área do seu setor, como um dono (01/12/2026).
+  const lideradas = await areasQueLidera(auth.userId).catch(() => [] as string[])
+  for (const a of lideradas) {
+    if (!papeis.some((p) => p.area_id === a && p.papel === 'dono')) papeis.push({ area_id: a, papel: 'dono' })
+  }
   return {
     userId: auth.userId,
-    isAdmin: auth.isAdmin,
+    isAdmin: auth.isAdmin, // dev já entra aqui (autenticar: is_dev conta como admin)
     modulos: auth.modulos,
-    papeisArea: (data || []) as Ator['papeisArea'],
+    papeisArea: papeis,
   }
+}
+
+// Área de POP → setor do Organograma/Admin (lib/avisos/destino). FRO, ADM e RH não têm
+// setor próprio: lá editam o admin, o dev e quem tem papel na área.
+const SETORES_DA_AREA: Record<string, string[]> = {
+  OFI: ['Pós Vendas', 'tecnicos'],
+  PEC: ['Peças'],
+  VEN: ['Comercial'],
+  FIN: ['Financeiro'],
+  FIS: ['Financeiro'],
+}
+
+// O Organograma muda pouco: uma leitura por minuto serve a todas as rotas.
+let cacheLideres: { em: number; porUsuario: Map<string, string[]> } | null = null
+export async function areasQueLidera(userId: string): Promise<string[]> {
+  if (!cacheLideres || Date.now() - cacheLideres.em > 60_000) {
+    const [perms, org, areas] = await Promise.all([
+      supabaseAdmin.from('portal_permissoes').select('user_id, categoria, mecanico_role'),
+      supabaseAdmin.from('org_pessoas').select('pessoa_chave, gestor_chave, fora'),
+      supabaseAdmin.from('pops_areas').select('id, sigla'),
+    ])
+    const porUsuario = new Map<string, string[]>()
+    for (const a of (areas.data || []) as { id: string; sigla: string }[]) {
+      for (const setor of SETORES_DA_AREA[a.sigla] || []) {
+        for (const uid of gestoresDoSetor(setor, (perms.data || []) as PermUsuario[], (org.data || []) as LinhaOrg[])) {
+          const lista = porUsuario.get(uid) || []
+          if (!lista.includes(a.id)) lista.push(a.id)
+          porUsuario.set(uid, lista)
+        }
+      }
+    }
+    cacheLideres = { em: Date.now(), porUsuario }
+  }
+  return cacheLideres.porUsuario.get(userId) || []
 }
 
 export { temModuloPops }

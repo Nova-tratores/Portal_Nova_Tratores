@@ -92,7 +92,7 @@ export default function PainelAgendamentos({ popId, agendamentos, usuarios, onMu
                     {a.ativo ? <><Pause size={13} /> Pausar</> : <><Play size={13} /> Retomar</>}
                   </button>
                   <button disabled={ocupado} onClick={() => { if (confirm('Remover esta rotina? As execuções já criadas ficam.')) chamarApi('DELETE', undefined, `?agendamento_id=${a.id}`) }}
-                    style={{ ...botaoClaro(), color: '#dc2626' }}><Trash2 size={13} /></button>
+                    aria-label="Remover" style={{ ...botaoClaro(), color: '#dc2626' }}><Trash2 size={13} /></button>
                 </div>
               )
             })}

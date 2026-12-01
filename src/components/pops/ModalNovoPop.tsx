@@ -2,6 +2,7 @@
 // POPs — criar POP (v1 em rascunho) numa área onde sou dono (ou qualquer, se admin).
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { Modal, botao, botaoClaro, campo, chamar, rotulo, type Area } from './comum'
 
 export default function ModalNovoPop({ areas, admin, modeloInicial = false, onFechar }: { areas: Area[]; admin: boolean; modeloInicial?: boolean; onFechar: () => void }) {
@@ -53,6 +54,11 @@ export default function ModalNovoPop({ areas, admin, modeloInicial = false, onFe
         <p style={{ margin: 0, fontSize: 13, color: 'var(--portal-text-muted,#888)' }}>
           O código (ex.: OFI-004) é gerado sozinho. O POP nasce em rascunho; só vale depois de aprovado.
         </p>
+        {!modeloInicial && (
+          <Link href="/pops/modelos" onClick={onFechar} style={{ fontSize: 14, color: '#0f766e' }}>
+            Ou comece de um modelo pronto (biblioteca de modelos)
+          </Link>
+        )}
         {erro && <div style={{ color: '#dc2626', fontSize: 13, fontWeight: 600 }}>{erro}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button onClick={onFechar} style={botaoClaro()}>Cancelar</button>

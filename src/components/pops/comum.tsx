@@ -57,4 +57,5 @@ export const vazio: React.CSSProperties = {
   padding: '36px 16px', textAlign: 'center', color: 'var(--portal-text-muted,#888)', fontSize: 14,
   border: '1px dashed var(--portal-border,#e5e7eb)', borderRadius: 14,
 }
-export const pagina: React.CSSProperties = { maxWidth: 1180, margin: '0 auto', padding: '18px 16px 60px' }
+// tela cheia (José, 01/12/2026): usa a largura toda, sem coluna centralizada
+export const pagina: React.CSSProperties = { padding: '18px clamp(12px, 2vw, 28px) 60px' }
