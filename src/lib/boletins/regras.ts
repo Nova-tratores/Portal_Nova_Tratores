@@ -348,9 +348,10 @@ export function lerBoletim(textoBruto: string, nomeArquivo = ''): CamposBoletim 
 
 // ── tratores afetados ────────────────────────────────────────────────────────
 
-/** A lista de tratores só faz sentido para boletim com modelo específico (não "todos"). */
-export const temListaDeTratores = (b: { exige_acao: boolean; modelos: string[] | null }) =>
-  !!b.exige_acao && !!b.modelos?.length && !b.modelos.includes('*');
+/** A lista de tratores é só para CAMPANHA DE CAMPO com modelo específico (não "todos").
+ *  Procedimento de rotina que "exige ação" (lubrificação, preventiva) não vira campanha trator a trator. */
+export const temListaDeTratores = (b: { tipo: string; exige_acao: boolean; modelos: string[] | null }) =>
+  b.tipo === 'campanha_campo' && !!b.exige_acao && !!b.modelos?.length && !b.modelos.includes('*');
 
 
 export interface TratorBase { chassi: string; modelo: string; cliente: string; cidade: string; entrega: string }

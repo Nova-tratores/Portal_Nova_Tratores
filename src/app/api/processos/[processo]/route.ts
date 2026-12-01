@@ -23,7 +23,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ proc
   const ate = ISO_DIA.test(sp.get('ate') || '') ? sp.get('ate')! : null;
 
   try {
-    const r = await carregarProcesso(processo, { de, ate });
+    const r = await carregarProcesso(processo, { de, ate }, { atividades: true });
     return NextResponse.json({ ...r, filtro: { de, ate } });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });

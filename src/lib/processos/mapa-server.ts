@@ -26,7 +26,7 @@ async function tudo<T>(onde: string, q: (a: number, b: number) => PromiseLike<{ 
 
 async function lerLigacoes(avisos: string[]): Promise<DadosLigacoes> {
   const sb = supabaseAdmin;
-  const [ppv, garantias, requisicoes, contasPagar, cobrancas, os, pvms, scs, propostas, vinc] = await Promise.all([
+  const [ppv, garantias, requisicoes, contasPagar, cobrancas, os, pvms, scs, propostas, vinc, frotaPendencias, feedbacks, orcamentos] = await Promise.all([
     tudo<DadosLigacoes['ppv'][number]>('pedidos', (a, b) => sb.from('pedidos').select('id_pedido,Id_Os,pedido_omie').like('id_pedido', 'PPV-%').order('id_pedido').range(a, b), avisos),
     tudo<DadosLigacoes['garantias'][number]>('garantias', (a, b) => sb.from('garantias').select('id_ordem').order('id').range(a, b), avisos),
     tudo<DadosLigacoes['requisicoes'][number]>('Requisicao', (a, b) => sb.from('Requisicao').select('id,ordem_servico,status').order('id').range(a, b), avisos),
@@ -37,8 +37,11 @@ async function lerLigacoes(avisos: string[]): Promise<DadosLigacoes> {
     tudo<DadosLigacoes['scs'][number]>('tickets', (a, b) => sb.from('tickets').select('payload').eq('tipo', 'compras').order('id').range(a, b), avisos),
     tudo<DadosLigacoes['propostas'][number]>('Formulario', (a, b) => sb.from('Formulario').select('id,id_fabrica_ref').is('deleted_at', null).order('id').range(a, b), avisos),
     sb.from('tickets_vinculos').select('id', { count: 'exact', head: true }).eq('vinculo_tipo', 'requisicao'),
+    tudo<NonNullable<DadosLigacoes['frotaPendencias']>[number]>('frota_pendencias', (a, b) => sb.from('frota_pendencias').select('origem,origem_ref').order('id').range(a, b), avisos),
+    tudo<NonNullable<DadosLigacoes['feedbacks']>[number]>('feedback_registros', (a, b) => sb.from('feedback_registros').select('os_ref').not('os_ref', 'is', null).order('id').range(a, b), avisos),
+    tudo<NonNullable<DadosLigacoes['orcamentos']>[number]>('orcamentos', (a, b) => sb.from('orcamentos').select('ordem_servico').not('ordem_servico', 'is', null).order('id').range(a, b), avisos),
   ]);
-  return { ppv, garantias, requisicoes, contasPagar, cobrancas, os, pvms, scs, propostas, vinculosTicketRequisicao: vinc.count || 0 };
+  return { ppv, garantias, requisicoes, contasPagar, cobrancas, os, pvms, scs, propostas, vinculosTicketRequisicao: vinc.count || 0, frotaPendencias, feedbacks, orcamentos };
 }
 
 async function montar(filtro: { de: string | null; ate: string | null }): Promise<ResultadoMapa> {

@@ -80,7 +80,7 @@ export default function MapaProcessos({ onAbrir }: { onAbrir: (id: ProcessoId) =
 
       {erro && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: '10px 16px', marginBottom: 12, fontSize: 13, color: '#b91c1c' }}>{erro}</div>}
       {(dados?.avisos || []).map((a) => <div key={a} style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, padding: '10px 16px', marginBottom: 12, fontSize: 13, color: '#92400e' }}>{a}</div>)}
-      {!dados && carregando && <div style={{ padding: 40, textAlign: 'center', color: '#a3a3a3' }}>Montando o mapa (lê os 10 processos)…</div>}
+      {!dados && carregando && <div style={{ padding: 40, textAlign: 'center', color: '#a3a3a3' }}>Montando o mapa (lê todos os processos)…</div>}
 
       {dados && (
         <>

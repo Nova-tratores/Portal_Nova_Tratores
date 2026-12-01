@@ -9,8 +9,10 @@ import { RefreshCw, Workflow, Network, Share2 } from 'lucide-react'
 import { authHeaders } from '@/lib/auth/client'
 import { Tile, type Tema } from '@/components/comum/PainelBarras'
 import { PROCESSOS, processoInfo, type ProcessoInfo } from '@/lib/processos/catalogo'
+import type { ResumoAtividades } from '@/lib/processos/atividades'
 import Organograma from './Organograma'
 import MapaProcessos from './MapaProcessos'
+import CardAtividades from './AtividadesProcesso'
 import type { ResumoProcesso, SetaProcesso, FaseProcesso, TipoAtor } from '@/lib/processos/mineracao'
 
 const TEMA: Tema = {
@@ -20,7 +22,7 @@ const TEMA: Tema = {
   bg: 'var(--portal-bg-secondary)', primaryLight: '#f0f9ff', primaryText: '#0369A1',
 }
 
-type Resp = ResumoProcesso & { processo: string; linhasLidas: number; avisos?: string[]; error?: string }
+type Resp = ResumoProcesso & { processo: string; linhasLidas: number; avisos?: string[]; atividades?: ResumoAtividades | null; error?: string }
 
 const PRESETS = [{ label: '30 dias', dias: 30 }, { label: '90 dias', dias: 90 }, { label: '180 dias', dias: 180 }, { label: 'Tudo', dias: 0 }]
 const isoDia = (d: Date) => d.toISOString().slice(0, 10)
@@ -142,7 +144,7 @@ function ListaSetas({ info, itens, campo }: { info: ProcessoInfo; itens: SetaPro
   )
 }
 
-function DetalheFase({ info, f, setas }: { info: ProcessoInfo; f: FaseProcesso; setas: SetaProcesso[] }) {
+function DetalheFase({ info, f, setas, ativ }: { info: ProcessoInfo; f: FaseProcesso; setas: SetaProcesso[]; ativ?: ResumoAtividades['porFase'][string] }) {
   const fo = info.visual(f.fase)
   const saem = setas.filter((s) => s.de === f.fase)
   const entram = setas.filter((s) => s.para === f.fase)
@@ -164,6 +166,17 @@ function DetalheFase({ info, f, setas }: { info: ProcessoInfo; f: FaseProcesso; 
       <ListaSetas info={info} itens={saem} campo="para" />
       <div style={{ fontSize: '11px', fontWeight: 700, color: '#a3a3a3', textTransform: 'uppercase', letterSpacing: '1px' }}>Vem de</div>
       <ListaSetas info={info} itens={entram} campo="de" />
+      {ativ && ativ.n > 0 && (
+        <>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#a3a3a3', textTransform: 'uppercase', letterSpacing: '1px' }}>O que se faz aqui ({n(ativ.n)} ações)</div>
+          <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0 6px', fontSize: '12px' }}>
+            {ativ.acoes.map(([a, c]) => (
+              <li key={a} style={{ padding: '3px 0', display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{a}</span><span style={{ color: '#737373' }}>{n(c)}</span></li>
+            ))}
+          </ul>
+          <div style={{ fontSize: '12px', color: '#737373' }}>Quem: {ativ.pessoas.map(([q, c]) => `${q} (${n(c)})`).join(' · ')}</div>
+        </>
+      )}
     </div>
   )
 }
@@ -303,7 +316,7 @@ function FluxogramaProcesso() {
               </div>
             </div>
             <div style={{ flex: '1 1 280px', maxWidth: '100%', minWidth: 0, position: 'sticky', top: 100 }}>
-              {faseSel ? <DetalheFase info={info} f={faseSel} setas={dados.setas} /> : (
+              {faseSel ? <DetalheFase info={info} f={faseSel} setas={dados.setas} ativ={dados.atividades?.porFase[faseSel.fase]} /> : (
                 <div style={{ ...card, padding: '14px 16px', fontSize: '12px', color: '#737373', lineHeight: 1.5 }}>
                   <strong style={{ color: 'var(--portal-text)' }}>Como ler</strong><br />
                   “Fica X” = tempo que costuma ficar parado naquela fase (mediana, só com 3 medidas ou mais).<br />
@@ -367,6 +380,8 @@ function FluxogramaProcesso() {
               </table>
             </div>
           </div>
+
+          {dados.atividades && dados.atividades.total > 0 && <CardAtividades info={info} a={dados.atividades} />}
 
           <div style={{ ...card, marginBottom: '16px' }}>
             <div style={{ padding: '14px 18px' }}>

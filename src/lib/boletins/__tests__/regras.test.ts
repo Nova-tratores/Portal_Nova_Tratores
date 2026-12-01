@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   areasDoTexto, compararChassi, corteDoTexto, dataDoTexto, lerBoletim, modelosDoTexto, normalizarModelo,
-  numeroDoNome, numeroDoTexto, tratoresDoBoletim, validadeDoTexto,
+  numeroDoNome, numeroDoTexto, temListaDeTratores, tratoresDoBoletim, validadeDoTexto,
 } from '../regras';
 
 // Trechos reais dos PDFs da Mahindra (texto como o pdfjs devolve, com os espaços quebrados).
@@ -115,6 +115,14 @@ describe('chassi de corte', () => {
     ];
     const r = tratoresDoBoletim(tratores, { modelos: ['6065', '6075'], chassi_corte: 'MDI07502TM0001744', chassi_afetados: 'antes', chassi_inclusivo: false });
     expect(r.map((t) => t.cliente)).toEqual(['A']);
+  });
+});
+
+describe('lista de tratores', () => {
+  it('só campanha de campo com modelo específico', () => {
+    expect(temListaDeTratores({ tipo: 'campanha_campo', exige_acao: true, modelos: ['6075'] })).toBe(true);
+    expect(temListaDeTratores({ tipo: 'procedimento', exige_acao: true, modelos: ['8000S'] })).toBe(false);
+    expect(temListaDeTratores({ tipo: 'campanha_campo', exige_acao: true, modelos: ['*'] })).toBe(false);
   });
 });
 
