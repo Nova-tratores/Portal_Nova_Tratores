@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { sanitizarSilenciados, modulosObrigatorios } from '@/lib/notif/prefs';
+import { carregarRegrasNotif, limparSilenciados } from '@/lib/notif/regras-server';
+import { obrigatoriosPelasRegras } from '@/lib/notif/prefs';
 import { autenticar } from '@/lib/auth/server';
 
 // Service role: a escrita em portal_permissoes (notif_silenciado) precisa passar
@@ -30,11 +31,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Falha ao carregar preferências.' }, { status: 500 });
   }
   const categoria = data?.categoria || null;
+  const { regras } = await carregarRegrasNotif();
   return NextResponse.json({
     categoria,
     is_admin: data?.is_admin ?? false,
     silenciados: data?.notif_silenciado || [],
-    obrigatorios: modulosObrigatorios(categoria),
+    obrigatorios: obrigatoriosPelasRegras(regras, categoria),
   });
 }
 
@@ -55,7 +57,7 @@ export async function PATCH(req: NextRequest) {
     .eq('user_id', userId)
     .maybeSingle();
 
-  const silenciadosLimpos = sanitizarSilenciados(silenciadosIn, row?.categoria);
+  const { silenciados: silenciadosLimpos, obrigatorios } = await limparSilenciados(silenciadosIn, row?.categoria);
 
   // upsert pra cobrir o caso de usuário ainda sem linha de permissão
   const { error } = await supabase
@@ -72,6 +74,6 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     silenciados: silenciadosLimpos,
-    obrigatorios: modulosObrigatorios(row?.categoria),
+    obrigatorios,
   });
 }

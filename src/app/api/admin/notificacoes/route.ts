@@ -6,7 +6,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { autenticar } from "@/lib/auth/server";
 import { supabaseAdmin as sb } from "@/lib/server/supabase-admin";
 import { paginar } from "@/lib/db/paginar";
-import { MODULOS_NOTIFICAVEIS, sanitizarSilenciados } from "@/lib/notif/prefs";
+import { MODULOS_NOTIFICAVEIS } from "@/lib/notif/prefs";
+import { carregarRegrasNotif, limparSilenciados } from "@/lib/notif/regras-server";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,26 @@ export async function GET(req: NextRequest) {
     const uid = String(n.user_id || "");
     if (uid) t.pessoas[uid] = (t.pessoas[uid] || 0) + 1;
   }
-  return NextResponse.json({ usuarios, modulos: MODULOS_NOTIFICAVEIS, porTipo, desde, podeEditar: auth.isAdmin });
+  const { regras, doBanco } = await carregarRegrasNotif();
+  return NextResponse.json({ usuarios, modulos: MODULOS_NOTIFICAVEIS, porTipo, desde, podeEditar: auth.isAdmin, regras, regrasDoBanco: doBanco, podeRegras: auth.isDev });
+}
+
+// PUT (só Dev — José, 30/11/2026: "deixa que o dev decide o que é obrigatório"):
+// { modulo, todos, categorias } grava em portal_notif_regras. O porteiro no banco (sql/notif-regras.sql) aplica na hora.
+export async function PUT(req: NextRequest) {
+  const auth = await autenticar(req);
+  if (!auth?.isDev) return NextResponse.json({ error: "só Dev" }, { status: 403 });
+  const body = await req.json().catch(() => null);
+  const modulo = String(body?.modulo || "");
+  if (!MODULOS_NOTIFICAVEIS.some((m) => m.id === modulo)) return NextResponse.json({ error: "módulo inválido" }, { status: 400 });
+  const categorias = Array.isArray(body?.categorias) ? [...new Set((body.categorias as unknown[]).map((c) => String(c).trim()).filter(Boolean))] : [];
+  const { error } = await sb.from("portal_notif_regras").upsert(
+    { modulo, todos: !!body?.todos, categorias, atualizado_em: new Date().toISOString(), atualizado_por: auth.email },
+    { onConflict: "modulo" },
+  );
+  if (error) return NextResponse.json({ error: /portal_notif_regras/.test(error.message) ? "Falta rodar sql/notif-regras.sql no Supabase." : error.message }, { status: 500 });
+  console.log(`[admin/notificacoes] ${auth.email} mudou a regra de ${modulo}: todos=${!!body?.todos} cargos=${categorias.join(",") || "nenhum"}`);
+  return NextResponse.json({ ok: true });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -54,7 +74,7 @@ export async function PATCH(req: NextRequest) {
   if (!userId || !lista) return NextResponse.json({ error: "user_id e silenciados obrigatórios" }, { status: 400 });
   const validos = new Set(MODULOS_NOTIFICAVEIS.map((m) => m.id));
   const { data: p } = await sb.from("portal_permissoes").select("categoria").eq("user_id", userId).maybeSingle();
-  const silenciados = sanitizarSilenciados(lista.filter((m) => validos.has(m)), (p as Rec | null)?.categoria as string | null);
+  const { silenciados } = await limparSilenciados(lista.filter((m) => validos.has(m)), (p as Rec | null)?.categoria as string | null);
   const { error } = await sb.from("portal_permissoes")
     .upsert({ user_id: userId, notif_silenciado: silenciados, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

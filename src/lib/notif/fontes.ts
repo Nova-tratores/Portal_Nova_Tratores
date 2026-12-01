@@ -26,7 +26,7 @@ export const FONTES_NOTIF: FonteNotif[] = [
     { evento: 'NF-e do PPV pronta / recusada pelo Omie', quem: 'Quem faturou', respeita: true },
     { evento: 'Rastreio de unidades de peça, peças aguardando locação, estoque no limite', quem: 'Admins, Devs e responsáveis de peças', respeita: true },
   ] },
-  { id: 'ppv-tarefa', app: 'Tarefas do PPV/OS', ic: 'fa-list-check', tipos: ['ppv-tarefa'], modulo: null, eventos: [
+  { id: 'ppv-tarefa', app: 'Tarefas do PPV/OS', ic: 'fa-list-check', tipos: ['ppv-tarefa'], modulo: 'tarefas', eventos: [
     { evento: 'Tarefa nova atribuída', quem: 'A pessoa atribuída', respeita: false },
   ] },
   { id: 'garantia', app: 'Garantias', ic: 'fa-shield-halved', tipos: ['garantia'], modulo: 'garantias', eventos: [
@@ -51,25 +51,33 @@ export const FONTES_NOTIF: FonteNotif[] = [
     { evento: 'Tratorilson não sabe responder, cliente precisa de atendimento, conversa sem resposta há 10 min', quem: 'Devs + escolhidos em "Avisos do Tratorilson" (pós-vendas vê em janela)', respeita: true },
     { evento: 'Mensagem nova com o Tratorilson desligado', quem: 'Devs + escolhidos em "Avisos do Tratorilson"', respeita: true },
   ] },
-  { id: 'sistema', app: 'Avisos, CRM, Conhecimento, Comissões, Lembretes', ic: 'fa-bullhorn', tipos: ['sistema'], modulo: null, eventos: [
+  { id: 'sistema', app: 'Avisos, CRM, Conhecimento, Comissões, Lembretes', ic: 'fa-bullhorn', tipos: ['sistema'], modulo: 'sistema', eventos: [
     { evento: 'Aviso publicado (Avisos)', quem: 'Todos, uma categoria ou os técnicos, conforme o aviso', respeita: false },
     { evento: 'Cliente insatisfeito no CRM (nota até 6)', quem: 'Admins, Devs e Pós-Vendas (filtra "Feedbacks")', respeita: true },
     { evento: 'Artigo da Base de conhecimento para aprovar', quem: 'Responsável do módulo (filtra "Conhecimento")', respeita: true },
     { evento: 'Comissão para autorizar / devolvida / autorizada', quem: 'Diretores; depois quem pediu', respeita: false },
     { evento: 'Alguém criou um lembrete para você', quem: 'O destinatário do lembrete', respeita: false },
   ] },
-  { id: 'agenda', app: 'Agenda', ic: 'fa-calendar', tipos: ['agenda'], modulo: null, eventos: [
+  { id: 'agenda', app: 'Agenda', ic: 'fa-calendar', tipos: ['agenda'], modulo: 'agenda', eventos: [
     { evento: 'Convite, mudança de horário, resposta, cancelamento de compromisso', quem: 'Convidados / criador (menos quem fez)', respeita: false },
   ] },
-  { id: 'opa', app: 'Opa (Ocorrências)', ic: 'fa-circle-exclamation', tipos: ['opa'], modulo: null, eventos: [
+  { id: 'opa', app: 'Opa (Ocorrências)', ic: 'fa-circle-exclamation', tipos: ['opa'], modulo: 'opa', eventos: [
     { evento: 'Opa novo', quem: 'TODOS os usuários do portal (menos quem criou)', respeita: false },
   ] },
-  { id: 'clientes', app: 'Clientes', ic: 'fa-address-book', tipos: ['clientes'], modulo: null, eventos: [
+  { id: 'clientes', app: 'Clientes', ic: 'fa-address-book', tipos: ['clientes'], modulo: 'clientes', eventos: [
     { evento: 'Cliente editado no Omie', quem: 'Só Admins', respeita: false },
     { evento: 'Relatório semanal de faturados sem NF pronto', quem: 'Admins, Devs e módulo Clientes', respeita: false },
   ] },
-  { id: 'robos', app: 'Robôs e agendamentos', ic: 'fa-robot', tipos: ['agendamentos', 'ajustes'], modulo: null, eventos: [
+  { id: 'robos', app: 'Robôs e agendamentos', ic: 'fa-robot', tipos: ['agendamentos', 'ajustes'], modulo: 'agendamentos', eventos: [
     { evento: 'Agendamento falhou 2 vezes; Omie bloqueada há 30 min; robô parado', quem: 'Devs / Admins (1 vez por dia)', respeita: false },
     { evento: 'Remessas devolvidas em lote', quem: 'Só Admins', respeita: false },
   ] },
+  { id: 'os_tecnico', app: 'OS do técnico (app dos técnicos)', ic: 'fa-user-gear', tipos: ['os_tecnico'], modulo: 'os_tecnico', eventos: [
+    { evento: 'OS enviada / atualizada pelo técnico (gravado por outro app, fora deste código)', quem: 'Conforme o app dos técnicos', respeita: false },
+  ] },
+  { id: 'site', app: 'Site (leads e pedidos)', ic: 'fa-globe', tipos: ['site'], modulo: 'site', eventos: [
+    { evento: 'Pedido novo no site; lead sem resposta há mais de 1 hora', quem: 'Quem tem o Marketing (ou a tela Pedidos); sem ninguém, os Admins', respeita: false },
+  ] },
 ]
+// 30/11/2026: com sql/notif-regras.sql rodado, o "porteiro" no banco faz TODO aviso respeitar o desligar
+// (menos o que o Dev marcar como obrigatório). "respeita: false" acima = como o código manda, antes do porteiro.

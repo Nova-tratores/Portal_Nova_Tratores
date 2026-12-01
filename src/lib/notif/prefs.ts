@@ -37,7 +37,37 @@ export const MODULOS_NOTIFICAVEIS: { id: string; nome: string }[] = [
   { id: 'conhecimento', nome: 'Base de conhecimento' },
   { id: 'treinamento', nome: 'Treinamento' },
   { id: 'novazap',     nome: 'NovaZap (avisos do Tratorilson)' },
+  // 30/11/2026: tipos que eram mandados sem ter coluna (não dava para ver nem desligar)
+  { id: 'os_tecnico',  nome: 'OS do técnico' },
+  { id: 'agenda',      nome: 'Agenda' },
+  { id: 'opa',         nome: 'Opa (ocorrências)' },
+  { id: 'clientes',    nome: 'Clientes' },
+  { id: 'site',        nome: 'Site (leads e pedidos)' },
+  { id: 'agendamentos', nome: 'Robôs e agendamentos' },
+  { id: 'sistema',     nome: 'Avisos do sistema' },
 ];
+
+// Regras de obrigatório vindas do banco (portal_notif_regras, o Dev edita em Administração →
+// Notificações). Sem a tabela, valem as constantes acima.
+export interface RegraNotif { modulo: string; todos: boolean; categorias: string[] }
+
+export function regrasPadrao(): RegraNotif[] {
+  const r = new Map<string, RegraNotif>();
+  for (const m of NOTIF_OBRIGATORIAS_GLOBAIS) r.set(m, { modulo: m, todos: true, categorias: [] });
+  for (const [cat, mods] of Object.entries(NOTIF_OBRIGATORIAS_POR_CATEGORIA)) {
+    for (const m of mods) {
+      const x = r.get(m) || { modulo: m, todos: false, categorias: [] };
+      x.categorias.push(cat); r.set(m, x);
+    }
+  }
+  return [...r.values()];
+}
+
+/** Módulos obrigatórios para um cargo, pelas regras do banco. */
+export function obrigatoriosPelasRegras(regras: RegraNotif[], categoria: string | null | undefined): string[] {
+  const cat = String(categoria || '').trim();
+  return regras.filter((r) => r.todos || (cat && r.categorias.includes(cat))).map((r) => r.modulo);
+}
 
 // Resolve módulos obrigatórios pra uma categoria — combina globais + da
 // categoria. Sem duplicatas.
