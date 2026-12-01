@@ -12,6 +12,8 @@ import {
   selectPaginado,
   carregarPedidosInvalidos,
   pedidoEhInvalido,
+  carregarClientesGrupo,
+  vendaEntreLojas,
 } from '@/lib/dre-financeiro/calc'
 
 export const dynamic = 'force-dynamic'
@@ -66,9 +68,11 @@ export async function GET(request: NextRequest) {
     })
     const modelosSet = new Set(modelosParam)
     const pedInvalidos = await carregarPedidosInvalidos()
+    const grupo = await carregarClientesGrupo()
     const vendas = vendasRaw
       .filter((v: any) => codigosSet.has(String(v.codigo_produto)) || modelosSet.has(String(v.descricao || '').trim()))
       .filter((v: any) => !pedidoEhInvalido(pedInvalidos, v.conta_omie, v.numero_pedido))
+      .filter((v: any) => !vendaEntreLojas(grupo, v.codigo_cliente))
       .sort((a: any, b: any) => String(a.data_pedido).localeCompare(String(b.data_pedido)))
 
     // 3) Resolve nome do cliente pelo codigo_cliente quando nome_cliente esta vazio.

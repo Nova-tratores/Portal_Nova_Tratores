@@ -40,16 +40,30 @@ export async function getIgnorarClientes(conta: ContaFiltro): Promise<IgnorarCli
   const codigos: string[] = [];
   const nomesResolvidos: string[] = [];
   for (const cnpj of cnpjs) {
+    const fmt = fmtCnpjBR(cnpj);
     try {
-      const fmt = fmtCnpjBR(cnpj);
       const { data: cli } = await supabase
         .from('Clientes_Omie')
         .select('id,nome')
-        .filter('cpf/cnpj', 'eq', fmt)
-        .limit(1);
-      if (cli && cli[0]) {
-        if (cli[0].id) codigos.push(String(cli[0].id));
-        if (cli[0].nome) nomesResolvidos.push(String(cli[0].nome));
+        .filter('cpf/cnpj', 'eq', fmt);
+      for (const c of (cli || []) as Array<{ id?: unknown; nome?: unknown }>) {
+        if (c.id) codigos.push(String(c.id));
+        if (c.nome) nomesResolvidos.push(String(c.nome));
+      }
+    } catch {
+      /* ignora */
+    }
+    // O mesmo CNPJ tem um código de cliente em CADA Omie (Nova e Castro).
+    // Clientes_Omie só traz o da Nova — sem isto a venda da Castro para a Nova
+    // (código 5234748319 na Castro) continuava contando como venda.
+    try {
+      const { data: cad } = await supabase
+        .from('portal_nt_clientes_cadastro_omie')
+        .select('cod_cli,razao_social')
+        .in('cnpj_cpf', [fmt, cnpj]);
+      for (const c of (cad || []) as Array<{ cod_cli?: unknown; razao_social?: unknown }>) {
+        if (c.cod_cli) codigos.push(String(c.cod_cli));
+        if (c.razao_social) nomesResolvidos.push(String(c.razao_social));
       }
     } catch {
       /* ignora */
@@ -57,7 +71,7 @@ export async function getIgnorarClientes(conta: ContaFiltro): Promise<IgnorarCli
   }
   const nomes = [...new Set([...nomesResolvidos, ...nomesDoRegistro])];
 
-  const result: IgnorarClientes = { cnpjs, codigos, nomes, loadedAt: Date.now() };
+  const result: IgnorarClientes = { cnpjs, codigos: [...new Set(codigos)], nomes, loadedAt: Date.now() };
   ignorarClientesCache[k] = result;
   return result;
 }
