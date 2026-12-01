@@ -817,7 +817,7 @@ let _relevoData = {};   // { normName: { altitude_media, declividade_media, clas
 let _relevoLoaded = false;
 let _hidroData = {};    // { normName: { total_estacoes, rios, bacias, ... } }
 let _hidroLoaded = false;
-let _vendasTratores = {};      // { 'UF|norm_name': count } — tratores vendidos (join venda.cliente × Clientes_Omie.cidade)
+let _vendasTratores = {};      // { 'UF|norm_name': count } — tratores vendidos (join venda.cliente × cadastro Omie.cidade)
 let _vendasDetalhes = {};      // { 'UF|norm_name': [ {municipio, uf, cliente, data, dataTs, modelo, chassis, vendedor, matched} ] } — tratores que casaram com município
 let _vendasSemMunicipio = [];  // tratores cuja cidade não casou com município (ESTOQUE, fora SP/PR, vazio)
 let _vendasLoaded = false;
@@ -3045,7 +3045,7 @@ function canonVendedor(raw) {
 }
 
 // Cliente no Omie: a tabela tratores tem nome e cidade digitados à mão (Revisões →
-// "Novo trator"), sem telefone. Casamos com o Clientes_Omie pelo nome (exato; um
+// "Novo trator"), sem telefone. Casamos com o cadastro Omie (NOVA + CASTRO) pelo nome (exato; um
 // nome começando pelo outro — o Omie às vezes tem CPF/sufixo no fim; ou 1 letra
 // de diferença, ex.: UGUCCIONE × UGUCCIONI). Achou → telefone E cidade vêm do Omie
 // (a cidade digitada pode estar errada). Homônimos: desempata pela cidade digitada.
@@ -3068,7 +3068,7 @@ function umaLetraDeDiferenca(a, b) {
 }
 async function loadClientesOmie() {
   try {
-    const rows = await supabaseFetchAll('Clientes_Omie', 'nome,telefone,cidade');
+    const rows = (await supabaseFetchAll('portal_nt_clientes_cadastro_omie', 'razao_social,telefone,cidade')).map(c => ({ nome: c.razao_social, telefone: c.telefone, cidade: c.cidade }));
     return rows.filter(c => nomeChave(c.nome).length > 2).map(c => {
       const m = String(c.cidade || '').match(/^(.*?)\s*\((\w{2})\)\s*$/);
       const tel = String(c.telefone || '').trim();

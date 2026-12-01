@@ -200,7 +200,7 @@ export default function NotasEntradaPage() {
     }
   }, [nf, fornecedor, descricao, contaParam]);
 
-  // Job "Resolver fornecedores": busca nome_emitente por CNPJ (Clientes_Omie + Omie)
+  // Job "Resolver fornecedores": busca nome_emitente por CNPJ (cadastro Omie + Omie)
   // em todo o histórico. Fire-and-forget no servidor; a tela só faz polling.
   const pollResolver = useCallback(() => {
     if (pollResolverRef.current) clearInterval(pollResolverRef.current);
@@ -261,7 +261,7 @@ export default function NotasEntradaPage() {
         <button onClick={exportarCSV} disabled={exportando} title="Baixa um CSV com todas as notas de entrada, item a item (todo o histórico desde 11/2022, respeitando os filtros de texto e a conta)." style={{ padding: '9px 16px', border: '1px solid #e0e0e0', background: '#fff', color: '#666', borderRadius: 8, fontSize: '.78rem', fontWeight: 600, cursor: exportando ? 'wait' : 'pointer', marginLeft: 'auto' }}>
           {exportando ? 'Gerando…' : 'Exportar CSV (todas as notas)'}
         </button>
-        <button onClick={iniciarResolver} disabled={resolver?.rodando} title="Busca o NOME de todos os fornecedores por CNPJ (Clientes_Omie + Omie) em todo o histórico, NOVA + CASTRO. Grava nome_emitente de forma permanente. Roda em segundo plano." style={{ padding: '9px 16px', border: '1px solid #e0e0e0', background: '#fff', color: '#666', borderRadius: 8, fontSize: '.78rem', fontWeight: 600, cursor: resolver?.rodando ? 'not-allowed' : 'pointer' }}>
+        <button onClick={iniciarResolver} disabled={resolver?.rodando} title="Busca o NOME de todos os fornecedores por CNPJ (cadastro Omie + Omie) em todo o histórico, NOVA + CASTRO. Grava nome_emitente de forma permanente. Roda em segundo plano." style={{ padding: '9px 16px', border: '1px solid #e0e0e0', background: '#fff', color: '#666', borderRadius: 8, fontSize: '.78rem', fontWeight: 600, cursor: resolver?.rodando ? 'not-allowed' : 'pointer' }}>
           {resolver?.rodando ? 'Resolvendo fornecedores…' : 'Resolver fornecedores (nomes)'}
         </button>
         <button onClick={iniciarBackfill} disabled={backfill?.rodando} style={{ padding: '9px 16px', border: '1px solid #e0e0e0', background: '#fff', color: '#666', borderRadius: 8, fontSize: '.78rem', fontWeight: 600, cursor: backfill?.rodando ? 'not-allowed' : 'pointer' }}>

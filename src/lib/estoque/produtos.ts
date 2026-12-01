@@ -37,7 +37,7 @@ export async function buscarVendasPeriodos(id: number | string, conta: ContaFilt
   };
 }
 
-/** Lista de vendas dos últimos ~12 meses + nomes de cliente (Clientes_Omie). */
+/** Lista de vendas dos últimos ~12 meses + nomes de cliente (cadastro Omie). */
 export async function buscarVendasLista(id: number | string, conta: ContaFiltro, limite = 15): Promise<VendaItem[]> {
   const y = new Date().getFullYear();
   const { data: vendasDB } = await filtroConta(
@@ -69,8 +69,8 @@ export async function buscarVendasLista(id: number | string, conta: ContaFiltro,
     const clienteMap: Record<string, string> = {};
     for (let i = 0; i < codsClientes.length; i += 50) {
       const lote = codsClientes.slice(i, i + 50);
-      const { data: clientes } = await supabase.from('Clientes_Omie').select('id,nome').in('id', lote);
-      if (clientes) clientes.forEach((c: { id: unknown; nome?: unknown }) => { clienteMap[String(c.id)] = String(c.nome || ''); });
+      const { data: clientes } = await supabase.from('portal_nt_clientes_cadastro_omie').select('cod_cli,razao_social').in('cod_cli', lote);
+      if (clientes) clientes.forEach((c: { cod_cli: unknown; razao_social?: unknown }) => { clienteMap[String(c.cod_cli)] = String(c.razao_social || ''); });
     }
     lista.forEach((v) => { v.cliente = clienteMap[v.codCliente] || ''; });
   }

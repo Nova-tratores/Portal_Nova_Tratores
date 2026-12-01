@@ -1,6 +1,6 @@
 // Notas de entrada (NF-e fornecedor): listagem cacheada no Supabase, contas a
 // pagar / DANFE via Omie, categorias Omie e backfill de enriquecimento (nome do
-// emitente via chave NFe → CNPJ → Clientes_Omie; categoria via cCodCateg).
+// emitente via chave NFe → CNPJ → cadastro Omie; categoria via cCodCateg).
 // Portado de /api/notas-entrada*, /contas-pagar-nf, /danfe, /omie-categorias.
 
 import { supabase, filtroConta } from './supabase';
@@ -144,16 +144,16 @@ export async function exportarItensNotasEntrada(
     offset += LOTE;
   }
 
-  // Resolve CNPJ -> nome via Clientes_Omie (coluna 'cpf/cnpj', formato BR), em lotes,
+  // Resolve CNPJ -> nome via cadastro Omie (portal_nt_clientes_cadastro_omie, cnpj_cpf formato BR), em lotes,
   // p/ preencher o fornecedor das notas ainda não enriquecidas (sem custo de Omie).
   const nomePorCnpj: Record<string, string> = {};
   const cnpjArr = [...cnpjs];
   for (let i = 0; i < cnpjArr.length; i += 100) {
     const lote = cnpjArr.slice(i, i + 100);
-    const { data } = await supabase.from('Clientes_Omie').select('nome,"cpf/cnpj"').in('cpf/cnpj', lote);
+    const { data } = await supabase.from('portal_nt_clientes_cadastro_omie').select('razao_social,cnpj_cpf').in('cnpj_cpf', lote);
     (data as Array<Record<string, unknown>> | null)?.forEach((c) => {
-      const doc = String(c['cpf/cnpj'] ?? '');
-      const nm = String(c.nome ?? '');
+      const doc = String(c.cnpj_cpf ?? '');
+      const nm = String(c.razao_social ?? '');
       if (doc && nm) nomePorCnpj[doc] = nm;
     });
   }
@@ -635,13 +635,13 @@ export async function enriquecerNotasMes(mes: number, ano: number, conta: ContaF
 
     const cnpjNomeMap: Record<string, string> = {};
     const cnpjArr = [...cnpjsUnicos];
-    s.etapa = 'buscando fornecedores em Clientes_Omie';
+    s.etapa = 'buscando fornecedores no cadastro Omie';
     for (const cnpj of cnpjArr) {
       if (backfillEnrStatus[k] !== s) return s;
       const fmt = fmtCnpjBR(cnpj);
       try {
-        const { data } = await supabase.from('Clientes_Omie').select('id,nome').filter('cpf/cnpj', 'eq', fmt).limit(1);
-        if (data && data[0] && data[0].nome) cnpjNomeMap[cnpj] = String(data[0].nome);
+        const { data } = await supabase.from('portal_nt_clientes_cadastro_omie').select('razao_social').eq('cnpj_cpf', fmt).limit(1);
+        if (data && data[0] && data[0].razao_social) cnpjNomeMap[cnpj] = String(data[0].razao_social);
       } catch { /* segue */ }
     }
 
@@ -725,7 +725,7 @@ export function iniciarBackfillEnriquecimento(mes: number, ano: number, conta: C
 
 // ===== Resolver fornecedores por CNPJ (job único, todo o histórico) =====
 // Diferente do enriquecimento por mês: varre TODAS as notas sem nome_emitente,
-// resolve cada CNPJ distinto UMA vez (Clientes_Omie em lote -> Omie API p/ o resto)
+// resolve cada CNPJ distinto UMA vez (cadastro Omie em lote -> Omie API p/ o resto)
 // e grava nome_emitente em massa por CNPJ. Idempotente: reprocessa só o que falta.
 export interface ResolverFornStatus {
   rodando: boolean;
@@ -790,17 +790,17 @@ async function resolverFornecedoresPorCnpj(contaFiltro: ContaFiltro): Promise<vo
       s.notas_sem_nome = (s.notas_sem_nome || 0) + [...idsPorCnpj.values()].reduce((a, b) => a + b.length, 0);
       s.cnpjs_distintos = (s.cnpjs_distintos || 0) + idsPorCnpj.size;
 
-      // 2a) Resolve nomes em lote via Clientes_Omie (barato, sem custo Omie).
+      // 2a) Resolve nomes em lote via cadastro Omie (barato, sem custo Omie).
       const cnpjArr = [...idsPorCnpj.keys()];
       const nomePorCnpj: Record<string, string> = {};
-      s.etapa = `resolvendo em Clientes_Omie (${conta})`;
+      s.etapa = `resolvendo no cadastro Omie (${conta})`;
       for (let i = 0; i < cnpjArr.length; i += 100) {
         if (resolverForn.atual !== s) return; // substituído/cancelado
         const lote = cnpjArr.slice(i, i + 100);
-        const { data } = await supabase.from('Clientes_Omie').select('nome,"cpf/cnpj"').in('cpf/cnpj', lote);
+        const { data } = await supabase.from('portal_nt_clientes_cadastro_omie').select('razao_social,cnpj_cpf').in('cnpj_cpf', lote);
         (data as Array<Record<string, unknown>> | null)?.forEach((c) => {
-          const doc = String(c['cpf/cnpj'] ?? '');
-          const nm = String(c.nome ?? '').trim();
+          const doc = String(c.cnpj_cpf ?? '');
+          const nm = String(c.razao_social ?? '').trim();
           if (doc && nm && !nomePorCnpj[doc]) { nomePorCnpj[doc] = nm; s.via_clientes_omie = (s.via_clientes_omie || 0) + 1; }
         });
       }

@@ -135,10 +135,10 @@ export async function calcularCurvaABC(
     const codsCli = lista.map((it) => it.codigo).filter((c) => c !== 'SEM_CLIENTE');
     for (let i = 0; i < codsCli.length; i += 50) {
       const lote = codsCli.slice(i, i + 50);
-      const { data: clientes } = await supabase.from('Clientes_Omie').select('id,nome').in('id', lote);
+      const { data: clientes } = await supabase.from('portal_nt_clientes_cadastro_omie').select('cod_cli,razao_social').in('cod_cli', lote);
       if (clientes) {
         const map: Record<string, string> = {};
-        (clientes as Array<{ id: unknown; nome?: string }>).forEach((c) => { map[String(c.id)] = c.nome || ''; });
+        (clientes as Array<{ cod_cli: unknown; razao_social?: string }>).forEach((c) => { map[String(c.cod_cli)] = c.razao_social || ''; });
         lista.forEach((it) => { if (map[it.codigo]) it.descricao = map[it.codigo]; });
       }
     }

@@ -127,7 +127,7 @@ function fixUtf8(s: string | null): string | null {
 }
 
 // Fornecedor por NF de entrada: notas_entrada.emitente às vezes só tem
-// nCodEmp/cnpj_cpf (sem nome) — resolve o nome via Clientes_Omie pelo CNPJ.
+// nCodEmp/cnpj_cpf (sem nome) — resolve o nome via cadastro Omie pelo CNPJ.
 async function resolverFornecedoresPorNF(conta: Conta, nfs: string[]): Promise<Record<string, string>> {
   const map: Record<string, string> = {};
   if (nfs.length === 0) return map;
@@ -146,11 +146,11 @@ async function resolverFornecedoresPorNF(conta: Conta, nfs: string[]): Promise<R
   if (semNome.length > 0) {
     const cnpjs = [...new Set(semNome.map((x) => x.cnpj))];
     const { data: clientes } = await supabase
-      .from('Clientes_Omie').select('nome,"cpf/cnpj"').in('"cpf/cnpj"', cnpjs);
+      .from('portal_nt_clientes_cadastro_omie').select('razao_social,cnpj_cpf').in('cnpj_cpf', cnpjs);
     const porCnpj: Record<string, string> = {};
     for (const c of (clientes || []) as any[]) {
-      const doc = c['cpf/cnpj'];
-      if (doc && c.nome) porCnpj[String(doc)] = c.nome;
+      const doc = c.cnpj_cpf;
+      if (doc && c.razao_social) porCnpj[String(doc)] = c.razao_social;
     }
     for (const x of semNome) {
       if (porCnpj[x.cnpj]) map[x.nf] = porCnpj[x.cnpj];
@@ -244,8 +244,8 @@ export async function obterMovimentacaoProduto(
       const cods = [...new Set(((vRows || []) as any[]).map((v) => String(v.codigo_cliente || '')).filter(Boolean))];
       const nomePorCod: Record<string, string> = {};
       if (cods.length > 0) {
-        const { data: cli } = await supabase.from('Clientes_Omie').select('id,nome').in('id', cods);
-        for (const c of (cli || []) as any[]) nomePorCod[String(c.id)] = String(c.nome || '');
+        const { data: cli } = await supabase.from('portal_nt_clientes_cadastro_omie').select('cod_cli,razao_social').in('cod_cli', cods);
+        for (const c of (cli || []) as any[]) nomePorCod[String(c.cod_cli)] = String(c.razao_social || '');
       }
       for (const v of (vRows || []) as any[]) {
         const k = chaveNum(v.numero_pedido);

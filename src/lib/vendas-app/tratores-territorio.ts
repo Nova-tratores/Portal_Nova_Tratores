@@ -20,7 +20,7 @@ export function tratoresDoMunicipio(
   vendidos: TratorVendido[],
   localizados: TratorLocalizado[],
   codCarsDoMunicipio: Set<string>,
-  // cidade do trator já corrigida (cliente achado no Clientes_Omie — lib/vendas-app/tratores-cidade);
+  // cidade do trator já corrigida (cliente achado no cadastro Omie — lib/vendas-app/tratores-cidade);
   // sem ela, a digitada no controle de revisões
   cidadeDe: (t: TratorVendido) => string = (t) => chaveMunicipio(t.Cidade),
 ) {

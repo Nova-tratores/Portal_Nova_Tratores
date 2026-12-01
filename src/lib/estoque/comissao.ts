@@ -682,15 +682,15 @@ export async function listarVendas(
     offset += 1000;
   }
 
-  // 2b. Enriquece nome_cliente faltante via Clientes_Omie
+  // 2b. Enriquece nome_cliente faltante via cadastro Omie (NOVA + CASTRO)
   const codsClienteFaltando = Array.from(new Set(
     vendas.filter((v) => !v.nome_cliente && v.codigo_cliente).map((v) => String(v.codigo_cliente)),
   ));
   const nomeClienteMap: Record<string, string | null> = {};
   for (let i = 0; i < codsClienteFaltando.length; i += 200) {
     const lote = codsClienteFaltando.slice(i, i + 200);
-    const { data: cls } = await supabase.from('Clientes_Omie').select('id,nome').in('id', lote);
-    if (cls) (cls as Array<{ id: unknown; nome?: string }>).forEach((cl) => { nomeClienteMap[String(cl.id)] = cl.nome || null; });
+    const { data: cls } = await supabase.from('portal_nt_clientes_cadastro_omie').select('cod_cli,razao_social').in('cod_cli', lote);
+    if (cls) (cls as Array<{ cod_cli: unknown; razao_social?: string }>).forEach((cl) => { nomeClienteMap[String(cl.cod_cli)] = cl.razao_social || null; });
   }
 
   // 2c. Enriquece CMC faltante via cmc_historico do mes
