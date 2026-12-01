@@ -1,5 +1,5 @@
 'use client';
-import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
+import { useRotaInterna, rotaNova } from '@/lib/rotas/useRotaInterna'
 // Módulo Remessas (18/11/2026): Em aberto · Demonstrações · Histórico · Nova demonstração.
 // ?aba=abertas|demos|historico|nova · ?ficha=nova-<idRemessa> abre a ficha.
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -92,7 +92,7 @@ export default function TelaRemessas({ escopo = 'maquinas' }: { escopo?: EscopoR
   const trocarUrl = useCallback((patch: Record<string, string | null>) => {
     const u = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(patch)) { if (v) u.set(k, v); else u.delete(k); }
-    router.replace(`${pathname}${u.toString() ? `?${u}` : ''}`, { scroll: false });
+    router.replace(`${rotaNova(pathname)}${u.toString() ? `?${u}` : ''}`, { scroll: false });
   }, [router, sp, pathname]);
   const irAba = (a: Aba) => { setAba(a); trocarUrl({ rm: a === abaPadrao ? null : a }); };
   const abrir = (l: { conta: string; idRemessa: number } | null) => {

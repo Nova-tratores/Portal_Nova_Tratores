@@ -16,6 +16,12 @@ describe('busca de telas do dashboard', () => {
   it('sinônimo encontra a tela', () => {
     expect(buscarTelas(TELAS, 'cotação').some((t) => t.href === '/requisicoes')).toBe(true)
   })
+  it('"fila" acha a Minha fila da Central de Trabalho (José, 01/12/2026)', () => {
+    expect(buscarTelas(TELAS, 'fila')[0].href).toBe('/fila')
+  })
+  it('as telas da Inteligência de Vendas estão na busca', () => {
+    expect(buscarTelas(TELAS, 'concorrência').some((t) => t.href === '/inteligencia-vendas/concorrencia')).toBe(true)
+  })
   it('busca vazia não traz nada', () => {
     expect(buscarTelas(TELAS, '   ')).toEqual([])
   })

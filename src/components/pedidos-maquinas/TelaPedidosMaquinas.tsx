@@ -1,5 +1,5 @@
 'use client';
-import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
+import { useRotaInterna, rotaNova } from '@/lib/rotas/useRotaInterna'
 // Pedidos de Máquinas: o "PPV" do Comercial. Quadro (arrasta de fase) · Relação · Painel.
 // Mora numa aba de /propostas (?aba=pedidos — pedido do usuário, 13/11/2026).
 // ?pvm=PVM-0001 abre o pedido; ?vista=relacao|painel; ?proposta=<id> cria um pedido já importando a proposta.
@@ -53,7 +53,7 @@ export default function TelaPedidosMaquinas({ embutida = false }: { embutida?: b
   const trocarUrl = useCallback((patch: Record<string, string | null>) => {
     const u = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(patch)) { if (v) u.set(k, v); else u.delete(k); }
-    router.replace(`${pathname}${u.toString() ? `?${u}` : ''}`, { scroll: false });
+    router.replace(`${rotaNova(pathname)}${u.toString() ? `?${u}` : ''}`, { scroll: false });
   }, [router, sp, pathname]);
 
   const abrir = (id: string | null) => { setAberto(id); trocarUrl({ pvm: id }); };
