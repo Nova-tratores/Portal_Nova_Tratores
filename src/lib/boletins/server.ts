@@ -353,7 +353,7 @@ export async function resumoCampanhas() {
     if (!porBoletim.has(m.boletim_id)) porBoletim.set(m.boletim_id, new Map());
     porBoletim.get(m.boletim_id)!.set(m.chassi, m.status);
   }
-  return ((data || []) as Linha[]).filter((b) => temListaDeTratores(b as { exige_acao: boolean; modelos: string[] })).map((b) => {
+  return ((data || []) as Linha[]).filter((b) => temListaDeTratores(b as { tipo: string; exige_acao: boolean; modelos: string[] })).map((b) => {
     const lista = tratoresDoBoletim(tratores, { modelos: b.modelos || [], chassi_corte: b.chassi_corte, chassi_afetados: b.chassi_afetados, chassi_inclusivo: b.chassi_inclusivo });
     const st = porBoletim.get(b.id) || new Map();
     const pend = lista.filter((t) => (st.get(t.chassi) || 'pendente') === 'pendente').length;
