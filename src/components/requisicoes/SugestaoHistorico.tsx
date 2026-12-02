@@ -5,7 +5,8 @@
 //  - aviso de requisição parecida aberta nos últimos 15 dias
 import React, { useMemo } from 'react';
 import { mascaraDinheiro } from '@/lib/requisicoes/campos';
-import { brl, normalizarTipo, parecidas, ROTULO_FASE, sugerir, valorReq, type Req } from '@/lib/requisicoes/inteligencia';
+import FornecedorBusca from './FornecedorBusca';
+import { brl, parecidas, ROTULO_FASE, sugerir, valorReq, type Req } from '@/lib/requisicoes/inteligencia';
 
 const fmtBR = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -19,17 +20,6 @@ export default function SugestaoHistorico({ historico, tipo, veiculo, titulo, fo
   const hoje = useMemo(() => new Date(), []);
   const sug = useMemo(() => (tipo ? sugerir(historico, { tipo, veiculo }) : null), [historico, tipo, veiculo]);
   const iguais = useMemo(() => (tipo ? parecidas(historico, { tipo, veiculo, titulo }, hoje) : []), [historico, tipo, veiculo, titulo, hoje]);
-  // nomes de fornecedor já usados nesse tipo, para o autocompletar
-  const nomes = useMemo(() => {
-    const t = normalizarTipo(tipo);
-    const m = new Map<string, number>();
-    for (const r of historico) {
-      const f = String(r.fornecedor || '').trim();
-      if (!f) continue;
-      m.set(f, (m.get(f) || 0) + (normalizarTipo(r.tipo) === t ? 5 : 1));
-    }
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([f]) => f);
-  }, [historico, tipo]);
   if (!tipo) return null;
 
   const caixa: React.CSSProperties = { border: '1px solid var(--border, #e2e8f0)', borderRadius: 16, padding: '14px 16px', background: 'var(--surface, #fefefe)' };
@@ -77,10 +67,8 @@ export default function SugestaoHistorico({ historico, tipo, veiculo, titulo, fo
           </div>
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3" style={{ marginTop: 10 }}>
-          <div>
-            <input list="req-fornecedores-hist" value={fornecedor} onChange={(e) => onFornecedor(e.target.value)} placeholder="Fornecedor" className={campo} />
-            <datalist id="req-fornecedores-hist">{nomes.map((n) => <option key={n} value={n} />)}</datalist>
-          </div>
+          {/* só do cadastro de Fornecedores (02/12/2026): não achou → "Cadastrar" pesquisa o CNPJ e cadastra ali */}
+          <FornecedorBusca valor={fornecedor} onChange={(nome) => onFornecedor(nome)} placeholder="Fornecedor (do cadastro)" />
           <input value={valor} inputMode="numeric" placeholder="Valor (R$)" className={campo}
             onChange={(e) => onValor(mascaraDinheiro(e.target.value))} />
         </div>

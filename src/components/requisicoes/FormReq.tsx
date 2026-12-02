@@ -13,6 +13,7 @@ import { faltaParaAutorizar, LIMITE_AUTORIZACAO, semAutorizacao } from '@/lib/re
 import { parseValorBR } from '@/lib/requisicoes/autorizacao';
 import MaisInformacoesReq, { MAIS_INFO_VAZIO, dadosDosItens, type MaisInfo } from './MaisInformacoesReq';
 import EscolherAutorizador from './EscolherAutorizador';
+import { carregarFornecedores } from './FornecedorBusca';
 import { parecidas } from '@/lib/requisicoes/inteligencia';
 
 /** Chave do rascunho da nova requisição (a página apaga depois de criar). */
@@ -233,8 +234,19 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
     } catch { /* sem dados do técnico — segue manual */ }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Fornecedor só do cadastro (02/12/2026): nome digitado, sugerido pelo histórico ou lido do link
+    // precisa existir em Fornecedores. Remuneração é a exceção: quem recebe é a própria pessoa.
+    const fornEscolhido = (mais.fornecedor.trim() || formData.fornecedor.trim());
+    if (fornEscolhido && !ehRemuneracao) {
+      const sem = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+      const cadastro = await carregarFornecedores().catch(() => null);
+      if (cadastro && !cadastro.some(f => sem(f.nome) === sem(fornEscolhido))) {
+        alert(`O fornecedor "${fornEscolhido}" não está no cadastro.\n\nEscolha um da lista ou clique em "Cadastrar" no campo do fornecedor (ou deixe em branco para pôr depois).`);
+        return;
+      }
+    }
     // Veicular Manutenção: placa + HODÔMETRO são obrigatórios — a requisição
     // abre sozinha uma PENDÊNCIA na Frota pro mesmo carro (com o km), que
     // fecha quando a requisição chegar ao financeiro.
@@ -334,7 +346,7 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
               <label className={labelStyle}>Tipo</label>
               <select required onChange={e => setFormData({...formData, tipo: e.target.value})} className={inputStyle}>
                 <option value="" className="bg-white">Selecione...</option>
-                {["Peças", "Alimentação", "Serviço de Terceiros", "Almoxarifado", "Ferramenta", "Insumo Infra", "Veicular Abastecimento", "Veicular Manutenção", "Trator Abastecimento", "Quadri Abastecimento", "Hospedagem", "Remuneração"].map(t => <option key={t} value={t} className="bg-white">{t}</option>)}
+                {["Peças", "Alimentação", "Serviço de Terceiros", "Almoxarifado", "Ferramenta", "Insumo Infra", "Veicular Abastecimento", "Veicular Manutenção", "Trator Abastecimento", "Quadri Abastecimento", "Hospedagem", "Pedágio", "Remuneração"].map(t => <option key={t} value={t} className="bg-white">{t}</option>)}
               </select>
             </div>
             <div ref={solRef} className="relative">

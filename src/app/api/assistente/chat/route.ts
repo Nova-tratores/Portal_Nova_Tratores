@@ -162,7 +162,7 @@ const TOOLS = [
         type: "object",
         properties: {
           titulo: { type: "string", description: "Título/descrição curta da requisição, ex.: Parafuso para o M250" },
-          tipo: { type: "string", enum: ["Peças", "Alimentação", "Serviço de Terceiros", "Almoxarifado", "Ferramenta", "Insumo Infra", "Veicular Abastecimento", "Veicular Manutenção", "Trator Abastecimento", "Quadri Abastecimento", "Hospedagem"], description: "Tipo — escolha a opção que mais se encaixa. Peça de máquina = 'Peças'. OBRIGATÓRIO." },
+          tipo: { type: "string", enum: ["Peças", "Alimentação", "Serviço de Terceiros", "Almoxarifado", "Ferramenta", "Insumo Infra", "Veicular Abastecimento", "Veicular Manutenção", "Trator Abastecimento", "Quadri Abastecimento", "Hospedagem", "Pedágio"], description: "Tipo — escolha a opção que mais se encaixa. Peça de máquina = 'Peças'. OBRIGATÓRIO." },
           setor: { type: "string", enum: ["Trator-Loja", "Trator-Cliente", "Oficina", "Comercial"], description: "Setor destino. Trator do cliente = 'Trator-Cliente'; trator da loja = 'Trator-Loja'. OBRIGATÓRIO." },
           solicitante: { type: "string", description: "Quem pediu (primeiro nome basta, ex.: Nicolas). Será casado com a lista de usuários. OBRIGATÓRIO." },
           obs: { type: "string", description: "Motivo/explicação da requisição — POR QUE precisa (ex.: quebrou com o cliente usando). OBRIGATÓRIO." },
@@ -728,7 +728,7 @@ async function execTool(origin: string, name: string, args: any, ctx?: { isAdmin
       const norm = (s: any) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
       // Opções fixas dos dropdowns (iguais ao FormReq) — o assistente NÃO inventa, casa com a mais próxima
-      const TIPOS_REQ = ["Peças", "Alimentação", "Serviço de Terceiros", "Almoxarifado", "Ferramenta", "Insumo Infra", "Veicular Abastecimento", "Veicular Manutenção", "Trator Abastecimento", "Quadri Abastecimento", "Hospedagem"];
+      const TIPOS_REQ = ["Peças", "Alimentação", "Serviço de Terceiros", "Almoxarifado", "Ferramenta", "Insumo Infra", "Veicular Abastecimento", "Veicular Manutenção", "Trator Abastecimento", "Quadri Abastecimento", "Hospedagem", "Pedágio"];
       const SETORES_REQ = ["Trator-Loja", "Trator-Cliente", "Oficina", "Comercial"];
       const casa = (val: any, opts: string[]) => {
         const v = norm(val);
