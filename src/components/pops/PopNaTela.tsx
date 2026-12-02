@@ -6,6 +6,7 @@
 // (pops_processos.tela). Vale a tela mais específica: /pos/modelos-fiscais mostra só o processo dela.
 // Nada é guardado aqui: a lista e a explicação vêm de /api/pops/na-tela (espelho do módulo /pops).
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { ClipboardCheck } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
@@ -151,8 +152,12 @@ export function Janela({ itens, onFechar, topo, onMudou }: { itens: Item[]; onFe
   }, [onFechar])
   const valendo = itens.filter((i) => i.valendo).length
 
-  return (
+  // 02/12/2026: a janela leva o próprio CSS (o modal do líder abre no dashboard, onde o ícone POP não
+  // existe e o CSS não carregava: a janela aparecia "sem fundo" por cima de tudo) e vai direto pro
+  // <body> (createPortal), fora da barra de cima, que é sticky com zIndex 50 e prendia a janela embaixo.
+  return createPortal(
     <>
+      <style>{CSS}</style>
       <div className="pnt-fundo" onClick={onFechar} />
       <div className="pnt-janela" role="dialog" aria-modal="true" aria-label="Procedimentos desta tela">
         <div className="pnt-topo">
@@ -176,7 +181,8 @@ export function Janela({ itens, onFechar, topo, onMudou }: { itens: Item[]; onFe
           )}
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   )
 }
 
