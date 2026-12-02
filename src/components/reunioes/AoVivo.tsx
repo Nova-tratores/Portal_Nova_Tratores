@@ -6,13 +6,15 @@
 // • Todo mundo vê QUEM está na transmissão (nomes vêm do ingresso conferido).
 // • A GRAVAÇÃO é do PC da sala e junta tudo num vídeo só: a sala em tela cheia + quem entrou em
 //   quadradinhos com o nome, e o som de todos misturado. Sobe em partes de 5 min para o bucket privado
-//   `reunioes-gravacoes` do Supabase (o robô apaga depois de 60 dias). Cada parte pode ser baixada.
+//   `reunioes-gravacoes` do Supabase (fica para sempre — 02/12/2026). Cada parte pode ser baixada.
+// • Quem VÊ a gravação: só o Dev, o secretário e quem eles marcarem (ou "todos do portal") — 02/12/2026.
 // Ligação direta navegador↔navegador (WebRTC); o "aperto de mão" passa pelo canal em tempo real do Supabase.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Video, VideoOff, Radio, Eye, Send, Circle, PlayCircle, Loader2, Download, Mic, Users, Trash2, Maximize, ChevronRight } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { chamar } from './comum'
 import PlayerGravacao from './PlayerGravacao'
+import SeletorPessoas from './SeletorPessoas'
 
 const ICE: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]
 const MAX_REMOTOS = 3                 // José: "no máximo 2 online"; 1 de folga
@@ -62,12 +64,14 @@ function VideoDe({ stream, mudo, className }: { stream: MediaStream | null; mudo
   return <video ref={ref} className={className} playsInline autoPlay muted={mudo} />
 }
 
-export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, visibilidade = 'participantes', podeVerGravacoes = true, podeEscolherVisibilidade = false, meuNome, perguntasIniciais, gravacoes, encerrada, onGravou }: {
+export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, visibilidade = 'escolhidos', pessoasGravacao = [], podeVerGravacoes = true, podeEscolherVisibilidade = false, meuNome, perguntasIniciais, gravacoes, encerrada, onGravou }: {
   reuniaoId: string
   /** só Dev apaga gravação (o servidor confere) */
   podeApagar?: boolean
-  /** quem vê a gravação (escolhido depois de fechar a reunião) */
-  visibilidade?: 'participantes' | 'todos'
+  /** quem vê a gravação (Dev ou secretário escolhem depois de fechar a reunião) */
+  visibilidade?: 'escolhidos' | 'todos'
+  /** pessoas marcadas para ver (quando 'escolhidos') */
+  pessoasGravacao?: string[]
   podeVerGravacoes?: boolean
   podeEscolherVisibilidade?: boolean
   podeTransmitir: boolean
@@ -379,8 +383,11 @@ export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, 
     }
   }
 
-  const escolherVisibilidade = async (valor: 'participantes' | 'todos') => {
-    try { await chamar(`/api/reunioes/${reuniaoId}/gravacao`, { json: { acao: 'visibilidade', valor } }); onGravou() }
+  // guarda na hora a cada marcação; a lista local evita "piscar" enquanto a reunião recarrega
+  const [pessoasSel, setPessoasSel] = useState<string[]>(pessoasGravacao)
+  useEffect(() => { setPessoasSel(pessoasGravacao) }, [pessoasGravacao.join(',')])   // eslint-disable-line react-hooks/exhaustive-deps
+  const escolherVisibilidade = async (valor: 'escolhidos' | 'todos', pessoas = pessoasSel) => {
+    try { await chamar(`/api/reunioes/${reuniaoId}/gravacao`, { json: { acao: 'visibilidade', valor, pessoas } }); onGravou() }
     catch (e) { setAviso((e as Error).message) }
   }
 
@@ -408,7 +415,7 @@ export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, 
   }
 
   const alguemNoAr = !!noAr && agora - noAr.visto < 10_000 && papel !== 'transmitindo'
-  const recentes = gravacoes.filter((g) => agora - new Date(g.inicio).getTime() < 60 * 86400_000)
+  const recentes = gravacoes   // sem limite de dias desde 02/12/2026
   // Cada transmissão = UMA gravação (a parte 1 abre uma nova) — José, 17/11/2026: "melhora os nomes, está confuso"
   const grupos: GrupoGravacao[] = []
   for (const g of [...recentes].sort((a, b) => a.inicio.localeCompare(b.inicio))) {
@@ -523,7 +530,7 @@ export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', flex: '1 1 240px', fontSize: 13.5, color: 'var(--portal-text,#0f172a)' }}>
               <input type="checkbox" checked={gravar} onChange={(e) => setGravar(e.target.checked)} style={{ marginTop: 3 }} />
-              <span>Gravar esta reunião<span style={{ display: 'block', fontSize: 12.5, color: 'var(--portal-text-muted,#64748b)' }}>Grava a sala e quem entrar. Fica 60 dias e pode ser baixada.</span></span>
+              <span>Gravar esta reunião<span style={{ display: 'block', fontSize: 12.5, color: 'var(--portal-text-muted,#64748b)' }}>Grava a sala e quem entrar. Fica guardada e pode ser baixada. Depois, o secretário escolhe quem vê.</span></span>
             </label>
             <button className="av-btn cheio" style={{ ['--c' as string]: '#dc2626' }} onClick={() => void transmitir()}><Video size={15} /> Transmitir desta sala</button>
           </div>
@@ -560,18 +567,24 @@ export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, 
             <ChevronRight size={16} style={{ transform: verGravacoes ? 'rotate(90deg)' : 'none', transition: 'transform .2s', color: 'var(--portal-text-muted,#64748b)' }} />
             <span style={{ fontSize: 14.5, fontWeight: 500 }}>Gravações</span>
             <span style={{ fontSize: 12, padding: '1px 8px', borderRadius: 999, background: 'var(--portal-bg-secondary,#f1f5f9)', color: 'var(--portal-text-muted,#64748b)' }}>{grupos.length}</span>
-            <span style={{ fontSize: 12.5, color: 'var(--portal-text-muted,#64748b)' }}>· ficam 60 dias</span>
           </button>
           {podeEscolherVisibilidade && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--portal-text-secondary,#475569)' }}>
-              Quem vê a gravação:
-              {([['participantes', 'Só quem participou'], ['todos', 'Todos do portal']] as const).map(([v, t]) => (
-                <button key={v} className="av-btn peq" onClick={() => void escolherVisibilidade(v)}
-                  style={visibilidade === v ? { borderColor: '#2563eb', color: '#fefefe', background: '#2563eb' } : undefined}>{t}</button>
-              ))}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--portal-text-secondary,#475569)' }}>
+                Quem vê a gravação:
+                {([['escolhidos', 'Só quem eu escolher'], ['todos', 'Todos do portal']] as const).map(([v, t]) => (
+                  <button key={v} className="av-btn peq" onClick={() => void escolherVisibilidade(v)}
+                    style={visibilidade === v ? { borderColor: '#2563eb', color: '#fefefe', background: '#2563eb' } : undefined}>{t}</button>
+                ))}
+              </div>
+              {visibilidade === 'escolhidos' && <>
+                <SeletorPessoas valor={pessoasSel} placeholder="Digite o nome de quem pode ver…"
+                  onChange={(ids) => { setPessoasSel(ids); void escolherVisibilidade('escolhidos', ids) }} />
+                <span style={{ fontSize: 12.5, color: 'var(--portal-text-muted,#64748b)' }}>O Dev e o secretário sempre veem. Os participantes só veem se estiverem marcados aqui.</span>
+              </>}
             </div>
           )}
-          {!podeVerGravacoes && verGravacoes && <div style={{ fontSize: 13.5, color: 'var(--portal-text-muted,#64748b)' }}>Esta gravação é só para quem participou da reunião.</div>}
+          {!podeVerGravacoes && verGravacoes && <div style={{ fontSize: 13.5, color: 'var(--portal-text-muted,#64748b)' }}>Esta gravação é só para quem o secretário liberou.</div>}
           {verGravacoes && podeVerGravacoes && <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {grupos.map((gr) => {

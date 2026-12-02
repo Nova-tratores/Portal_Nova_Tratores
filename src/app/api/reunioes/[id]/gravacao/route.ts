@@ -4,17 +4,17 @@
 // POST { acao: 'pergunta', texto }                     → pergunta escrita de quem assiste (evento da reunião)
 // POST { acao: 'ingresso' }                           → { ingresso, nome }  prova de login p/ entrar na transmissão (30 min)
 // POST { acao: 'conferir', ingresso }                → { usuario_id, nome }  o PC da sala confere antes de aceitar
-// POST { acao: 'visibilidade', valor: 'participantes'|'todos' } → quem criou/conduz, depois de fechar a reunião
+// POST { acao: 'visibilidade', valor: 'escolhidos'|'todos', pessoas?: uuid[] } → Dev ou secretário, depois de fechar a reunião
 // POST { acao: 'apagar', key }                        → só Dev: apaga a parte do bucket e da lista (fica no histórico)
-// GET  ?key=…[&baixar=1]                              → { url }  URL assinada p/ tocar ou BAIXAR (1 h); só até 60 dias
+// GET  ?key=…[&baixar=1]                              → { url }  URL assinada p/ tocar ou BAIXAR (1 h); guardada para sempre
 import { NextRequest, NextResponse } from 'next/server'
 import { createHmac, timingSafeEqual } from 'crypto'
 import { autenticar } from '@/lib/auth/server'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { temModuloTickets, registrarEvento } from '@/lib/tickets/server'
 import { podeConduzir } from '@/lib/reunioes/regras'
-import { carregarReuniao, podeVerReuniao, criadorDaReuniao } from '@/lib/reunioes/server'
-import { BUCKET_GRAVACOES, DIAS_GUARDA, chaveGravacao, garantirBucket, visibilidadeGravacao, podeVerGravacao, type GravacaoParte } from '@/lib/reunioes/gravacoes'
+import { carregarReuniao, podeVerReuniao, secretarioDe } from '@/lib/reunioes/server'
+import { BUCKET_GRAVACOES, chaveGravacao, garantirBucket, visibilidadeGravacao, pessoasDaGravacao, podeVerGravacao, podeEscolherQuemVe, type GravacaoParte } from '@/lib/reunioes/gravacoes'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -61,13 +61,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const lista = ((b.r.ticket.payload as { gravacoes?: GravacaoParte[] } | null)?.gravacoes || [])
   const g = lista.find((x) => x.key === key)
   if (!g) return erro('Gravação não encontrada', 404)
-  const vis = visibilidadeGravacao(b.r.ticket.payload)
-  const ok = podeVerGravacao(vis, {
-    participa: b.r.presencas.some((p) => p.usuario_id === b.auth.userId), conduz: podeConduzir(b.r.presencas, b.auth.userId, b.auth.isAdmin),
-    criador: vis === 'todos' ? false : (await criadorDaReuniao(id)) === b.auth.userId, admin: b.auth.isAdmin,
+  const ok = podeVerGravacao(visibilidadeGravacao(b.r.ticket.payload), {
+    escolhido: pessoasDaGravacao(b.r.ticket.payload).includes(b.auth.userId),
+    secretario: secretarioDe(b.r) === b.auth.userId, dev: b.auth.isDev,
   })
-  if (!ok) return erro('Esta gravação é só para quem participou da reunião.', 403)
-  if (Date.now() - new Date(g.inicio).getTime() > DIAS_GUARDA * 86400_000) return erro(`A gravação passou de ${DIAS_GUARDA} dias e foi apagada.`, 410)
+  if (!ok) return erro('Esta gravação é só para quem o secretário liberou.', 403)
   const baixar = req.nextUrl.searchParams.get('baixar') === '1'
   const nomeArq = `reuniao-${b.r.ticket.numero}-${g.inicio.slice(0, 10)}-parte${g.parte}.webm`
   const { data, error } = await supabaseAdmin.storage.from(BUCKET_GRAVACOES).createSignedUrl(key, 3600, baixar ? { download: nomeArq } : undefined)
@@ -94,18 +92,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // quem pode ver a reunião (já passou pelo login e por podeVerReuniao) ganha o ingresso
   if (acao === 'ingresso') return NextResponse.json({ ingresso: emitirIngresso(id, auth.userId), nome: await nomeDe(auth.userId) })
 
-  // quem vê a gravação: escolhido depois de fechar a reunião (José, 17/11/2026)
+  // quem vê a gravação: Dev ou secretário escolhem depois de fechar a reunião (José, 02/12/2026)
   if (acao === 'visibilidade') {
-    const valor = body.valor === 'todos' ? 'todos' : body.valor === 'participantes' ? 'participantes' : null
-    if (!valor) return erro('Escolha: participantes ou todos.')
-    const pode = podeConduzir(r.presencas, auth.userId, auth.isAdmin) || (await criadorDaReuniao(id)) === auth.userId
-    if (!pode) return erro('Só quem criou ou quem conduz escolhe quem vê a gravação.', 403)
+    const valor = body.valor === 'todos' ? 'todos' : body.valor === 'escolhidos' ? 'escolhidos' : null
+    if (!valor) return erro('Escolha: pessoas escolhidas ou todos.')
+    if (!podeEscolherQuemVe({ secretario: secretarioDe(r) === auth.userId, dev: auth.isDev })) return erro('Só o Dev ou o secretário (quem faz a ata) escolhe quem vê a gravação.', 403)
     if (!['ata_rascunho', 'ata_publicada'].includes(r.ticket.reuniao_etapa || '')) return erro('Feche a reunião primeiro.', 409)
+    const uuid = /^[0-9a-f-]{36}$/i
     const { data: t } = await supabaseAdmin.from('tickets').select('payload').eq('id', id).single()
-    const payload = { ...((t?.payload as Record<string, unknown>) || {}), gravacao_visibilidade: valor }
+    const antes = (t?.payload as Record<string, unknown>) || {}
+    const pessoas = Array.isArray(body.pessoas)
+      ? [...new Set((body.pessoas as unknown[]).filter((x): x is string => typeof x === 'string' && uuid.test(x)))].slice(0, 200)
+      : pessoasDaGravacao(antes)
+    const payload = { ...antes, gravacao_visibilidade: valor, gravacao_pessoas: pessoas }
     const { error } = await supabaseAdmin.from('tickets').update({ payload }).eq('id', id)
     if (error) return erro(error.message, 500)
-    await registrarEvento(id, auth.userId, 'edicao', { campo: 'gravacao_visibilidade', para: valor })
+    await registrarEvento(id, auth.userId, 'edicao', { campo: 'gravacao_visibilidade', para: valor, pessoas })
     return NextResponse.json({ ok: true })
   }
 

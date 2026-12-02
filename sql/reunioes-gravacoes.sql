@@ -1,4 +1,6 @@
 -- REUNIÕES — gravação da transmissão ao vivo (17/11/2026). Projeto do PORTAL (citrhumdkfivdzbmayde).
+-- 02/12/2026: gravações agora ficam PARA SEMPRE. O robô abaixo virou "não faz nada"; para desligar de vez:
+--   update agendamentos set ativo = false where chave = 'reunioes-gravacoes-limpar';
 -- Rodar depois do deploy. Sem este SQL: o bucket é criado sozinho na 1ª gravação, mas nada apaga
 -- as gravações com mais de 60 dias.
 

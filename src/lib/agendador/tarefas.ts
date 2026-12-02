@@ -237,13 +237,9 @@ export const TAREFAS: Record<string, Tarefa> = {
     return resumoDoDia();
   },
 
-  // Reuniões: gravações ao vivo ficam 60 dias no bucket `reunioes-gravacoes` (José, 17/11/2026).
-  'reunioes-gravacoes-limpar': async () => {
-    if (desligada('REUNIOES_GRAVACOES_LIMPAR')) return { pular: 'desligado (REUNIOES_GRAVACOES_LIMPAR=off)' };
-    const { limparGravacoesAntigas } = await import('@/lib/reunioes/gravacoes');
-    const r = await limparGravacoesAntigas();
-    return { resumo: r.apagadas ? `${r.apagadas} partes apagadas de ${r.reunioes} reuniões (${Math.round(r.bytes / 1048576)} MB)` : 'nada com mais de 60 dias' };
-  },
+  // Reuniões: gravações agora ficam PARA SEMPRE (José, 02/12/2026). O robô ficou sem trabalho; continua
+  // aqui só para não dar erro se o agendamento ainda estiver ativo no banco.
+  'reunioes-gravacoes-limpar': async () => ({ pular: 'gravações das reuniões ficam para sempre (02/12/2026)' }),
 
   'ppv-precos-sync': async () => {
     if (desligada('PPV_PRECOS_SYNC')) return { pular: 'desligado (PPV_PRECOS_SYNC=off)' };
