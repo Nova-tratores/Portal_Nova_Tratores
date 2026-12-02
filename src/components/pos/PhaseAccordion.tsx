@@ -294,35 +294,35 @@ function PainelCobranca({ osId, onPhaseChange, onStatus }: { osId: string; onPha
           return (
             <div style={{ border: `1.5px solid ${resp ? "#4ADE80" : "#FBBF24"}`, background: resp ? "rgba(74,222,128,0.12)" : "rgba(251,191,36,0.12)", borderRadius: 11, padding: "9px 11px", boxShadow: "0 1px 3px rgba(0,0,0,0.07)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ flex: 1, fontWeight: 800, color: corTexto, fontSize: 12 }}>
+                <span style={{ flex: 1, fontWeight: 800, color: corTexto, fontSize: 'var(--fs-xs)' }}>
                   <i className={resp ? "fas fa-comment-dots" : "fas fa-hourglass-half"} style={{ marginRight: 5 }} />
                   {resp ? "Cliente respondeu!" : "Aguardando cliente responder"}
                 </span>
                 <button onClick={carregarStatus} title="Conferir agora se o cliente respondeu"
-                  style={{ border: "none", background: "transparent", color: corTexto, cursor: "pointer", fontSize: 11, padding: 2 }}>
+                  style={{ border: "none", background: "transparent", color: corTexto, cursor: "pointer", fontSize: 'var(--fs-xs)', padding: 2 }}>
                   <i className={atualizandoStatus ? "fas fa-spinner fa-spin" : "fas fa-sync-alt"} />
                 </button>
               </div>
-              <div style={{ fontSize: 10.5, color: corTexto, opacity: 0.75, marginTop: 2 }}>
+              <div style={{ fontSize: 'var(--fs-xs)', color: corTexto, opacity: 0.75, marginTop: 2 }}>
                 Enviada{statusEnvio.quando ? ` ${statusEnvio.quando}` : ""}{statusEnvio.para ? ` pra ${statusEnvio.para}` : ""}
               </div>
               {resp && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 5, marginTop: 7 }}>
                   {resp.map((m, i) => (
                     <div key={i} style={{ background: "var(--surface, #fefefe)", border: "1px solid rgba(22,101,52,0.25)", borderRadius: "10px 10px 10px 3px", padding: "6px 9px", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }}>
-                      <div style={{ fontSize: 12, color: "var(--texto, #1F2937)", whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 84, overflowY: "auto" }}>{m.texto}</div>
-                      <div style={{ fontSize: 9.5, color: "#94A3B8", textAlign: "right", marginTop: 2 }}>{m.quando}</div>
+                      <div style={{ fontSize: 'var(--fs-xs)', color: "var(--texto, #1F2937)", whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 84, overflowY: "auto" }}>{m.texto}</div>
+                      <div style={{ fontSize: 'var(--fs-xs)', color: "#94A3B8", textAlign: "right", marginTop: 2 }}>{m.quando}</div>
                     </div>
                   ))}
                 </div>
               )}
               <button onClick={concluir}
-                style={{ width: "100%", marginTop: 8, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "8px 10px", borderRadius: 9, border: "none", background: confirmaConcluir ? "#B45309" : "linear-gradient(135deg, #16A34A, #15803D)", color: "#fff", fontSize: 12, fontWeight: 800, cursor: "pointer", boxShadow: "0 2px 6px rgba(21,128,61,0.35)" }}>
+                style={{ width: "100%", marginTop: 8, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "8px 10px", borderRadius: 9, border: "none", background: confirmaConcluir ? "#B45309" : "linear-gradient(135deg, #16A34A, #15803D)", color: "#fff", fontSize: 'var(--fs-xs)', fontWeight: 800, cursor: "pointer", boxShadow: "0 2px 6px rgba(21,128,61,0.35)" }}>
                 <i className={confirmaConcluir ? "fas fa-exclamation-circle" : "fas fa-flag-checkered"} />
                 {confirmaConcluir ? "Clica de novo pra confirmar" : "Tudo certo — mover pra Concluída"}
               </button>
               <button onClick={abrir}
-                style={{ width: "100%", marginTop: 4, border: "none", background: "transparent", color: corTexto, opacity: 0.8, fontSize: 11, fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}>
+                style={{ width: "100%", marginTop: 4, border: "none", background: "transparent", color: corTexto, opacity: 0.8, fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}>
                 cobrar de novo
               </button>
             </div>
@@ -330,12 +330,12 @@ function PainelCobranca({ osId, onPhaseChange, onStatus }: { osId: string; onPha
         })() : (
         <>
           <button onClick={abrir}
-            style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "7px 10px", borderRadius: 7, border: "none", background: "#A16207", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+            style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "7px 10px", borderRadius: 7, border: "none", background: "#A16207", color: "#fff", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer" }}>
             <i className="fas fa-comment-dollar" /> Cobrar cliente (Tratorilson)
           </button>
           {/* Contato vinculado ao CNPJ — já dá pra saber QUEM é antes de cobrar */}
           {statusEnvio && (
-            <div style={{ fontSize: 10.5, color: "#64748B", marginTop: 4, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <div style={{ fontSize: 'var(--fs-xs)', color: "#64748B", marginTop: 4, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {statusEnvio.contato ? (
                 <>
                   <i className="fab fa-whatsapp" style={{ color: "#15803D", marginRight: 4 }} />
@@ -352,7 +352,7 @@ function PainelCobranca({ osId, onPhaseChange, onStatus }: { osId: string; onPha
         </>
         )
       ) : (
-        <div style={{ border: "1px solid var(--border, #E2E8F0)", background: "var(--surface, #fff)", borderRadius: 10, padding: "9px 11px", fontSize: 12 }}>
+        <div style={{ border: "1px solid var(--border, #E2E8F0)", background: "var(--surface, #fff)", borderRadius: 10, padding: "9px 11px", fontSize: 'var(--fs-xs)' }}>
           {carregando && <div style={{ color: "#64748B", fontWeight: 600 }}><i className="fas fa-spinner fa-spin" /> Buscando contatos e valores no Omie…</div>}
           {erro && <div style={{ color: "#B91C1C", fontWeight: 600, marginBottom: 6 }}>{erro}</div>}
           {dados && (
@@ -361,16 +361,16 @@ function PainelCobranca({ osId, onPhaseChange, onStatus }: { osId: string; onPha
                   pra quem está escolhendo/vinculando contato saber que já foi */}
               {statusEnvio?.enviada && !enviada && (
                 <div style={{ border: `1px solid ${statusEnvio.respostas?.length ? "#4ADE80" : "#FBBF24"}`, background: statusEnvio.respostas?.length ? "rgba(74,222,128,0.12)" : "rgba(251,191,36,0.12)", borderRadius: 8, padding: "6px 9px", marginBottom: 7 }}>
-                  <div style={{ fontWeight: 800, fontSize: 11.5, color: statusEnvio.respostas?.length ? "#166534" : "#92400E" }}>
+                  <div style={{ fontWeight: 800, fontSize: 'var(--fs-xs)', color: statusEnvio.respostas?.length ? "#166534" : "#92400E" }}>
                     <i className={statusEnvio.respostas?.length ? "fas fa-comment-dots" : "fas fa-exclamation-triangle"} style={{ marginRight: 5 }} />
                     Este serviço JÁ FOI COBRADO{statusEnvio.quando ? ` ${statusEnvio.quando}` : ""}{statusEnvio.para ? ` pra ${statusEnvio.para}` : ""}
                   </div>
                   {statusEnvio.respostas?.length ? (
-                    <div style={{ fontSize: 11, color: "#166534", marginTop: 2, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: "#166534", marginTop: 2, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                       Ele respondeu: “{statusEnvio.respostas[statusEnvio.respostas.length - 1].texto.slice(0, 160)}”
                     </div>
                   ) : (
-                    <div style={{ fontSize: 11, color: "#A16207", marginTop: 2 }}>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: "#A16207", marginTop: 2 }}>
                       Ainda sem resposta — enviar de novo manda OUTRA mensagem pro contato escolhido.
                     </div>
                   )}
@@ -382,7 +382,7 @@ function PainelCobranca({ osId, onPhaseChange, onStatus }: { osId: string; onPha
               </div>
               {dados.avisoContatos && <div style={{ color: "#B45309", marginTop: 5 }}>{dados.avisoContatos}</div>}
               {dados.pedidos?.length > 0 && (
-                <div style={{ color: "#64748B", marginTop: 3, fontSize: 11 }}>
+                <div style={{ color: "#64748B", marginTop: 3, fontSize: 'var(--fs-xs)' }}>
                   {dados.pedidos.map((p: any) => `PV ${String(p.numero || "").replace(/^0+/, "")} (${/castro/i.test(p.empresa) ? "Castro" : "Nova"})`).join(" · ")}
                 </div>
               )}
@@ -391,10 +391,10 @@ function PainelCobranca({ osId, onPhaseChange, onStatus }: { osId: string; onPha
               ))}
               {dados.contatos?.length > 0 && (
                 <div style={{ marginTop: 7 }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: "#94A3B8" }}>Vai pra quem (NovaZap):</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: "#94A3B8" }}>Vai pra quem (NovaZap):</div>
                   {dados.contatos.length > 1 ? (
                     <select value={contatoSel} onChange={(e) => setContatoSel(Number(e.target.value))}
-                      style={{ width: "100%", marginTop: 3, fontSize: 12, padding: "4px 6px", border: "1px solid var(--border, #E2E8F0)", borderRadius: 6 }}>
+                      style={{ width: "100%", marginTop: 3, fontSize: 'var(--fs-xs)', padding: "4px 6px", border: "1px solid var(--border, #E2E8F0)", borderRadius: 6 }}>
                       {dados.contatos.map((c: any) => (
                         <option key={c.id} value={c.id}>{c.nome || "Contato"}{c.cargo ? ` · ${c.cargo}` : ""}{c.telefone ? ` · ${c.telefone}` : ""}</option>
                       ))}
@@ -407,14 +407,14 @@ function PainelCobranca({ osId, onPhaseChange, onStatus }: { osId: string; onPha
                 </div>
               )}
               <button onClick={() => setBuscaAberta(true)}
-                style={{ marginTop: 6, border: "none", background: "transparent", color: "var(--pos-c-azul, #0369A1)", fontSize: 11.5, fontWeight: 700, cursor: "pointer", padding: 0, textDecoration: "underline" }}>
+                style={{ marginTop: 6, border: "none", background: "transparent", color: "var(--pos-c-azul, #0369A1)", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer", padding: 0, textDecoration: "underline" }}>
                 <i className="fas fa-search" style={{ marginRight: 4 }} />Buscar outro contato no NovaZap
               </button>
               {/* Preferência de faturamento: vem do chatwoot; preencher SALVA lá.
                   Preenchida, o Tratorilson pergunta "Posso fechar para X?" após os PDFs. */}
               {contatoSel > 0 && (
                 <div style={{ marginTop: 7 }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: "#94A3B8" }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: "#94A3B8" }}>
                     Forma de pagamento {prefSalva && <span style={{ color: "#15803D" }}>✔ salva no NovaZap</span>}
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
@@ -423,13 +423,13 @@ function PainelCobranca({ osId, onPhaseChange, onStatus }: { osId: string; onPha
                       return (
                         <button key={op} type="button" onClick={() => escolherPagamento(ativa ? "" : op)}
                           title={ativa ? "Clique pra não perguntar" : `Pergunta "${perguntaPagamento(op)}"`}
-                          style={{ border: `1.5px solid ${ativa ? "#15803D" : "var(--border, #CBD5E1)"}`, background: ativa ? "#15803D" : "var(--surface, #fefefe)", color: ativa ? "#fefefe" : "#334155", borderRadius: 999, padding: "4px 10px", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>
+                          style={{ border: `1.5px solid ${ativa ? "#15803D" : "var(--border, #CBD5E1)"}`, background: ativa ? "#15803D" : "var(--surface, #fefefe)", color: ativa ? "#fefefe" : "#334155", borderRadius: 999, padding: "4px 10px", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer" }}>
                           {op}
                         </button>
                       );
                     })}
                   </div>
-                  <div style={{ fontSize: 10.5, color: "#64748B", marginTop: 3 }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: "#64748B", marginTop: 3 }}>
                     {dados.assinatura && !dados.assinatura.assinada && (
                       <>Depois dos PDFs ele manda o <b>link de assinatura</b> ({dados.assinatura.revisaoHoras ? `cheque de revisão ${dados.assinatura.revisaoHoras}h — explica que vai pra fábrica` : "OS — só pede a assinatura"}).{" "}</>
                     )}
@@ -447,21 +447,21 @@ function PainelCobranca({ osId, onPhaseChange, onStatus }: { osId: string; onPha
                 <>
                   <div style={{ marginTop: 7, color: "#15803D", fontWeight: 800, textAlign: "center" }}><i className="fas fa-check-circle" /> Cobrança enviada (mensagem + PDFs)!</div>
                   <button onClick={concluir}
-                    style={{ width: "100%", marginTop: 6, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "7px 10px", borderRadius: 7, border: "none", background: confirmaConcluir ? "#B45309" : "#15803D", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                    style={{ width: "100%", marginTop: 6, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "7px 10px", borderRadius: 7, border: "none", background: confirmaConcluir ? "#B45309" : "#15803D", color: "#fff", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer" }}>
                     <i className={confirmaConcluir ? "fas fa-exclamation-circle" : "fas fa-check-circle"} />
                     {confirmaConcluir ? "Clica de novo pra confirmar" : "Cliente respondeu — mover pra Concluída"}
                   </button>
                 </>
               ) : (
                 <button onClick={enviar} disabled={enviando || !contatoSel}
-                  style={{ width: "100%", marginTop: 7, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "7px 10px", borderRadius: 7, border: "none", background: enviando ? "#94A3B8" : "#15803D", color: "#fff", fontSize: 12, fontWeight: 700, cursor: enviando ? "wait" : "pointer", opacity: contatoSel ? 1 : 0.5 }}>
+                  style={{ width: "100%", marginTop: 7, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "7px 10px", borderRadius: 7, border: "none", background: enviando ? "#94A3B8" : "#15803D", color: "#fff", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: enviando ? "wait" : "pointer", opacity: contatoSel ? 1 : 0.5 }}>
                   <i className={enviando ? "fas fa-spinner fa-spin" : "fas fa-paper-plane"} />
                   {enviando ? "Enviando mensagem e PDFs…" : statusEnvio?.enviada ? "Enviar cobrança DE NOVO" : "Enviar cobrança agora"}
                 </button>
               )}
             </>
           )}
-          <button onClick={() => setAberto(false)} style={{ marginTop: 6, width: "100%", border: "none", background: "transparent", color: "#94A3B8", fontSize: 11, cursor: "pointer" }}>fechar</button>
+          <button onClick={() => setAberto(false)} style={{ marginTop: 6, width: "100%", border: "none", background: "transparent", color: "#94A3B8", fontSize: 'var(--fs-xs)', cursor: "pointer" }}>fechar</button>
         </div>
       )}
 
@@ -475,38 +475,38 @@ function PainelCobranca({ osId, onPhaseChange, onStatus }: { osId: string; onPha
             style={{ background: "var(--surface, #fff)", border: "1px solid var(--border, #E2E8F0)", borderRadius: 16, width: 480, maxWidth: "94vw", maxHeight: "80vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 30px 80px rgba(0,0,0,0.45)" }}>
             <div style={{ padding: "13px 18px", borderBottom: "1px solid var(--border, #E2E8F0)", display: "flex", alignItems: "center", gap: 10 }}>
               <i className="fas fa-search" style={{ color: "#0369A1" }} />
-              <b style={{ fontSize: 14.5, color: "var(--texto, #0f172a)", flex: 1 }}>Buscar contato no NovaZap</b>
+              <b style={{ fontSize: 'var(--fs-sm)', color: "var(--texto, #0f172a)", flex: 1 }}>Buscar contato no NovaZap</b>
               <button onClick={() => { setBuscaAberta(false); setBuscaResultados(null); }}
-                style={{ border: "none", background: "transparent", color: "#94A3B8", cursor: "pointer", fontSize: 17 }}>×</button>
+                style={{ border: "none", background: "transparent", color: "#94A3B8", cursor: "pointer", fontSize: 'var(--fs-lg)' }}>×</button>
             </div>
             <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10, overflowY: "auto" }}>
               <div style={{ display: "flex", gap: 8 }}>
                 <input value={buscaTexto} onChange={(e) => aoDigitarBusca(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") buscarContatos(); }}
                   placeholder="Nome, telefone ou CLIENTE (traz os contatos vinculados)…" autoFocus
-                  style={{ flex: 1, minWidth: 0, fontSize: 13.5, padding: "9px 12px", border: "1px solid var(--border, #CBD5E1)", borderRadius: 9 }} />
+                  style={{ flex: 1, minWidth: 0, fontSize: 'var(--fs-sm)', padding: "9px 12px", border: "1px solid var(--border, #CBD5E1)", borderRadius: 9 }} />
                 {buscando && <i className="fas fa-spinner fa-spin" style={{ alignSelf: "center", color: "#0369A1" }} />}
               </div>
-              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>
+              <div style={{ fontSize: 'var(--fs-xs)', color: "#94A3B8" }}>
                 Vai aparecendo conforme você digita. Pesquisar pelo NOME DO CLIENTE também traz os contatos já vinculados a ele. Escolher um contato SALVA o vínculo com o CNPJ — na próxima cobrança ele aparece direto.
               </div>
               {buscaResultados && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-                  {buscaResultados.length === 0 && <div style={{ color: "#94A3B8", fontSize: 13, textAlign: "center", padding: 10 }}>Nenhum contato encontrado.</div>}
+                  {buscaResultados.length === 0 && <div style={{ color: "#94A3B8", fontSize: 'var(--fs-sm)', textAlign: "center", padding: 10 }}>Nenhum contato encontrado.</div>}
                   {buscaResultados.map((c: any) => (
                     <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, border: "1px solid var(--border, #E2E8F0)", borderRadius: 10, padding: "9px 12px" }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, color: "var(--texto, #1e293b)", fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <div style={{ fontWeight: 700, color: "var(--texto, #1e293b)", fontSize: 'var(--fs-sm)', overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {c.nome || "Sem nome"}
                         </div>
-                        <div style={{ fontSize: 12, color: "#64748B" }}>
+                        <div style={{ fontSize: 'var(--fs-xs)', color: "#64748B" }}>
                           {[c.telefone, c.cargo].filter(Boolean).join(" · ") || "sem telefone"}
                         </div>
-                        {c.clienteAtual && <div style={{ fontSize: 11, color: "#94A3B8" }}>vinculado a: {c.clienteAtual}</div>}
+                        {c.clienteAtual && <div style={{ fontSize: 'var(--fs-xs)', color: "#94A3B8" }}>vinculado a: {c.clienteAtual}</div>}
                       </div>
                       <button onClick={() => usarEVincular(c)} disabled={vinculando === c.id}
                         title="Usa este contato na cobrança e salva o vínculo com o CNPJ"
-                        style={{ border: "none", background: "#15803D", color: "#fff", borderRadius: 8, padding: "7px 13px", fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
+                        style={{ border: "none", background: "#15803D", color: "#fff", borderRadius: 8, padding: "7px 13px", fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
                         {vinculando === c.id ? <i className="fas fa-spinner fa-spin" /> : "Usar e vincular"}
                       </button>
                     </div>
@@ -543,7 +543,7 @@ const MiniCard = memo(function MiniCard({ order: o, color, onClick, onPhaseChang
   const tooltip = (titulo: string, cor: string, corpo: ReactNode) => (
     <div className="mc-tooltip">
       <div className="mc-tooltip-arrow" />
-      <div style={{ fontSize: 9, fontWeight: 700, color: cor, textTransform: "uppercase", letterSpacing: 1, marginBottom: 4 }}>{titulo}</div>
+      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: cor, textTransform: "uppercase", letterSpacing: 1, marginBottom: 4 }}>{titulo}</div>
       {corpo}
     </div>
   );
@@ -563,14 +563,14 @@ const MiniCard = memo(function MiniCard({ order: o, color, onClick, onPhaseChang
       {(o.servicoInterno || o.projetoCronograma) && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {o.servicoInterno && (
-            <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: 0.5, color: "#7C3AED", background: "#F3E8FF", border: "1px solid #DDD6FE", borderRadius: 3, padding: "1px 6px", textTransform: "uppercase" }}>
+            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, letterSpacing: 0.5, color: "#7C3AED", background: "#F3E8FF", border: "1px solid #DDD6FE", borderRadius: 3, padding: "1px 6px", textTransform: "uppercase" }}>
               <i className="fas fa-tools" style={{ marginRight: 3 }} />Interna
             </span>
           )}
           {o.projetoCronograma && (
             <Link href={`/cronograma/${o.projetoCronograma.id}`} onClick={(e) => e.stopPropagation()}
               title={`Projeto ${o.projetoCronograma.nome}`}
-              style={{ fontSize: 9, fontWeight: 800, letterSpacing: 0.5, color: "#0D9488", background: "#CCFBF1", border: "1px solid #99F6E4", borderRadius: 3, padding: "1px 6px", textTransform: "uppercase", textDecoration: "none" }}>
+              style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, letterSpacing: 0.5, color: "#0D9488", background: "#CCFBF1", border: "1px solid #99F6E4", borderRadius: 3, padding: "1px 6px", textTransform: "uppercase", textDecoration: "none" }}>
               <i className="fas fa-diagram-project" style={{ marginRight: 3 }} />Cronograma
             </Link>
           )}
@@ -601,9 +601,9 @@ const MiniCard = memo(function MiniCard({ order: o, color, onClick, onPhaseChang
               title={`Enviar a ${o.id} ao Omie${o.temPPV ? " (com o PPV vinculado)" : ""}`}
               style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 7,
                 border: "1px solid color-mix(in srgb, #0BB7CD 55%, var(--border, #e2e8f0))", background: "transparent", color: "#0891A8",
-                fontSize: 11.5, fontWeight: 700, fontFamily: "inherit", cursor: enviandoOmie ? "default" : "pointer",
+                fontSize: 'var(--fs-xs)', fontWeight: 700, fontFamily: "inherit", cursor: enviandoOmie ? "default" : "pointer",
                 opacity: enviandoOmie && enviandoOmie !== o.id ? 0.5 : 1 }}>
-              <i className={enviandoOmie === o.id ? "fas fa-spinner fa-spin" : "fas fa-paper-plane"} style={{ fontSize: 10.5 }} />
+              <i className={enviandoOmie === o.id ? "fas fa-spinner fa-spin" : "fas fa-paper-plane"} style={{ fontSize: 'var(--fs-xs)' }} />
               {enviandoOmie === o.id ? "Enviando…" : "Enviar ao Omie"}
             </button>
           ) : null
@@ -637,9 +637,9 @@ const MiniCard = memo(function MiniCard({ order: o, color, onClick, onPhaseChang
             </div>
           ))) : undefined },
         { icone: "fas fa-file-alt", rotulo: "Relat.", on: o.temRel, titulo: "Relatório técnico",
-          extra: o.temRel ? tooltip("Relatório Técnico", "#60a5fa", <div style={{ color: "#e2e8f0", fontSize: 12 }}>{o.relTecnico ? <>Preenchido por <span style={{ fontWeight: 700, color: "#60a5fa" }}>{o.relTecnico}</span></> : "Relatório anexado"}</div>) : undefined },
+          extra: o.temRel ? tooltip("Relatório Técnico", "#60a5fa", <div style={{ color: "#e2e8f0", fontSize: 'var(--fs-xs)' }}>{o.relTecnico ? <>Preenchido por <span style={{ fontWeight: 700, color: "#60a5fa" }}>{o.relTecnico}</span></> : "Relatório anexado"}</div>) : undefined },
         { icone: "fas fa-shield-halved", rotulo: "Garantia", on: !!garantiaStatus, titulo: garantiaStatus ? `Garantia: ${STATUS_LABEL[garantiaStatus]}` : "Garantia",
-          extra: garantiaStatus ? tooltip("Garantia", "#38bdf8", <div style={{ color: "#e2e8f0", fontSize: 12 }}>{STATUS_LABEL[garantiaStatus]}</div>) : undefined },
+          extra: garantiaStatus ? tooltip("Garantia", "#38bdf8", <div style={{ color: "#e2e8f0", fontSize: 'var(--fs-xs)' }}>{STATUS_LABEL[garantiaStatus]}</div>) : undefined },
       ]} />
     </div>
   );
@@ -825,10 +825,10 @@ export default function PhaseView({ orders, searchTerm, onCardClick, onPhaseChan
         .mini-card.mc-resservico { border-color: #fca5a5 !important; background: color-mix(in srgb, #dc2626 6%, var(--surface, #fefefe)) !important; box-shadow: 0 0 0 1px #fca5a5 inset !important; }
         body.pos-vn .mini-card.mc-ok { --cor-tipo: #16a34a; }
         body.pos-vn .mini-card.mc-resservico { --cor-tipo: #dc2626; }
-        .mc-resserv { display: flex; align-items: flex-start; gap: 9px; padding: 7px 10px; border-radius: 10px; background: #fee2e2; color: #991b1b; font-size: 12.5px; line-height: 1.35; }
+        .mc-resserv { display: flex; align-items: flex-start; gap: 9px; padding: 7px 10px; border-radius: 10px; background: #fee2e2; color: #991b1b; font-size: var(--fs-xs); line-height: 1.35; }
         .mc-resserv > i { margin-top: 2px; }
         .mc-resserv span { display: grid; min-width: 0; }
-        .mc-resserv small { font-size: 12px; color: #b91c1c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mc-resserv small { font-size: var(--fs-xs); color: #b91c1c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .pos-abas-faixa { display: flex; align-items: flex-end; gap: 12px; padding: 12px 16px 0; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin: 0 16px; padding-left: 0; padding-right: 0; }
         .pos-abas-tipo { display: flex; align-items: flex-end; gap: 4px; min-width: 0; }
         .pos-abas-acoes { margin-left: auto; padding-bottom: 8px; }
@@ -842,12 +842,12 @@ export default function PhaseView({ orders, searchTerm, onCardClick, onPhaseChan
         .pos-aba-tipo:hover { color: var(--portal-text, #0f172a); background: color-mix(in srgb, var(--cor-aba) 6%, transparent); }
         .pos-aba-tipo:hover::after { background: color-mix(in srgb, var(--cor-aba) 65%, transparent); }
         .pos-aba-tipo:focus-visible { outline: 2px solid var(--cor-aba); outline-offset: -2px; }
-        .pos-aba-icone { width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; font-size: 12.5px; color: var(--cor-aba);
+        .pos-aba-icone { width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; font-size: var(--fs-xs); color: var(--cor-aba);
           background: color-mix(in srgb, var(--cor-aba) 11%, transparent); }
-        .pos-aba-rotulo { font-size: 14.5px; font-weight: 500; }
+        .pos-aba-rotulo { font-size: var(--fs-sm); font-weight: 500; }
         .pos-aba-curto { display: none; }
         .pos-aba-conta { min-width: 24px; height: 21px; padding: 0 8px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center;
-          font-size: 12px; font-weight: 500; background: color-mix(in srgb, var(--cor-aba) 12%, transparent); color: color-mix(in srgb, var(--cor-aba) 80%, #0f172a); font-variant-numeric: tabular-nums; }
+          font-size: var(--fs-xs); font-weight: 500; background: color-mix(in srgb, var(--cor-aba) 12%, transparent); color: color-mix(in srgb, var(--cor-aba) 80%, #0f172a); font-variant-numeric: tabular-nums; }
         .pos-aba-tipo.ativa { color: color-mix(in srgb, var(--cor-aba) 85%, #0f172a); background: color-mix(in srgb, var(--cor-aba) 9%, transparent); }
         .pos-aba-tipo.ativa::after { height: 3px; background: var(--cor-aba); }
         .pos-aba-tipo.ativa .pos-aba-icone { background: var(--cor-aba); color: #fefefe; }
@@ -859,7 +859,7 @@ export default function PhaseView({ orders, searchTerm, onCardClick, onPhaseChan
           .pos-aba-tipo { justify-content: center; padding: 0 4px; gap: 6px; }
           .pos-aba-longo { display: none; }
           .pos-aba-curto { display: inline; }
-          .pos-aba-rotulo { font-size: 13px; }
+          .pos-aba-rotulo { font-size: var(--fs-sm); }
           .pos-aba-icone { display: none; }
         }
       `}</style>
@@ -915,7 +915,7 @@ export default function PhaseView({ orders, searchTerm, onCardClick, onPhaseChan
                 <button
                   onClick={(e) => { e.stopPropagation(); toggleOculta(phase); }}
                   title={ocultas.has(phase) ? "Fase oculta (apareceu pela busca) — clique pra voltar a mostrar" : "Ocultar esta fase pra você (a busca ainda encontra as ordens dela)"}
-                  style={{ border: "none", background: "transparent", cursor: "pointer", padding: "2px 4px", marginRight: 4, color: ocultas.has(phase) ? "#D97706" : "#94a3b8", fontSize: 13 }}>
+                  style={{ border: "none", background: "transparent", cursor: "pointer", padding: "2px 4px", marginRight: 4, color: ocultas.has(phase) ? "#D97706" : "#94a3b8", fontSize: 'var(--fs-sm)' }}>
                   <i className={ocultas.has(phase) ? "fas fa-eye-slash" : "fas fa-eye"} />
                 </button>
                 <span className="phase-group-dot" style={{ background: PHASE_COLORS[phase] || PRETO_FASE }} />
@@ -923,7 +923,7 @@ export default function PhaseView({ orders, searchTerm, onCardClick, onPhaseChan
                 {!SEM_CONTAGEM.has(phase) && <span className="phase-group-count">{items.length}</span>}
                 {/* Selo: esta fase é DIFERENTE — dinheiro na mesa */}
                 {phase === FASE_COBRANDO && (
-                  <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 800, letterSpacing: 0.8, color: "var(--pos-c-ambar, #92400E)", background: "var(--pos-c-chip-ambar-bg, #FDE68A)", borderRadius: 999, padding: "2px 10px", textTransform: "uppercase" }}>
+                  <span style={{ marginLeft: 8, fontSize: 'var(--fs-xs)', fontWeight: 800, letterSpacing: 0.8, color: "var(--pos-c-ambar, #92400E)", background: "var(--pos-c-chip-ambar-bg, #FDE68A)", borderRadius: 999, padding: "2px 10px", textTransform: "uppercase" }}>
                     <i className="fas fa-comment-dollar" style={{ marginRight: 4 }} />Cobrança
                   </span>
                 )}
@@ -932,7 +932,7 @@ export default function PhaseView({ orders, searchTerm, onCardClick, onPhaseChan
                   <button
                     onClick={(e) => { e.stopPropagation(); toggleCobrandoTopo(); }}
                     title={cobrandoTopo ? "Fase fixada no topo (antes de Orçamento) — clique pra voltar à ordem normal" : "Fixar esta fase no topo do quadro (antes de Orçamento)"}
-                    style={{ border: "none", background: "transparent", cursor: "pointer", padding: "2px 5px", marginLeft: 6, color: cobrandoTopo ? "#A16207" : "#94a3b8", fontSize: 13 }}>
+                    style={{ border: "none", background: "transparent", cursor: "pointer", padding: "2px 5px", marginLeft: 6, color: cobrandoTopo ? "#A16207" : "#94a3b8", fontSize: 'var(--fs-sm)' }}>
                     <i className="fas fa-thumbtack" style={{ transform: cobrandoTopo ? "none" : "rotate(45deg)" }} />
                   </button>
                 )}
@@ -946,7 +946,7 @@ export default function PhaseView({ orders, searchTerm, onCardClick, onPhaseChan
                       marginLeft: 10, display: "inline-flex", alignItems: "center", gap: 6,
                       padding: "5px 12px", borderRadius: 7, border: "none",
                       background: enviandoOmie === "__todas__" ? "#94A3B8" : "var(--pos-c-omie, #0EA5E9)", color: "#fff",
-                      fontSize: 12, fontWeight: 700, cursor: enviandoOmie ? "default" : "pointer",
+                      fontSize: 'var(--fs-xs)', fontWeight: 700, cursor: enviandoOmie ? "default" : "pointer",
                     }}>
                     <i className={enviandoOmie === "__todas__" ? "fas fa-spinner fa-spin" : "fas fa-paper-plane"} />
                     {enviandoOmie === "__todas__" ? "Enviando..." : `Enviar todas (${items.length})`}
@@ -984,13 +984,13 @@ export default function PhaseView({ orders, searchTerm, onCardClick, onPhaseChan
         {/* Fases ocultas: aqui é o lugar de VOLTAR a mostrar */}
         {!activePhase && ocultas.size > 0 && (
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "18px 0 8px", padding: "10px 14px", border: "1px dashed var(--border, #cbd5e1)", borderRadius: 10 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 0.5 }}>
+            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 0.5 }}>
               <i className="fas fa-eye-slash" style={{ marginRight: 6 }} />Fases ocultas
             </span>
             {[...ocultas].map((f) => (
               <button key={f} onClick={() => toggleOculta(f)} title="Voltar a mostrar esta fase"
-                style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid var(--border, #cbd5e1)", background: "transparent", color: "#64748b", borderRadius: 20, padding: "4px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}>
-                <i className="fas fa-eye" style={{ fontSize: 11 }} />{fq.nome(f, PHASE_SHORT[f])}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid var(--border, #cbd5e1)", background: "transparent", color: "#64748b", borderRadius: 20, padding: "4px 12px", fontSize: 'var(--fs-xs)', fontWeight: 600, cursor: "pointer" }}>
+                <i className="fas fa-eye" style={{ fontSize: 'var(--fs-xs)' }} />{fq.nome(f, PHASE_SHORT[f])}
               </button>
             ))}
           </div>
@@ -1016,8 +1016,8 @@ function DescTooltip({ registrar }: { registrar: (f: ((t: DescTip | null) => voi
       zIndex: 100000, pointerEvents: "none", background: "#0f172a", color: "#e2e8f0",
       border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, boxShadow: "0 16px 40px rgba(0,0,0,0.35)", padding: "12px 14px",
     }}>
-      <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#fbbf24", marginBottom: 6 }}>Descrição do Serviço</div>
-      <div style={{ fontSize: 12.5, lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{descTip.texto}</div>
+      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#fbbf24", marginBottom: 6 }}>Descrição do Serviço</div>
+      <div style={{ fontSize: 'var(--fs-xs)', lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{descTip.texto}</div>
     </div>
   );
 }

@@ -1,0 +1,94 @@
+/* =============================================================================
+   COMPONENTES BASE (docs/DESIGN.md §5). Só tokens de src/app/tokens.css.
+   Tudo em rem: cresce com o controle de fonte A−/A/A+. Valem nos dois temas.
+   Prefixo nt- para não colidir com classes antigas (.badge, .btn do Tailwind etc.).
+   ============================================================================= */
+
+/* ---------- Botão ---------- */
+.nt-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  min-height: var(--alvo-toque);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid transparent; border-radius: var(--radius-md);
+  font-family: var(--font-sans); font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: var(--lh-tight);
+  cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.nt-btn:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.nt-btn:disabled { opacity: .5; cursor: not-allowed; }
+.nt-btn--sm { min-height: 2rem; padding: var(--sp-1) var(--sp-3); }
+
+.nt-btn--primario { background: var(--c-primary); color: var(--c-primary-contrast); }
+.nt-btn--primario:hover:not(:disabled) { background: var(--c-primary-hover); }
+.nt-btn--secundario { background: var(--c-surface); color: var(--c-text); border-color: var(--c-border-strong); }
+.nt-btn--secundario:hover:not(:disabled) { background: var(--c-surface-2); }
+.nt-btn--perigo { background: transparent; color: var(--c-danger); border-color: var(--c-danger); }
+.nt-btn--perigo:hover:not(:disabled) { background: var(--c-danger-bg); }
+.nt-btn--fantasma { background: transparent; color: var(--c-text); }
+.nt-btn--fantasma:hover:not(:disabled) { background: var(--c-surface-2); }
+
+/* ---------- Campo ---------- */
+.nt-campo { display: grid; gap: var(--sp-1); }
+.nt-campo > label, .nt-rotulo { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--c-text); }
+.nt-input {
+  min-height: var(--alvo-toque); width: 100%; box-sizing: border-box;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--c-border-strong); border-radius: var(--radius-md);
+  background: var(--c-surface); color: var(--c-text);
+  font-family: var(--font-sans); font-size: var(--fs-md); /* 16px: não dá zoom no iPhone */
+}
+textarea.nt-input { padding: var(--sp-2) var(--sp-3); min-height: 5rem; line-height: var(--lh-normal); }
+.nt-input:focus { outline: 2px solid var(--c-focus); outline-offset: 1px; }
+.nt-input:disabled { background: var(--c-surface-2); color: var(--c-text-muted); }
+.nt-ajuda { font-size: var(--fs-xs); color: var(--c-text-muted); }
+.nt-erro { font-size: var(--fs-xs); color: var(--c-danger); }
+
+/* ---------- Badge de status (sempre com texto) ---------- */
+.nt-badge {
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  padding: 0.125rem var(--sp-2); border-radius: var(--radius-sm);
+  font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: var(--lh-normal);
+  white-space: nowrap;
+}
+.nt-badge--ok      { background: var(--c-success-bg); color: var(--c-success-fg); }
+.nt-badge--atencao { background: var(--c-warning-bg); color: var(--c-warning-fg); }
+.nt-badge--erro    { background: var(--c-danger-bg);  color: var(--c-danger-fg); }
+.nt-badge--info    { background: var(--c-info-bg);    color: var(--c-info-fg); }
+.nt-badge--neutro  { background: var(--c-surface-2);  color: var(--c-text-muted); }
+
+/* ---------- Card e KPI ---------- */
+.nt-card {
+  background: var(--c-surface); color: var(--c-text);
+  border: 1px solid var(--c-border); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1); padding: var(--sp-4);
+}
+.nt-kpi { display: grid; gap: var(--sp-1); min-width: 0; }
+.nt-kpi__rotulo { font-size: var(--fs-sm); color: var(--c-text-muted); }
+/* clamp: número grande cabe no cartão estreito sem quebrar em duas linhas */
+.nt-kpi__valor {
+  font-size: clamp(var(--fs-xl), 6cqi, var(--fs-kpi)); font-weight: var(--fw-bold);
+  line-height: var(--lh-tight); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.nt-kpi__variacao { font-size: var(--fs-xs); font-weight: var(--fw-medium); }
+.nt-kpi__variacao--sobe { color: var(--c-success); }
+.nt-kpi__variacao--desce { color: var(--c-danger); }
+.nt-card:has(> .nt-kpi) { container-type: inline-size; }
+
+/* ---------- Tabela (rola dentro do cartão no celular) ---------- */
+.nt-tabela-rolagem { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.nt-tabela { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--c-text); }
+.nt-tabela th {
+  position: sticky; top: 0; background: var(--c-surface-2); color: var(--c-text-muted);
+  font-size: var(--fs-xs); font-weight: var(--fw-bold); text-align: left;
+  padding: var(--sp-2) var(--sp-3); white-space: nowrap;
+}
+.nt-tabela td { padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--c-border); }
+.nt-tabela tbody tr:nth-child(even) td { background: var(--c-surface-2); }
+.nt-tabela .nt-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- Estados ---------- */
+.nt-vazio, .nt-carregando, .nt-falha {
+  display: grid; justify-items: center; gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4); text-align: center; font-size: var(--fs-sm); color: var(--c-text-muted);
+}
+.nt-falha { background: var(--c-danger-bg); color: var(--c-danger-fg); border-radius: var(--radius-md); }

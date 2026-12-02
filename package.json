@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "lint:estilo": "node scripts/check-style.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

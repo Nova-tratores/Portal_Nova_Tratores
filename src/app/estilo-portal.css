@@ -21,23 +21,24 @@
    ============================================================================= */
 
 :root {
-  /* Cores */
-  --ep-bg: #f7f8fa;            /* fundo de página */
-  --ep-surface: #ffffff;      /* cards/painéis */
-  --ep-surface-2: #f8fafc;    /* inputs / áreas internas */
-  --ep-border: #e9ecf1;       /* bordas de card */
-  --ep-border-strong: #e3e8ef;/* bordas de input */
-  --ep-line: #f1f4f8;         /* divisórias de linha */
-  --ep-text: #0f172a;         /* texto principal */
-  --ep-muted: #64748b;        /* texto secundário */
-  --ep-faint: #94a3b8;        /* texto fraco / rótulos */
-  --ep-accent: #dc2626;       /* vermelho Nova Tratores */
-  --ep-accent-strong: #b91c1c;
-  --ep-accent-grad: linear-gradient(135deg, #ef4444, #dc2626);
-  --ep-accent-soft: #fef2f2;  /* fundo vermelho clarinho */
-  --ep-green: #16a34a;
-  --ep-amber: #ea580c;
-  --ep-blue: #2563eb;
+  /* Cores — apelidos dos tokens semânticos (src/app/tokens.css, 01/12/2026).
+     Seguem o tema escuro sozinhos; não defina valor próprio aqui. */
+  --ep-bg: var(--c-bg);
+  --ep-surface: var(--c-surface);
+  --ep-surface-2: var(--c-surface-2);
+  --ep-border: var(--c-border);
+  --ep-border-strong: var(--c-border-strong);
+  --ep-line: var(--c-border);
+  --ep-text: var(--c-text);
+  --ep-muted: var(--c-text-muted);
+  --ep-faint: var(--c-text-muted);
+  --ep-accent: var(--c-primary);
+  --ep-accent-strong: var(--c-primary-hover);
+  --ep-accent-grad: linear-gradient(135deg, #ef4444, var(--c-primary));
+  --ep-accent-soft: var(--c-danger-bg);
+  --ep-green: var(--c-success);
+  --ep-amber: var(--c-warning);
+  --ep-blue: var(--c-info);
   /* Raio */
   --ep-radius: 12px;
   --ep-radius-lg: 14px;

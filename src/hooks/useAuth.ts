@@ -23,6 +23,8 @@ export interface UserProfile {
   tema?: string
   som_notificacao?: string
   ativo?: boolean
+  /** Tamanho da fonte 1–5 (sql/financeiro-usu-font-scale.sql); ausente sem a migration */
+  font_scale?: number | null
 }
 
 // Por que o portal está trancado — cada motivo tem uma explicação diferente para dar

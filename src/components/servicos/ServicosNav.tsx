@@ -71,8 +71,8 @@ export default function ServicosNav() {
               display: 'flex',
               alignItems: 'center',
               gap: 7,
-              padding: '11px 18px',
-              fontSize: 14.5,
+              padding: '0.6875rem 1.125rem', // 11px 18px no nível Padrão; cresce com a fonte
+              fontSize: 'var(--fs-sm)',
               fontWeight: ativo ? 700 : 600,
               // fonte preta nas guias fechadas (padrão pedido pelo usuário); a ativa segue o tema
               color: ativo ? 'var(--portal-text)' : '#111111',
