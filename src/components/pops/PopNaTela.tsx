@@ -94,6 +94,20 @@ const CSS = `
 .pnt-sec-tit { font-size: 12.5px; color: ${COR_POPS}; font-weight: 500 }
 .pnt-det { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; animation: pnt-entra .25s ease both }
 @media (max-width: 860px) { .pnt-det { grid-template-columns: 1fr } }
+/* Celular (02/12/2026): a barra de cima é só logo + sino + foto; o botão POP encolhe pra caber,
+   e a janela vira tela cheia (dvh = altura visível de verdade, sem a barra do navegador). */
+@media (max-width: 640px) {
+  .pnt-btn { width: 34px; height: 34px; border-radius: 10px; padding: 0 !important; flex: none }
+  .pnt-btn svg { width: 17px; height: 17px }
+  .pnt-tag { font-size: 8.5px; line-height: 13px; bottom: -5px }
+  .pnt-janela { left: 0; top: 0; transform: none; width: 100vw; height: 100dvh; border-radius: 0; border: none; animation: pnt-fade .2s ease both }
+  .pnt-topo { flex-wrap: wrap; gap: 10px; padding: 12px 14px }
+  .pnt-topo h2 { font-size: 18px !important }
+  .pnt-corpo { padding: 14px 14px 22px }
+  .pnt-grade { grid-template-columns: 1fr; gap: 12px }
+  .pnt-capa { height: 96px }
+  .pnt-det { gap: 18px }
+}
 `
 
 export default function PopNaTela({ pathname }: { pathname: string }) {
