@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buscarProdutosEnriquecidos, agruparFamilias, buscarPecasPorTipo, buscarMaquinasDemonstracao, autoDistribuir } from "@/lib/visual-estoque/data";
+import { buscarProdutosEnriquecidos, agruparFamilias, buscarPecasPorTipo, autoDistribuir } from "@/lib/visual-estoque/data";
 import { protegerRota, type OpcaoAcesso } from "@/lib/ajustes/permissao-server";
 
 // Permissão = a da tela que pede cada modo: a Home (dashboard) é temAcesso('consulta-estoque');
@@ -11,9 +11,10 @@ function acessoDoModo(modo: string): OpcaoAcesso[] {
   return [{ modulo: "consulta-estoque", acao: "showroom" }];
 }
 
-// Famílias que NÃO são máquinas e ficam fora do pátio (igual ao app legado:
-// server.js familiasOcultasPatio). O pátio mostra só máquinas, não peças.
-const FAMILIAS_OCULTAS_PATIO = ["Peças", "Agricultura de Precisão"];
+// Famílias que NÃO são máquinas e ficam fora do pátio. O pátio mostra só máquinas:
+// nem peças, nem material de consumo (####Requisição#### = diesel, caderno, fita...),
+// nem os grupos que o sync já ignora (.Inativo / Sem família).
+const FAMILIAS_OCULTAS_PATIO = ["Peças", "Agricultura de Precisão", "####Requisição####", ".Inativo", "Sem família"];
 
 export async function GET(req: NextRequest) {
   const conta = req.nextUrl.searchParams.get("conta") || undefined;
@@ -63,18 +64,19 @@ export async function GET(req: NextRequest) {
     }
 
     if (modo === "patio") {
+      // Pátio = SALDO DO OMIE, igual: só entra o que tem estoque > 0 na cópia do Omie.
+      // Máquinas em remessa (demonstração) têm saldo 0 no Omie e NÃO aparecem aqui;
+      // elas são acompanhadas na tela Remessas (/remessas).
       const maquinas = produtos.filter(p => !FAMILIAS_OCULTAS_PATIO.includes(p.familia_nome) && p.estoque > 0);
-      const demonstracao = await buscarMaquinasDemonstracao(conta);
 
       const ambientes: Record<string, typeof maquinas> = {
-        patio: [], showroom: [], oficina: [], oficina2: [], barracao: [], fartura: [], demonstracao: [],
+        patio: [], showroom: [], oficina: [], oficina2: [], barracao: [], fartura: [],
       };
       for (const m of maquinas) {
-        // 'showroom' é o ambiente padrão para máquinas sem ambiente definido.
+        // 'showroom' é o padrão para sem ambiente (ou com o antigo 'demonstracao', que saiu do mapa).
         const amb = m.ambiente && ambientes[m.ambiente] ? m.ambiente : "showroom";
         ambientes[amb].push(m);
       }
-      ambientes.demonstracao = demonstracao;
 
       // Distribui posições automáticas por ambiente para quem não tem pos salvo.
       for (const amb of Object.keys(ambientes)) autoDistribuir(ambientes[amb]);

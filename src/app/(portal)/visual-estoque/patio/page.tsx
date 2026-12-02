@@ -454,8 +454,9 @@ export default function PatioPage() {
             </div>
 
             {/* Ambientes externos */}
-            <div className="est-stack" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16, padding: '0 16px 24px' }}>
-              {['barracao', 'fartura', 'demonstracao'].map(amb => {
+            <div className="est-stack" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16, padding: '0 16px 24px' }}>
+              {/* Demonstração saiu daqui (02/12/2026): o pátio mostra só o saldo do Omie; remessas ficam em /remessas */}
+              {['barracao', 'fartura'].map(amb => {
                 const cfg = AMB_CONFIG[amb]
                 const maquinas = data?.ambientes[amb] || []
                 return (
