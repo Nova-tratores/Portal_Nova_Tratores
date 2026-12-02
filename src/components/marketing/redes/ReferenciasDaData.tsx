@@ -5,13 +5,14 @@
 // Abre numa janela os posts das marcas do radar de 4 dias antes a 4 dias depois da mesma data do ano passado
 // (lib/marketing/rivais/rivais.ts → referenciasDaData). "Fazer a nossa versão" cria o post já no dia, e a IA faz a arte.
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { fetchAuth } from '@/lib/auth/client';
 import JanelaPostRival from './JanelaPostRival';
-import { BOM, BORDA, BORDA_FORTE, FUNDO, SUP2, T1, T2, T3, bt, ic } from './np';
+import { AZUL as AZUL_LINK, BOM, BORDA, BORDA_FORTE, FUNDO, SUP2, T1, T2, T3, bt, ic } from './np';
 
 type RefData = { id: string; username: string; nome: string | null; quando: string; tipo: string | null; curtidas: number | null; comentarios: number | null; legenda: string | null; link: string | null; imagem: string | null; noTema: boolean };
 
-export default function ReferenciasDaData({ dia, nome, podeEditar }: { dia: string; nome: string; podeEditar: boolean }) {
+export default function ReferenciasDaData({ dia, nome, podeEditar, discreto }: { dia: string; nome: string; podeEditar: boolean; discreto?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const [d, setD] = useState<{ ano: number; posts: RefData[] } | null>(null);
   const [erro, setErro] = useState('');
@@ -47,12 +48,17 @@ export default function ReferenciasDaData({ dia, nome, podeEditar }: { dia: stri
   return (
     <>
       <button type="button" onClick={abrir}
-        style={{ display: 'inline-flex', gap: 8, alignItems: 'center', justifySelf: 'start', font: 'inherit', fontSize: 13, color: T1, padding: '6px 12px', borderRadius: 999, border: `1px solid ${BORDA_FORTE}`, background: 'transparent', cursor: 'pointer' }}>
+        style={discreto
+          // 01/12/2026: no cartão da data, vira um link pequeno (o cartão ficava pesado com a pílula grande)
+          ? { display: 'inline-flex', gap: 6, alignItems: 'center', font: 'inherit', fontSize: 13, color: AZUL_LINK, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }
+          : { display: 'inline-flex', gap: 8, alignItems: 'center', justifySelf: 'start', font: 'inherit', fontSize: 13, color: T1, padding: '6px 12px', borderRadius: 999, border: `1px solid ${BORDA_FORTE}`, background: 'transparent', cursor: 'pointer' }}>
         {ic('fa-binoculars')} O que as marcas postaram em {anoPassado}
       </button>
-      {vendo && <JanelaPostRival p={vendo} nome={vendo.nome || `@${vendo.username}`} onFechar={() => setVendo(null)} fazendo={fazendo === vendo.id}
-        onVersao={podeEditar ? () => versao(vendo) : undefined} />}
-      {aberto && (
+      {/* 01/12/2026: as janelas vão direto no <body> (portal). Dentro do cartão animado (transform), o position:fixed
+          ficava preso ao cartão e a janela abria espremida dentro dele */}
+      {vendo && createPortal(<JanelaPostRival p={vendo} nome={vendo.nome || `@${vendo.username}`} onFechar={() => setVendo(null)} fazendo={fazendo === vendo.id}
+        onVersao={podeEditar ? () => versao(vendo) : undefined} />, document.body)}
+      {aberto && createPortal(
         <div role="dialog" aria-modal="true" onClick={() => setAberto(false)}
           style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(17,17,19,.45)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '5vh 12px', overflowY: 'auto' }}>
           <div onClick={(e) => e.stopPropagation()} className="np-entra"
@@ -107,7 +113,7 @@ export default function ReferenciasDaData({ dia, nome, podeEditar }: { dia: stri
               </div>
             )}
           </div>
-        </div>
+        </div>, document.body
       )}
     </>
   );

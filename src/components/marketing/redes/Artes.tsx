@@ -188,12 +188,25 @@ export function ArtesDasRedes({ redes, midia, pasta, onTroca, semSite = false }:
 }
 
 /** Texto do post com o contador de cada rede (Shorts: título de 100; Insta: 2.200). */
+/** 01/12/2026 (José: "a caixa tem que acompanhar a quantidade de texto"): a caixa cresce com o texto, sem rolagem. */
+export function useCaixaQueCresce(valor: string) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const t = ref.current;
+    if (!t) return;
+    t.style.height = 'auto';
+    t.style.height = `${t.scrollHeight + 2}px`;
+  }, [valor]);
+  return ref;
+}
+
 export function LegendaRedes({ valor, onChange, redes }: { valor: string; onChange: (v: string) => void; redes: RedeId[] }) {
   const soc = redes.filter((r) => r !== 'site');
+  const caixa = useCaixaQueCresce(valor);
   return (
     <div style={{ display: 'grid', gap: 6 }}>
-      <textarea value={valor} onChange={(e) => onChange(e.target.value)} rows={5} placeholder={'Ex.: Komander K60 a pronta entrega 🚜\nLeve agora e pague metade em 2027.\nChama no WhatsApp: (14) 3351-6049\n#novatratores #agro'}
-        style={{ width: '100%', boxSizing: 'border-box', minHeight: 110, padding: '10px 12px', borderRadius: 10, font: 'inherit', fontSize: 14, resize: 'vertical',
+      <textarea ref={caixa} value={valor} onChange={(e) => onChange(e.target.value)} rows={5} placeholder={'Ex.: Komander K60 a pronta entrega 🚜\nLeve agora e pague metade em 2027.\nChama no WhatsApp: (14) 3351-6049\n#novatratores #agro'}
+        style={{ width: '100%', boxSizing: 'border-box', minHeight: 110, padding: '10px 12px', borderRadius: 10, font: 'inherit', fontSize: 14, lineHeight: 1.55, resize: 'none', overflow: 'hidden',
           border: '1px solid color-mix(in srgb, var(--portal-text, #0f172a) 18%, transparent)', background: 'var(--surface)', color: T1 }} />
       <span style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12, color: T3 }}>
         {soc.map((id) => {

@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { fetchAuth } from '@/lib/auth/client';
 import { ESTILOS, ESTILOS_EM_ORDEM, PALETAS, PALETAS_EM_ORDEM, type Camadas, type Estilo } from '@/lib/marketing/robo/paletas';
-import { BOM, BORDA, FUNDO, SUP2, SUP3, T1, T2, T3, bt, campoNP, ic } from './np';
+import { BOM, BORDA, FUNDO, SUP3, T1, bt, campoNP, ic } from './np';
 
 const IDEIAS_CENA = ['Cafezal ao amanhecer, com neblina', 'Lavoura de soja verde, céu azul', 'Pôr do sol no campo', 'Oficina da Nova, ferramentas na bancada', 'Estrada de terra vermelha', 'Pasto com gado ao fundo'];
 
@@ -68,8 +68,8 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }:
   }
 
   const muda = <K extends keyof Camadas>(k: K, v: Camadas[K]) => setC((x) => ({ ...x, [k]: v }));
-  const rot: CSSProperties = { display: 'grid', gap: 6, fontSize: 13, color: T2 };
-  const titulo = (t: string, extra?: string) => <span style={{ fontSize: 15, fontWeight: 600, color: T1 }}>{t}{extra && <span style={{ fontWeight: 400, fontSize: 13, color: T3 }}> · {extra}</span>}</span>;
+  const rot: CSSProperties = { display: 'grid', gap: 6, fontSize: 13, color: T1 };
+  const titulo = (t: string, extra?: string) => <span style={{ fontSize: 15, fontWeight: 600, color: T1 }}>{t}{extra && <span style={{ fontWeight: 400, fontSize: 13, color: T1 }}> · {extra}</span>}</span>;
   const erroMsg = /não|erro|Rode/i.test(msg);
 
   // parte colorida: toque na 1ª e na última palavra (ou só numa)
@@ -88,9 +88,9 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }:
   };
 
   return (
-    <div style={{ display: 'grid', gap: 20, gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', alignItems: 'start' }}>
+    <div style={{ display: 'grid', gap: 20, alignItems: 'start' }}>{/* 01/12/2026 (José): os controles ficam embaixo da imagem */}
       {/* prévia (fica parada enquanto rola as opções) */}
-      <div style={{ display: 'grid', gap: 8, position: 'sticky', top: 80 }}>
+      <div style={{ display: 'grid', gap: 8, width: '100%', maxWidth: 440, justifySelf: 'center' }}>
         <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', border: `1px solid ${BORDA}`, aspectRatio: '4 / 5', background: '#111', maxWidth: '100%', boxShadow: '0 8px 24px rgba(17,17,19,.10)' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={(mudou && previa) || atual || undefined} alt="Prévia da arte" style={{ width: '100%', height: '100%', objectFit: 'cover', display: previa || atual ? 'block' : 'none', transition: 'opacity .2s', opacity: carregando ? 0.6 : 1 }} />
@@ -118,8 +118,8 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }:
           </label>
           {palavras.length > 0 && (
             <div style={{ display: 'grid', gap: 6 }}>
-              <span style={{ fontSize: 13, color: T2 }}>Parte colorida · toque na primeira e na última palavra{c.destaque && <button type="button" onClick={() => { muda('destaque', ''); setInicioToque(null); }} style={{ marginLeft: 8, font: 'inherit', fontSize: 13, color: T2, background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>tirar a cor</button>}</span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: 10, borderRadius: 10, background: SUP2 }}>
+              <span style={{ fontSize: 13, color: T1 }}>Parte colorida · toque na primeira e na última palavra{c.destaque && <button type="button" onClick={() => { muda('destaque', ''); setInicioToque(null); }} style={{ marginLeft: 8, font: 'inherit', fontSize: 13, color: T1, background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>tirar a cor</button>}</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: 10, borderRadius: 10, background: FUNDO, border: `1px solid ${BORDA}` }}>
                 {palavras.map((w, i) => {
                   const on = marcadas.has(i), primeira = inicioToque === i;
                   return (
@@ -153,7 +153,7 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }:
               const on = c.paleta === p;
               return (
                 <button key={p} type="button" disabled={!podeEditar} onClick={() => muda('paleta', p)} title={PALETAS[p].nome} aria-pressed={on}
-                  style={{ display: 'grid', justifyItems: 'center', gap: 6, font: 'inherit', fontSize: 13, color: on ? T1 : T2, fontWeight: on ? 600 : 400, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                  style={{ display: 'grid', justifyItems: 'center', gap: 6, font: 'inherit', fontSize: 13, color: T1, fontWeight: on ? 600 : 400, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
                   <span style={{ width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center', background: `conic-gradient(${PALETAS[p].t1} 0 50%, ${PALETAS[p].destaque} 50% 75%, #1f2328 75%)`,
                     boxShadow: on ? `0 0 0 3px ${FUNDO}, 0 0 0 5px ${T1}` : `inset 0 0 0 1px rgba(0,0,0,.15)`, transition: 'box-shadow .15s, transform .15s', transform: on ? 'scale(1.05)' : 'none' }}>
                     {on && <i className="fa-solid fa-check" style={{ color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.6)' }} />}
@@ -173,24 +173,24 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }:
               const on = estilo === e;
               return (
                 <button key={e} type="button" disabled={!podeEditar} onClick={() => muda('estilo', e)} aria-pressed={on}
-                  style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 10, borderRadius: 12, cursor: 'pointer', font: 'inherit', textAlign: 'left', color: T1, background: on ? FUNDO : SUP2,
-                    border: `1px solid ${on ? T1 : 'transparent'}`, boxShadow: on ? `0 0 0 1px ${T1}` : 'none' }}>
+                  style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 10, borderRadius: 12, cursor: 'pointer', font: 'inherit', textAlign: 'left', color: T1, background: FUNDO,
+                    border: `1px solid ${on ? T1 : BORDA}`, boxShadow: on ? `0 0 0 1px ${T1}` : 'none' }}>
                   <Miniatura estilo={e} cor={PALETAS[c.paleta].t1} />
                   <span style={{ display: 'grid', gap: 2 }}>
                     <span style={{ fontSize: 15, fontWeight: on ? 600 : 400 }}>{ESTILOS[e]}</span>
-                    <span style={{ fontSize: 13, color: T2 }}>{e === 'cena' ? 'texto sobre a foto' : e === 'faixa' ? 'faixa de cor em cima' : 'foto emoldurada'}</span>
+                    <span style={{ fontSize: 13, color: T1 }}>{e === 'cena' ? 'texto sobre a foto' : e === 'faixa' ? 'faixa de cor em cima' : 'foto emoldurada'}</span>
                   </span>
                 </button>
               );
             })}
           </div>
           {estilo === 'cena' && (
-            <span style={{ display: 'inline-flex', gap: 2, padding: 4, borderRadius: 999, background: SUP2, justifySelf: 'start' }}>
+            <span style={{ display: 'inline-flex', gap: 2, padding: 4, borderRadius: 999, background: FUNDO, border: `1px solid ${BORDA}`, justifySelf: 'start' }}>
               {(['alto', 'baixo'] as const).map((p) => {
                 const on = c.posicao === p;
                 return (
                   <button key={p} type="button" disabled={!podeEditar} onClick={() => muda('posicao', p)} aria-pressed={on}
-                    style={{ font: 'inherit', fontSize: 15, minHeight: 40, padding: '0 16px', borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? FUNDO : 'transparent', color: on ? T1 : T2, fontWeight: on ? 600 : 400, boxShadow: on ? '0 1px 3px rgba(17,17,19,.12)' : 'none' }}>
+                    style={{ font: 'inherit', fontSize: 15, minHeight: 40, padding: '0 16px', borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? FUNDO : 'transparent', color: T1, fontWeight: on ? 600 : 400, boxShadow: on ? '0 1px 3px rgba(17,17,19,.12)' : 'none' }}>
                     {ic(p === 'alto' ? 'fa-arrow-up' : 'fa-arrow-down')} Texto {p === 'alto' ? 'em cima' : 'embaixo'}
                   </button>
                 );
@@ -201,7 +201,7 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }:
 
         {/* nova cena */}
         {podeEditar && (
-          <section style={{ display: 'grid', gap: 10, padding: 16, borderRadius: 16, background: SUP2 }}>
+          <section style={{ display: 'grid', gap: 10, padding: 16, borderRadius: 16, background: FUNDO, border: `1px solid ${BORDA}` }}>
             {titulo('Trocar a imagem de fundo', 'a IA refaz o cenário com o mesmo trator, ~30 s')}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {IDEIAS_CENA.map((t) => (
@@ -227,8 +227,8 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }:
         {/* guardar: só aparece quando mudou algo */}
         {podeEditar && mudou && (
           <div className="np-entra" style={{ position: 'sticky', bottom: 96, zIndex: 2, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: 12, borderRadius: 16, background: FUNDO, border: `1px solid ${SUP3}`, boxShadow: '0 8px 24px rgba(17,17,19,.12)' }}>
-            <span style={{ fontSize: 13, color: T2, flex: '1 1 160px' }}>Você mudou a arte. Guardar refaz o feed, o em pé e o vídeo.</span>
-            <button type="button" style={bt(T2)} disabled={!!ocupado} onClick={() => { setC(arte); setMsg(''); setInicioToque(null); }}>{ic('fa-rotate-left')} Desfazer</button>
+            <span style={{ fontSize: 13, color: T1, flex: '1 1 160px' }}>Você mudou a arte. Guardar refaz o feed, o em pé e o vídeo.</span>
+            <button type="button" style={bt(T1)} disabled={!!ocupado} onClick={() => { setC(arte); setMsg(''); setInicioToque(null); }}>{ic('fa-rotate-left')} Desfazer</button>
             <button type="button" style={bt(BOM, true)} disabled={!!ocupado} onClick={() => enviar({}, 'salvar')}>{ic('fa-check')} {ocupado === 'salvar' ? 'Gerando feed, em pé e vídeo…' : 'Guardar arte'}</button>
           </div>
         )}
