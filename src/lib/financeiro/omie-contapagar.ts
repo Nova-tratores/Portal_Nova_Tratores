@@ -979,6 +979,11 @@ export function validarContaPagarParaOmie(input: ValidacaoInput): ValidacaoIssue
   if (!opts.idContaCorrente) {
     issues.push({ campo: "idContaCorrente", mensagem: "Selecione a conta corrente.", severidade: "erro" });
   }
+  // Departamento obrigatório (José, 02/12/2026): sem ele a conta fica fora do resultado de todo setor
+  // (DRE por setor). Quem lança direto no Omie sem departamento cai no alerta do T.I. (sem-departamento.ts).
+  if (!opts.codigoDepartamento) {
+    issues.push({ campo: "codigoDepartamento", mensagem: "Selecione o departamento (setor que usou a despesa).", severidade: "erro" });
+  }
 
   // Vencimento + valor
   const parcelas = (row.metodo === "Boleto Parcelado") ? parseParcelas(row) : [];

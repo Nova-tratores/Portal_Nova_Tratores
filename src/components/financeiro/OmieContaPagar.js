@@ -313,7 +313,7 @@ export function CamposOmieContaPagar({ value, onChange, tema = 'form', autoOrige
           )}
         </label>
         <select style={selStyle} value={value.codigoDepartamento || ''} onChange={e => onChange({ ...value, codigoDepartamento: e.target.value })} disabled={carregando}>
-          <option value="">{carregando ? 'Carregando...' : '— Sem departamento —'}</option>
+          <option value="">{carregando ? 'Carregando...' : '— Escolha o departamento (obrigatório) —'}</option>
           {opcoes.departamentos.map(d => <option key={d.codigo} value={d.codigo}>{d.descricao}</option>)}
         </select>
       </div>
@@ -673,6 +673,7 @@ export function EnviarParaOmieBox({ finanPagar, onSynced, autoOrigem = {}, empre
             codigoProjeto: campos.codigoProjeto,
             codigoVendedor: campos.codigoVendedor,
             codigoTipoDocumento: campos.codigoTipoDocumento,
+            codigoDepartamento: campos.codigoDepartamento,
           }}
           onValidoChange={setValido}
         />

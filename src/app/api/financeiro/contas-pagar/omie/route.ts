@@ -266,6 +266,7 @@ export async function POST(req: NextRequest) {
         codigoProjeto: body.codigoProjeto ? Number(body.codigoProjeto) : undefined,
         codigoVendedor: body.codigoVendedor ? Number(body.codigoVendedor) : undefined,
         codigoTipoDocumento: body.codigoTipoDocumento,
+        codigoDepartamento: body.codigoDepartamento ? String(body.codigoDepartamento) : undefined,
       },
       fornecedorCadastro: forn ? { documento: String(forn["cpf/cnpj"] || "") } : null,
     });

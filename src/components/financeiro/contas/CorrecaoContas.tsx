@@ -12,6 +12,7 @@ import { useConta } from '@/components/estoque/ContaProvider';
 import ContaSelector from '@/components/estoque/ContaSelector';
 import { authHeaders } from '@/lib/auth/client';
 import ModalRegistrarBoleto from '@/components/ajustes/ModalRegistrarBoleto';
+import SemDepartamento from '@/components/financeiro/contas/SemDepartamento';
 import { PaginaFin, CampoFin, Segmentado, BotaoFin, Chip, ChipSituacao, ChipEmpresa, RodapeGrade, JanelaFin, ThOrdena, TEAL_ESC } from '@/components/ajustes/omie-fin';
 
 // ---------- tipos ----------
@@ -131,6 +132,8 @@ export default function CorrecaoContasPage() {
   const [modalLanc, setModalLanc] = useState<Lancamento | null>(null);
   // modal de massa
   const [massaRows, setMassaRows] = useState<Lancamento[] | null>(null);
+  // janela "Sem departamento" (02/12/2026): todas as contas sem departamento, por fornecedor, com sugestão
+  const [semDepAberto, setSemDepAberto] = useState(false);
 
   // duplicatas que já estão num boleto agrupado ativo (chip na linha + bloqueio da seleção)
   const carregarEmBoleto = useCallback(async (ls: Lancamento[]) => {
@@ -311,7 +314,7 @@ export default function CorrecaoContasPage() {
     <PaginaFin
       titulo="Correção de contas"
       sub={<>Categoria, departamento e campos dos títulos <b>a pagar / a receber</b> — corrige direto na Omie · conta <b>{conta ? conta.toUpperCase() : 'Todas'}</b></>}
-      direita={<ContaSelector />}
+      direita={<><BotaoFin variante="aviso" icone="fa-sitemap" onClick={() => setSemDepAberto(true)} title="Contas sem departamento, uma linha por fornecedor, com o departamento sugerido">Sem departamento</BotaoFin><ContaSelector /></>}
       comoLer={<>
         <b>Ranking</b>: gastos por <b>categoria</b> ou <b>departamento</b> para achar valores que distorcem o DRE — clique numa barra para ver os lançamentos.
         <b> Lista</b>: todos os lançamentos do filtro numa grade só; o cabeçalho ordena A→Z / Z→A e a 2ª linha filtra cada coluna.
@@ -321,6 +324,7 @@ export default function CorrecaoContasPage() {
         <div style={{ marginTop: 6 }}><Link href="/financeiro/caixa/boletos-fornecedor">Boletos de fornecedor</Link></div>
       </>}
     >
+      {semDepAberto && <SemDepartamento onFechar={(gravou) => { setSemDepAberto(false); if (gravou) buscar(); }} />}
       {/* Filtros */}
       <div className="ofin-cartao">
         <div className="ofin-filtros">

@@ -860,6 +860,25 @@ export const TAREFAS: Record<string, Tarefa> = {
     return rodarVigia(supabaseAdmin);
   },
 
+  // Contas sem departamento (José, 02/12/2026): "quando alguém fizer isso no Omie de novo, o portal manda
+  // alerta pro T.I.". Olha o que foi INCLUÍDO no Omie desde a última passada (24 h; segunda olha o fim de
+  // semana) e continua sem departamento → um aviso no sino do T.I. (quem lançou e de qual fornecedor).
+  // Só lê. CONTAS_SEM_DEPARTAMENTO=off desliga.
+  'contas-sem-departamento': async () => {
+    if (desligada('CONTAS_SEM_DEPARTAMENTO')) return { pular: 'desligado (CONTAS_SEM_DEPARTAMENTO=off)' };
+    const { novasSemDepartamento, montarAlerta, LINK_SEM_DEPARTAMENTO } = await import('@/lib/financeiro/sem-departamento');
+    const { usuariosTI, notificarUsuarios } = await import('@/lib/faturamento/alerta-ti');
+    // data_inclusao do espelho está no horário de Brasília (sem fuso)
+    const agoraBR = new Date(Date.now() - 3 * 3600000);
+    const segunda = agoraBR.getUTCDay() === 1;
+    const desde = new Date(agoraBR.getTime() - (segunda ? 72 : 24) * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+    const lista = await novasSemDepartamento(desde);
+    const alerta = montarAlerta(lista, segunda ? 'desde sexta' : 'nas últimas 24 h');
+    if (!alerta) return { resumo: 'nenhuma conta nova sem departamento' };
+    const avisados = await notificarUsuarios(await usuariosTI(), { ...alerta, link: LINK_SEM_DEPARTAMENTO });
+    return { resumo: `${lista.length} sem departamento · ${avisados} do T.I. avisado(s)` };
+  },
+
   // Conferência card × Omie (29/10/2026): às 05:45, título a receber sem card e card com valor ou
   // vencimento diferente do Omie → aviso no sino do Financeiro. Não mexe em nada. FINANCEIRO_CONFERENCIA=off desliga.
   'financeiro-conferencia': async () => {

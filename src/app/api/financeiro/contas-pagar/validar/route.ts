@@ -124,6 +124,7 @@ export async function POST(req: NextRequest) {
         codigoProjeto: opts.codigoProjeto ? Number(opts.codigoProjeto) : undefined,
         codigoVendedor: opts.codigoVendedor ? Number(opts.codigoVendedor) : undefined,
         codigoTipoDocumento: opts.codigoTipoDocumento,
+        codigoDepartamento: opts.codigoDepartamento ? String(opts.codigoDepartamento) : undefined,
       },
       fornecedorCadastro,
     });
