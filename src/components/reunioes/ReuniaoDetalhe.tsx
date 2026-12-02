@@ -27,7 +27,7 @@ import { chamar, horaDe, brCurto, primeiroNome, CronometroReuniao, hojeISO } fro
 import SugestoesPauta from './SugestoesPauta'
 import EncaminhamentosAta from './EncaminhamentosAta'
 import { encaminhamentosDaAta, jaCriado, textoCusto, type Encaminhamento } from '@/lib/reunioes/fila-reuniao'
-import { visibilidadeGravacao, pessoasDaGravacao, podeVerGravacao, podeEscolherQuemVe } from '@/lib/reunioes/gravacoes-regras'
+import { visibilidadeGravacao, pessoasDaGravacao, podeVerGravacao, podeEscolherQuemVe, cortesDaGravacao } from '@/lib/reunioes/gravacoes-regras'
 
 // situação em palavras simples (a etapa técnica fica escondida)
 const SITUACAO: Record<string, { texto: string; cor: string }> = {
@@ -397,6 +397,7 @@ export default function ReuniaoDetalhe({ id }: { id: string }) {
               </div>
               <AoVivo reuniaoId={id} podeTransmitir={conduz || participo} podeApagar={isDev}
                 visibilidade={visibilidadeGravacao(r.payload)} pessoasGravacao={pessoasDaGravacao(r.payload)}
+                cortes={cortesDaGravacao(r.payload)} podeEditarVideo={podeEscolherQuemVe({ secretario: d.secretario_id === userProfile?.id, dev: isDev })}
                 podeVerGravacoes={podeVerGravacao(visibilidadeGravacao(r.payload), { escolhido: pessoasDaGravacao(r.payload).includes(userProfile?.id || ''), secretario: d.secretario_id === userProfile?.id, dev: isDev })}
                 podeEscolherVisibilidade={(rascunho || publicada) && podeEscolherQuemVe({ secretario: d.secretario_id === userProfile?.id, dev: isDev })} meuNome={userProfile ? nome(userProfile.id) : '—'} encerrada={publicada}
                 perguntasIniciais={eventos.filter((e) => e.tipo === 'comentario' && e.payload.ao_vivo === true).map((e) => ({ nome: e.autor_id ? nome(e.autor_id) : '—', texto: String(e.payload.texto || ''), em: e.created_at }))}

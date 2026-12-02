@@ -5,6 +5,7 @@
 // POST { acao: 'ingresso' }                           → { ingresso, nome }  prova de login p/ entrar na transmissão (30 min)
 // POST { acao: 'conferir', ingresso }                → { usuario_id, nome }  o PC da sala confere antes de aceitar
 // POST { acao: 'visibilidade', valor: 'escolhidos'|'todos', pessoas?: uuid[] } → Dev ou secretário, depois de fechar a reunião
+// POST { acao: 'cortes', grupo, cortes: [{ini,fim}] }  → Dev ou secretário: edição (trechos que o player pula; [] desfaz tudo)
 // POST { acao: 'apagar', key }                        → só Dev: apaga a parte do bucket e da lista (fica no histórico)
 // GET  ?key=…[&baixar=1]                              → { url }  URL assinada p/ tocar ou BAIXAR (1 h); guardada para sempre
 import { NextRequest, NextResponse } from 'next/server'
@@ -14,7 +15,10 @@ import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { temModuloTickets, registrarEvento } from '@/lib/tickets/server'
 import { podeConduzir } from '@/lib/reunioes/regras'
 import { carregarReuniao, podeVerReuniao, secretarioDe } from '@/lib/reunioes/server'
-import { BUCKET_GRAVACOES, chaveGravacao, garantirBucket, visibilidadeGravacao, pessoasDaGravacao, podeVerGravacao, podeEscolherQuemVe, type GravacaoParte } from '@/lib/reunioes/gravacoes'
+import {
+  BUCKET_GRAVACOES, chaveGravacao, garantirBucket, visibilidadeGravacao, pessoasDaGravacao, podeVerGravacao, podeEscolherQuemVe,
+  agruparGravacoes, duracaoGravacao, normalizarCortes, cortesDaGravacao, type GravacaoParte,
+} from '@/lib/reunioes/gravacoes'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -67,6 +71,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   })
   if (!ok) return erro('Esta gravação é só para quem o secretário liberou.', 403)
   const baixar = req.nextUrl.searchParams.get('baixar') === '1'
+  // gravação editada: o arquivo baixado é o original (sem os cortes) — só quem edita baixa
+  if (baixar && !podeEscolherQuemVe({ secretario: secretarioDe(b.r) === b.auth.userId, dev: b.auth.isDev })) {
+    const grupo = agruparGravacoes(lista).find((gr) => gr.some((x) => x.key === key))
+    if (grupo && cortesDaGravacao(b.r.ticket.payload)[grupo[0].key]?.length) return erro('Esta gravação foi editada. Só o secretário ou o Dev baixa o arquivo.', 403)
+  }
   const nomeArq = `reuniao-${b.r.ticket.numero}-${g.inicio.slice(0, 10)}-parte${g.parte}.webm`
   const { data, error } = await supabaseAdmin.storage.from(BUCKET_GRAVACOES).createSignedUrl(key, 3600, baixar ? { download: nomeArq } : undefined)
   if (error || !data) return erro(error?.message || 'Não deu para abrir a gravação', 500)
@@ -109,6 +118,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (error) return erro(error.message, 500)
     await registrarEvento(id, auth.userId, 'edicao', { campo: 'gravacao_visibilidade', para: valor, pessoas })
     return NextResponse.json({ ok: true })
+  }
+
+  // EDITAR o vídeo: cortes marcados, Dev ou secretário (José, 02/12/2026). Nada sai do arquivo; o player pula.
+  if (acao === 'cortes') {
+    if (!podeEscolherQuemVe({ secretario: secretarioDe(r) === auth.userId, dev: auth.isDev })) return erro('Só o Dev ou o secretário (quem faz a ata) edita o vídeo.', 403)
+    const grupoKey = String(body.grupo || '')
+    const { data: t } = await supabaseAdmin.from('tickets').select('payload').eq('id', id).single()
+    const antes = (t?.payload as Record<string, unknown>) || {}
+    const grupo = agruparGravacoes((antes.gravacoes as GravacaoParte[]) || []).find((gr) => gr[0].key === grupoKey)
+    if (!grupo) return erro('Gravação não encontrada', 404)
+    const cortes = normalizarCortes(body.cortes, duracaoGravacao(grupo))
+    const mapa = { ...((antes.gravacao_cortes as Record<string, unknown>) || {}) }
+    if (cortes.length) mapa[grupoKey] = cortes; else delete mapa[grupoKey]
+    const { error } = await supabaseAdmin.from('tickets').update({ payload: { ...antes, gravacao_cortes: mapa } }).eq('id', id)
+    if (error) return erro(error.message, 500)
+    await registrarEvento(id, auth.userId, 'edicao', { campo: 'gravacao_cortes', grupo: grupoKey, cortes })
+    return NextResponse.json({ ok: true, cortes })
   }
 
   // apagar gravação: só Dev (José, 17/11/2026)

@@ -10,11 +10,12 @@
 // • Quem VÊ a gravação: só o Dev, o secretário e quem eles marcarem (ou "todos do portal") — 02/12/2026.
 // Ligação direta navegador↔navegador (WebRTC); o "aperto de mão" passa pelo canal em tempo real do Supabase.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Video, VideoOff, Radio, Eye, Send, Circle, PlayCircle, Loader2, Download, Mic, Users, Trash2, Maximize, ChevronRight } from 'lucide-react'
+import { Video, VideoOff, Radio, Eye, Send, Circle, PlayCircle, Loader2, Download, Mic, Users, Trash2, Maximize, ChevronRight, Scissors } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { chamar } from './comum'
 import PlayerGravacao from './PlayerGravacao'
 import SeletorPessoas from './SeletorPessoas'
+import { agruparGravacoes, duracaoEditada, duracaoGravacao, type Corte } from '@/lib/reunioes/gravacoes-regras'
 
 const ICE: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]
 const MAX_REMOTOS = 3                 // José: "no máximo 2 online"; 1 de folga
@@ -23,7 +24,7 @@ type Sinal = { to: string; from: string; tipo: 'offer' | 'answer' | 'ice' | 'lot
 export interface Pergunta { nome: string; texto: string; em: string }
 export interface Gravacao { key: string; inicio: string; fim: string; bytes: number; parte: number }
 interface Remoto { sid: string; nome: string; stream: MediaStream | null }
-interface GrupoGravacao { titulo: string; quando: string; duracao: string; partes: Gravacao[] }
+interface GrupoGravacao { titulo: string; quando: string; duracao: string; partes: Gravacao[]; cortes: Corte[] }
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
 const mb = (b: number) => `${Math.max(1, Math.round(b / 1048576))} MB`
@@ -64,7 +65,7 @@ function VideoDe({ stream, mudo, className }: { stream: MediaStream | null; mudo
   return <video ref={ref} className={className} playsInline autoPlay muted={mudo} />
 }
 
-export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, visibilidade = 'escolhidos', pessoasGravacao = [], podeVerGravacoes = true, podeEscolherVisibilidade = false, meuNome, perguntasIniciais, gravacoes, encerrada, onGravou }: {
+export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, visibilidade = 'escolhidos', pessoasGravacao = [], cortes = {}, podeEditarVideo = false, podeVerGravacoes = true, podeEscolherVisibilidade = false, meuNome, perguntasIniciais, gravacoes, encerrada, onGravou }: {
   reuniaoId: string
   /** só Dev apaga gravação (o servidor confere) */
   podeApagar?: boolean
@@ -72,6 +73,10 @@ export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, 
   visibilidade?: 'escolhidos' | 'todos'
   /** pessoas marcadas para ver (quando 'escolhidos') */
   pessoasGravacao?: string[]
+  /** edição: trechos cortados por gravação (key da 1ª parte) */
+  cortes?: Record<string, Corte[]>
+  /** Dev ou secretário: edita o vídeo (o servidor confere) */
+  podeEditarVideo?: boolean
   podeVerGravacoes?: boolean
   podeEscolherVisibilidade?: boolean
   podeTransmitir: boolean
@@ -95,6 +100,7 @@ export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, 
   const [perguntas, setPerguntas] = useState<Pergunta[]>(perguntasIniciais)
   const [texto, setTexto] = useState('')
   const [tocando, setTocando] = useState<{ key: string } | null>(null)   // key da 1ª parte da gravação em tela
+  const [editando, setEditando] = useState(false)                      // a gravação em tela está em modo edição
   const [verGravacoes, setVerGravacoes] = useState(false)   // começa fechada (José, 17/11/2026)
   const [agora, setAgora] = useState(() => Date.now())
   // microfone/câmera escolhidos (lembrados neste PC) + medidor (17/11: gravação saiu muda — microfone errado)
@@ -372,7 +378,11 @@ export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, 
   }
   const linkGravacao = useCallback(async (key: string, baixar: boolean) => (await chamar<{ url: string }>(`/api/reunioes/${reuniaoId}/gravacao?key=${encodeURIComponent(key)}${baixar ? '&baixar=1' : ''}`)).url, [reuniaoId])
   const linkTocar = useCallback((key: string) => linkGravacao(key, false), [linkGravacao])
-  const tocar = (key: string) => setTocando({ key })
+  const tocar = (key: string, editar = false) => { setTocando({ key }); setEditando(editar) }
+  const salvarCortes = async (grupo: string, lista: Corte[]) => {
+    await chamar(`/api/reunioes/${reuniaoId}/gravacao`, { json: { acao: 'cortes', grupo, cortes: lista } })
+    onGravou(); setEditando(false)
+  }
   const baixar = async (keys: string[]) => {
     for (const k of keys) {
       try {
@@ -417,15 +427,10 @@ export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, 
   const alguemNoAr = !!noAr && agora - noAr.visto < 10_000 && papel !== 'transmitindo'
   const recentes = gravacoes   // sem limite de dias desde 02/12/2026
   // Cada transmissão = UMA gravação (a parte 1 abre uma nova) — José, 17/11/2026: "melhora os nomes, está confuso"
-  const grupos: GrupoGravacao[] = []
-  for (const g of [...recentes].sort((a, b) => a.inicio.localeCompare(b.inicio))) {
-    const ult = grupos[grupos.length - 1]
-    if (!ult || g.parte === 1 || g.parte <= ult.partes[ult.partes.length - 1].parte) grupos.push({ titulo: '', quando: '', duracao: '', partes: [g] })
-    else ult.partes.push(g)
-  }
+  const grupos: GrupoGravacao[] = agruparGravacoes(recentes).map((partes) => ({ titulo: '', quando: '', duracao: '', partes, cortes: cortes[partes[0].key] || [] }))
   grupos.forEach((gr, i) => {
     const ini = gr.partes[0].inicio; const fim = gr.partes[gr.partes.length - 1].fim
-    const seg = Math.max(1, Math.round((new Date(fim).getTime() - new Date(ini).getTime()) / 1000))
+    const seg = Math.max(1, Math.round(duracaoEditada(duracaoGravacao(gr.partes), gr.cortes)))   // já sem os cortes
     const dia = new Date(ini).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
     gr.titulo = `Gravação ${i + 1}`
     gr.quando = hora(ini) === hora(fim) ? `${dia}, às ${hora(ini)}` : `${dia}, das ${hora(ini)} às ${hora(fim)}`
@@ -594,10 +599,12 @@ export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ display: 'flex', flexDirection: 'column', flex: '1 1 200px', minWidth: 0 }}>
                       <span style={{ fontSize: 14.5, fontWeight: 500 }}>{gr.titulo}</span>
-                      <span style={{ fontSize: 12.5, color: 'var(--portal-text-muted,#64748b)' }}>{gr.quando} · {gr.duracao} · {mb(gr.partes.reduce((t, g) => t + g.bytes, 0))}</span>
+                      <span style={{ fontSize: 12.5, color: 'var(--portal-text-muted,#64748b)' }}>{gr.quando} · {gr.duracao} · {mb(gr.partes.reduce((t, g) => t + g.bytes, 0))}{gr.cortes.length > 0 && ` · editada (${gr.cortes.length} ${gr.cortes.length === 1 ? 'corte' : 'cortes'})`}</span>
                     </span>
                     <button className="av-btn peq cheio" style={{ ['--c' as string]: '#2563eb' }} onClick={() => tocar(gr.partes[0].key)}><PlayCircle size={15} /> Assistir</button>
-                    <button className="av-btn peq" onClick={() => void baixar(gr.partes.map((g) => g.key))}><Download size={14} /> Baixar</button>
+                    {podeEditarVideo && <button className="av-btn peq" onClick={() => tocar(gr.partes[0].key, true)}><Scissors size={14} /> Editar</button>}
+                    {/* editada: o arquivo baixado é o original, sem cortes — só quem edita baixa */}
+                    {(podeEditarVideo || gr.cortes.length === 0) && <button className="av-btn peq" title={gr.cortes.length ? 'Baixa o original, sem os cortes' : undefined} onClick={() => void baixar(gr.partes.map((g) => g.key))}><Download size={14} /> Baixar</button>}
                     {podeApagar && <button className="av-btn peq" title="Apagar esta gravação (só Dev)" style={{ color: '#dc2626' }} onClick={() => void apagar(gr)}><Trash2 size={14} /> Apagar</button>}
                   </div>
                 </div>
@@ -606,7 +613,8 @@ export default function AoVivo({ reuniaoId, podeTransmitir, podeApagar = false, 
           </div>
           {tocando && (() => {
             const gr = grupos.find((x) => x.partes[0].key === tocando.key)
-            return gr ? <PlayerGravacao key={tocando.key} partes={gr.partes} linkDe={linkTocar} /> : null
+            return gr ? <PlayerGravacao key={tocando.key} partes={gr.partes} linkDe={linkTocar} cortes={gr.cortes}
+              editar={editando && podeEditarVideo} onSalvar={(l) => salvarCortes(gr.partes[0].key, l)} onFecharEdicao={() => setEditando(false)} /> : null
           })()}
           </>}
         </div>
