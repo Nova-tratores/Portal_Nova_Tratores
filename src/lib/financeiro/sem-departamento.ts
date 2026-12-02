@@ -26,6 +26,13 @@ export interface LancSemDep {
   status: string | null;
   categoria: string | null;
   numeroDoc: string | null;
+  /** "013/048" */
+  parcela: string | null;
+  /** chave da NF-e (44 dígitos) quando a conta nasceu de uma nota/CT-e: abre o PDF */
+  chaveNfe: string | null;
+  /** origem no Omie: COMP = NF de compra, CTEP = CT-e, APIP = portal/integração, MANP/RPTP = digitada à mão */
+  origem: string | null;
+  observacao: string | null;
 }
 export interface SugestaoDep {
   codigo: string;
@@ -45,6 +52,8 @@ export interface GrupoSemDep {
   abertos: number;
   quitados: number;
   categoriaPrincipal: string | null;
+  /** quantas contas do grupo têm nota (chave NF-e) */
+  comNota: number;
   lancamentos: LancSemDep[];
   sugestao: SugestaoDep | null;
 }
@@ -74,7 +83,7 @@ export async function gruposSemDepartamento(tipo: TipoConta, conta: Conta, desde
   const nome = colNome(tipo);
   const linhas = await lerTudo((a, b) => {
     let q = supabase.from(tabela(tipo))
-      .select(`codigo_lancamento, valor_documento, data_emissao, data_vencimento, status_titulo, codigo_categoria, descricao_categoria, codigo_cliente_fornecedor, ${nome}, numero_documento, numero_documento_fiscal`)
+      .select(`codigo_lancamento, valor_documento, data_emissao, data_vencimento, status_titulo, codigo_categoria, descricao_categoria, codigo_cliente_fornecedor, ${nome}, numero_documento, numero_documento_fiscal, numero_parcela, observacao, chave_nfe:raw->>chave_nfe, origem:raw->>id_origem`)
       .eq('conta_omie', conta).is('codigo_departamento', null).neq('status_titulo', 'CANCELADO')
       .order('id', { ascending: true }).range(a, b);
     if (desde) q = q.gte('data_emissao', desde);
@@ -88,7 +97,7 @@ export async function gruposSemDepartamento(tipo: TipoConta, conta: Conta, desde
     const chave = cod != null ? `c${cod}` : `n${String(r[nome] || '').trim().toUpperCase()}`;
     let g = mapa.get(chave);
     if (!g) {
-      g = { chave, codigoContraparte: cod, nome: String(r[nome] || '(sem nome)'), n: 0, total: 0, abertos: 0, quitados: 0, categoriaPrincipal: null, lancamentos: [], sugestao: null, _cats: new Map() };
+      g = { chave, codigoContraparte: cod, nome: String(r[nome] || '(sem nome)'), n: 0, total: 0, abertos: 0, quitados: 0, categoriaPrincipal: null, comNota: 0, lancamentos: [], sugestao: null, _cats: new Map() };
       mapa.set(chave, g);
     }
     const v = Number(r.valor_documento) || 0;
@@ -98,9 +107,13 @@ export async function gruposSemDepartamento(tipo: TipoConta, conta: Conta, desde
       const c = g._cats.get(String(r.codigo_categoria)) || { n: 0, desc: r.descricao_categoria || String(r.codigo_categoria) };
       c.n++; g._cats.set(String(r.codigo_categoria), c);
     }
+    const chaveLimpa = String(r.chave_nfe || '').replace(/\D/g, '');
+    const chaveNfe = chaveLimpa.length === 44 ? chaveLimpa : null;
+    if (chaveNfe) g.comNota++;
     g.lancamentos.push({
       codigoLancamento: Number(r.codigo_lancamento), valor: v, emissao: r.data_emissao || null, vencimento: r.data_vencimento || null,
       status: r.status_titulo || null, categoria: r.descricao_categoria || null, numeroDoc: r.numero_documento || r.numero_documento_fiscal || null,
+      parcela: r.numero_parcela || null, chaveNfe, origem: r.origem || null, observacao: r.observacao || null,
     });
   }
   const grupos = [...mapa.values()];
@@ -147,7 +160,8 @@ export async function gruposSemDepartamento(tipo: TipoConta, conta: Conta, desde
       const m = maisUsado(hc, base)!;
       g.sugestao = { codigo: m.codigo, descricao: m.descricao, origem: 'categoria', vezes: m.vezes, base };
     }
-    g.lancamentos.sort((a, b) => String(b.emissao || '').localeCompare(String(a.emissao || '')));
+    // a tela reagrupa por contrato (sem-departamento-regras.ts); aqui só deixa por vencimento
+    g.lancamentos.sort((a, b) => String(a.vencimento || '').localeCompare(String(b.vencimento || '')));
     const { _cats, ...limpo } = g; void _cats;
     return limpo;
   }).sort((a, b) => b.n - a.n || b.total - a.total);

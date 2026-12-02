@@ -9,7 +9,48 @@ import { useAuth } from '@/hooks/useAuth';
 import { useConta } from '@/components/estoque/ContaProvider';
 import { authHeaders } from '@/lib/auth/client';
 import { JanelaFin, CampoFin, Segmentado, BotaoFin, Chip, ChipSituacao } from '@/components/ajustes/omie-fin';
-import type { GrupoSemDep } from '@/lib/financeiro/sem-departamento';
+import type { GrupoSemDep, LancSemDep } from '@/lib/financeiro/sem-departamento';
+import VisualizadorDocumento, { type DocumentoVisualizavel } from '@/components/comum/VisualizadorDocumento';
+import { agruparPorContrato } from '@/lib/financeiro/sem-departamento-regras';
+
+/** hoje em Brasília, AAAA-MM-DD (para "paga antes de vencer") */
+const hojeISO = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+
+/** origem do título no Omie, em português */
+const ORIGEM: Record<string, string> = { COMP: 'NF de compra', CTEP: 'CT-e (frete)', APIP: 'portal', MANP: 'digitada à mão', RPTP: 'digitada à mão (parcelas)', MANR: 'digitada à mão', RPTR: 'digitada à mão (parcelas)' };
+const nomeOrigem = (o?: string | null) => (o ? ORIGEM[o] || o : '-');
+
+/** Nota / anexos de UMA conta: "Ver NF" quando nasceu de nota; senão pergunta ao Omie os anexos (sob demanda). */
+function CelulaNota({ l, tipo, empresa, nome, onVer }: { l: LancSemDep; tipo: 'pagar' | 'receber'; empresa: string; nome: string; onVer: (d: DocumentoVisualizavel) => void }) {
+  const [estado, setEstado] = useState<'nada' | 'buscando' | 'pronto' | 'erro'>('nada');
+  const [anexos, setAnexos] = useState<{ nome: string; url: string | null }[]>([]);
+  const [msg, setMsg] = useState('');
+  const verNF = () => {
+    const num = String(l.numeroDoc || '').split('/')[0].replace(/^0+/, '') || String(l.chaveNfe).slice(25, 34).replace(/^0+/, '');
+    onVer({ titulo: `NF ${num} · ${nome}`, url: `/api/financeiro/contas/nota?chave=${l.chaveNfe}&conta=${empresa}`, nome: `NF-${num}-${empresa}` });
+  };
+  const buscar = async () => {
+    setEstado('buscando');
+    try {
+      const r = await fetch(`/api/financeiro/sem-departamento/anexos?conta=${empresa}&tipo=${tipo}&id=${l.codigoLancamento}`, { headers: await authHeaders() });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.erro || 'falha');
+      setAnexos(d.anexos || []); setEstado('pronto');
+    } catch (e) { setMsg((e as Error).message); setEstado('erro'); }
+  };
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+      {l.chaveNfe && <button type="button" className="ofin-link" onClick={verNF}><i className="fas fa-file-invoice" /> Ver NF</button>}
+      {estado === 'nada' && <button type="button" className="ofin-link" onClick={buscar} title="pergunta ao Omie se tem arquivo anexado nesta conta"><i className="fas fa-paperclip" /> Anexos</button>}
+      {estado === 'buscando' && <span className="ofin-resumo">procurando no Omie…</span>}
+      {estado === 'pronto' && !anexos.length && <span className="ofin-resumo">nenhum anexo no Omie</span>}
+      {estado === 'pronto' && anexos.map((a, i) => a.url
+        ? <a key={i} className="ofin-link" href={a.url} target="_blank" rel="noopener noreferrer"><i className="fas fa-paperclip" /> {a.nome}</a>
+        : <span key={i} className="ofin-resumo">{a.nome} (sem link)</span>)}
+      {estado === 'erro' && <span className="ofin-msg erro" title={msg}>erro ao buscar · <button type="button" className="ofin-link" onClick={buscar}>de novo</button></span>}
+    </div>
+  );
+}
 
 type Tipo = 'pagar' | 'receber';
 type Periodo = '90d' | 'ano' | 'tudo';
@@ -53,6 +94,7 @@ export default function SemDepartamento({ onFechar }: { onFechar: (gravou: boole
   const [aberto, setAberto] = useState<string | null>(null);
   const [prog, setProg] = useState<Record<string, Progresso>>({});
   const [gravando, setGravando] = useState(false);
+  const [docNota, setDocNota] = useState<DocumentoVisualizavel | null>(null);
   const [aviso, setAviso] = useState('');
 
   const carregar = useCallback(async () => {
@@ -136,8 +178,10 @@ export default function SemDepartamento({ onFechar }: { onFechar: (gravou: boole
     <JanelaFin
       titulo="Contas sem departamento"
       sub={<>Uma linha por {tipo === 'pagar' ? 'fornecedor' : 'cliente'}, com o departamento sugerido · empresa {empresa} · grava direto no Omie</>}
-      largura={1180} travado={gravando} onFechar={() => onFechar(gravouAlgo)}
+      largura={1180} travado={gravando || !!docNota} onFechar={() => onFechar(gravouAlgo)}
     >
+      {/* dentro da janela de propósito: assim a nota abre POR CIMA dela (camadas) e o Esc fecha só a nota */}
+      {docNota && <VisualizadorDocumento key={docNota.url} doc={docNota} onClose={() => setDocNota(null)} />}
       <details className="ofin-comoler" style={{ margin: 0 }}>
         <summary><i className="fas fa-circle-question" /> Como funciona</summary>
         <div>
@@ -211,6 +255,21 @@ export default function SemDepartamento({ onFechar }: { onFechar: (gravou: boole
                       <td>
                         <div style={{ fontWeight: 600 }}>{decode(g.nome)}</div>
                         <div className="ofin-resumo">{g.categoriaPrincipal || 'sem categoria'}</div>
+                        <div style={{ marginTop: 3 }}>
+                          {g.comNota
+                            ? <Chip cor={g.comNota === g.n ? 'verde' : 'ambar'} title="contas que nasceram de uma nota fiscal ou CT-e (abre o PDF em ver)">{g.comNota} de {g.n} com nota</Chip>
+                            : <Chip cor="vermelho" title="nenhuma conta deste grupo nasceu de nota: foram digitadas à mão no Omie. Em ver, o botão Anexos procura arquivos anexados no Omie">sem nota (digitadas à mão)</Chip>}
+                          {(() => {
+                            const cs = agruparPorContrato(g.lancamentos, hojeISO);
+                            const rep = cs.reduce((s, c) => s + c.repetidas, 0);
+                            const antes = cs.reduce((s, c) => s + c.pagasAntes, 0);
+                            return <>
+                              {cs.length > 1 && <> <Chip cor="cinza" title="documentos/contratos diferentes deste fornecedor">{cs.length} documentos</Chip></>}
+                              {rep > 0 && <> <Chip cor="vermelho" title="parcela lançada mais de uma vez no Omie: confira em ver antes de gravar">{rep} parcela(s) repetida(s)</Chip></>}
+                              {antes > 0 && <> <Chip cor="ambar" title="pagas com vencimento no futuro">{antes} paga(s) antes de vencer</Chip></>}
+                            </>;
+                          })()}
+                        </div>
                       </td>
                       <td className="num">
                         <b>{g.n}</b>
@@ -246,18 +305,42 @@ export default function SemDepartamento({ onFechar }: { onFechar: (gravou: boole
                         <td />
                         <td colSpan={6} style={{ background: 'var(--ofin-cinza)' }}>
                           <table className="ofin-grade compacta">
-                            <thead><tr><th>Emissão</th><th>Vencimento</th><th>Documento</th><th>Categoria</th><th>Situação</th><th className="num">Valor</th></tr></thead>
+                            <thead><tr><th>Parcela</th><th>Vencimento</th><th>Emissão</th><th>Origem</th><th>Categoria</th><th>Situação</th><th className="num">Valor</th><th>Nota / anexo</th></tr></thead>
                             <tbody>
-                              {g.lancamentos.slice(0, 200).map((l) => (
-                                <tr key={l.codigoLancamento}>
-                                  <td className="nowrap">{fmtData(l.emissao)}</td><td className="nowrap">{fmtData(l.vencimento)}</td>
-                                  <td>{l.numeroDoc || '-'}</td><td className="apagado">{l.categoria || '-'}</td>
-                                  <td><ChipSituacao s={l.status} /></td><td className="num">{fmtBRL(l.valor)}</td>
-                                </tr>
+                              {agruparPorContrato(g.lancamentos, hojeISO).map((c) => (
+                                <Fragment key={c.doc}>
+                                  <tr>
+                                    <td colSpan={8} style={{ background: 'var(--ofin-sup)', borderTop: '2px solid var(--ofin-borda)' }}>
+                                      <b>{c.doc === '(sem documento)' ? 'Sem número de documento' : `Documento / contrato ${c.doc}`}</b>
+                                      <span className="ofin-resumo"> · {c.itens.length} conta(s) · {fmtBRL(c.total)}</span>
+                                      {c.repetidas > 0 && <> <Chip cor="vermelho" title="a mesma parcela deste documento aparece mais de uma vez: pode ser lançamento em dobro no Omie">{c.repetidas} parcela(s) repetida(s)</Chip></>}
+                                      {c.pagasAntes > 0 && <> <Chip cor="ambar" title="marcadas como pagas, mas o vencimento ainda não chegou (quitação antecipada ou baixa errada)">{c.pagasAntes} paga(s) antes de vencer</Chip></>}
+                                    </td>
+                                  </tr>
+                                  {c.itens.map((l) => (
+                                    <tr key={l.codigoLancamento} style={l.repetida ? { background: 'var(--c-danger-bg)' } : undefined}>
+                                      <td className="nowrap">
+                                        {l.parcela || '-'}
+                                        {l.repetida && <div><Chip cor="vermelho">repetida</Chip></div>}
+                                      </td>
+                                      <td className="nowrap">
+                                        {fmtData(l.vencimento)}
+                                        {l.pagaAntes && <div><Chip cor="ambar">paga antes de vencer</Chip></div>}
+                                      </td>
+                                      <td className="nowrap apagado">{fmtData(l.emissao)}</td>
+                                      <td className="apagado nowrap">{nomeOrigem(l.origem)}</td>
+                                      <td className="apagado">
+                                        {l.categoria || '-'}
+                                        {l.observacao && <div className="ofin-resumo" style={{ maxWidth: 260 }} title={l.observacao}>{l.observacao.length > 90 ? l.observacao.slice(0, 90) + '…' : l.observacao}</div>}
+                                      </td>
+                                      <td><ChipSituacao s={l.status} /></td><td className="num">{fmtBRL(l.valor)}</td>
+                                      <td><CelulaNota l={l} tipo={tipo} empresa={empresa} nome={decode(g.nome)} onVer={setDocNota} /></td>
+                                    </tr>
+                                  ))}
+                                </Fragment>
                               ))}
                             </tbody>
                           </table>
-                          {g.lancamentos.length > 200 && <div className="ofin-resumo" style={{ padding: 6 }}>mostrando 200 de {g.lancamentos.length} (todas são gravadas)</div>}
                         </td>
                       </tr>
                     )}

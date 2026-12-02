@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
-  const g = await protegerRota(req, [{ modulo: 'financeiro', acao: 'baixa-contas' }, { modulo: 'ajustes', acao: 'baixa-contas' }]);
+  // + Correção de contas (02/12/2026): a janela "Sem departamento" abre a nota de cada conta
+  const g = await protegerRota(req, [{ modulo: 'financeiro', acao: 'baixa-contas' }, { modulo: 'ajustes', acao: 'baixa-contas' }, { modulo: 'financeiro', acao: 'correcao-contas' }, { modulo: 'ajustes', acao: 'correcao-contas' }]);
   if (g.resposta) return g.resposta;
   const sp = req.nextUrl.searchParams;
   const chave = String(sp.get('chave') || '').replace(/\D/g, '');
