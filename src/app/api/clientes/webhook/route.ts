@@ -6,6 +6,7 @@ import { omie, comPrioridade } from "@/lib/omie/porta";
 import { resolverNfseDaOS, resolverReciboDaOS } from "@/lib/clientes/nfse-omie";
 import { comMidia } from '@/lib/midia';
 import { camposEnderecoExtra, upsertCadastroOmie } from "@/lib/clientes/cadastro-colunas";
+import { pedirSaldoNaHora } from "@/lib/estoque/saldo-na-hora";
 
 const supabase = comMidia(createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || "",
@@ -347,6 +348,12 @@ async function tratarWebhook(origem: string, body: any): Promise<NextResponse> {
     if (!acc) {
       console.warn(`[webhook] appKey desconhecida: ${appKey}`);
       return NextResponse.json({ ok: true, msg: "appKey nao reconhecida" });
+    }
+
+    // Pedido, nota ou OS mexem no estoque: pede o saldo na hora (junta os avisos e roda 1 min
+    // depois do último). O robô de 30 min segue como reserva. Ver lib/estoque/saldo-na-hora.ts.
+    if (/os\.|OrdemServico|pedido\.|PedidoVenda|VendaProduto|nfe\.|NotaFiscal|nfse\./.test(topic)) {
+      pedirSaldoNaHora(acc.name);
     }
 
     // OS
