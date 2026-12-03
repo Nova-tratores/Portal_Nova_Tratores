@@ -561,26 +561,38 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   // o aparelho do vendedor lembra o nome dele (conveniência do aparelho, não dado do negócio)
   // 26/11 (José): "melhor o vendedor entrar com o perfil do portal, pra gente pegar certinho por vendedor".
   // Com internet, o servidor diz quem é; sem internet, vale o último perfil que entrou neste aparelho.
-  const [perfil, setPerfil] = useState<'verificando' | 'fora' | 'dentro'>('verificando');
+  // 03/12 (José): "deixa aberto para todos os vendedores, até o sem login, e deixa todos os vendedores da Administração
+  // pra pessoa selecionar". Sem tela de login: a pessoa toca no próprio nome (lista da Administração). O aparelho lembra
+  // a escolha e a lista (para funcionar sem sinal); com login, o nome dele já vem marcado.
+  const [perfil, setPerfil] = useState<'verificando' | 'escolher' | 'dentro'>('verificando');
+  const [listaVend, setListaVend] = useState<string[]>([]);
   useEffect(() => {
-    let guardado = '';
-    try { guardado = localStorage.getItem('cs-vendedor-perfil') || ''; } catch { /* sem armazenamento */ }
+    let escolhido = '', guardada: string[] = [];
+    try {
+      escolhido = localStorage.getItem('cs-vendedor-escolhido') || '';
+      guardada = JSON.parse(localStorage.getItem('cs-vendedores-lista') || '[]');
+    } catch { /* sem armazenamento */ }
+    const decidir = (lista: string[], meu: string | null) => {
+      setListaVend(lista);
+      const nome = (escolhido && lista.includes(escolhido) ? escolhido : '') || meu || '';
+      if (nome) { setVendedor(nome); setPerfil('dentro'); } else setPerfil('escolher');
+    };
     (async () => {
       try {
-        const r = await fetch(`/api/consorcio/${encodeURIComponent(slug)}/eu`, { headers: await authHeaders(), cache: 'no-store' });
-        if (r.ok) {
-          const j = await r.json();
-          setVendedor(j.nome); setPerfil('dentro');
-          try { localStorage.setItem('cs-vendedor-perfil', j.nome); } catch { /* ok */ }
-          return;
-        }
-        if (r.status === 401) { try { localStorage.removeItem('cs-vendedor-perfil'); } catch { /* ok */ } setPerfil('fora'); return; }
-        throw new Error('servidor');
+        const r = await fetch(`/api/consorcio/${encodeURIComponent(slug)}/vendedores`, { headers: await authHeaders(), cache: 'no-store' });
+        if (!r.ok) throw new Error('servidor');
+        const j = await r.json();
+        try { localStorage.setItem('cs-vendedores-lista', JSON.stringify(j.vendedores || [])); } catch { /* ok */ }
+        decidir(j.vendedores || [], j.meu || null);
       } catch {
-        if (guardado) { setVendedor(guardado); setPerfil('dentro'); } else setPerfil('fora');
+        decidir(guardada, null);   // sem internet: vale a lista que este aparelho já tinha
       }
     })();
   }, [slug]);
+  function escolherVendedor(nome: string) {
+    setVendedor(nome); setPerfil('dentro');
+    try { localStorage.setItem('cs-vendedor-escolhido', nome); } catch { /* ok */ }
+  }
 
   // 26/11 (José: "a ficha do vendedor tem que funcionar offline"): sem internet, a ficha fica na FILA DO APARELHO
   // e vai sozinha quando a internet voltar — uma por vez, porque o servidor aceita 1 cadastro a cada 2 s por aparelho.
@@ -648,7 +660,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
-    if (perfil !== 'dentro' || !vendedor.trim()) { setErro('Entre com o seu usuário do portal (botão no topo).'); return; }
+    if (perfil !== 'dentro' || !vendedor.trim()) { setErro('Escolha o seu nome na lista de vendedores (no topo).'); return; }
     if (!temperatura) { setErro('Toque em Quente, Morno ou Frio (passo 3).'); return; }
     if (!aceite) { setErro('Marque que o cliente autorizou o contato (LGPD).'); return; }
     // conferido aqui também: sem internet, o servidor só vê a ficha depois (e aí não dá para corrigir com o cliente)
@@ -774,11 +786,19 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
       {verLeads && <PainelLeads slug={slug} pendentes={pendentes} onFechar={() => setVerLeads(false)} />}
       {perfil === 'verificando' ? (
         <div className="cs-vazio">Carregando...</div>
-      ) : perfil === 'fora' ? (
+      ) : perfil === 'escolher' ? (
         <div className="cs-f-perfil">
-          <b>Entre com o seu usuário do portal</b>
-          <p>A ficha fica no seu nome e os leads são contados por vendedor. Entre uma vez com internet; depois funciona até sem sinal.</p>
-          <a className="cs-btn" href={`/login?redirect_to=${encodeURIComponent(typeof location !== 'undefined' ? location.pathname : '/')}`}>Entrar no portal</a>
+          <b>Quem é você?</b>
+          <p>Toque no seu nome. A ficha fica no seu nome e os leads são contados por vendedor.</p>
+          {listaVend.length ? (
+            <div className="cs-f-passos cs-f-vend-lista">
+              {listaVend.map((n) => (
+                <button key={n} type="button" aria-pressed={vendedor === n} onClick={() => escolherVendedor(n)}>{n}</button>
+              ))}
+            </div>
+          ) : (
+            <p>Não deu para carregar a lista de vendedores. Abra esta página uma vez com internet.</p>
+          )}
         </div>
       ) : (<>
       <button type="button" className="cs-f-leads" onClick={() => setVerLeads(true)}>Ver leads</button>
@@ -787,7 +807,9 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
       ) : (
         <form onSubmit={enviar} className="cs-form">
           {avisoFila}
-          <div className="cs-f-vend-chip">Vendedor: <b>{vendedor}</b> <span>(perfil do portal)</span></div>
+          <div className="cs-f-vend-chip">Vendedor: <b>{vendedor}</b>
+            <button type="button" onClick={() => { setPerfil('escolher'); try { localStorage.removeItem('cs-vendedor-escolhido'); } catch { /* ok */ } }}>trocar</button>
+          </div>
 
           <div className="cs-f-bloco">
             <span className="cs-f-titulo"><i>1</i>Cliente</span>
@@ -908,13 +930,13 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
 }
 
 // 26/11 (José): "um modal onde vemos o total de leads, separado por vendedor, e a gente vê tudo".
-// Só com login do portal (a rota recusa sem): a ficha é aberta, a lista de clientes não.
+// 03/12 (José: "pode deixar aberto"): aberto sem login, como a ficha.
 const TEMP_TXT: Record<string, string> = { quente: 'Quente', morno: 'Morno', frio: 'Frio' };
 const iniciais = (n: string) => n.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
 const corDoNome = (n: string) => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 45% 42%)`; };
 
 // 26/11 (José): "um modal onde vemos o total de leads, separado por vendedor, e a gente vê tudo" + "deixa mais bonito"
-// + "barra de pesquisa e por vendedor também, e vários filtros". Só com login do portal (a rota recusa sem).
+// + "barra de pesquisa e por vendedor também, e vários filtros". Aberto sem login desde 03/12.
 function PainelLeads({ slug, pendentes, onFechar }: { slug: string; pendentes: number; onFechar: () => void }) {
   const [estado, setEstado] = useState<'carregando' | 'login' | 'erro' | 'ok'>('carregando');
   const [erroTxt, setErroTxt] = useState('');
@@ -1986,6 +2008,8 @@ a.cs-btn-contorno{display:flex;align-items:center;justify-content:center;text-de
 .cs-f-perfil{background:#fff;border-radius:18px;padding:22px 18px;text-align:center;box-shadow:0 2px 10px rgba(35,31,32,.07)}
 .cs-f-perfil b{display:block;font-size:1.15rem;margin-bottom:6px}
 .cs-f-perfil p{color:var(--aco);margin:0 0 14px}
+.cs-f-vend-lista{justify-content:center}
+.cs-f-vend-lista button{padding:12px 16px;font-size:.95rem}
 .cs-f-dica{margin:0 0 10px;font-size:13px;color:var(--aco)}
 .cs-f-mais[open]{padding-bottom:16px}
 .cs-f-mais > *:not(summary){margin-top:12px}

@@ -21,6 +21,10 @@ const curto = (n: string) => { const p = String(n || '').trim().split(/\s+/); re
 export type ApiSorteio = (slug: string, metodo: 'GET' | 'POST' | 'PATCH', corpo?: any) => Promise<any>;
 
 async function chamarDeVerdade(slug: string, metodo: 'GET' | 'POST' | 'PATCH', corpo?: any) {
+  // 03/12: sorteio aberto sem login — quem apertou = o vendedor escolhido neste aparelho
+  if (metodo === 'POST' && corpo) {
+    try { corpo = { ...corpo, por: localStorage.getItem('cs-vendedor-escolhido') || undefined }; } catch { /* ok */ }
+  }
   const r = await fetch(`/api/consorcio/${encodeURIComponent(slug)}/sorteio`, {
     method: metodo, cache: 'no-store',
     headers: { ...(corpo ? { 'Content-Type': 'application/json' } : {}), ...(await authHeaders()) },

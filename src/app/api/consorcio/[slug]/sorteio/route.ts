@@ -2,8 +2,9 @@
 // =============================================================================
 // SORTEIO NA PÁGINA DO VENDEDOR (30/11/2026, José: "o vendedor finaliza a coleta de leads e numa aba nova
 // faz o sorteio da cafeteira, com uma animação com todos os clientes").
-// Só com login do portal (devolve nome dos clientes). O ganhador é escolhido NO BANCO (consorcio_sortear);
-// a página só faz o show depois. Cada giro fica gravado com hora e quem apertou.
+// 03/12/2026 (José: "pode deixar aberto"): ABERTA, sem login, como a ficha. O ganhador é escolhido NO BANCO
+// (consorcio_sortear); a página só faz o show depois. Cada giro fica gravado com hora e quem apertou
+// (o nome do login, se tiver; senão o vendedor escolhido no aparelho).
 //
 // GET   /api/consorcio/<slug>/sorteio                     -> { ativo, premio, participantes, giros }
 // POST  { acao: 'finalizar' | 'reabrir' | 'sortear' }      -> fecha/reabre a coleta, ou sorteia
@@ -32,9 +33,7 @@ async function estado(evId: string) {
   return { participantes: p.data || [], giros: g.data || [] };
 }
 
-export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const auth = await autenticar(req);
-  if (!auth) return NextResponse.json({ error: 'Entre no portal para ver o sorteio.' }, { status: 401 });
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   try {
     const ev = await evento((await params).slug);
     if (!ev) return NextResponse.json({ error: 'Evento não encontrado.' }, { status: 404 });
@@ -46,12 +45,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const auth = await autenticar(req);
-  if (!auth) return NextResponse.json({ error: 'Entre no portal para sortear.' }, { status: 401 });
+  const auth = req.headers.get('authorization') ? await autenticar(req) : null;
   try {
     const ev = await evento((await params).slug);
     if (!ev) return NextResponse.json({ error: 'Evento não encontrado.' }, { status: 404 });
-    const { acao } = await req.json().catch(() => ({}));
+    const { acao, por } = await req.json().catch(() => ({}));
 
     if (acao === 'finalizar' || acao === 'reabrir') {
       const { error } = await db.from('consorcio_eventos').update({ ativo: acao === 'reabrir' }).eq('id', ev.id);
@@ -61,8 +59,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
     if (acao === 'sortear') {
       if (ev.ativo) return NextResponse.json({ error: 'Finalize a coleta de leads antes de sortear.' }, { status: 409 });
-      const { data: perfil } = await db.from('financeiro_usu').select('nome').eq('id', auth.userId).maybeSingle();
-      const { data, error } = await db.rpc('consorcio_sortear', { p_evento: ev.id, p_por: (perfil?.nome || auth.email || 'Vendedor').trim() });
+      const { data: perfil } = auth ? await db.from('financeiro_usu').select('nome').eq('id', auth.userId).maybeSingle() : { data: null };
+      const quem = String(perfil?.nome || auth?.email || por || 'Vendedor').trim().slice(0, 60);
+      const { data, error } = await db.rpc('consorcio_sortear', { p_evento: ev.id, p_por: quem });
       if (error) {
         if (/sem_participantes/.test(error.message)) {
           return NextResponse.json({ error: 'Não sobrou ninguém para sortear: todos já saíram.' }, { status: 409 });
@@ -82,8 +81,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const auth = await autenticar(req);
-  if (!auth) return NextResponse.json({ error: 'Entre no portal.' }, { status: 401 });
   try {
     const ev = await evento((await params).slug);
     if (!ev) return NextResponse.json({ error: 'Evento não encontrado.' }, { status: 404 });

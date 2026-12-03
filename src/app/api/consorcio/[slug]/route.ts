@@ -130,11 +130,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
     // 26/11 (José): o vendedor entra com o perfil do portal — com login, o nome vem do perfil (não do que foi digitado)
     // e a ficha guarda o id do usuário, para contar certinho por vendedor. Sem login (cliente pelo QR code), segue igual.
+    // 03/12 (José): a ficha ficou aberta, e o vendedor ESCOLHE o nome na lista da Administração (tabela vendedores).
+    // Vale o nome escolhido; a ficha liga ao login DAQUELE vendedor (se ele tiver um). Sem escolha, com login, vale o perfil.
     const auth = req.headers.get('authorization') ? await autenticar(req) : null;
     let vendedorNome = txt(b.vendedor, 60);
-    if (auth) {
+    let vendedorId: string | null = null;
+    if (vendedorNome) {
+      const { data: v } = await db.from('vendedores').select('nome, auth_uid').eq('ativo', true).ilike('nome', vendedorNome.replace(/[%_\\]/g, '\\$&')).maybeSingle();
+      if (v) { vendedorNome = txt(v.nome, 60); vendedorId = v.auth_uid ?? null; }
+    } else if (auth) {
       const { data: perfil } = await db.from('financeiro_usu').select('nome').eq('id', auth.userId).maybeSingle();
-      vendedorNome = txt(perfil?.nome || vendedorNome || auth.email, 60);
+      vendedorNome = txt(perfil?.nome || auth.email, 60);
+      vendedorId = auth.userId;
     }
 
     const ev = await evento(slug);
@@ -157,9 +164,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     });
     if (error) throw error;
     const linha = Array.isArray(data) ? data[0] : data;
-    if (auth && linha?.o_numero) {
+    if (vendedorId && linha?.o_numero) {
       // quem atendeu (id do portal) — coluna criada em sql/consorcio-lead-atualiza.sql; antes dele, só não grava
-      const { error: eV } = await db.from('consorcio_inscricoes').update({ vendedor_id: auth.userId, vendedor: vendedorNome })
+      const { error: eV } = await db.from('consorcio_inscricoes').update({ vendedor_id: vendedorId, vendedor: vendedorNome })
         .eq('evento_id', ev.id).eq('numero', linha.o_numero);
       if (eV) console.warn('[consorcio] vendedor_id', eV.message);
     }
