@@ -4,17 +4,19 @@
 // Tudo pelo endereço: ?mes=AAAA-MM · ?post=<id> · ?novo=AAAA-MM-DD · ?da_promocao=<id>.
 // Etapa 1: o post fica pronto (artes, texto, dia, redes) e sai "pelo celular em 1 clique" (compartilhar o arquivo para
 // o app + texto copiado + "Já postei"). Etapa 2: Instagram e Facebook saem sozinhos pela conta ligada (robô).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchAuth } from '@/lib/auth/client';
 import { Aviso, tela } from '@/components/marketing/redes/ui';
 import SubAbas from '@/components/marketing/redes/SubAbas';
 import { ABAS_CONTEUDO } from '@/components/marketing/redes/abasConteudo';
 import { ArtesDasRedes, EscolherRedes, IconeRede, LegendaRedes } from '@/components/marketing/redes/Artes';
-import { REDE, STATUS_POST, STORIES, chaveStories, storiesDe, faltas, type Arte, type ChaveStories, type Midia, type RedeId, type RedeStories, type StatusPost } from '@/lib/marketing/redes/redes';
+import { REDE, STATUS_POST, STORIES, situacaoPost, oQueFalta, SITUACAO_IDEIA, chaveStories, storiesDe, faltas, type Arte, type ChaveStories, type Midia, type RedeId, type RedeStories, type StatusPost } from '@/lib/marketing/redes/redes';
 import { COR_PRIOR, NOME_PRIOR, DATAS_AGRO, datasDoDia, guiaDe, temporadasDoMes, type DataAgro } from '@/lib/marketing/redes/datasAgro';
 import { ATENCAO, AZUL, BOM, Campo, MARCA, NEUTRO, SUP2, Secao, T1, T2, T3, Voltar, bt, campoNP, cartaoNP, grade, ic } from '@/components/marketing/redes/np';
 import ReferenciasDaData from '@/components/marketing/redes/ReferenciasDaData';
-import { TIPOS_POST, FORMATOS_POST, GANCHOS, linkWhatsDoPost, linkSiteDoPost } from '@/lib/marketing/redes/etiquetas';
+import MaquinasEstoque from '@/components/marketing/redes/MaquinasEstoque';
+import CriarPost, { type InicioCriar } from '@/components/marketing/redes/CriarPost';
+import { TIPOS_POST, FORMATOS_POST, GANCHOS, etiquetasFaltando, linkWhatsDoPost, linkSiteDoPost } from '@/lib/marketing/redes/etiquetas';
 import { LogoRede } from '@/components/marketing/redes/LogoRede';
 import CalendarioFaixas from '@/components/marketing/redes/CalendarioFaixas';
 import PreviaCelular from '@/components/marketing/redes/PreviaCelular';
@@ -100,6 +102,8 @@ export default function CalendarioRedes() {
   const duasColunas = useLargo(1100);   // 27/11/2026: editor do post em 2 colunas (artes | texto e postar)
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [ideias, setIdeias] = useState<Post[]>([]);
+  // 03/12/2026 (guia do Conteúdo, Fase 2): painel "Criar post" com a IA (null = fechado)
+  const [criar, setCriar] = useState<InicioCriar | null>(null);
   const [contas, setContas] = useState<Conta[]>([]);
   const [podeEditar, setPodeEditar] = useState(false);
   const [erro, setErro] = useState('');
@@ -150,7 +154,13 @@ export default function CalendarioRedes() {
   const fecharMes = () => { setMesAberto(false); ir({ mes: somaDias(semana, 3).slice(0, 7) }, true); };
   const abrirPost = (p: Post) => { setMesAberto(false); abriuAqui.current = true; ir({ post: p.id, novo: null, promo: null }); window.scrollTo({ top: 0 }); };
   const tema = useRef<DataAgro | null>(null);
-  const novoPost = (dia: string, t: DataAgro | null = null) => { setMesAberto(false); tema.current = t; abriuAqui.current = true; ir({ post: null, novo: dia || 'sem-data', promo: null }); window.scrollTo({ top: 0 }); };
+  // 02/12/2026: vaga do "Hoje" já abre com a hora e, se for de stories, só com os Stories ligados
+  const preset = useRef<{ hora: string; stories: boolean } | null>(null);
+  const novoPost = (dia: string, t: DataAgro | null = null, p: { hora: string; stories: boolean } | null = null) => { setMesAberto(false); tema.current = t; preset.current = p; abriuAqui.current = true; ir({ post: null, novo: dia || 'sem-data', promo: null }); window.scrollTo({ top: 0 }); };
+  const [abertoHoje, setAbertoHoje] = useState<string | null>(null);
+  const [diaVisto, setDiaVisto] = useState(() => hoje());
+  // 02/12/2026 (José: "tá aparecendo dois calendários"): o dia por horas é uma vista do calendário (Dia | Semana | Ano)
+  const [vistaDia, setVistaDia] = useState(true);   // 02/12/2026: o "Hoje" navega para ontem/amanhã
   const fechar = () => { if (abriuAqui.current) { abriuAqui.current = false; window.history.back(); } else ir({ post: null, novo: null, promo: null }, true); };
 
   // ---- dados: o mês da tela + os próximos 31 dias (para a conta do "1 mês adiantado")
@@ -228,7 +238,9 @@ export default function CalendarioRedes() {
     } else {
       // veio de uma data do agro: já entra com o tema, a ideia e o formato sugeridos
       const t = tema.current; tema.current = null;
-      setR({ chave, titulo: t ? t.nome : '', legenda: '', redes: [...SOCIAIS], formato: t?.formato || 'feed', midia: {}, data: rota.novo === 'sem-data' ? '' : rota.novo || '', hora: '09:00',
+      const pr = preset.current; preset.current = null;
+      setR({ chave, titulo: t ? t.nome : '', legenda: '', redes: pr?.stories ? [] : [...SOCIAIS], formato: t?.formato || 'feed', midia: pr?.stories ? { stories: 'instagram,facebook' } : {},
+        data: rota.novo === 'sem-data' ? '' : rota.novo || '', hora: pr?.hora || '09:00',
         notas: t ? notasDe(t) : '', promocao_id: null, status: 'ideia', resultado: {} });
     }
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -329,7 +341,8 @@ export default function CalendarioRedes() {
   const todos = useMemo(() => [...(posts || [])], [posts]);
   const porDia = useMemo(() => {
     const m = new Map<string, Post[]>();
-    for (const p of todos) if (p.quando) { const d = diaDe(p.quando); m.set(d, [...(m.get(d) || []), p]); }
+    // 02/12/2026 (José): rascunho de dia que já passou não aparece (não vai sair mais)
+    for (const p of todos) if (p.quando) { const d = diaDe(p.quando); if (p.status === 'ideia' && d < hoje()) continue; m.set(d, [...(m.get(d) || []), p]); }
     return m;
   }, [todos]);
   const prox30 = useMemo(() => Array.from({ length: 30 }, (_, i) => somaDias(hoje(), i)), []);
@@ -362,7 +375,7 @@ export default function CalendarioRedes() {
     const pode = podeEditar && d >= hoje();
     return (
       <button key={x.nome} type="button" disabled={!pode} title={`${x.nome} (${NOME_PRIOR[x.prior]}): ${x.ideia}`}
-        onClick={(e) => { e.stopPropagation(); if (pode) novoPost(d, x); }}
+        onClick={(e) => { e.stopPropagation(); if (pode) setCriar({ origem: 'data', data: x }); }}
         style={{ display: 'flex', gap: 6, alignItems: 'flex-start', width: '100%', textAlign: 'left', font: 'inherit', cursor: pode ? 'pointer' : 'default', minWidth: 0,
           padding: compacto ? '4px 7px' : '6px 10px', border: `1px solid color-mix(in srgb, ${cor} ${x.prior === 1 ? 20 : 30}%, transparent)`, borderRadius: 8,
           background: `color-mix(in srgb, ${cor} ${x.prior === 1 ? 5 : 9}%, var(--surface))`, color: x.prior === 1 ? T2 : cor, fontSize: compacto ? 12.5 : 13, lineHeight: 1.3 }}>
@@ -374,8 +387,9 @@ export default function CalendarioRedes() {
   };
   // 25/11/2026: o post mostra a miniatura da arte e as logos das redes; dá para arrastar para outro dia
   const chipPost = (p: Post, compacto: boolean) => {
-    const s = STATUS_POST[p.status] || STATUS_POST.ideia;
-    const falta = faltas(p.redes, p.midia).length > 0;
+    const s = situacaoPost(p);
+    // 03/12/2026 (guia do Conteúdo, Fase 1): todo post que não está Pronto diz o que falta
+    const falta = oQueFalta(p, etiquetasFaltando(p));
     const arte = [p.midia?.feed, p.midia?.vertical, p.midia?.site, p.midia?.video].find(Boolean) || null;
     const arrasta = podeEditar && !!p.quando && !['publicado', 'parcial'].includes(p.status);
     const lado = 44;
@@ -388,9 +402,7 @@ export default function CalendarioRedes() {
       </span>
     );
     // etiqueta da situação: o que falta manda (falta arte), senão a situação do post
-    const etiqueta = falta && !['publicado', 'parcial'].includes(p.status)
-      ? { cor: ATENCAO, icone: 'fa-triangle-exclamation', nome: 'Falta arte' }
-      : { cor: s.cor, icone: s.icone, nome: s.nome };
+    const etiqueta = { cor: s.cor, icone: s.icone, nome: s.nome };
     const pilula = (
       <span style={{ display: 'inline-flex', gap: 5, alignItems: 'center', fontSize: 11.5, fontWeight: 500, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap',
         color: etiqueta.cor, background: `color-mix(in srgb, ${etiqueta.cor} 12%, transparent)` }}>{ic(etiqueta.icone)}{etiqueta.nome}</span>
@@ -400,7 +412,7 @@ export default function CalendarioRedes() {
       onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; setArrastando(p.id); },
       onDragEnd: () => { setArrastando(null); setAlvo(null); },
       onClick: (e: React.MouseEvent) => { e.stopPropagation(); abrirPost(p); },
-      title: `${p.titulo} · ${etiqueta.nome}${arrasta ? ' · arraste para mudar o dia' : ''}`,
+      title: `${p.titulo} · ${etiqueta.nome}${falta.length ? ` · Falta: ${falta.join(', ')}` : ''}${arrasta ? ' · arraste para mudar o dia' : ''}`,
     };
     const base: React.CSSProperties = { width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer', minWidth: 0, color: T1, opacity: arrastando === p.id ? 0.4 : 1,
       border: `1px solid color-mix(in srgb, ${etiqueta.cor} 30%, var(--border))`, background: 'var(--surface)', boxShadow: '0 1px 3px rgba(17, 17, 19, .06)' };
@@ -427,6 +439,7 @@ export default function CalendarioRedes() {
             <span style={{ fontSize: 12.5, color: T2, marginLeft: 'auto' }}>{ic('fa-clock')} {p.quando ? horaDe(p.quando) : 'sem data'}</span>
           </span>
           <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.titulo}</span>
+          {falta.length > 0 && <span style={{ fontSize: 12, color: ATENCAO, lineHeight: 1.3 }}>{ic('fa-triangle-exclamation')} Falta: {falta.join(', ')}</span>}
           <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}>{p.redes.map((id) => <LogoRede key={id} id={id} tam={18} />)}</span>
         </span>
       </button>
@@ -573,7 +586,7 @@ export default function CalendarioRedes() {
 
   function editor() {
     if (!r) return null;
-    const s = STATUS_POST[statusDe(r)];
+    const s = situacaoPost({ status: statusDe(r), quando: r.data || null });
     const f = faltas(r.redes, r.midia);
     const conta = (id: RedeId) => contas.find((c) => c.rede === id);
     return (
@@ -902,8 +915,203 @@ export default function CalendarioRedes() {
     );
   }
 
+  // ---------------------------------------------------------------- hoje, por hora
+  // 02/12/2026 (José: "deixa o calendário mostrando os posts de hoje por horas e a gente clica para expandir" ·
+  // "aumentar a quantidade de post no feed e nos stories diários"): linha do tempo do dia com os posts e as vagas da
+  // meta (1 feed às 9h + 5 stories). Vaga vazia vira "+ criar" já com a hora.
+  const META_FEED = ['09:00'], META_STORIES = ['08:00', '10:00', '12:00', '15:00', '18:00'];
+  // 02/12/2026 (José: "tal horário stories estoque e tal horário feed Mahindra… se eu quiser retirar aperto o X e gero
+  // um no lugar"): cada vaga tem dono (stories = máquinas do estoque, feed = tratores Mahindra), X apaga, Gerar refaz.
+  const [gerandoVaga, setGerandoVaga] = useState<string[]>([]);
+  const [erroVaga, setErroVaga] = useState('');
+  async function apagarDaLinha(p: Post) {
+    if (!confirm(`Tirar "${p.titulo}" do calendário? Depois você pode gerar outro no lugar.`)) return;
+    const res = await fetchAuth(`/api/marketing/posts?id=${p.id}`, { method: 'DELETE' });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) { setErroVaga(j.erro || 'Não consegui apagar.'); return; }
+    setAbertoHoje(null); carregar();
+  }
+  // 03/12/2026 (José: "precisa ficar se deve postar, editar, substituir ou não postar, ícones ao lado de cada post")
+  async function marcarPostar(p: Post) {
+    const novo = p.status === 'pronto' ? 'ideia' : 'pronto';   // de novo no mesmo ícone = volta a rascunho
+    setErroVaga('');
+    const res = await fetchAuth('/api/marketing/posts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, status: novo }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) {
+      // 03/12/2026 (José: "não está funcionando"): o aviso ficava no alto da lista, fora da vista. Agora aparece na hora.
+      const erro = j.erro || 'Não consegui mudar.';
+      if (/marque/i.test(erro)) { if (confirm(`${erro}\n\nAbrir o post para marcar agora?`)) abrirPost(p); }
+      else alert(erro);
+      return;
+    }
+    carregar();
+  }
+  async function trocarPost(p: Post, dia: string) {
+    if (!confirm(`Trocar "${p.titulo}" por outro gerado na hora? Este sai do calendário.`)) return;
+    const stories = p.redes.length === 0;
+    const res = await fetchAuth(`/api/marketing/posts?id=${p.id}`, { method: 'DELETE' });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) { setErroVaga(j.erro || 'Não consegui apagar.'); return; }
+    setAbertoHoje(null);
+    await gerarNaVaga(dia, { hora: horaDe(p.quando!), stories });
+  }
+  async function gerarNaVaga(dia: string, v: { hora: string; stories: boolean }) {
+    const k = `${dia} ${v.hora} ${v.stories}`;
+    setGerandoVaga((g) => [...g, k]); setErroVaga('');
+    try {
+      const res = await fetchAuth('/api/marketing/maquinas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vaga: { dia, hora: v.hora, tipo: v.stories ? 'story' : 'feed' } }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) setErroVaga(j.erro || 'Não consegui gerar.');
+      carregar();
+    } finally { setGerandoVaga((g) => g.filter((x) => x !== k)); }
+  }
+  function hojePorHora() {
+    const dia = diaVisto, ehHoje = dia === hoje(), jaFoi = dia < hoje();
+    const doDia = (porDia.get(dia) || []).filter((p) => p.quando).sort((a, b) => a.quando!.localeCompare(b.quando!));
+    const ehFeed = (p: Post) => p.redes.length > 0, ehStory = (p: Post) => storiesDe(p.midia).length > 0;
+    // vagas: as horas da meta que ainda não têm post daquele tipo (a conta é pela quantidade, a hora é sugestão)
+    const nFeed = doDia.filter(ehFeed).length, nStory = doDia.filter(ehStory).length;
+    const vagas = jaFoi ? [] : [...META_FEED.slice(nFeed).map((h) => ({ hora: h, stories: false })), ...META_STORIES.slice(nStory).map((h) => ({ hora: h, stories: true }))];
+    type Linha = { hora: string; p?: Post; vaga?: { hora: string; stories: boolean } };
+    const linhas: Linha[] = [...doDia.map((p): Linha => ({ hora: horaDe(p.quando!), p })), ...vagas.map((v): Linha => ({ hora: v.hora, vaga: v }))]
+      .sort((a, b) => a.hora.localeCompare(b.hora) || (a.p ? -1 : 1));
+    const agoraReal = new Date().toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' });
+    const agora = ehHoje ? agoraReal : jaFoi ? '99:99' : '00:00';   // dia passado: tudo já foi; dia futuro: nada
+    const iAgora = ehHoje ? linhas.findIndex((l) => l.hora > agora) : -2;
+    const chip = (txt: string, cor: string) => <span style={{ fontSize: 11.5, padding: '2px 8px', borderRadius: 999, color: cor, background: `color-mix(in srgb, ${cor} 10%, transparent)`, whiteSpace: 'nowrap' }}>{txt}</span>;
+    const linhaAgora = (
+      <div key="agora" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: MARCA, fontWeight: 600 }}>
+        <span style={{ width: 52, textAlign: 'right' }}>{agora}</span><span style={{ width: 9, height: 9, borderRadius: '50%', background: MARCA }} /><span style={{ flex: 1, height: 2, background: MARCA, opacity: .5 }} />agora
+      </div>
+    );
+    return (
+      <div style={{ display: 'grid', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span style={{ display: 'grid', flex: '1 1 220px', minWidth: 0 }}>
+        <span style={{ fontSize: 17, fontWeight: 600, color: T1 }}>{`${ehHoje ? 'Hoje' : dia === somaDias(hoje(), -1) ? 'Ontem' : dia === somaDias(hoje(), 1) ? 'Amanhã' : nomeDia(dia, { weekday: 'long' })}, ${nomeDia(dia, { ...(ehHoje || Math.abs(faltamDias(dia)) === 1 ? { weekday: 'long' } : {}), day: '2-digit', month: '2-digit' })}`}</span>
+        <span style={{ fontSize: 13, color: T2 }}>{`Feed: ${nFeed} (meta ${META_FEED.length}) · Stories: ${nStory} (meta ${META_STORIES.length}). Toque num post para ver mais`}</span>
+        </span>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button type="button" style={bt(NEUTRO)} onClick={() => { setDiaVisto(somaDias(dia, -1)); setAbertoHoje(null); }}>{ic('fa-chevron-left')}{ehHoje ? 'Ontem' : 'Dia anterior'}</button>
+          {!ehHoje && <button type="button" style={bt(MARCA, true)} onClick={() => { setDiaVisto(hoje()); setAbertoHoje(null); }}>{ic('fa-location-crosshairs')}Hoje</button>}
+          <button type="button" style={bt(NEUTRO)} onClick={() => { setDiaVisto(somaDias(dia, 1)); setAbertoHoje(null); }}>{ehHoje ? 'Amanhã' : 'Próximo dia'}{ic('fa-chevron-right')}</button>
+        </div>
+        </div>
+        {erroVaga && <span style={{ fontSize: 13, color: ATENCAO }}>{ic('fa-circle-exclamation')} {erroVaga}</span>}
+        <div style={{ display: 'grid', gap: 8 }}>
+          {!linhas.length && <span style={{ fontSize: 13.5, color: T1, padding: '8px 0' }}>Nenhum post nesse dia.</span>}
+          {linhas.map((l, i) => {
+            const passou = l.hora < agora;
+            const corpo = l.p ? (() => {
+              const p = l.p, s = situacaoPost(p), aberto = abertoHoje === p.id;
+              const arte = [p.midia?.feed, p.midia?.vertical, p.midia?.video].find(Boolean) || null;
+              const destinos = [...p.redes.map((x) => ({ k: x as string, nome: REDE[x]?.nome || x })), ...storiesDe(p.midia).map((x) => ({ k: chaveStories(x) as string, nome: `Stories do ${REDE[x].nome}` }))];
+              return (
+                <div style={{ flex: 1, minWidth: 0, borderRadius: 14, border: `1px solid ${aberto ? `color-mix(in srgb, ${s.cor} 40%, var(--border))` : 'var(--border)'}`, background: 'var(--surface)', overflow: 'hidden' }}>
+                  <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <button type="button" onClick={() => setAbertoHoje(aberto ? null : p.id)} aria-expanded={aberto}
+                    style={{ flex: 1, minWidth: 0, display: 'flex', gap: 10, alignItems: 'center', padding: 8, font: 'inherit', color: T1, textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer' }}>
+                    <span style={{ width: 44, height: 44, flex: 'none', borderRadius: 9, overflow: 'hidden', display: 'grid', placeItems: 'center', color: s.cor, background: `color-mix(in srgb, ${s.cor} 12%, transparent)` }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {arte && !ehVideo(arte) ? <img src={arte} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} /> : ic(arte ? 'fa-film' : 'fa-image')}
+                    </span>
+                    <span style={{ display: 'grid', gap: 4, minWidth: 0, flex: 1 }}>
+                      <span style={{ fontSize: 14, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.titulo}</span>
+                      <span style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+                        {ehFeed(p) && chip('Feed', T1)}{ehStory(p) && chip('Stories', '#c13584')}{chip(s.nome, s.cor)}
+                        <span style={{ display: 'inline-flex', gap: 2 }}>{p.redes.map((id) => <LogoRede key={id} id={id} tam={14} />)}</span>
+                      </span>
+                    </span>
+                    {ic(aberto ? 'fa-chevron-up' : 'fa-chevron-down')}
+                  </button>
+                  {podeEditar && !jaFoi && p.status !== 'publicado' && (() => {
+                    const acao = (rotulo: string, dica: string, icone: string, cor: string, faz: () => void, ativo = false) => (
+                      <button type="button" aria-label={rotulo} title={dica} onClick={faz}
+                        style={{ flex: 'none', width: 38, height: 38, display: 'grid', placeItems: 'center', borderRadius: 10, cursor: 'pointer', font: 'inherit',
+                          border: `1px solid ${ativo ? cor : 'var(--border)'}`, background: ativo ? cor : 'var(--surface)', color: ativo ? '#fff' : cor }}>
+                        {ic(icone)}
+                      </button>
+                    );
+                    const trocando = gerandoVaga.some((k) => k.startsWith(`${dia} ${horaDe(p.quando!)} `));
+                    return (
+                      <div style={{ display: 'flex', gap: 6, marginRight: 8, flex: 'none' }}>
+                        {acao(p.status === 'pronto' ? 'Vai postar' : 'Postar', p.status === 'pronto' ? `Aprovado: sai às ${horaDe(p.quando!)}. Toque para voltar a rascunho` : `Aprovar: sai às ${horaDe(p.quando!)} sozinho`, 'fa-check', '#16a34a', () => marcarPostar(p), p.status === 'pronto')}
+                        {acao('Editar', 'Abrir para editar', 'fa-pen', T1, () => abrirPost(p))}
+                        {acao('Substituir', trocando ? 'Gerando outro…' : 'Trocar por outro gerado na hora (1 a 2 min)', trocando ? 'fa-spinner fa-spin' : 'fa-rotate', AZUL, () => { if (!trocando) trocarPost(p, dia); })}
+                        {acao('Não postar', 'Não postar: tira do calendário', 'fa-xmark', MARCA, () => apagarDaLinha(p))}
+                      </div>
+                    );
+                  })()}
+                  </div>
+                  {aberto && (
+                    <div className="np-entra" style={{ display: 'grid', gap: 12, padding: '4px 12px 12px', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', alignItems: 'start' }}>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {p.midia?.feed && <img src={p.midia.feed} alt="Arte do feed" style={{ width: '55%', aspectRatio: '4 / 5', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--border)' }} />}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {p.midia?.vertical && <img src={p.midia.vertical} alt="Arte em pé" style={{ width: '38%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--border)' }} />}
+                        {!p.midia?.feed && !p.midia?.vertical && <span style={{ fontSize: 13, color: ATENCAO }}>{ic('fa-image')} Sem arte ainda</span>}
+                      </div>
+                      <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+                        {p.legenda && <span style={{ fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 6, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.legenda}</span>}
+                        <div style={{ display: 'grid', gap: 4 }}>
+                          {destinos.map((d) => {
+                            const rs = (p.resultado as Record<string, { ok?: boolean; link?: string | null; erro?: string | null } | undefined>)[d.k];
+                            return (
+                              <span key={d.k} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+                                <span style={{ flex: 1 }}>{d.nome}</span>
+                                {rs?.ok ? (rs.link ? <a href={rs.link} target="_blank" rel="noreferrer" style={{ color: BOM }}>{ic('fa-circle-check')} Saiu · ver</a> : <span style={{ color: BOM }}>{ic('fa-circle-check')} Saiu</span>)
+                                  : rs?.erro ? <span style={{ color: ATENCAO }} title={rs.erro}>{ic('fa-circle-exclamation')} Deu erro</span>
+                                  : <span style={{ color: p.status === 'pronto' ? AZUL : T2 }}>{p.status === 'pronto' ? `Sai às ${l.hora}` : `Rascunho${oQueFalta(p, etiquetasFaltando(p)).length ? ` · falta ${oQueFalta(p, etiquetasFaltando(p)).join(', ')}` : ''}`}</span>}
+                              </span>
+                            );
+                          })}
+                        </div>
+                        <button type="button" style={{ ...bt(T1), justifySelf: 'start' }} onClick={() => abrirPost(p)}>{ic('fa-pen')}Abrir o post</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })() : (() => {
+              const v = l.vaga!, vai = gerandoVaga.includes(`${dia} ${v.hora} ${v.stories}`);
+              return (
+                <div style={{ flex: 1, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', minHeight: 48, padding: '6px 8px 6px 12px', borderRadius: 14, border: '1px dashed var(--border)', fontSize: 13.5, color: T1, opacity: passou ? .55 : 1 }}>
+                  <span style={{ display: 'flex', gap: 8, alignItems: 'center', flex: '1 1 160px' }}>
+                    {ic(v.stories ? 'fa-mobile-screen' : 'fa-tractor')}
+                    <span style={{ fontWeight: 500 }}>{v.stories ? 'Stories · estoque' : 'Feed · Mahindra'}</span>
+                  </span>
+                  {podeEditar && (
+                    <>
+                      <button type="button" disabled={vai} onClick={() => gerarNaVaga(dia, v)} title={v.stories ? 'Faz um story de uma máquina do estoque (1 a 2 min)' : 'Faz um post de feed sobre os tratores Mahindra (1 a 2 min)'}
+                        style={{ ...bt(MARCA, true), minHeight: 36 }}>
+                        {ic(vai ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles')}{vai ? 'Gerando…' : 'Gerar'}
+                      </button>
+                      <button type="button" disabled={vai} onClick={() => novoPost(dia, null, v)} style={{ ...bt(NEUTRO), minHeight: 36 }}>{ic('fa-plus')}Criar</button>
+                    </>
+                  )}
+                </div>
+              );
+            })();
+            return (
+              <Fragment key={l.p?.id || `vaga-${l.hora}-${l.vaga?.stories}`}>
+                {i === iAgora && linhaAgora}
+                <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                  <span style={{ width: 52, flex: 'none', textAlign: 'right', paddingTop: 14, fontSize: 14, fontWeight: 600, color: passou ? T2 : T1 }}>{l.hora}</span>
+                  <span style={{ width: 9, height: 9, flex: 'none', marginTop: 19, borderRadius: '50%', background: l.p ? situacaoPost(l.p).cor : 'var(--border)' }} />
+                  {corpo}
+                </div>
+              </Fragment>
+            );
+          })}
+          {ehHoje && iAgora === -1 && linhaAgora}
+        </div>
+      </div>
+    );
+  }
+
   // ---------------------------------------------------------------- tela
-  const mesAnt = () => { const d = new Date(`${rota.mes}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1); ir({ mes: d.toISOString().slice(0, 7) }); };
+  const mesAnt =() => { const d = new Date(`${rota.mes}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1); ir({ mes: d.toISOString().slice(0, 7) }); };
   const mesProx = () => { const d = new Date(`${rota.mes}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); ir({ mes: d.toISOString().slice(0, 7) }); };
 
   // ---- resumo do topo (semana da tela)
@@ -943,15 +1151,15 @@ export default function CalendarioRedes() {
             <div style={grade(220)}>
               {resumoCartao(0, 'fa-calendar-week', NEUTRO, largo ? 'Esta semana' : 'Semana de hoje',
                 <>{postsSemana.length} post{postsSemana.length === 1 ? '' : 's'}</>,
-                postsSemana.length ? `${prontosSemana} pronto${prontosSemana === 1 ? '' : 's'} · ${postsSemana.length - prontosSemana} ainda em ideia` : 'Nenhum post marcado nesta semana')}
+                postsSemana.length ? `${prontosSemana} pronto${prontosSemana === 1 ? '' : 's'} · ${postsSemana.length - prontosSemana} em rascunho` : 'Nenhum post marcado nesta semana')}
               {resumoCartao(1, 'fa-calendar-xmark', vaziosSemana.length ? MARCA : BOM, 'Dias sem post',
                 vaziosSemana.length ? <>{vaziosSemana.length} dia{vaziosSemana.length === 1 ? '' : 's'}</> : <>Nenhum {ic('fa-circle-check')}</>,
                 vaziosSemana.length ? `Próximo vazio: ${nomeDia(vaziosSemana[0], { weekday: 'long', day: '2-digit', month: '2-digit' })}` : 'Semana toda coberta',
-                podeEditar && vaziosSemana.length ? () => novoPost(vaziosSemana[0]) : undefined, 'Criar um post no próximo dia vazio')}
+                podeEditar && vaziosSemana.length ? () => setCriar({ dia: vaziosSemana[0] }) : undefined, 'Criar um post no próximo dia vazio')}
               {proxAgro && resumoCartao(2, 'fa-wheat-awn', COR_PRIOR[proxAgro.prior], 'Próxima data do agro',
                 <>{proxAgro.nome}</>,
                 <><b style={{ fontWeight: 500, color: COR_PRIOR[proxAgro.prior] }}>{quandoFalta(proxAgro.d)}</b> ({nomeDia(proxAgro.d, { day: '2-digit', month: '2-digit' })}) · ainda sem post</>,
-                podeEditar ? () => novoPost(proxAgro.d, proxAgro) : undefined, 'Criar o post já com a ideia da data')}
+                podeEditar ? () => setCriar({ origem: 'data', data: proxAgro }) : undefined, 'Criar o post já com a ideia da data')}
               {melhorDia && resumoCartao(3, 'fa-chart-line', NEUTRO, 'Melhor dia para postar',
                 <>{melhorDia.nome}</>,
                 <>Em média {melhorDia.media.toLocaleString('pt-BR')} pessoas alcançadas nesse dia (números reais das redes)</>,
@@ -962,13 +1170,16 @@ export default function CalendarioRedes() {
           <section style={{ ...cartaoNP, display: 'grid', gap: 12 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <span style={{ display: 'inline-flex', padding: 4, borderRadius: 999, gap: 4, background: SUP2 }}>
-                {([[false, largo ? 'Semana' : 'Mês', largo ? 'fa-calendar-week' : 'fa-calendar'], [true, 'Ano todo', 'fa-calendar-days']] as const).map(([v, nome, icone]) => (
-                  <button key={nome} type="button" onClick={() => ir({ ano: v })}
+                {([['dia', 'Dia', 'fa-clock'], ['semana', largo ? 'Semana' : 'Mês', largo ? 'fa-calendar-week' : 'fa-calendar'], ['ano', 'Ano todo', 'fa-calendar-days']] as const).map(([k, nome, icone]) => {
+                  const on = k === 'ano' ? !!rota.ano : !rota.ano && (k === 'dia') === vistaDia;
+                  return (
+                  <button key={nome} type="button" onClick={() => { if (k !== 'ano') setVistaDia(k === 'dia'); ir({ ano: k === 'ano' }); }}
                     style={{ font: 'inherit', fontSize: 14, fontWeight: 500, minHeight: 38, padding: '6px 16px', borderRadius: 9, border: 'none', cursor: 'pointer', display: 'inline-flex', gap: 7, alignItems: 'center',
-                      background: rota.ano === v ? 'var(--nt-superficie, #FFFFFF)' : 'transparent', color: rota.ano === v ? T1 : T2, boxShadow: rota.ano === v ? '0 1px 2px rgba(17, 17, 19,.08)' : 'none' }}>{ic(icone)}{nome}</button>
-                ))}
+                      background: on ? 'var(--nt-superficie, #FFFFFF)' : 'transparent', color: on ? T1 : T2, boxShadow: on ? '0 1px 2px rgba(17, 17, 19,.08)' : 'none' }}>{ic(icone)}{nome}</button>
+                  );
+                })}
               </span>
-              {rota.ano ? <span style={{ fontSize: 17 }}>Próximos 12 meses</span> : largo ? (
+              {rota.ano ? <span style={{ fontSize: 17 }}>Próximos 12 meses</span> : vistaDia ? null : largo ? (
                 <>
                   <button style={bt(NEUTRO)} onClick={() => irSemana(somaDias(semana, -7))} title="Semana anterior">{ic('fa-chevron-left')}Anterior</button>
                   <span style={{ fontSize: 17, minWidth: 210, textAlign: 'center' }}>
@@ -987,9 +1198,10 @@ export default function CalendarioRedes() {
                 </>
               )}
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 13, color: T3, alignItems: 'center' }}>
-                {(['ideia', 'pronto', 'publicado'] as StatusPost[]).map((k) => <span key={k} style={{ color: STATUS_POST[k].cor, padding: '4px 10px', borderRadius: 999, background: `color-mix(in srgb, ${STATUS_POST[k].cor} 10%, transparent)` }}>{ic(STATUS_POST[k].icone)} {STATUS_POST[k].nome}</span>)}
+                {[SITUACAO_IDEIA, STATUS_POST.ideia, STATUS_POST.pronto, STATUS_POST.publicado].map((k) => <span key={k.nome} style={{ color: k.cor, padding: '4px 10px', borderRadius: 999, background: `color-mix(in srgb, ${k.cor} 10%, transparent)` }}>{ic(k.icone)} {k.nome}</span>)}
               </span>
-              {podeEditar && <button style={{ ...bt(MARCA, true), minHeight: 46, fontSize: 15, padding: '8px 20px' }} onClick={() => novoPost(vazios[0] || '')}>{ic('fa-plus')}Novo post</button>}
+              {podeEditar && <button style={{ ...bt(MARCA, true), minHeight: 46, fontSize: 15, padding: '8px 20px' }} onClick={() => setCriar({ dia: vazios[0] })}>{ic('fa-wand-magic-sparkles')}Novo post</button>}
+              {podeEditar && <button style={{ ...bt(NEUTRO), minHeight: 46 }} onClick={() => novoPost(vazios[0] || '')} title="O formulário completo, sem IA">{ic('fa-pen')}À mão</button>}
             </div>
             {!rota.ano && temporadasDoMes(rota.mes).length > 0 && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1000,12 +1212,12 @@ export default function CalendarioRedes() {
                 ))}
               </div>
             )}
-            {posts === null ? <p>Carregando…</p> : rota.ano ? anoTodo() : largo
+            {posts === null ? <p>Carregando…</p> : rota.ano ? anoTodo() : vistaDia ? hojePorHora() : largo
               // 27/11/2026 (José): calendário único em faixas (datas do agro, campanhas, promoções e posts), arrasta para mudar a data
-              ? <CalendarioFaixas inicio={semana} posts={posts} podeEditar={podeEditar}
+              ? <CalendarioFaixas inicio={semana} posts={posts.filter((p) => !(p.status === 'ideia' && p.quando && diaDe(p.quando) < hoje()))} podeEditar={podeEditar}
                   onAbrirPost={(id) => { const p = posts.find((x) => x.id === id); if (p) abrirPost(p); }}
                   onNovoPost={(dia) => novoPost(dia)} onMoverPost={mover}
-                  onDataAgro={(dia, nome) => { if (podeEditar) novoPost(dia, DATAS_AGRO.find((x) => x.d === dia && x.nome === nome) || null); }} />
+                  onDataAgro={(dia, nome) => { const x = DATAS_AGRO.find((y) => y.d === dia && y.nome === nome); if (podeEditar && x) setCriar({ origem: 'data', data: x }); }} />
               : agenda()}
             {rota.ano && <span style={{ fontSize: 12, color: T3 }}><span style={{ color: BOM }}>●</span> dia com post · <span style={{ color: MARCA }}>○</span> data obrigatória · <span style={{ color: AZUL }}>○</span> data boa. Toque num mês para abrir.</span>}
           </section>
@@ -1079,7 +1291,7 @@ export default function CalendarioRedes() {
 
                     <div style={{ marginTop: 'auto', display: 'grid', gap: 6, paddingTop: 4 }}>
                       {tem.length ? tem.map((p) => chipPost(p, true))
-                        : podeEditar && <button type="button" onClick={() => novoPost(x.d, x)}
+                        : podeEditar && <button type="button" onClick={() => setCriar({ origem: 'data', data: x })}
                             style={{ ...bt(destaque ? MARCA : NEUTRO, destaque), justifyContent: 'center', minHeight: 42, borderRadius: 12 }}>{ic('fa-plus')}Criar o post</button>}
                     </div>
                   </div>
@@ -1089,7 +1301,13 @@ export default function CalendarioRedes() {
             </div>
           </Secao>
 
-          <Secao icone="fa-lightbulb" cor="var(--nt-texto-2, #6B5547)" titulo={`Ideias sem data (${ideias.length})`} sub="Posts guardados para quando faltar assunto. Abra e escolha o dia">
+          {/* 02/12/2026 (José): 1 post de cada máquina do estoque */}
+          <Secao icone="fa-tractor" cor="var(--nt-marca, #D7262C)" titulo="Máquinas em estoque" sub="Um post para cada modelo, sem preço. O story feito vai para Ideias: escolha o dia e marque Pronto">
+            <MaquinasEstoque podeEditar={podeEditar} onGerado={carregar} onCriar={(chave) => setCriar({ origem: 'estoque', maquina: chave })}
+              onAbrir={(id) => { const p = [...(posts || []), ...ideias].find((x) => x.id === id); if (p) abrirPost(p); else ir({ post: id, novo: null, promo: null }); }} />
+          </Secao>
+
+          <Secao icone="fa-lightbulb" cor="var(--nt-texto-2, #6B5547)" titulo={`Ideias (${ideias.length})`} sub="Posts sem dia marcado, guardados para quando faltar assunto. Abra e escolha o dia">
             {ideias.length ? (
               <div style={grade(240)}>{ideias.map((p) => chipPost(p, false))}</div>
             ) : <span style={{ fontSize: 13, color: T3 }}>Nenhuma ideia guardada. Em “Novo post”, deixe o dia em branco para guardar aqui.</span>}
@@ -1097,6 +1315,8 @@ export default function CalendarioRedes() {
           </Secao>
         </>
       )}
+      {criar && <CriarPost inicio={criar} vazios={vazios} datas={proximasAgro} onFechar={() => setCriar(null)} onMudou={carregar}
+        onAbrirPost={(id) => { const p = [...(posts || []), ...ideias].find((x) => x.id === id); if (p) abrirPost(p); else ir({ post: id, novo: null, promo: null }); }} />}
     </div>
   );
 }

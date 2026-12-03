@@ -11,7 +11,7 @@
 // =============================================================================
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { ideiaParaReferencia } from '@/lib/marketing/robo/ideia'
-import { montarCena } from '@/lib/marketing/robo/cena'
+import { fotoInteira, montarCena } from '@/lib/marketing/robo/cena'
 import { montarConceito } from '@/lib/marketing/robo/conceito'
 import { fotoParecida } from '@/lib/marketing/robo/fotoParecida'
 import { desenhar, gerarPecas, guardarCena, type Camadas } from '@/lib/marketing/robo/camadas'
@@ -33,7 +33,8 @@ export async function arteDaNossaVersao(postId: string, refId: string, data?: { 
 
   // foto do trator: combina com as etiquetas da ideia, boa nota e pouco usada
   const { data: fs } = await sb.from('mkt_fotos').select('id, url, etiquetas, usada_em, nota, modelo, descricao, largura').contains('etiquetas', ['trator']).eq('ia_status', 'ok').limit(300)
-  const fotos = ((fs || []) as Foto[]).filter((f) => (f.nota ?? 3) >= 2)
+  const boas = ((fs || []) as Foto[]).filter((f) => (f.nota ?? 3) >= 2)
+  const fotos = boas.some((f) => fotoInteira(f.etiquetas)) ? boas.filter((f) => fotoInteira(f.etiquetas)) : boas   // 03/12: trator inteiro
   if (!fotos.length) throw new Error('O Banco de fotos não tem foto de trator etiquetada.')
   // 30/11/2026: no modo conceito a foto é o MOLDE do trator: precisa do trator inteiro (recortado ou de lado), sem gente nem
   // close de motor, com o modelo conhecido (vai no pedido: "a giant Mahindra 6075E...") e de preferência grande

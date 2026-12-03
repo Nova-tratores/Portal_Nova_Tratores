@@ -102,6 +102,6 @@ export async function novaCena(c: Camadas, pedido?: string): Promise<Camadas> {
   // 30/11/2026: modo conceito = pedido com o nome do modelo + foto de molde, e o Claude confere (robo/conceito.ts)
   const png = c.cena_modo === 'conceito' && c.cena_transformacao
     ? (await montarConceito(base, texto, c.cena_transformacao, c.cena_sacada || '', modelo, (png) => desenhar(c, 1350, png))).png
-    : await montarCena(base, texto)
+    : await montarCena(base, texto, (c.estilo || 'cena') === 'cena' ? c.posicao : 'alto')
   return { ...c, cena: await guardarCena(png), cena_pedido: texto.slice(0, 1000) }
 }

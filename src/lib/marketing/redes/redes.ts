@@ -57,7 +57,8 @@ export function faltas(redes: RedeId[], midia: Midia): { rede: RedeId; falta: st
 }
 
 export const STATUS_POST = {
-  ideia: { nome: 'Rascunho', cor: '#64748b', icone: 'fa-lightbulb' },   // 30/11/2026: era "Ideia" (José: "fica salva como rascunho")
+  // 03/12/2026 (guia do Conteúdo, Fase 1): sem cinza; "ideia" no banco com data = Rascunho, sem data = Ideia (situacaoPost)
+  ideia: { nome: 'Rascunho', cor: '#C2410C', icone: 'fa-pen-ruler' },
   pronto: { nome: 'Pronto', cor: '#0284c7', icone: 'fa-circle-check' },
   agendado: { nome: 'Agendado', cor: '#7c3aed', icone: 'fa-clock' },
   publicado: { nome: 'Publicado', cor: '#16a34a', icone: 'fa-paper-plane' },
@@ -65,3 +66,21 @@ export const STATUS_POST = {
   erro: { nome: 'Deu erro', cor: '#dc2626', icone: 'fa-circle-exclamation' },
 } as const
 export type StatusPost = keyof typeof STATUS_POST
+
+/** 03/12/2026 (guia do Conteúdo, Fase 1): vocabulário único na tela inteira.
+ *  Ideia = sem data · Rascunho = com data, falta algo · Pronto = vai sair · Publicado = já saiu. */
+export const SITUACAO_IDEIA = { nome: 'Ideia', cor: '#A16207', icone: 'fa-lightbulb' } as const
+export function situacaoPost(p: { status: StatusPost; quando: string | null }): { nome: string; cor: string; icone: string } {
+  if (p.status === 'ideia' && !p.quando) return SITUACAO_IDEIA
+  return STATUS_POST[p.status] || STATUS_POST.ideia
+}
+
+/** O que falta para o post ficar Pronto, em palavras curtas ("dia", "arte do Instagram", "gancho"). Vazio = nada. */
+export function oQueFalta(p: { quando: string | null; redes: RedeId[]; midia: Midia; status: StatusPost }, etiquetasQueFaltam: string[] = []): string[] {
+  if (['pronto', 'publicado', 'parcial', 'agendado'].includes(p.status)) return []
+  const f: string[] = []
+  if (!p.quando) f.push('dia')
+  if (!p.redes.length && !storiesDe(p.midia).length) f.push('rede')
+  for (const x of faltas(p.redes, p.midia)) f.push(REDE[x.rede]?.soVideo ? `vídeo do ${REDE[x.rede].nome}` : `arte do ${REDE[x.rede]?.nome || x.rede}`)
+  return [...f, ...etiquetasQueFaltam]
+}

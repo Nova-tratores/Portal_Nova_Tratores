@@ -40,6 +40,21 @@ export type DadosArte = {
   estilo?: Estilo         // só no layout 'cena': cena inteira, faixa de cor ou quadro
   altura?: 1350 | 1920    // 1350 = feed (4:5) · 1920 = em pé (stories, reels, TikTok, Shorts)
   whatsapp?: string
+  /** 02/12/2026 (animação 2D): segundo da animação. Sem ele = arte parada (tudo no lugar). Só no layout 'cena'. */
+  anim?: number
+}
+
+/** Entrada de cada peça na animação: 0 → 1 com freio no fim (ease-out). */
+function entrada(anim: number | undefined, ini: number, dur: number): number {
+  if (anim === undefined) return 1
+  const x = Math.min(1, Math.max(0, (anim - ini) / dur))
+  return 1 - Math.pow(1 - x, 3)
+}
+/** Estilo de uma peça entrando: aparece e desliza `dx`/`dy` px até o lugar. */
+function entra(anim: number | undefined, ini: number, dur = 0.5, dx = 0, dy = 40): React.CSSProperties {
+  if (anim === undefined) return {}
+  const p = entrada(anim, ini, dur)
+  return { opacity: p, transform: `translate(${Math.round((1 - p) * dx)}px, ${Math.round((1 - p) * dy)}px)` }
 }
 
 import { PALETAS, PALETAS_EM_ORDEM, type Estilo, type Paleta, type Posicao } from './paletas'
@@ -145,7 +160,7 @@ export async function arteDoPost(d: DadosArte): Promise<Buffer> {
     const ls = linhas(d.titulo, maxTit)
     const tam = Math.min(...ls.map((l) => tamanho(l, maxTit)))
     const linhaData = d.data && (
-      <div style={{ display: 'flex', alignItems: 'center' }}>
+      <div style={{ display: 'flex', alignItems: 'center', ...entra(d.anim, .35) }}>
         <span style={{ fontFamily: 'Quantum Rise', fontSize: 40, color: p.t1 }}>{d.data.dia}</span>
         <div style={{ display: 'flex', width: 46, height: 3, background: p.t1, margin: '0 18px' }} />
         <span style={{ fontFamily: 'Quantum Rise', fontSize: d.data.nome.length > 22 ? 30 : 36, color: '#ffffff' }}>{d.data.nome.toUpperCase()}</span>
@@ -153,13 +168,13 @@ export async function arteDoPost(d: DadosArte): Promise<Buffer> {
     )
     const titulo = (mt: number) => (
       <div style={{ display: 'flex', flexDirection: 'column', marginTop: mt, fontFamily: 'Quantum Rise', fontSize: tam, lineHeight: 1.02 }}>
-        {ls.map((l, i) => <span key={i} style={{ color: i === 0 ? p.t1 : p.t2, whiteSpace: 'nowrap' }}>{l}</span>)}
+        {ls.map((l, i) => <span key={i} style={{ color: i === 0 ? p.t1 : p.t2, whiteSpace: 'nowrap', ...entra(d.anim, .5 + i * .18, .55, -160, 0) }}>{l}</span>)}
       </div>
     )
-    const frase = (t: number) => <div style={{ display: 'flex', marginTop: 20, maxWidth: 920 }}><Frase frase={d.frase} destaque={d.destaque} c={branco} tam={t} /></div>
+    const frase = (t: number) => <div style={{ display: 'flex', marginTop: 20, maxWidth: 920, ...entra(d.anim, 1.1, .5, 0, 30) }}><Frase frase={d.frase} destaque={d.destaque} c={branco} tam={t} /></div>
     const foto = (w: number, h: number, extra: React.CSSProperties = {}) => (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={d.foto} alt="" width={w} height={h} style={{ width: w, height: h, objectFit: 'cover', ...extra }} />
+      <img src={d.foto} alt="" width={w} height={h} style={{ width: w, height: h, objectFit: 'cover', ...extra, ...(d.anim === undefined ? {} : { transform: `scale(${(1.14 - .14 * entrada(d.anim, 0, 2.4)).toFixed(4)})` }) }} />
     )
 
     if (estilo === 'faixa') {
@@ -170,8 +185,8 @@ export async function arteDoPost(d: DadosArte): Promise<Buffer> {
           <div style={{ display: 'flex', position: 'relative', width: 1080, height: hFoto }}>
             {foto(1080, hFoto)}
             <div style={{ display: 'flex', position: 'absolute', left: 0, top: 0, width: 1080, height: 220, background: 'linear-gradient(180deg, rgba(10,10,12,.7), rgba(10,10,12,0))' }} />
-            <div style={{ display: 'flex', position: 'absolute', left: 0, bottom: 0, width: 1080, height: 10, background: p.t1 }} />
-            <div style={{ display: 'flex', position: 'absolute', left: PAD, top: 52 }}><Topo c={branco} logoBranco /></div>
+            <div style={{ display: 'flex', position: 'absolute', left: 0, bottom: 0, width: Math.round(1080 * entrada(d.anim, .3, .7)), height: 10, background: p.t1 }} />
+            <div style={{ display: 'flex', position: 'absolute', left: PAD, top: 52, ...entra(d.anim, .1, .5, 0, -30) }}><Topo c={branco} logoBranco /></div>
             {d.data && (
               <div style={{ display: 'flex', position: 'absolute', left: PAD, bottom: -34, alignItems: 'center', background: p.t1, borderRadius: 12, padding: '12px 22px' }}>
                 <span style={{ fontFamily: 'Quantum Rise', fontSize: 38, color: p.base }}>{d.data.dia}</span>
@@ -183,7 +198,7 @@ export async function arteDoPost(d: DadosArte): Promise<Buffer> {
             {titulo(0)}
             {frase(36)}
             <div style={{ display: 'flex', flex: 1 }} />
-            <Rodape c={branco} zap={zap} />
+            <div style={{ display: 'flex', flexDirection: 'column', ...entra(d.anim, 1.4, .5, 0, 40) }}><Rodape c={branco} zap={zap} /></div>
           </div>
         </div>
       )
@@ -191,14 +206,14 @@ export async function arteDoPost(d: DadosArte): Promise<Buffer> {
       // fundo de cor sólida, texto em cima e a cena num quadro arredondado
       corpo = (
         <div style={{ width: 1080, height: H, display: 'flex', flexDirection: 'column', fontFamily: 'Georama', background: `linear-gradient(170deg, ${p.base} 0%, #0d0f12 100%)`, padding: `52px ${PAD}px 48px` }}>
-          <Topo c={branco} logoBranco />
+          <div style={{ display: 'flex', ...entra(d.anim, .1, .5, 0, -30) }}><Topo c={branco} logoBranco /></div>
           {d.data && <div style={{ display: 'flex', marginTop: 44 }}>{linhaData}</div>}
           {titulo(d.data ? 20 : 54)}
           {frase(36)}
-          <div style={{ display: 'flex', flex: 1, margin: '30px 0 30px', minHeight: 0, position: 'relative', borderRadius: 28, overflow: 'hidden', border: `4px solid ${p.t1}` }}>
+          <div style={{ display: 'flex', flex: 1, margin: '30px 0 30px', minHeight: 0, position: 'relative', borderRadius: 28, overflow: 'hidden', border: `4px solid ${p.t1}`, ...entra(d.anim, .2, .7, 0, 90) }}>
             {foto(956, H, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' })}
           </div>
-          <Rodape c={branco} zap={zap} />
+          <div style={{ display: 'flex', flexDirection: 'column', ...entra(d.anim, 1.4, .5, 0, 40) }}><Rodape c={branco} zap={zap} /></div>
         </div>
       )
     } else {
@@ -213,14 +228,16 @@ export async function arteDoPost(d: DadosArte): Promise<Buffer> {
       corpo = (
         <div style={{ width: 1080, height: H, display: 'flex', position: 'relative', fontFamily: 'Georama', background: '#111' }}>
           {foto(1080, H, { position: 'absolute', left: 0, top: 0 })}
-          <div style={{ display: 'flex', position: 'absolute', left: 0, top: 0, width: 1080, height: baixo ? 260 : Math.round(H * 0.56), background: 'linear-gradient(180deg, rgba(10,10,12,.78) 0%, rgba(10,10,12,.55) 45%, rgba(10,10,12,0) 100%)' }} />
-          <div style={{ display: 'flex', position: 'absolute', left: 0, bottom: 0, width: 1080, height: baixo ? Math.round(H * 0.64) : 300, background: 'linear-gradient(0deg, rgba(10,10,12,.86) 0%, rgba(10,10,12,.6) 55%, rgba(10,10,12,0) 100%)' }} />
+          {/* 03/12/2026 (trava de iluminação: "nada de faixa escura por cima da máquina"): a sombra fica só na área do texto
+              (a cena deixa esse terço livre) e no rodapé; antes descia até 56% / 64% da altura, em cima do trator. */}
+          <div style={{ display: 'flex', position: 'absolute', left: 0, top: 0, width: 1080, height: baixo ? 200 : Math.round(H * 0.4), background: 'linear-gradient(180deg, rgba(10,10,12,.72) 0%, rgba(10,10,12,.45) 55%, rgba(10,10,12,0) 100%)' }} />
+          <div style={{ display: 'flex', position: 'absolute', left: 0, bottom: 0, width: 1080, height: baixo ? Math.round(H * 0.4) : 190, background: 'linear-gradient(0deg, rgba(10,10,12,.78) 0%, rgba(10,10,12,.5) 55%, rgba(10,10,12,0) 100%)' }} />
           <div style={{ display: 'flex', flexDirection: 'column', position: 'relative', width: 1080, height: H, padding: `52px ${PAD}px 48px` }}>
-            <Topo c={branco} logoBranco />
+            <div style={{ display: 'flex', ...entra(d.anim, .1, .5, 0, -30) }}><Topo c={branco} logoBranco /></div>
             {!baixo && <div style={{ display: 'flex', marginTop: d.data ? 56 : 64 }}>{bloco}</div>}
             <div style={{ display: 'flex', flex: 1 }} />
             {baixo && <div style={{ display: 'flex', marginBottom: 40 }}>{bloco}</div>}
-            <Rodape c={branco} zap={zap} />
+            <div style={{ display: 'flex', flexDirection: 'column', ...entra(d.anim, 1.4, .5, 0, 40) }}><Rodape c={branco} zap={zap} /></div>
           </div>
         </div>
       )

@@ -85,7 +85,12 @@ export async function coletarRivais(so?: string): Promise<{ resumo: string; erro
   if (error) throw new Error(faltaTabelaRivais(error.message) ? MSG_SQL_RIVAIS : error.message)
   const hoje = diaSP(new Date())
   const feitos: string[] = [], erros: string[] = []
-  for (const r of (data || []) as Rival[]) {
+  // 02/12/2026: com 87 perfis a Meta corta por hora ("Application request limit reached"). Lê primeiro quem está há mais
+  // tempo sem leitura e, se a Meta cortar, para e deixa o resto para a próxima rodada (sem marcar erro no perfil).
+  const fila = ((data || []) as Rival[]).sort((a, b) => (a.coletado_em || '').localeCompare(b.coletado_em || ''))
+  let cortou = 0
+  for (const r of fila) {
+    if (cortou) { cortou++; continue }
     try {
       // primeira vez: 6 meses de história; depois, só o último mês (atualiza curtidas e pega os novos)
       const { perfil, posts } = await lerPerfil(conta, r.username, r.coletado_em ? 1 : 6)
@@ -108,12 +113,13 @@ export async function coletarRivais(so?: string): Promise<{ resumo: string; erro
       feitos.push(`${r.username} (${posts.length})`)
     } catch (e) {
       const m = (e as Error).message
+      if (/request limit reached|\(#(4|17|32|613)\)|rate limit/i.test(m)) { cortou = 1; continue }
       const amigavel = /Invalid user id|Cannot find User|does not exist/i.test(m) ? 'Não achei esse @, ou não é conta comercial/criador (perfil pessoal não abre).' : m.slice(0, 300)
       await sb.from('mkt_rivais').update({ erro: amigavel }).eq('username', r.username)
       erros.push(`${r.username}: ${amigavel}`)
     }
   }
-  return { resumo: `${feitos.length} perfis lidos: ${feitos.join(', ')}`, erros }
+  return { resumo: `${feitos.length} perfis lidos: ${feitos.join(', ')}${cortou ? ` · a Meta limitou os pedidos; ${cortou} ficam para a próxima rodada` : ''}`, erros }
 }
 
 // ---------------------------------------------------------------------------- métricas

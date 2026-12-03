@@ -51,11 +51,13 @@ export const PAGINAS_MARKETING: PaginaMkt[] = [
 
 // Guias da faixa: cada guia junta uma ou mais telas (12/11/2026, José: "pedidos do
 // site e catálogo ficam no mesmo lugar"). A permissão continua por tela.
-export interface AbaMkt { label: string; telas: string[]; grupo: GrupoMkt }
+// `abre`: para onde a guia leva, quando não é o href da tela (a permissão continua pelo href da tela).
+export interface AbaMkt { label: string; telas: string[]; grupo: GrupoMkt; abre?: string }
 export const ABAS_MARKETING: AbaMkt[] = [
   ...[
     // 19/11/2026 (José): Acessos é a primeira guia de Redes sociais
-    { label: 'Acessos', telas: ['marketing:acessos'] },
+    // 03/12/2026 (José: "quando entro em acessos vai direto para o site, mas tem que ir para todas as redes")
+    { label: 'Acessos', telas: ['marketing:acessos'], abre: '/marketing/acessos/todas' },
     // 30/11/2026 (José): "coloca o pedido, catálogo e promoção na mesma aba"
     { label: 'Pedidos, catálogo e promoções', telas: ['marketing:pedidos', 'marketing:catalogo', 'marketing:promocoes'] },
     { label: 'Conteúdo e publicar', telas: ['marketing:conteudo'] },

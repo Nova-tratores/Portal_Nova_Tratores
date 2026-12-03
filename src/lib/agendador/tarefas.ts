@@ -210,6 +210,25 @@ export const TAREFAS: Record<string, Tarefa> = {
     return r.pulado ? { pular: r.pulado } : { resumo: r.resumo };
   },
 
+  // Marketing (02/12/2026): 1 post de cada máquina do estoque (lib/marketing/robo/maquinasEstoque.ts).
+  'marketing-maquinas-estoque': async () => {
+    if (desligada('MARKETING_MAQUINAS_ESTOQUE')) return { pular: 'desligado (MARKETING_MAQUINAS_ESTOQUE=off)' };
+    const { rodarMaquinas } = await import('@/lib/marketing/robo/maquinasEstoque');
+    return rodarMaquinas();
+  },
+
+  // Marketing (02/12/2026): 5 stories por dia das máquinas do estoque, em roda (prepara os de amanhã).
+  'marketing-stories-estoque': async () => {
+    if (desligada('MARKETING_STORIES_ESTOQUE')) return { pular: 'desligado (MARKETING_STORIES_ESTOQUE=off)' };
+    // 02/12/2026: prepara o dia seguinte inteiro: 5 stories do estoque + o feed Mahindra das 09:00 (animado seg/qua/sex)
+    const { storiesDoEstoque } = await import('@/lib/marketing/robo/maquinasEstoque');
+    const { feedMahindraDoDia } = await import('@/lib/marketing/robo/robo');
+    type R = { resumo?: string; pular?: string };
+    const st: R = await storiesDoEstoque().catch((e: Error) => ({ resumo: `stories: erro ${e.message}` }));
+    const fd: R = desligada('MARKETING_FEED_MAHINDRA') ? { pular: 'feed desligado' } : await feedMahindraDoDia().catch((e: Error) => ({ resumo: `feed: erro ${e.message}` }));
+    return { resumo: [st.resumo || st.pular, fd.resumo || fd.pular].filter(Boolean).join(' · ') };
+  },
+
   // Marketing (27/11/2026): radar dos concorrentes no Instagram — coleta todo dia; análise da IA uma vez por semana.
   'marketing-rivais': async () => {
     if (desligada('MARKETING_RIVAIS')) return { pular: 'desligado (MARKETING_RIVAIS=off)' };

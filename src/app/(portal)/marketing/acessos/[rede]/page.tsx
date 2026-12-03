@@ -8,7 +8,7 @@ import { fetchAuth } from '@/lib/auth/client';
 import { Aviso, tela } from '@/components/marketing/redes/ui';
 import SubAbas from '@/components/marketing/redes/SubAbas';
 import { ABAS_ACESSOS } from '@/components/marketing/redes/abasAcessos';
-import { REDE, STATUS_POST, ehRede, type RedeId, type StatusPost } from '@/lib/marketing/redes/redes';
+import { REDE, STATUS_POST, situacaoPost, ehRede, type RedeId, type StatusPost } from '@/lib/marketing/redes/redes';
 import { T1, T2, T3, bt, cartaoNP, grade, ic } from '@/components/marketing/redes/np';
 import InstagramDetalhe from '@/components/marketing/redes/InstagramDetalhe';
 import FacebookDetalhe from '@/components/marketing/redes/FacebookDetalhe';
@@ -151,7 +151,7 @@ export default function AcessosRede({ params }: { params: Promise<{ rede: string
           <div style={{ display: 'grid', gap: 6 }}>
             {dados.posts.map((p) => {
               const ok = p.resultado?.[rede]?.ok;
-              const s = ok ? STATUS_POST.publicado : STATUS_POST[p.status] || STATUS_POST.ideia;
+              const s = ok ? STATUS_POST.publicado : situacaoPost(p);
               const link = p.resultado?.[rede]?.link;
               return (
                 <Link key={p.id} href={`/marketing/conteudo?post=${p.id}`} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)', textDecoration: 'none', color: T1 }}>

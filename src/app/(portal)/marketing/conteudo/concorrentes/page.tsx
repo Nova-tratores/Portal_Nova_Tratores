@@ -38,6 +38,8 @@ export default function Concorrentes() {
   // 30/11/2026 (José: "a gente tá comparando a Nova direto com as fábricas; tem que comparar com revendedoras dessas marcas
   // e da própria Mahindra"): as comparações usam só um grupo por vez; começa nas revendas.
   const [grupo, setGrupo] = useState<'revenda' | 'marca'>('revenda');
+  // 02/12/2026 (José: "que isso, poluído" com 87 perfis): revendas separadas por setor, que vem no nome ("· Carros")
+  const [setor, setSetor] = useState<'todos' | 'agro' | 'carros' | 'caminhoes'>('agro');
   const [vendo, setVendo] = useState<(PostRival & { nome: string }) | null>(null);   // janela com as fotos do post
   // 30/11/2026: perfil em janela (1) ou dois lado a lado; "comparando" = escolhendo os 2 no placar
   const [perfis, setPerfis] = useState<string[] | null>(null);
@@ -96,7 +98,9 @@ export default function Concorrentes() {
   }, [d, ordem]);
   const comErro = (d?.metricas || []).filter((x) => x.erro || x.seguidores == null);
   const ultima = (d?.metricas || []).map((x) => x.coletado_em).filter(Boolean).sort().pop();
-  const comparar = useMemo(() => lista.filter((m) => m.tipo === 'nos' || m.tipo === grupo), [lista, grupo]);
+  const setorDe = (m: { nome: string | null }) => (/· Carros/.test(m.nome || '') ? 'carros' : /· Caminh/.test(m.nome || '') ? 'caminhoes' : 'agro');
+  const comparar = useMemo(() => lista.filter((m) => m.tipo === 'nos' || (m.tipo === grupo && (grupo !== 'revenda' || setor === 'todos' || setorDe(m) === setor))), [lista, grupo, setor]);
+  const nSetor = (k: string) => lista.filter((m) => m.tipo === 'revenda' && (k === 'todos' || setorDe(m) === k)).length;
   const nRev = lista.filter((m) => m.tipo === 'revenda').length, nMarca = lista.filter((m) => m.tipo === 'marca').length;
   const maxMes = Math.max(1, ...comparar.flatMap((x) => x.porMes.map((p) => p.total + (p.stories || 0))));
   const mural = useMemo(() => {
@@ -144,7 +148,13 @@ export default function Concorrentes() {
                 style={{ font: 'inherit', fontSize: 15, minHeight: 40, padding: '0 16px', borderRadius: 999, border: 'none', cursor: 'pointer', background: grupo === k ? FUNDO : 'transparent', color: grupo === k ? T1 : T2, fontWeight: grupo === k ? 600 : 400, boxShadow: grupo === k ? '0 1px 3px rgba(17,17,19,.12)' : 'none' }}>{t}</button>
             ))}
           </span>
-          <span style={{ fontSize: 13, color: T3 }}>{grupo === 'revenda' ? 'Concessionárias como a Nova: das outras marcas e de outras revendas Mahindra.' : 'As fábricas: bom para ideias de post, mas não é comparação justa com uma revenda.'}</span>
+          {grupo === 'revenda' && (
+            <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+              {([['agro', 'Agro'], ['carros', 'Carros'], ['caminhoes', 'Caminhões'], ['todos', 'Todas']] as const).map(([k, t]) => (
+                <button key={k} type="button" onClick={() => { setSetor(k); setQuem('todos'); }} style={{ ...bt(setor === k ? MARCA : NEUTRO, setor === k), minHeight: 36, fontSize: 13.5 }}>{t} ({nSetor(k)})</button>
+              ))}
+            </span>
+          )}
         </div>
         {grupo === 'revenda' && nRev === 0 && (
           <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, padding: '12px 14px', borderRadius: 10, background: 'var(--nt-atencao-suave, #FDF3E1)', color: ATENCAO }}>
@@ -154,10 +164,15 @@ export default function Concorrentes() {
         {comparar.some((m) => m.tipo === 'nos') && comparar.length > 1 && <Tira key={grupo} lista={comparar} />}
 
         <Secao icone="fa-fire" titulo="O que bombou nos concorrentes" sub={d.analise?.analise.manchete || 'Últimos 30 dias. Toque na imagem para abrir no Instagram'}>
-          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button type="button" onClick={() => setQuem('todos')} style={{ ...bt(quem === 'todos' ? MARCA : NEUTRO, quem === 'todos'), minHeight: 34, fontSize: 13 }}>Todos</button>
-            {comparar.filter((m) => m.tipo !== 'nos').map((m) => <button key={m.username} type="button" onClick={() => setQuem(m.username)} style={{ ...bt(quem === m.username ? MARCA : NEUTRO, quem === m.username), minHeight: 34, fontSize: 13 }}>{m.nome || m.username}</button>)}
-          </span>
+          {/* 02/12/2026: era um botão por perfil (poluído com dezenas); agora uma lista para escolher */}
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13.5 }}>
+            Ver de:
+            <select value={quem} onChange={(e) => setQuem(e.target.value)}
+              style={{ font: 'inherit', fontSize: 14, minHeight: 38, padding: '6px 12px', borderRadius: 10, border: `1px solid ${BORDA}`, background: FUNDO, color: T1, maxWidth: '100%' }}>
+              <option value="todos">Todos ({comparar.filter((m) => m.tipo !== 'nos').length})</option>
+              {comparar.filter((m) => m.tipo !== 'nos').slice().sort((a, b) => (a.nome || a.username).localeCompare(b.nome || b.username)).map((m) => <option key={m.username} value={m.username}>{m.nome || m.username}</option>)}
+            </select>
+          </label>
           <div style={grade(210)}>
             {mural.map((p) => <CartaoPost key={p.id} p={p} onAbrir={() => setVendo(p)} onVersao={d.podeEditar ? () => fazerVersao(p.id) : undefined} fazendo={fazendo === p.id} />)}
             {!mural.length && <span style={{ color: T3, fontSize: 15 }}>Nenhum post nos últimos 30 dias.</span>}

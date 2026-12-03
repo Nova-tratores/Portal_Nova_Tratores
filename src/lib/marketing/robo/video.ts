@@ -13,7 +13,7 @@ const SEGUNDOS = 8
 const FPS = 30
 
 /** Caminho do ffmpeg resolvido na hora (fora do empacotamento do Next, que quebraria o caminho do binário). */
-function ffmpeg(): string {
+export function ffmpeg(): string {
   const req = createRequire(path.join(process.cwd(), 'package.json'))
   return (req('@ffmpeg-installer/ffmpeg') as { path: string }).path
 }

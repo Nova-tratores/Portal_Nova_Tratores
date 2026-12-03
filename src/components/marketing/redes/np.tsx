@@ -53,15 +53,16 @@ export function Quadradinho({ icone, cor, tam = 32 }: { icone: string; cor: stri
 
 // `cor` ficou só por compatibilidade: título de seção não leva cor (docs/design-marketing.md, 1.3)
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function Secao({ icone, cor = AZUL, titulo, sub, children }: { icone: string; cor?: string; titulo: string; sub?: ReactNode; children: ReactNode }) {
+export function Secao({ icone, cor = AZUL, titulo, sub, acao, children }: { icone: string; cor?: string; titulo: string; sub?: ReactNode; acao?: ReactNode; children: ReactNode }) {
   return (
     <section style={{ ...cartaoNP, display: 'grid', gap: 14 }}>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <Quadradinho icone={icone} cor={NEUTRO} />
-        <span style={{ display: 'grid', minWidth: 0 }}>
+        <span style={{ display: 'grid', minWidth: 0, flex: '1 1 220px' }}>
           <span style={{ fontSize: 17, fontWeight: 600, color: T1 }}>{titulo}</span>
           {sub && <span style={{ fontSize: 13, color: T3 }}>{sub}</span>}
         </span>
+        {acao}{/* 02/12/2026: botões ao lado do título (ex.: Ontem/Amanhã do "Hoje") */}
       </div>
       {children}
     </section>

@@ -14,15 +14,21 @@ import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { DATAS_AGRO, type DataAgro } from '../redes/datasAgro'
 import type { RedeId } from '../redes/redes'
 import { CUSTO_IDEIA_USD, ETAPAS_CAMPANHA, TEMAS_DIA, ideiaParaCampanha, ideiaParaData, ideiaParaDia, type CampanhaDoPost, type EtapaCampanha, type Ideia } from './ideia'
-import { CUSTO_CENA_USD, imagemPronta, montarCena } from './cena'
+import { CUSTO_CENA_USD, fotoInteira, imagemPronta, montarCena } from './cena'
 import { PALETAS_EM_ORDEM, type Paleta } from './arte'
 import { gerarPecas, guardarCena, type Camadas } from './camadas'
 import { ESTILOS_EM_ORDEM, type Estilo, type Posicao } from './paletas'
+import { blocoDoSorteio, postsRecentes, sortearPost, type Recente, type TipoPost } from './sorteio'
+
+/** 03/12/2026: tipo sorteado → etiqueta do post (para medir depois qual tipo traz mais contato). */
+const ETIQUETA_DO_TIPO: Record<TipoPost, string> = {
+  dica_pratica: 'dica', erro_comum: 'dica', pergunta_de_balcao: 'dica', checklist: 'dica', mito_verdade: 'dica', calendario: 'dica', bastidor: 'bastidor', produto: 'maquina',
+}
 
 /** Visual de cada post (José, 26/11: "os posts estão muito semelhantes"): modelo × posição do texto × cor.
  *  Monta as combinações e começa pelas que não saíram nos últimos posts. */
-type Visual = { estilo: Estilo; posicao: Posicao; paleta: Paleta }
-function filaDeVisuais(ultimos: Partial<Visual>[]): Visual[] {
+export type Visual = { estilo: Estilo; posicao: Posicao; paleta: Paleta }
+export function filaDeVisuais(ultimos: Partial<Visual>[]): Visual[] {
   const todas: Visual[] = []
   for (const estilo of ESTILOS_EM_ORDEM) for (const paleta of PALETAS_EM_ORDEM) for (const posicao of (estilo === 'cena' ? ['alto', 'baixo'] : ['alto']) as Posicao[]) todas.push({ estilo, posicao, paleta })
   const pontos = (v: Visual) => ultimos.reduce((s, u, i) => s + (u.estilo === v.estilo ? 3 / (i + 1) : 0) + (u.paleta === v.paleta ? 2 / (i + 1) : 0) + (u.posicao === v.posicao ? .5 / (i + 1) : 0), 0) + Math.random() * .3
@@ -98,7 +104,9 @@ async function tecnicos(): Promise<string[]> {
 /** Foto de trator para a cena: combina com as etiquetas da ideia, é pouco usada e não saiu nos últimos posts. */
 async function escolherFoto(ideia: Ideia, evitar: string[]): Promise<Foto | null> {
   const { data } = await sb.from('mkt_fotos').select('id, url, etiquetas, usada_em, nota').contains('etiquetas', ['trator']).eq('ia_status', 'ok').limit(300)
-  const fotos = ((data || []) as Foto[]).filter((f) => (f.nota ?? 3) >= 2)
+  const boas = ((data || []) as Foto[]).filter((f) => (f.nota ?? 3) >= 2)
+  // 03/12/2026: só trator inteiro (close de motor fazia a IA inventar o trator); o conferente de cena barra o resto
+  const fotos = boas.some((f) => fotoInteira(f.etiquetas)) ? boas.filter((f) => fotoInteira(f.etiquetas)) : boas
   if (!fotos.length) return null
   const pontos = (f: Foto) => ideia.fotos.filter((e) => f.etiquetas.includes(e)).length * 2 + (f.nota ?? 3) - f.usada_em * 1.5 - (evitar.includes(f.id) ? 20 : 0) + Math.random()
   return fotos.sort((a, b) => pontos(b) - pontos(a))[0]
@@ -113,46 +121,62 @@ const notasDoRobo = (i: Ideia, vaga: Vaga) => [
 ].filter(Boolean).join('\n\n')
 
 /** Faz uma vaga inteira. Devolve o id do post. */
-async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string[]; fotosRecentes: string[]; temaDia: string; visual: Visual }) {
+async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string[]; fotosRecentes: string[]; temaDia: string; visual: Visual; historico: Recente[] }, o: { hora?: string; redes?: RedeId[]; status?: 'ideia' | 'pronto'; story?: boolean; extra?: string; etapa?: (e: 'texto' | 'foto' | 'cena' | 'conferindo') => unknown } = {}) {
+  await o.etapa?.('texto')
+  // 03/12/2026 (guia "Posts automáticos"): o código sorteia tipo/abertura/cena/chamada; data e campanha já têm assunto e lugar
+  const dia = vaga.tipo === 'dia'
+  const sorteio = sortearPost(ctx.historico, { comTipo: dia, comLugar: dia })
+  const c = { tecnicos: ctx.tecnicos, recentes: ctx.recentes, sorteio: blocoDoSorteio(sorteio, ctx.historico), extra: o.extra }
   const ideia = vaga.tipo === 'data'
-    ? await ideiaParaData(vaga.data!, { tecnicos: ctx.tecnicos, recentes: ctx.recentes })
+    ? await ideiaParaData(vaga.data!, c)
     : vaga.tipo === 'campanha'
-      ? await ideiaParaCampanha(vaga.acao!, vaga.etapa!, vaga.dia, { tecnicos: ctx.tecnicos, recentes: ctx.recentes })
-      : await ideiaParaDia(vaga.dia, ctx.temaDia, { tecnicos: ctx.tecnicos, recentes: ctx.recentes })
+      ? await ideiaParaCampanha(vaga.acao!, vaga.etapa!, vaga.dia, c)
+      : await ideiaParaDia(vaga.dia, ctx.temaDia, c)
   // feira e ação de loja = "Evento"; campanha/promoção = "Promoção" (post de condição só sai depois de aprovado)
-  const etiqueta = vaga.tipo === 'data' ? 'data' : vaga.tipo === 'campanha' ? (vaga.acao!.tipo === 'campanha' ? 'promocao' : 'evento') : null
+  const etiqueta = vaga.tipo === 'data' ? 'data' : vaga.tipo === 'campanha' ? (vaga.acao!.tipo === 'campanha' ? 'promocao' : 'evento') : sorteio.tipo ? ETIQUETA_DO_TIPO[sorteio.tipo] : 'maquina'
 
+  await o.etapa?.('foto')
   const foto = await escolherFoto(ideia, ctx.fotosRecentes)
   if (!foto) throw new Error('O Banco de fotos não tem foto de trator etiquetada. Envie fotos de tratores em Conteúdo → Banco de fotos.')
   const base = Buffer.from(await (await fetch(foto.url, { signal: AbortSignal.timeout(30_000) })).arrayBuffer())
   // camadas (José, 26/11): a cena fica guardada à parte; texto, cor e posição podem ser editados no Marketing
+  await o.etapa?.('cena')
   const camadas: Camadas = {
-    cena: await guardarCena(await montarCena(base, ideia.cena)),
+    cena: await guardarCena(await montarCena(base, ideia.cena, ctx.visual.estilo === 'cena' ? ctx.visual.posicao : 'alto')),
     data: vaga.data ? { nome: vaga.data.nome.replace(/\s*\(.*\)$/, ''), dia: vaga.dia.slice(8, 10) + '/' + vaga.dia.slice(5, 7) }
       // campanha: a linha de cima da arte mostra o dia em que ela começa + o nome
       : vaga.acao ? { nome: vaga.acao.nome.slice(0, 40), dia: vaga.acao.data_inicio.slice(8, 10) + '/' + vaga.acao.data_inicio.slice(5, 7) } : null,
     titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
     paleta: ctx.visual.paleta, posicao: ctx.visual.posicao, estilo: ctx.visual.estilo, foto_id: foto.id, cena_pedido: ideia.cena.slice(0, 1000),
+    sorteio,
   }
   // todas as redes (José, 26/11): feed 1080×1350, em pé 1080×1920 e vídeo em pé (TikTok e Shorts só aceitam vídeo)
+  await o.etapa?.('conferindo')
   const pecas = await gerarPecas(camadas)
-  const midia: Record<string, string> = { feed: pecas.feed, vertical: pecas.vertical, ...(pecas.video ? { video: pecas.video } : {}) }
+  // 02/12/2026 (José): evento e promoção são "variáveis" e vão para o stories; o feed fica para os tratores Mahindra
+  const story = vaga.tipo === 'campanha' || !!o.story
+  const midia: Record<string, string> = { feed: pecas.feed, vertical: pecas.vertical, ...(pecas.video && !story ? { video: pecas.video } : {}), ...(story ? { stories: 'instagram,facebook' } : {}) }
 
   const post = {
     titulo: ideia.titulo.slice(0, 120),
     legenda: `${ideia.legenda.trim()}\n\n${ideia.hashtags.join(' ')}`.slice(0, 5000),
-    redes: SOCIAIS, formato: 'feed', midia,
-    quando: new Date(`${vaga.dia}T${HORA}:00-03:00`).toISOString(),
-    status: 'ideia', resultado: {}, notas: notasDoRobo(ideia, vaga),
+    redes: story ? [] : o.redes || SOCIAIS, formato: story ? 'story' : 'feed', midia,
+    quando: new Date(`${vaga.dia}T${o.hora || HORA}:00-03:00`).toISOString(),
+    status: o.status || 'ideia', resultado: {}, notas: notasDoRobo(ideia, vaga),
     criado_por: 'Robô de posts', atualizado_por: 'Robô de posts',
   }
-  let r = await sb.from('site_posts').insert({ ...post, arte: camadas, etiqueta_tipo: etiqueta }).select('id').single()
+  // 03/12/2026: etiquetas completas, senão o ✓ "Postar" do calendário é recusado ("marque: gente real, gancho").
+  // Cena do robô é montada (sem gente real); gancho = outro.
+  const etq = { etiqueta_tipo: etiqueta, gente_real: false, gancho: 'outro' }
+  let r = await sb.from('site_posts').insert({ ...post, arte: camadas, ...etq }).select('id').single()
   // SQL da Fase 4 (etiqueta_tipo) ou das camadas (arte) ainda não rodou: grava sem a coluna que falta
-  if (r.error && /etiqueta_tipo|arte/.test(r.error.message)) r = await sb.from('site_posts').insert(/arte/.test(r.error.message) ? { ...post, etiqueta_tipo: etiqueta } : { ...post, arte: camadas }).select('id').single()
+  if (r.error && /etiqueta_tipo|gente_real|gancho|arte/.test(r.error.message)) r = await sb.from('site_posts').insert(/arte/.test(r.error.message) ? { ...post, ...etq } : { ...post, arte: camadas }).select('id').single()
   if (r.error && /etiqueta_tipo|arte/.test(r.error.message)) r = await sb.from('site_posts').insert(post).select('id').single()
   if (r.error) throw new Error(`criar o post: ${r.error.message}`)
 
   await sb.from('mkt_fotos').update({ usada_em: foto.usada_em + 1 }).eq('id', foto.id)
+  // o próximo post da mesma rodada já evita este
+  ctx.historico.unshift({ titulo: post.titulo, legenda: post.legenda, sorteio })
   return { postId: String(r.data.id), ideia, fotoId: foto.id }
 }
 
@@ -190,7 +214,7 @@ export async function rodarRobo(max = POR_VEZ(), soAcao?: string): Promise<{ res
   // visual alternando (modelo × cor × posição): começa pelo mais diferente dos últimos posts do robô
   const { data: ultArtes } = await sb.from('site_posts').select('arte').eq('criado_por', 'Robô de posts').order('criado_em', { ascending: false }).limit(6)
   const visuais = filaDeVisuais(((ultArtes || []) as { arte?: Partial<Visual> | null }[]).map((p) => p.arte || {}))
-  const ctx = { tecnicos: await tecnicos(), recentes, fotosRecentes, temaDia: '', visual: visuais[0] }
+  const ctx = { tecnicos: await tecnicos(), recentes, fotosRecentes, temaDia: '', visual: visuais[0], historico: await postsRecentes() }
   const usadosDia = ultimos.filter((c) => c.tema).map((c) => (c.tema as string).toLowerCase())
 
   const feitos: string[] = [], erros: string[] = []
@@ -212,4 +236,96 @@ export async function rodarRobo(max = POR_VEZ(), soAcao?: string): Promise<{ res
   }
   if (!feitos.length && erros.length) throw new Error(erros.join(' | '))
   return { resumo: `${feitos.length} post(s) no calendário: ${feitos.join(' · ')}${erros.length ? ` · erros: ${erros.join(' | ')}` : ''}`, feitos, erros }
+}
+
+/** 02/12/2026 (José: "deixa tal horário stories estoque e tal horário feed Mahindra… se eu quiser retirar aperto o X e
+ *  gero um no lugar"): faz AGORA um post de feed sobre os tratores Mahindra para o dia/hora pedidos (sem esperar a vaga
+ *  de 3 dias do robô). Instagram + Facebook; sai "Pronto" (publica sozinho) salvo status 'ideia'. */
+export async function gerarFeedMahindra(dia: string, hora = HORA, status: 'ideia' | 'pronto' = 'pronto'): Promise<string> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !/^\d{2}:\d{2}$/.test(hora)) throw new Error('dia/hora inválidos')
+  if (!imagemPronta()) throw new Error('IA de imagem não configurada (OPENAI_API_KEY)')
+  const { data: caderno } = await sb.from('mkt_robo').select('tema, foto_id, status').order('criado_em', { ascending: false }).limit(60)
+  const ultimos = (caderno || []) as { tema: string | null; foto_id: string | null; status: string }[]
+  const { data: titulos } = await sb.from('site_posts').select('titulo').gte('quando', `${somar(dia, -30)}T00:00:00-03:00`).limit(60)
+  const recentes = [...ultimos.filter((c) => c.status === 'feito' && c.tema).slice(0, 15).map((c) => c.tema as string), ...((titulos || []) as { titulo: string }[]).map((t) => t.titulo)].slice(0, 30)
+  const usados = recentes.map((r) => r.toLowerCase())
+  const livres = TEMAS_DIA.filter((t) => !usados.some((u) => u.includes(t.split(' ').slice(0, 2).join(' ').toLowerCase())))
+  const temaDia = (livres.length ? livres : TEMAS_DIA)[Math.floor(Math.random() * (livres.length || TEMAS_DIA.length))]
+  const { data: ultArtes } = await sb.from('site_posts').select('arte').eq('criado_por', 'Robô de posts').order('criado_em', { ascending: false }).limit(6)
+  const visual = filaDeVisuais(((ultArtes || []) as { arte?: Partial<Visual> | null }[]).map((p) => p.arte || {}))[0]
+  const vaga: Vaga = { chave: `feed:${dia}:${hora}:${Date.now()}`, dia, tipo: 'dia' }
+  const r = await fazerVaga(vaga, { tecnicos: await tecnicos(), recentes, fotosRecentes: ultimos.filter((c) => c.foto_id).slice(0, 4).map((c) => c.foto_id as string), temaDia, visual, historico: await postsRecentes() },
+    { hora, redes: ['instagram', 'facebook'], status })
+  await sb.from('mkt_robo').upsert({ chave: vaga.chave, dia, tipo: 'dia', tema: r.ideia.tema, post_id: r.postId, foto_id: r.fotoId, cena: r.ideia.cena.slice(0, 1000), status: 'feito', erro: null, custo_usd: CUSTO_IDEIA_USD + CUSTO_CENA_USD })
+  return r.postId
+}
+
+/** 03/12/2026 (José: "substitui os que não foram postados ainda"): refaz um post do robô (dia comum ou data) no mesmo
+ *  dia, hora e redes. O novo nasce como "ideia" ANTES de apagar o antigo: se falhar, o antigo fica. */
+export async function refazerPost(id: string): Promise<{ novo: string; titulo: string }> {
+  const { data: p } = await sb.from('site_posts').select('id, quando, redes, etiqueta_tipo, criado_por, status').eq('id', id).maybeSingle()
+  const v = p as { quando: string; redes: RedeId[] | null; etiqueta_tipo: string | null; criado_por: string; status: string } | null
+  if (!v || v.criado_por !== 'Robô de posts' || v.status === 'publicado') throw new Error('post não é do robô ou já saiu')
+  const dia = diaSP(new Date(v.quando))
+  const hora = new Date(v.quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
+  const data = v.etiqueta_tipo === 'data' ? DATAS_AGRO.find((d) => d.d === dia) : undefined
+  const vaga: Vaga = data ? { chave: `data:${data.d}:${data.nome}`, dia, tipo: 'data', data } : { chave: `dia:${dia}`, dia, tipo: 'dia' }
+  const { data: caderno } = await sb.from('mkt_robo').select('tema, foto_id, status').order('criado_em', { ascending: false }).limit(60)
+  const ultimos = (caderno || []) as { tema: string | null; foto_id: string | null; status: string }[]
+  const recentes = ultimos.filter((c) => c.status === 'feito' && c.tema).slice(0, 15).map((c) => c.tema as string)
+  const usados = recentes.map((r) => r.toLowerCase())
+  const livres = TEMAS_DIA.filter((t) => !usados.some((u) => u.includes(t.split(' ').slice(0, 2).join(' ').toLowerCase())))
+  const temaDia = (livres.length ? livres : TEMAS_DIA)[Math.floor(Math.random() * (livres.length || TEMAS_DIA.length))]
+  const { data: ultArtes } = await sb.from('site_posts').select('arte').eq('criado_por', 'Robô de posts').order('criado_em', { ascending: false }).limit(6)
+  const visual = filaDeVisuais(((ultArtes || []) as { arte?: Partial<Visual> | null }[]).map((a) => a.arte || {}))[0]
+  const r = await fazerVaga(vaga, { tecnicos: await tecnicos(), recentes, fotosRecentes: ultimos.filter((c) => c.foto_id).slice(0, 4).map((c) => c.foto_id as string), temaDia, visual, historico: await postsRecentes() },
+    { hora, redes: v.redes?.length ? v.redes : undefined, status: 'ideia' })
+  await sb.from('site_posts').delete().eq('id', id)
+  await sb.from('mkt_robo').upsert({ chave: vaga.chave, dia, tipo: vaga.tipo === 'dia' ? 'dia' : 'data', tema: r.ideia.tema, post_id: r.postId, foto_id: r.fotoId, cena: r.ideia.cena.slice(0, 1000), status: 'feito', erro: null, custo_usd: CUSTO_IDEIA_USD + CUSTO_CENA_USD })
+  return { novo: r.postId, titulo: r.ideia.arte_titulo }
+}
+
+/** 03/12/2026 (guia do Conteúdo, Fase 2 — "Criar post"): post de uma data do agro ou de um tema livre, no dia/hora
+ *  sugeridos, como Rascunho (com data) para a pessoa revisar e aprovar. Reels = feed animado. Devolve o id. */
+export async function gerarPostCriar(o: { origem: 'data' | 'tema'; dataAgro?: string; nomeData?: string; tema?: string; dia: string; hora: string; formato: 'story' | 'feed' | 'reels'; etapa?: (e: 'texto' | 'foto' | 'cena' | 'conferindo') => unknown }): Promise<string> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(o.dia) || !/^\d{2}:\d{2}$/.test(o.hora)) throw new Error('dia/hora inválidos')
+  if (!imagemPronta()) throw new Error('IA de imagem não configurada (OPENAI_API_KEY)')
+  const data = o.origem === 'data' ? DATAS_AGRO.find((d) => d.d === o.dataAgro && (!o.nomeData || d.nome === o.nomeData)) : undefined
+  if (o.origem === 'data' && !data) throw new Error('Data do agro não encontrada.')
+  const tema = (o.tema || '').trim().slice(0, 400)
+  if (o.origem === 'tema' && !tema) throw new Error('Escreva o tema do post.')
+  const { data: caderno } = await sb.from('mkt_robo').select('tema, foto_id, status').order('criado_em', { ascending: false }).limit(60)
+  const ultimos = (caderno || []) as { tema: string | null; foto_id: string | null; status: string }[]
+  const recentes = ultimos.filter((c) => c.status === 'feito' && c.tema).slice(0, 15).map((c) => c.tema as string)
+  const { data: ultArtes } = await sb.from('site_posts').select('arte').eq('criado_por', 'Robô de posts').order('criado_em', { ascending: false }).limit(6)
+  const visual = filaDeVisuais(((ultArtes || []) as { arte?: Partial<Visual> | null }[]).map((a) => a.arte || {}))[0]
+  const vaga: Vaga = data ? { chave: `criar:${Date.now()}`, dia: o.dia, tipo: 'data', data } : { chave: `criar:${Date.now()}`, dia: o.dia, tipo: 'dia' }
+  const r = await fazerVaga(vaga, { tecnicos: await tecnicos(), recentes, fotosRecentes: ultimos.filter((c) => c.foto_id).slice(0, 4).map((c) => c.foto_id as string), temaDia: tema || TEMAS_DIA[0], visual, historico: await postsRecentes() },
+    { hora: o.hora, status: 'ideia', story: o.formato === 'story', redes: o.formato === 'story' ? [] : undefined, etapa: o.etapa,
+      extra: tema ? `O ASSUNTO DESTE POST É ESTE (pedido da equipe, NÃO troque): ${tema}` : undefined })
+  if (o.formato === 'reels') {
+    try { const { animarPost } = await import('./animacao'); await animarPost(r.postId) } catch (e) { console.warn('[criar] animação falhou, ficou foto:', (e as Error).message) }
+  }
+  return r.postId
+}
+
+/** Dias da semana em que o feed Mahindra sai ANIMADO (Reels). 0 = domingo … 6 = sábado. Padrão: seg, qua e sex.
+ *  José (02/12/2026): "deixa isso automático também; quantas vezes na semana?" → 3 por semana. MARKETING_ANIMACAO_DIAS=1,3,5 */
+export const diasAnimacao = () => (process.env.MARKETING_ANIMACAO_DIAS ?? '1,3,5').split(',').map((x) => Number(x.trim())).filter((n) => n >= 0 && n <= 6)
+
+/** Agendador das 07:00: se o dia (padrão amanhã) ainda não tem post de feed, faz o feed Mahindra das 09:00 e, nos dias de
+ *  animação, transforma em Reels animado. Junto com storiesDoEstoque deixa o dia seguinte inteiro pronto. */
+export async function feedMahindraDoDia(dia = somar(diaSP(new Date()), 1)): Promise<{ resumo?: string; pular?: string }> {
+  const { data: ja } = await sb.from('site_posts').select('id, redes').gte('quando', `${dia}T00:00:00-03:00`).lte('quando', `${dia}T23:59:59-03:00`)
+  if (((ja || []) as { redes: string[] | null }[]).some((p) => (p.redes || []).length > 0)) return { pular: `${dia} já tem post de feed` }
+  const id = await gerarFeedMahindra(dia, HORA)
+  const animado = diasAnimacao().includes(new Date(`${dia}T12:00:00-03:00`).getUTCDay())
+  if (!animado) return { resumo: `feed Mahindra de ${dia} pronto (${id})` }
+  try {
+    const { animarPost } = await import('./animacao')
+    await animarPost(id)
+    return { resumo: `feed Mahindra ANIMADO de ${dia} pronto (${id})` }
+  } catch (e) {
+    return { resumo: `feed Mahindra de ${dia} pronto (${id}); a animação falhou, saiu como foto: ${(e as Error).message.slice(0, 200)}` }
+  }
 }

@@ -138,7 +138,7 @@ export const TELAS: Tela[] = [
   ...t('Comercial', 'lead', 'lead', [['Captura de Leads', '/lead', ['lead']]]),
   // Marketing: as GUIAS da faixa do módulo (ABAS_MARKETING), na mesma ordem. Mudou a guia lá = muda aqui sozinho (30/11/2026).
   // As telas que não são a 1ª de uma guia (Leads, Consórcio, Roleta, Catálogo…) ficam só na busca.
-  ...ABAS_MARKETING.map((a) => ({ nome: a.label, href: PAGINAS_MARKETING.find((p) => p.key === a.telas[0])?.href || '/marketing', area: 'Marketing', sistema: 'marketing', modulo: 'marketing', sinonimos: a.label === 'Campanhas' ? ['campanhas de marketing'] : undefined })),
+  ...ABAS_MARKETING.map((a) => ({ nome: a.label, href: a.abre || PAGINAS_MARKETING.find((p) => p.key === a.telas[0])?.href || '/marketing', area: 'Marketing', sistema: 'marketing', modulo: 'marketing', sinonimos: a.label === 'Campanhas' ? ['campanhas de marketing'] : undefined })),
   ...PAGINAS_MARKETING.filter((p) => !ABAS_MARKETING.some((a) => a.telas[0] === p.key))
     .map((p) => ({ nome: p.label, href: p.href, area: 'Marketing', sistema: 'marketing', modulo: 'marketing', oculta: true })),
   // ── Estoque

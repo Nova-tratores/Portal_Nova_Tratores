@@ -29,7 +29,7 @@ export default function MarketingNav() {
     .filter((a) => a.telas.length)
     .map((a) => ({
       ...a,
-      href: PAGINAS_MARKETING.find((p) => p.key === a.telas[0])!.href,
+      href: a.abre || PAGINAS_MARKETING.find((p) => p.key === a.telas[0])!.href,
       slugs: a.telas.map((t) => t.slice('marketing:'.length)),
     }));
   // Uma faixa colorida com uma guia só é ruído — some.

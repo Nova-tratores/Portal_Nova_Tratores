@@ -10,7 +10,7 @@
 // =============================================================================
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchAuth } from '@/lib/auth/client';
-import { STATUS_POST, type Midia, type RedeId, type StatusPost } from '@/lib/marketing/redes/redes';
+import { STATUS_POST, situacaoPost, type Midia, type RedeId, type StatusPost } from '@/lib/marketing/redes/redes';
 import { DATAS_AGRO } from '@/lib/marketing/redes/datasAgro';
 import { ATENCAO, BOM, BORDA, CAFES, FUNDO, INFO, MARCA, SUP2, SUP3, T1, T2, T3, ic } from './np';
 
@@ -116,7 +116,7 @@ export default function CalendarioFaixas({ inicio, posts, podeEditar, onAbrirPos
       if (!p.quando) continue;
       const dia = diaDe(p.quando);
       if (!dentro(dia, dia)) continue;
-      const s = STATUS_POST[p.status] || STATUS_POST.ideia;
+      const s = situacaoPost(p);
       const corPost = COR_STATUS[p.status] || T3;
       const img = [p.midia?.feed, p.midia?.vertical, p.midia?.video].find(Boolean) || null;
       l.push({ id: p.id, faixa: 'post', ini: dia, fim: dia, titulo: p.titulo, cor: corPost, icone: s.icone, imagem: img, sub: s.nome,
