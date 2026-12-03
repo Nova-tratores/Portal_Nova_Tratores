@@ -9,8 +9,8 @@
 import { buscarProdutosEnriquecidos, buscarMaquinasDemonstracao, type ProdutoVE } from '@/lib/visual-estoque/data'
 import { buscarImagensBing } from '@/lib/visual-estoque/bing'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
+import { ehMaquina, maquinasEmEstoque } from '@/lib/estoque/familias-maquina'
 
-const FORA = /^pe[cç]as?$|agricultura de precis|requisi|####/i
 // Fartura não existe mais (José, 11/11): o que estava lá cai no Showroom, como o Visual Estoque faz com local desconhecido
 const LOCAIS = ['patio', 'showroom', 'oficina', 'oficina2', 'barracao'] as const
 const BUCKET = 'fotos-maquinas'
@@ -109,10 +109,11 @@ export async function preencherFotos(maquinas: ProdutoVE[], { limite = 8, checar
 
 export async function montarMaquinas(opcoes: { limiteFotos?: number; checarExternas?: boolean } = {}) {
   const [produtos, demonstracao] = await Promise.all([buscarProdutosEnriquecidos(), buscarMaquinasDemonstracao()])
-  const maquinas = produtos.filter((p) => p.estoque > 0 && !p.inativo && !FORA.test(p.familia_nome || ''))
+  // mesma regra do Pátio (lib/estoque/familias-maquina.ts)
+  const maquinas = maquinasEmEstoque(produtos)
   const ambientes: Record<string, ProdutoVE[]> = { patio: [], showroom: [], oficina: [], oficina2: [], barracao: [], demonstracao: [] }
   for (const m of maquinas) ambientes[(LOCAIS as readonly string[]).includes(m.ambiente) ? m.ambiente : 'showroom'].push(m)
-  ambientes.demonstracao = demonstracao.filter((p) => !/requisi|####/i.test(p.familia_nome || ''))
+  ambientes.demonstracao = demonstracao.filter((p) => ehMaquina(p.familia_nome))
   // fotos que faltam (o robô faz algumas por rodada; não trava a tela se o Bing falhar)
   try { await preencherFotos(Object.values(ambientes).flat(), { limite: opcoes.limiteFotos ?? 8, checarExternas: opcoes.checarExternas }) } catch { /* segue */ }
   return { ambientes, total: maquinas.length, geradoEm: new Date().toISOString() }

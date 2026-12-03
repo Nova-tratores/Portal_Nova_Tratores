@@ -12,6 +12,7 @@ import { guardar, erroResposta } from '@/lib/marketing/rota';
 import { db } from '@/lib/marketing/db';
 import { modeloDaNota } from '@/lib/revisoes/vendidos';
 import { tratoresVendidosRapido } from '@/lib/revisoes/vendidos-server';
+import { ehMaquina, ehMaquinaNova } from '@/lib/estoque/familias-maquina';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,15 +33,17 @@ export async function GET(req: Request) {
         .select('codigo, codigo_produto, descricao, marca, modelo, familia_nome, estoque, valor_unitario, imagem_url, conta_omie')
         .eq('inativo', false)
         .not('familia_nome', 'ilike', '*peça*').not('familia_nome', 'ilike', '*peca*')
-        .order('estoque', { ascending: false }).limit(30);
+        .order('estoque', { ascending: false }).limit(120); // folga: a regra única filtra abaixo e corta em 30
       // Com texto, acha também a que JÁ SAIU do estoque (feira de agosto: a máquina pode ter sido vendida depois).
       consulta = t
         ? consulta.or(`codigo.ilike.*${t}*,descricao.ilike.*${t}*,modelo.ilike.*${t}*,marca.ilike.*${t}*`)
         : consulta.ilike('familia_nome', '*novo*').gt('estoque', 0);
       const { data, error } = await consulta;
       if (error) throw Object.assign(new Error(error.message), { code: error.code });
+      // "o que é máquina" = regra única (lib/estoque/familias-maquina.ts)
+      const lista = (data ?? []).filter((p: any) => (t ? ehMaquina(p.familia_nome) : ehMaquinaNova(p.familia_nome))).slice(0, 30);
       return NextResponse.json({
-        maquinas: (data ?? []).map((p: any) => ({
+        maquinas: lista.map((p: any) => ({
           chassi: p.codigo,
           codigo_produto: p.codigo_produto,
           modelo: [p.marca && !String(p.modelo || '').toUpperCase().includes(String(p.marca).toUpperCase()) ? p.marca : null, p.modelo].filter(Boolean).join(' ') || modeloDaNota(p.descricao),

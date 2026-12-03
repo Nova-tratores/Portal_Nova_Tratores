@@ -4,16 +4,17 @@
 // Projeto da Omie. A Omie não divide a linha no recebimento, então a separação é
 // depois da entrada: o produto da nota vira a 1ª máquina (código = série 1) e as
 // outras viram produtos novos, cada um com 1 un. e o mesmo custo.
+import { ehMaquina } from './familias-maquina';
 
 export const MAX_POR_VEZ = 10; // limite do ajustarEstoque (1 origem + 9 novas)
 export const SERIE_MAX = 60;
 export const PROJETO_MAX = 70; // limite do IncluirProjeto
 export const DESCRICAO_MAX = 120; // limite do campo descricao do produto na Omie
 
-/** Família que é máquina (não Peças, não vazia). */
+/** Família que é máquina pela regra única (lib/estoque/familias-maquina.ts) e NÃO vazia:
+ *  para separar em máquinas a família precisa estar preenchida (diesel/caderno de ####Requisição#### não entram). */
 export function familiaDeMaquina(familia: unknown): boolean {
-  const f = String(familia ?? '').trim();
-  return !!f && !/pe[cç]a/i.test(f);
+  return !!String(familia ?? '').trim() && ehMaquina(familia);
 }
 
 /** Tira da descrição do fornecedor o trecho de série/certificado ("CERT. DE GARANTIA NR. 45832 NUMERO DE SERIE: G0725 37111"). */

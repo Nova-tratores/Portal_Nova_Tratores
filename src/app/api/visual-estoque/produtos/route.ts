@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buscarProdutosEnriquecidos, agruparFamilias, buscarPecasPorTipo, autoDistribuir } from "@/lib/visual-estoque/data";
 import { protegerRota, type OpcaoAcesso } from "@/lib/ajustes/permissao-server";
+import { maquinasEmEstoque, ehPeca } from "@/lib/estoque/familias-maquina";
 
 // Permissão = a da tela que pede cada modo: a Home (dashboard) é temAcesso('consulta-estoque');
 // as outras são pode('consulta-estoque', <tela>). Showroom é o modo padrão.
@@ -11,10 +12,7 @@ function acessoDoModo(modo: string): OpcaoAcesso[] {
   return [{ modulo: "consulta-estoque", acao: "showroom" }];
 }
 
-// Famílias que NÃO são máquinas e ficam fora do pátio. O pátio mostra só máquinas:
-// nem peças, nem material de consumo (####Requisição#### = diesel, caderno, fita...),
-// nem os grupos que o sync já ignora (.Inativo / Sem família).
-const FAMILIAS_OCULTAS_PATIO = ["Peças", "Agricultura de Precisão", "####Requisição####", ".Inativo", "Sem família"];
+// "O que é máquina" mora em lib/estoque/familias-maquina.ts (regra única do portal).
 
 export async function GET(req: NextRequest) {
   const conta = req.nextUrl.searchParams.get("conta") || undefined;
@@ -30,8 +28,8 @@ export async function GET(req: NextRequest) {
 
     if (modo === "dashboard") {
       // Máquina vs peça é definido pela FAMÍLIA (familia_nome), não por `tipo`
-      // (igual ao app legado). 'tipo' é uma característica livre e não confiável.
-      const maquinas = produtos.filter(p => p.familia_nome !== "Peças" && p.estoque > 0);
+      // ('tipo' é uma característica livre e não confiável). Mesma regra do Pátio.
+      const maquinas = maquinasEmEstoque(produtos);
       const familias = agruparFamilias(maquinas);
       const pecasTipo = await pecasTipoP!;
 
@@ -40,7 +38,7 @@ export async function GET(req: NextRequest) {
       const custoCapitalTotal = maquinas.reduce((s, p) => s + p.custo_capital, 0);
       const custoCapitalMes = maquinas.reduce((s, p) => s + p.custo_capital_mes, 0);
 
-      const pecas = produtos.filter(p => p.familia_nome === "Peças" && p.estoque > 0);
+      const pecas = produtos.filter(p => ehPeca(p.familia_nome) && p.estoque > 0);
       const qtdPecas = pecas.length;
       const qtdUnidades = pecas.reduce((s, p) => s + p.estoque, 0);
       const valorPecas = pecas.reduce((s, p) => s + p.valor_estoque, 0);
@@ -67,7 +65,7 @@ export async function GET(req: NextRequest) {
       // Pátio = SALDO DO OMIE, igual: só entra o que tem estoque > 0 na cópia do Omie.
       // Máquinas em remessa (demonstração) têm saldo 0 no Omie e NÃO aparecem aqui;
       // elas são acompanhadas na tela Remessas (/remessas).
-      const maquinas = produtos.filter(p => !FAMILIAS_OCULTAS_PATIO.includes(p.familia_nome) && p.estoque > 0);
+      const maquinas = maquinasEmEstoque(produtos);
 
       const ambientes: Record<string, typeof maquinas> = {
         patio: [], showroom: [], oficina: [], oficina2: [], barracao: [], fartura: [],

@@ -9,6 +9,7 @@ import {
   ajustarCategoria, projetoDoChassi,
 } from '@/lib/pedidos-maquinas/server';
 import { palavrasDaBusca } from '@/lib/pedidos-maquinas/regras';
+import { ehMaquina, ehMaquinaNova } from '@/lib/estoque/familias-maquina';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
       
       // sem família também entra (produto criado no Dar entrada sem família: 13787/26, 27/11/2026)
       .or('familia_nome.is.null,and(familia_nome.not.ilike.*peça*,familia_nome.not.ilike.*peca*)')
-      .order('estoque', { ascending: false }).limit(40);
+      .order('estoque', { ascending: false }).limit(150); // folga: a regra única filtra abaixo e corta em 40
     // Palavra por palavra (E entre elas): "SEMBRA 400" acha "SEMBRA-400-II" da nota da fábrica.
     const palavras = palavrasDaBusca(q);
     if (palavras.length) {
@@ -38,7 +39,9 @@ export async function GET(req: Request) {
     }
     const { data, error } = await qb;
     if (error) throw error;
-    return Response.json({ produtos: data || [] });
+    // "o que é máquina" = regra única (lib/estoque/familias-maquina.ts); sem família continua entrando
+    const produtos = (data || []).filter((p) => (palavras.length ? ehMaquina(p.familia_nome) : ehMaquinaNova(p.familia_nome))).slice(0, 40);
+    return Response.json({ produtos });
   } catch (e) {
     return respostaErro(e, 'itens GET');
   }

@@ -5,6 +5,7 @@ import { usePermissoes } from '@/hooks/usePermissoes'
 import SemPermissao from '@/components/SemPermissao'
 import { fetchAuth } from '@/lib/auth/client'
 import { BarChart3, DollarSign, TrendingDown, Package, Layers } from 'lucide-react'
+import SeloEstoqueAtualizado from '@/components/estoque/SeloEstoqueAtualizado'
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const fmtN = (v: number) => v.toLocaleString('pt-BR')
@@ -43,6 +44,7 @@ export default function VisualEstoqueDashboard() {
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 800, color: 'var(--portal-text, #1a1a1a)', margin: 0 }}>Visual Estoque</h1>
           <p style={{ fontSize: 13, color: 'var(--portal-text-secondary, #737373)', margin: '4px 0 0' }}>Resumo geral do estoque de máquinas e peças</p>
+          <div style={{ marginTop: 8 }}><SeloEstoqueAtualizado /></div>
         </div>
         <select
           value={conta}

@@ -7,6 +7,7 @@ import { fetchAuth } from '@/lib/auth/client'
 import { ChevronRight, Package, MapPin, Eye, Archive, ImagePlus, Images, List, X, BookImage } from 'lucide-react'
 import { useAtalhoDuplo } from '@/lib/visual-estoque/useAtalhoDuplo'
 import MenuImagem from '@/components/visual-estoque/MenuImagem'
+import SeloEstoqueAtualizado from '@/components/estoque/SeloEstoqueAtualizado'
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -413,6 +414,7 @@ export default function PatioPage() {
             }}>
               <Images size={13} /> {buscandoLote ? 'Buscando...' : 'Bing'}
             </button>
+            <SeloEstoqueAtualizado />
             <select value={conta} onChange={e => setConta(e.target.value)} style={{
               padding: '6px 12px', borderRadius: 8, border: '1px solid var(--portal-border, #e5e5e5)',
               fontSize: 11, fontWeight: 600, background: '#fff', cursor: 'pointer',

@@ -5,6 +5,8 @@ import { usePermissoes } from '@/hooks/usePermissoes'
 import SemPermissao from '@/components/SemPermissao'
 import { fetchAuth } from '@/lib/auth/client'
 import { Search, Package, X } from 'lucide-react'
+import { ehMaquina, ehPeca } from '@/lib/estoque/familias-maquina'
+import SeloEstoqueAtualizado from '@/components/estoque/SeloEstoqueAtualizado'
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -64,8 +66,9 @@ export default function ShowroomPage() {
 
   const filtrados = useMemo(() => {
     let list = produtos
-    if (filtroTipo === 'maquinas') list = list.filter(p => p.familia_nome !== 'Peças')
-    if (filtroTipo === 'pecas') list = list.filter(p => p.familia_nome === 'Peças')
+    // "o que é máquina" = regra única (lib/estoque/familias-maquina.ts)
+    if (filtroTipo === 'maquinas') list = list.filter(p => ehMaquina(p.familia_nome))
+    if (filtroTipo === 'pecas') list = list.filter(p => ehPeca(p.familia_nome))
     if (filtroEstoque === 'disponivel') list = list.filter(p => p.estoque > 0)
     if (filtroEstoque === 'sem') list = list.filter(p => p.estoque <= 0)
     if (busca.trim()) {
@@ -87,6 +90,7 @@ export default function ShowroomPage() {
           <p style={{ fontSize: 13, color: '#9CA3AF', margin: '4px 0 0' }}>
             {loading ? 'Carregando...' : `${filtrados.length} produto${filtrados.length !== 1 ? 's' : ''} encontrado${filtrados.length !== 1 ? 's' : ''}`}
           </p>
+          <div style={{ marginTop: 8 }}><SeloEstoqueAtualizado /></div>
         </div>
         <select value={conta} onChange={e => setConta(e.target.value)} style={{
           padding: '10px 16px', borderRadius: 10, border: '1px solid var(--portal-border, #e5e5e5)',
