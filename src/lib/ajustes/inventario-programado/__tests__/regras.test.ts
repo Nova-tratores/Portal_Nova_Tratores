@@ -1,0 +1,122 @@
+import { describe, it, expect } from 'vitest';
+import {
+  proximaData, proximaDataDepoisDe, somarMeses, diferenca, divergente, novaQtd, validarEnvio,
+  pendentesDeDecisao, destinoAoConcluir, aplicaveis, lotes, resumo, podeAcao, papelDaVez,
+  saldoMudou, motivoOmie, numeroRodada, type ItemRegra, type RodadaPapeis,
+} from '../regras';
+
+const item = (p: Partial<ItemRegra>): ItemRegra => ({ saldo_na_contagem: 2, qtd_contada: null, cmc: 100, ...p });
+
+describe('datas e recorrência', () => {
+  it('mensal respeita o fim do mês', () => {
+    expect(somarMeses('2026-01-31', 1)).toBe('2026-02-28');
+    expect(proximaData('mensal', '2026-12-15')).toBe('2027-01-15');
+  });
+  it('semanal/quinzenal/trimestral/semestral e única', () => {
+    expect(proximaData('semanal', '2026-12-03')).toBe('2026-12-10');
+    expect(proximaData('quinzenal', '2026-12-03')).toBe('2026-12-17');
+    expect(proximaData('trimestral', '2026-12-03')).toBe('2027-03-03');
+    expect(proximaData('semestral', '2026-12-03')).toBe('2027-06-03');
+    expect(proximaData('unica', '2026-12-03')).toBeNull();
+  });
+  it('pula as datas que ficaram para trás', () => {
+    expect(proximaDataDepoisDe('semanal', '2026-11-01', '2026-11-20')).toBe('2026-11-22');
+  });
+});
+
+describe('diferença e aplicação', () => {
+  it('diferença = contado − saldo na contagem', () => {
+    expect(diferenca(item({ qtd_contada: 1 }))).toBe(-1);
+    expect(diferenca(item({ qtd_contada: null }))).toBeNull();
+    expect(divergente(item({ qtd_contada: 2 }))).toBe(false);
+  });
+  it('aplica a diferença sobre o saldo do dia (venda no meio não se perde)', () => {
+    // contou 1 com saldo 2 (falta 1); depois vendeu 1 → saldo hoje 1 → fica 0
+    const i = item({ qtd_contada: 1 });
+    expect(novaQtd(1, i)).toBe(0);
+    expect(saldoMudou(i, 1)).toBe(true);
+    expect(saldoMudou(i, 2)).toBe(false);
+  });
+});
+
+describe('envio para aprovação', () => {
+  it('exige tudo contado e diferença explicada', () => {
+    const r = validarEnvio([item({ qtd_contada: 1 }), item({ qtd_contada: null })]);
+    expect(r.ok).toBe(false);
+    expect(r.semContagem).toBe(1);
+    expect(r.semExplicacao).toBe(1);
+    expect(validarEnvio([item({ qtd_contada: 1, observacao: 'vendida sem nota' })]).ok).toBe(true);
+    expect(validarEnvio([]).ok).toBe(false);
+  });
+});
+
+describe('aprovação por item', () => {
+  const itens = [
+    item({ id: 'a', qtd_contada: 1, observacao: 'x x x' }),
+    item({ id: 'b', qtd_contada: 3, observacao: 'x x x' }),
+    item({ id: 'c', qtd_contada: 2 }), // sem diferença: não precisa decidir
+  ];
+  it('chefe só decide as diferenças', () => {
+    expect(pendentesDeDecisao(itens, 'com_chefe').map((i) => i.id)).toEqual(['a', 'b']);
+    expect(destinoAoConcluir(itens, 'com_chefe').ok).toBe(false);
+  });
+  it('chefe aprova um e recusa outro → vai para o sistema só com o aprovado', () => {
+    const d = itens.map((i) => i.id === 'a' ? { ...i, decisao_chefe: 'aprovado' as const } : i.id === 'b' ? { ...i, decisao_chefe: 'recusado' as const } : i);
+    expect(destinoAoConcluir(d, 'com_chefe')).toMatchObject({ ok: true, proxima: 'com_sistema' });
+    expect(pendentesDeDecisao(d, 'com_sistema').map((i) => i.id)).toEqual(['a']);
+    const s = d.map((i) => i.id === 'a' ? { ...i, decisao_sistema: 'aprovado' as const } : i);
+    expect(destinoAoConcluir(s, 'com_sistema')).toMatchObject({ ok: true, proxima: 'aplicando' });
+    expect(aplicaveis(s).map((i) => i.id)).toEqual(['a']);
+  });
+  it('recontar devolve para a contagem', () => {
+    const d = itens.map((i) => i.id === 'a' ? { ...i, decisao_chefe: 'recontar' as const } : i.id === 'b' ? { ...i, decisao_chefe: 'aprovado' as const } : i);
+    expect(destinoAoConcluir(d, 'com_chefe')).toMatchObject({ ok: true, proxima: 'contando', recontar: 1 });
+  });
+  it('nada aprovado pelos dois → conclui sem ir à Omie', () => {
+    const d = itens.map((i) => ({ ...i, decisao_chefe: 'recusado' as const }));
+    expect(destinoAoConcluir(d, 'com_chefe').proxima).toBe('com_sistema');
+    expect(destinoAoConcluir(d, 'com_sistema').proxima).toBe('aplicada');
+  });
+  it('item já aplicado não vai de novo', () => {
+    const i = item({ qtd_contada: 1, decisao_chefe: 'aprovado', decisao_sistema: 'aprovado', ajuste_codigo: '123' });
+    expect(aplicaveis([i])).toEqual([]);
+  });
+});
+
+describe('lotes e resumo', () => {
+  it('lotes de 10', () => {
+    expect(lotes(Array.from({ length: 23 }, (_, i) => i)).map((l) => l.length)).toEqual([10, 10, 3]);
+  });
+  it('resumo soma sobras e faltas em R$', () => {
+    const r = resumo([item({ qtd_contada: 1 }), item({ qtd_contada: 4 }), item({ qtd_contada: 2 })]);
+    expect(r).toMatchObject({ total: 3, contados: 3, divergentes: 2, sobras: 1, faltas: 1, valorSobra: 200, valorFalta: -100, valorLiquido: 100 });
+  });
+});
+
+describe('quem pode', () => {
+  const r = (etapa: RodadaPapeis['etapa']): RodadaPapeis => ({ etapa, responsavel_id: 'mar', aprovador1_id: 'chefe', aprovador2_id: 'henri' });
+  it('só o responsável conta, e só na contagem', () => {
+    expect(podeAcao('contar', r('contando'), 'mar')).toBe(true);
+    expect(podeAcao('contar', r('contando'), 'chefe')).toBe(false);
+    expect(podeAcao('contar', r('com_chefe'), 'mar')).toBe(false);
+  });
+  it('aprovação em sequência', () => {
+    expect(papelDaVez('com_chefe')).toBe('aprovador1');
+    expect(podeAcao('decidir', r('com_chefe'), 'chefe')).toBe(true);
+    expect(podeAcao('decidir', r('com_chefe'), 'henri')).toBe(false);
+    expect(podeAcao('decidir', r('com_sistema'), 'henri')).toBe(true);
+    expect(podeAcao('decidir', r('com_sistema'), 'chefe', true)).toBe(false); // admin não aprova por outro
+  });
+  it('só o aprovador 2 corrige a Omie', () => {
+    expect(podeAcao('aplicar', r('aplicando'), 'henri')).toBe(true);
+    expect(podeAcao('aplicar', r('aplicando'), 'chefe', true)).toBe(false);
+    expect(podeAcao('aplicar', r('aplicada_parcial'), 'henri')).toBe(true);
+  });
+});
+
+describe('textos', () => {
+  it('número e motivo', () => {
+    expect(numeroRodada(7)).toBe('INV-0007');
+    expect(motivoOmie(7, 'Máquinas <loja>', 'Ana', 'Henri')).not.toMatch(/[<>]/);
+  });
+});

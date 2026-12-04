@@ -1,0 +1,239 @@
+'use client';
+// Janela "Novo inventário" / "Editar inventário": o que contar (famílias + produtos avulsos),
+// quem conta, quem aprova (chefe → responsável pelo sistema), recorrência e prazo.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { X, Search, Tractor, Plus } from 'lucide-react';
+import { RECORRENCIAS, type Recorrencia } from '@/lib/ajustes/inventario-programado/regras';
+import { api, apiMetodo, fmtBRL } from './comum';
+
+export interface UsuarioOpcao { id: string; nome: string; avatar_url: string | null; funcao: string | null }
+interface Familia { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string; maquina: boolean; produtos: number; comSaldo: number }
+interface ProdutoSel { conta: 'NOVA' | 'CASTRO'; codigo_produto: number; codigo: string | null; descricao: string | null }
+export interface ProgramaEdicao {
+  id: string; nome: string; instrucoes: string | null; escopo: { familias?: { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string }[]; produtos?: ProdutoSel[]; so_com_saldo?: boolean };
+  responsavel_id: string; aprovador1_id: string; aprovador2_id: string; recorrencia: Recorrencia; proxima_em: string | null; prazo_dias: number;
+}
+
+function hoje() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+}
+
+export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, editando, onFechar, onSalvo }: {
+  usuarios: UsuarioOpcao[]; sistemaPadrao: string | null; prazoPadrao: number; editando?: ProgramaEdicao | null;
+  onFechar: () => void; onSalvo: (msg: string) => void;
+}) {
+  const [nome, setNome] = useState(editando?.nome || '');
+  const [instrucoes, setInstrucoes] = useState(editando?.instrucoes || '');
+  const [familias, setFamilias] = useState<Familia[] | null>(null);
+  const [selFam, setSelFam] = useState<Set<string>>(new Set((editando?.escopo.familias || []).map((f) => `${f.conta}:${f.codigo}`)));
+  const [contaFam, setContaFam] = useState<'NOVA' | 'CASTRO'>('NOVA');
+  const [buscaFam, setBuscaFam] = useState('');
+  const [produtos, setProdutos] = useState<ProdutoSel[]>(editando?.escopo.produtos || []);
+  const [buscaProd, setBuscaProd] = useState('');
+  const [achados, setAchados] = useState<(ProdutoSel & { estoque: number })[]>([]);
+  const [soComSaldo, setSoComSaldo] = useState(editando?.escopo.so_com_saldo ?? true);
+  const [responsavel, setResponsavel] = useState(editando?.responsavel_id || '');
+  const [chefe, setChefe] = useState(editando?.aprovador1_id || '');
+  const [sistema, setSistema] = useState(editando?.aprovador2_id || sistemaPadrao || '');
+  const [recorrencia, setRecorrencia] = useState<Recorrencia>(editando?.recorrencia || 'unica');
+  const [inicio, setInicio] = useState(editando?.proxima_em || hoje());
+  const [prazo, setPrazo] = useState(String(editando?.prazo_dias || prazoPadrao || 7));
+  const [previa, setPrevia] = useState<{ produtos: number; comSaldo: number; valor: number } | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+  const chefeMexido = useRef(!!editando);
+
+  useEffect(() => {
+    api<{ familias: Familia[] }>('/api/ajustes/inventario/programas?familias=1')
+      .then((j) => setFamilias(j.familias)).catch((e) => setErro(e.message));
+  }, []);
+
+  // sugere o chefe = gestor do responsável no organograma
+  useEffect(() => {
+    if (!responsavel || chefeMexido.current) return;
+    api<{ chefe: string | null }>(`/api/ajustes/inventario/programas?chefe=${responsavel}`)
+      .then((j) => { if (j.chefe && !chefeMexido.current) setChefe(j.chefe); }).catch(() => {});
+  }, [responsavel]);
+
+  const escopo = useMemo(() => ({
+    familias: (familias || []).filter((f) => selFam.has(`${f.conta}:${f.codigo}`)).map((f) => ({ conta: f.conta, codigo: f.codigo, nome: f.nome })),
+    produtos, so_com_saldo: soComSaldo,
+  }), [familias, selFam, produtos, soComSaldo]);
+
+  // prévia do tamanho
+  useEffect(() => {
+    if (!escopo.familias.length && !escopo.produtos.length) { setPrevia(null); return; }
+    const t = setTimeout(() => {
+      api<{ previa: { produtos: number; comSaldo: number; valor: number } }>(`/api/ajustes/inventario/programas?previa=${encodeURIComponent(JSON.stringify(escopo))}`)
+        .then((j) => setPrevia(j.previa)).catch(() => setPrevia(null));
+    }, 500);
+    return () => clearTimeout(t);
+  }, [escopo]);
+
+  // busca de produto avulso
+  useEffect(() => {
+    if (buscaProd.trim().length < 2) { setAchados([]); return; }
+    const t = setTimeout(() => {
+      api<{ produtos: { conta: 'NOVA' | 'CASTRO'; codigoProduto: number; codigo: string | null; descricao: string | null; estoque: number }[] }>(
+        `/api/ajustes/inventario/programas?buscar=${encodeURIComponent(buscaProd.trim())}`,
+      ).then((j) => setAchados(j.produtos.map((p) => ({ conta: p.conta, codigo_produto: p.codigoProduto, codigo: p.codigo, descricao: p.descricao, estoque: p.estoque }))))
+        .catch(() => setAchados([]));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [buscaProd]);
+
+  const famVisiveis = (familias || []).filter((f) => f.conta === contaFam
+    && (!buscaFam.trim() || f.nome.toLowerCase().includes(buscaFam.trim().toLowerCase())));
+  const alternar = (f: Familia) => setSelFam((s) => {
+    const n = new Set(s); const k = `${f.conta}:${f.codigo}`;
+    if (n.has(k)) n.delete(k); else n.add(k);
+    return n;
+  });
+  const marcarMaquinas = () => setSelFam((s) => {
+    const n = new Set(s);
+    for (const f of familias || []) if (f.conta === contaFam && f.maquina) n.add(`${f.conta}:${f.codigo}`);
+    return n;
+  });
+
+  async function salvar() {
+    setErro('');
+    if (nome.trim().length < 3) return setErro('Dê um nome ao inventário.');
+    if (!escopo.familias.length && !escopo.produtos.length) return setErro('Escolha ao menos uma família ou um produto.');
+    if (!responsavel || !chefe || !sistema) return setErro('Escolha quem conta e os dois aprovadores.');
+    setSalvando(true);
+    const corpo = { nome, instrucoes, escopo, responsavel_id: responsavel, aprovador1_id: chefe, aprovador2_id: sistema, recorrencia, inicio, prazo_dias: Number(prazo) || 7 };
+    try {
+      if (editando) {
+        await apiMetodo(`/api/ajustes/inventario/programas/${editando.id}`, 'PATCH', corpo);
+        onSalvo('Inventário alterado. Vale para as próximas rodadas.');
+      } else {
+        const j = await api<{ rodada: { numero: number } | null }>('/api/ajustes/inventario/programas', corpo);
+        onSalvo(j.rodada ? 'Inventário criado e a 1ª contagem já foi aberta.' : 'Inventário criado. A contagem abre na data de início.');
+      }
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally { setSalvando(false); }
+  }
+
+  const selectPessoa = (valor: string, mudar: (v: string) => void, rotulo: string, ajuda: string, aoMudar?: () => void) => (
+    <div className="nt-campo">
+      <label>{rotulo}</label>
+      <select className="nt-input" value={valor} onChange={(e) => { mudar(e.target.value); aoMudar?.(); }}>
+        <option value="">Escolha…</option>
+        {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nome}{u.funcao ? ` · ${u.funcao}` : ''}</option>)}
+      </select>
+      <span className="nt-ajuda">{ajuda}</span>
+    </div>
+  );
+
+  return (
+    <div className="inv-fundo" role="dialog" aria-modal="true" aria-label={editando ? 'Editar inventário' : 'Novo inventário'} onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
+      <div className="inv-janela">
+        <div className="inv-janela__topo">
+          <h2>{editando ? 'Editar inventário' : 'Novo inventário'}</h2>
+          <button type="button" className="nt-btn nt-btn--fantasma" onClick={onFechar} aria-label="Fechar"><X size="1.2em" /></button>
+        </div>
+        <div className="inv-janela__corpo">
+          <div className="nt-campo">
+            <label htmlFor="inv-nome">Nome</label>
+            <input id="inv-nome" className="nt-input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Máquinas do pátio" maxLength={120} />
+          </div>
+
+          <section className="nt-campo">
+            <span className="nt-rotulo">O que contar</span>
+            <div className="inv-linha">
+              {(['NOVA', 'CASTRO'] as const).map((c) => (
+                <button key={c} type="button" className={`inv-chip${contaFam === c ? ' inv-chip--ativo' : ''}`} onClick={() => setContaFam(c)}>{c}</button>
+              ))}
+              <input className="nt-input" style={{ flex: '1 1 12rem' }} placeholder="Filtrar famílias…" value={buscaFam} onChange={(e) => setBuscaFam(e.target.value)} />
+              <button type="button" className="nt-btn nt-btn--secundario nt-btn--sm" onClick={marcarMaquinas}><Tractor size="1em" /> Marcar as de máquina</button>
+            </div>
+            <div className="inv-familias">
+              {!familias && <span className="inv-muted">Carregando famílias…</span>}
+              {familias && !famVisiveis.length && <span className="inv-muted">Nenhuma família com produto ativo.</span>}
+              {famVisiveis.map((f) => (
+                <label key={`${f.conta}:${f.codigo}`} className="inv-familia">
+                  <input type="checkbox" checked={selFam.has(`${f.conta}:${f.codigo}`)} onChange={() => alternar(f)} />
+                  <span>{f.nome} <span className="inv-xs">· {f.comSaldo} com saldo de {f.produtos}</span></span>
+                </label>
+              ))}
+            </div>
+            <label className="inv-familia">
+              <input type="checkbox" checked={soComSaldo} onChange={(e) => setSoComSaldo(e.target.checked)} />
+              <span>Das famílias, só os produtos com saldo na Omie (os produtos avulsos entram sempre)</span>
+            </label>
+          </section>
+
+          <section className="nt-campo">
+            <span className="nt-rotulo">Produtos avulsos</span>
+            <div style={{ position: 'relative' }}>
+              <Search size="1em" style={{ position: 'absolute', left: '0.75rem', top: '0.85rem', color: 'var(--c-text-muted)' }} aria-hidden />
+              <input className="nt-input" style={{ paddingLeft: '2.25rem', width: '100%' }} placeholder="Buscar por código ou descrição…" value={buscaProd} onChange={(e) => setBuscaProd(e.target.value)} />
+            </div>
+            {achados.length > 0 && (
+              <div className="inv-sugestoes">
+                {achados.map((p) => (
+                  <button key={`${p.conta}:${p.codigo_produto}`} type="button" onClick={() => {
+                    setProdutos((l) => l.some((x) => x.conta === p.conta && x.codigo_produto === p.codigo_produto) ? l : [...l, { conta: p.conta, codigo_produto: p.codigo_produto, codigo: p.codigo, descricao: p.descricao }]);
+                    setBuscaProd(''); setAchados([]);
+                  }}>
+                    <Plus size="1em" style={{ verticalAlign: '-0.15em' }} /> <b>{p.conta}</b> · <span className="inv-mono">{p.codigo}</span> {p.descricao} <span className="inv-xs">· saldo {p.estoque}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {produtos.length > 0 && (
+              <div className="inv-linha">
+                {produtos.map((p) => (
+                  <span key={`${p.conta}:${p.codigo_produto}`} className="inv-tag">
+                    {p.conta} · <span className="inv-mono">{p.codigo}</span> {p.descricao?.slice(0, 40)}
+                    <button type="button" aria-label="Tirar" onClick={() => setProdutos((l) => l.filter((x) => !(x.conta === p.conta && x.codigo_produto === p.codigo_produto)))}>×</button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <span className="inv-aviso inv-aviso--ok" aria-live="polite">
+              {previa ? <>Vai contar <b>{previa.produtos}</b> produto(s) · {previa.comSaldo} com saldo · {fmtBRL(previa.valor)} em estoque</> : 'Escolha famílias ou produtos para ver o tamanho do inventário.'}
+            </span>
+          </section>
+
+          <section className="inv-form2">
+            {selectPessoa(responsavel, setResponsavel, 'Quem conta', 'Registra as quantidades, explica as diferenças e anexa documentos.')}
+            {selectPessoa(chefe, setChefe, '1º aprovador: chefe do setor', 'Vem sugerido o gestor de quem conta (organograma).', () => { chefeMexido.current = true; })}
+            {selectPessoa(sistema, setSistema, '2º aprovador: responsável pelo sistema', 'Aprova por último e corrige na Omie.')}
+          </section>
+
+          <section className="inv-form2">
+            <div className="nt-campo">
+              <label htmlFor="inv-rec">Repetir</label>
+              <select id="inv-rec" className="nt-input" value={recorrencia} onChange={(e) => setRecorrencia(e.target.value as Recorrencia)}>
+                {RECORRENCIAS.map((r) => <option key={r.valor} value={r.valor}>{r.rotulo}</option>)}
+              </select>
+            </div>
+            <div className="nt-campo">
+              <label htmlFor="inv-ini">{recorrencia === 'unica' ? 'Abrir a contagem em' : '1ª contagem em'}</label>
+              <input id="inv-ini" type="date" className="nt-input" value={inicio} onChange={(e) => setInicio(e.target.value)} />
+              <span className="nt-ajuda">Hoje ou antes = abre agora.</span>
+            </div>
+            <div className="nt-campo">
+              <label htmlFor="inv-prazo">Prazo para contar (dias)</label>
+              <input id="inv-prazo" type="number" min={1} max={90} className="nt-input" value={prazo} onChange={(e) => setPrazo(e.target.value)} />
+            </div>
+          </section>
+
+          <div className="nt-campo">
+            <label htmlFor="inv-inst">Instruções para quem conta (opcional)</label>
+            <textarea id="inv-inst" className="nt-input" rows={3} value={instrucoes} onChange={(e) => setInstrucoes(e.target.value)} placeholder="Ex.: conferir o chassi de cada máquina e fotografar a plaqueta." />
+          </div>
+          {erro && <div className="inv-aviso inv-aviso--erro" role="alert">{erro}</div>}
+        </div>
+        <div className="inv-janela__rodape">
+          <button type="button" className="nt-btn nt-btn--secundario" onClick={onFechar}>Cancelar</button>
+          <button type="button" className="nt-btn nt-btn--primario" disabled={salvando} onClick={salvar}>
+            {salvando ? 'Salvando…' : editando ? 'Salvar alterações' : 'Criar inventário'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

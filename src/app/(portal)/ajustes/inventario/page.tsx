@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import SemPermissao from '@/components/SemPermissao';
+import { InventarioAbas } from '@/components/ajustes/inventario/comum';
 import { fetchAuth } from '@/lib/auth/client';
 
 // ---------- tipos do payload ----------
@@ -329,6 +330,8 @@ export default function InventarioPage() {
   const freq = resultado?.frequencias;
 
   return (
+    <>
+    <InventarioAbas podeContagem={pode('ajustes', 'inventario-contagem')} />
     <div className="est-page" style={{ maxWidth: 1300, margin: '0 auto', padding: '20px 24px' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap', marginBottom: 14 }}>
         <div>
@@ -519,6 +522,7 @@ export default function InventarioPage() {
         </div>
       </div>
     </div>
+    </>
   );
 }
 

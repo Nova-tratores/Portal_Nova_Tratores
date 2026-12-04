@@ -722,6 +722,18 @@ export const TAREFAS: Record<string, Tarefa> = {
     return vigiarRecebimentosEsquecidos();
   },
 
+  // Inventários programados (03/12/2026): abre as rodadas do dia e lembra prazos/aprovações.
+  'inventario-programado': async () => {
+    if (desligada('INV_PROGRAMADO')) return { pular: 'desligado (INV_PROGRAMADO=off)' };
+    const { rodarAgendado } = await import('@/lib/ajustes/inventario-programado/server');
+    try { return await rodarAgendado(); }
+    catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/sql\/inventario-programado\.sql/.test(msg)) return { pular: 'falta aplicar sql/inventario-programado.sql' };
+      throw e;
+    }
+  },
+
   'fretes-custo-varredura': async () => {
     if (desligada('FRETES_CUSTO')) return { pular: 'desligado (FRETES_CUSTO=off)' };
     const { varrerFretesForaDoCusto } = await import('@/lib/estoque/fretes-custo-server');
