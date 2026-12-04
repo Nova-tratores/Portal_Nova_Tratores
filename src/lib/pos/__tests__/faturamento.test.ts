@@ -223,13 +223,15 @@ describe('fluxo do faturamento (Omie simulado)', () => {
     expect(d.alterarParcelas).not.toHaveBeenCalled();
     expect(d.faturar).not.toHaveBeenCalled();
   });
-  it('parcelas saem sobre o LÍQUIDO (total − retidos)', async () => {
+  // OS-0815 (03/12/2026): com ISS retido o Omie grava a parcela no valor CHEIO e guarda a retenção no título
+  it('com imposto retido as parcelas saem sobre o TOTAL (o Omie grava assim) e fatura', async () => {
     const comRet = (parc?: OSNoOmie['Parcelas']): OSNoOmie => ({ Cabecalho: { nCodOS: 9, cNumOS: '777', cEtapa: '30', nValorTotal: 300, nValorTotalImpRet: 15 }, InfoCadastro: {}, Parcelas: parc });
-    const d = deps({}, [comRet(), comRet([{ nValor: 142.5 }, { nValor: 142.5 }]), faturadaOmie]);
+    const d = deps({}, [comRet(), comRet([{ nValor: 150 }, { nValor: 150 }]), faturadaOmie]);
     const r = await executarFaturamento(d, entrada);
     expect(r.tipo).toBe('faturada');
     const plano = (d.alterarParcelas as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    expect(plano.parcelas.map((x: { nValor: number }) => x.nValor)).toEqual([142.5, 142.5]);
+    expect(plano.parcelas.map((x: { nValor: number }) => x.nValor)).toEqual([150, 150]);
+    expect(d.faturar).toHaveBeenCalledTimes(1);
   });
 });
 

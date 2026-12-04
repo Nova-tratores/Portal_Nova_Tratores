@@ -111,12 +111,15 @@ export async function executarFaturamento(
     if (difImp) return { tipo: 'erro', mensagem: `Os impostos não conferem (${difImp}). Nada foi emitido.` };
   }
 
-  // 3) parcelas da forma de pagamento — sobre o LÍQUIDO (total − retidos) do Omie
+  // 3) parcelas da forma de pagamento — sobre o TOTAL (valor cheio) da OS.
+  // Com imposto retido o Omie grava a parcela no valor cheio e guarda a retenção à parte no título
+  // (desconta na baixa); a NFS-e mostra o líquido. Mandar o líquido fazia a conferência nunca bater
+  // (OS-0815 e OS-0869, Prefeitura de Piraju, 03/12/2026: enviado 1018,50, Omie gravou 1050,00).
   const liquido = valorLiquido(base.Cabecalho);
   if (!(liquido > 0)) return { tipo: 'erro', mensagem: 'O valor líquido da OS (total − impostos retidos) ficou zero no Omie.' };
   let plano: PlanoParcelas | null = null;
   if (entrada.aplicarParcelas) {
-    plano = parcelasDoPagamento(entrada.forma, liquido, entrada.hojeISO);
+    plano = parcelasDoPagamento(entrada.forma, total, entrada.hojeISO);
     if (!plano) return { tipo: 'erro', mensagem: 'Escolha a forma de pagamento antes de faturar.' };
     try { await deps.alterarParcelas(plano); } catch (e) { return { tipo: 'erro', mensagem: `O Omie recusou gravar as parcelas: ${msg(e)}` }; }
 

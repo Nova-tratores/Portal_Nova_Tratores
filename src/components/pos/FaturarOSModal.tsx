@@ -102,9 +102,9 @@ export default function FaturarOSModal({ open, osId, onClose, onFaturado }: {
     return () => { cancel = true; };
   }, [open, osId, conferido]);
 
-  // parcelas sobre o LÍQUIDO (total − retidos). Se os impostos mudarem as retenções,
-  // a Omie recalcula e o servidor refaz as parcelas sobre o valor novo.
-  const baseParcelas = previa?.liquidoOmie || previa?.totalOmie || 0;
+  // parcelas sobre o TOTAL (valor cheio): com imposto retido o Omie grava a parcela cheia e guarda a
+  // retenção à parte no título; a NFS-e sai com o líquido (OS-0815, 03/12/2026).
+  const baseParcelas = previa?.totalOmie || 0;
   const plano = useMemo(
     () => (previa?.ok && forma && baseParcelas && previa.hoje ? parcelasDoPagamento(forma, baseParcelas, previa.hoje) : null),
     [previa, forma, baseParcelas],
@@ -115,6 +115,17 @@ export default function FaturarOSModal({ open, osId, onClose, onFaturado }: {
   const qtdAjustes = Object.keys({ ...baseModelo, ...valores }).filter((k) => String(baseModelo[k] ?? "").trim() !== String(valores[k] ?? "").trim()).length;
   const temImpostos = Object.keys(validacaoImpostos.campos).length > 0;
   const mexeRetencao = Object.keys(validacaoImpostos.campos).some((k) => /^cRetem|^nAliq(ISS|IRRF|PIS|COFINS|CSLL|INSS)$/.test(k));
+  // Retido que o cliente vai descontar. Sem mexer na retenção: o que o Omie já calculou.
+  // Marcando "Retém ISS" aqui com a alíquota: estimativa na hora (total × alíquota); o Omie confirma ao faturar.
+  const retido = (() => {
+    const c = validacaoImpostos.campos as Record<string, unknown>;
+    const doOmie = previa?.retidoOmie || 0;
+    if (!mexeRetencao) return { valor: doOmie, estimado: false };
+    const aliq = Number(c.nAliqISS);
+    const soIss = !Object.keys(c).some((k) => /^cRetem(?!ISS)/.test(k) && c[k] === "S");
+    if (c.cRetemISS === "S" && aliq > 0 && soIss) return { valor: Math.round((previa?.totalOmie || 0) * aliq) / 100, estimado: true };
+    return { valor: doOmie, estimado: false, incerto: true };
+  })();
 
   if (!open) return null;
   if (!conferido) return <ConferenciaOmie alvo={{ tipo: "os", osId }} onOk={() => setConferido(true)} onCancelar={onClose} />;
@@ -395,10 +406,15 @@ export default function FaturarOSModal({ open, osId, onClose, onFaturado }: {
                     <span style={{ textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{s.valorUnitario <= 0.01 ? "—" : brl(s.total ?? s.quantidade * s.valorUnitario)}</span>
                   </div>
                 ))}
-                {(previa.retidoOmie || 0) > 0 && (
-                  <div style={{ display: "flex", padding: "8px 14px", fontSize: 12.5, color: "#64748b", borderTop: "1px solid #f1f5f9" }}>
-                    <span style={{ flex: 1 }}>Impostos retidos</span><span>− {brl(previa.retidoOmie || 0)}</span>
-                  </div>
+                {retido.valor > 0 && (
+                  <>
+                    <div style={{ display: "flex", padding: "8px 14px", fontSize: 12.5, color: "#64748b", borderTop: "1px solid #f1f5f9" }}>
+                      <span style={{ flex: 1 }}>{retido.estimado ? "ISS retido pelo cliente (estimado)" : "Impostos retidos pelo cliente"}</span><span>− {brl(retido.valor)}</span>
+                    </div>
+                    <div style={{ display: "flex", padding: "8px 14px", fontSize: 12.5, fontWeight: 700, borderTop: "1px solid #f1f5f9" }}>
+                      <span style={{ flex: 1 }}>Cliente paga (líquido da nota)</span><span>{brl(Math.max(0, (previa.totalOmie || 0) - retido.valor))}</span>
+                    </div>
+                  </>
                 )}
               </div>
               {previa.divergente && (
@@ -534,8 +550,8 @@ export default function FaturarOSModal({ open, osId, onClose, onFaturado }: {
                   ))}
                   <div style={{ padding: "8px 14px", fontSize: 11.5, color: "#64748b", borderTop: "1px solid #f1f5f9", background: "#fcfcfd" }}>
                     Vencimentos contados a partir de hoje. Cada nota leva as suas parcelas.
-                    {(previa.retidoOmie || 0) > 0 && ` Serviço sobre o líquido (${brl(previa.totalOmie || 0)} − ${brl(previa.retidoOmie || 0)} retidos).`}
-                    {mexeRetencao && " Os impostos escolhidos podem mudar as retenções: a Omie recalcula o líquido do serviço."}
+                    {retido.valor > 0 && ` A parcela do serviço fica no valor cheio da nota; o cliente retém ${brl(retido.valor)} e paga ${brl(Math.max(0, (previa.totalOmie || 0) - retido.valor))}. A retenção sai na nota e o Omie desconta na baixa.`}
+                    {"incerto" in retido && retido.incerto && " Os impostos escolhidos mudam as retenções: o Omie calcula o valor retido ao faturar e ele aparece na nota."}
                   </div>
                 </div>
               )}
