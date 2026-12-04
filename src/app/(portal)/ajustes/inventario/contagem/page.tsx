@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import SemPermissao from '@/components/SemPermissao';
+import { InventarioAbas } from '@/components/ajustes/inventario/comum';
+import MeusInventarios from '@/components/ajustes/inventario/MeusInventarios';
 import { fetchAuth } from '@/lib/auth/client';
 
 // ---------- tipos do payload ----------
@@ -135,6 +137,8 @@ export default function ContagemPage() {
   const pendentesFreeze = tarefas.filter((t) => t.status === 'pendente').length;
 
   return (
+    <>
+    <InventarioAbas podeRotativo={pode('ajustes', 'inventario')} />
     <div className="est-page est-touch" style={{ maxWidth: 760, margin: '0 auto', padding: '20px 24px' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap', marginBottom: 8 }}>
         <div>
@@ -145,6 +149,7 @@ export default function ContagemPage() {
         </div>
         <button onClick={carregar} style={{ marginLeft: 'auto', padding: '7px 14px', background: '#e2e8f0', color: '#334155', border: 'none', borderRadius: 6, fontSize: '.82rem', cursor: 'pointer' }}>Atualizar</button>
       </div>
+      <MeusInventarios />
 
       <div style={{ margin: '6px 0 14px', display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: '.8rem' }}>
         <Link href="/ajustes/inventario" style={{ color: '#dc2626', textDecoration: 'none', fontWeight: 600 }}>← Inventario rotativo</Link>
@@ -219,5 +224,6 @@ export default function ContagemPage() {
         </div>
       )}
     </div>
+    </>
   );
 }

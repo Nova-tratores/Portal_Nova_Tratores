@@ -44,6 +44,8 @@ export const PAGINAS_AJUSTES: PaginaAjustes[] = [
   { key: 'ajustes:devolucao', label: 'Devolução de compra', href: '/ajustes/devolucao', grupo: 'Edição', departamento: 'Estoque', funcao: 'Notas e relatórios' },
   { key: 'ajustes:inventario', label: 'Inventário rotativo', href: '/ajustes/inventario', grupo: 'Edição', departamento: 'Estoque', funcao: 'Quantidade' },
   { key: 'ajustes:inventario-contagem', label: 'Contagem', href: '/ajustes/inventario/contagem', grupo: 'Edição', departamento: 'Estoque', funcao: 'Quantidade' },
+  // 03/12/2026: inventário de produtos/famílias escolhidos, com responsável e aprovação chefe → sistema antes da Omie
+  { key: 'ajustes:inventario-programado', label: 'Inventários programados', href: '/ajustes/inventario/programados', grupo: 'Edição', departamento: 'Estoque', funcao: 'Quantidade' },
   { key: 'ajustes:caracteristicas', label: 'Características', href: '/ajustes/caracteristicas', grupo: 'Edição', departamento: 'Estoque', funcao: 'Cadastro' },
   { key: 'ajustes:localizacao', label: 'Localização física', href: '/ajustes/localizacao', grupo: 'Edição', departamento: 'Estoque', funcao: 'Quantidade' },
   { key: 'ajustes:familias', label: 'Famílias', href: '/ajustes/familias', grupo: 'Edição', departamento: 'Estoque', funcao: 'Cadastro' },
