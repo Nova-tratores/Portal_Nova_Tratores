@@ -38,7 +38,23 @@ async function sino(userId: string | null, titulo: string, descricao: string, li
 }
 
 /** Roda uma geração do começo ao fim (chamado depois da resposta). Nunca lança: o erro fica gravado na tarefa. */
+// 04/12/2026 ("Regerar todos"): no máximo SIMULTANEAS gerações ao mesmo tempo neste servidor; as outras esperam na
+// fila (a IA tem limite por minuto e 7 de uma vez estouravam). MARKETING_GERACOES_JUNTAS.
+const SIMULTANEAS = Math.max(1, Number(process.env.MARKETING_GERACOES_JUNTAS) || 2)
+let rodando = 0
+const esperando: (() => void)[] = []
+async function vez(): Promise<() => void> {
+  if (rodando >= SIMULTANEAS) await new Promise<void>((ok) => esperando.push(ok))
+  rodando++
+  return () => { rodando--; esperando.shift()?.() }
+}
+
 export async function rodarGeracao(id: string): Promise<void> {
+  const solta = await vez()
+  try { await rodarUma(id) } finally { solta() }
+}
+
+async function rodarUma(id: string): Promise<void> {
   const { data } = await sb.from('mkt_geracoes').select('*').eq('id', id).maybeSingle()
   const g = data as Geracao | null
   if (!g || g.status !== 'fila') return
@@ -47,10 +63,15 @@ export async function rodarGeracao(id: string): Promise<void> {
   try {
     let postId: string
     const etapa = (e: Etapa) => atualizar(id, { etapa: e })
-    const pd = g.pedido as { semCena?: boolean; formato?: string; tema?: string; dia?: string; hora?: string; foto?: string }
+    const pd = g.pedido as { semCena?: boolean; formato?: string; tema?: string; dia?: string; hora?: string; foto?: string; refazer?: boolean }
     const formato = pd.formato === 'feed' || pd.formato === 'reels' ? pd.formato : 'story'
     const quando = pd.dia && pd.hora ? { dia: pd.dia, hora: pd.hora } : null
-    if (g.origem === 'estoque') {
+    if (pd.refazer && g.referencia_id) {
+      // 04/12/2026: botão "Regerar" (mesmo post, texto e imagem novos)
+      nome = 'post refeito'
+      const { regerarPost } = await import('./regerar')
+      postId = await regerarPost(g.referencia_id, etapa)
+    } else if (g.origem === 'estoque') {
       const { maquinas } = await listarMaquinas()
       const m = maquinas.find((x) => x.chave === g.referencia_id)
       if (!m) throw new Error('Máquina não está mais no estoque.')

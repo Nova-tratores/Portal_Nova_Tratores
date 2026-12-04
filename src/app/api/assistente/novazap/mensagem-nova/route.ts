@@ -3,7 +3,7 @@
 // quem recebe os avisos do Tratorilson (Devs + escolhidos no Admin).
 // Sem IA, sem pergunta pra equipe — só "tem mensagem nova no NovaZap".
 // Um aviso por conversa a cada 30 min (rajada de mensagens não vira spam).
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { destinatariosTratorilson } from "@/lib/assistente/notificados";
 import { urlConversa } from "@/lib/chatwoot/config";
@@ -36,6 +36,14 @@ export async function POST(req: NextRequest) {
   const texto = String(body?.texto || "").replace(/\s+/g, " ").trim().slice(0, 160);
   // o Rails manda a URL da própria instalação; sem ela, monta pelas env do portal
   const link = String(body?.link || "").startsWith("http") ? String(body.link) : urlConversa(conversa);
+
+  // 04/12/2026: "Postar" pelo chat (lib/marketing/chatwoot/postarPeloChat.ts) usa este mesmo aviso: lê a conversa e,
+  // se for funcionário com foto/"Postar", conduz o post. Roda depois da resposta; não muda o aviso do sino abaixo.
+  after(async () => {
+    const { tratarConversa } = await import("@/lib/marketing/chatwoot/postarPeloChat");
+    const r = await tratarConversa(Number(conversa));
+    if (!/^(nada novo|mensagem comum|contato sem|outra caixa)/.test(r)) console.log("[chat-postar]", conversa, r);
+  });
 
   const cli = sb();
   const desde = new Date(Date.now() - JANELA_MS).toISOString();

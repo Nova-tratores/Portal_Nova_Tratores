@@ -9,7 +9,7 @@ export function erroAmigavel(tecnico: string | null | undefined): ErroAmigavel {
   if (/^\[marca\]/.test(m)) return { texto: 'A imagem mostrou trator de outra marca. Troque a foto por uma sem trator ou com Mahindra.', trocarFoto: true, soTexto: false }
   if (/^\[luz\]/.test(m)) return { texto: 'A máquina ficou escura na imagem.', trocarFoto: true, soTexto: true }
   if (/^Foto escura/i.test(m)) return { texto: 'A foto da máquina está escura demais. Troque a foto.', trocarFoto: true, soTexto: false }
-  if (/^Sem cultura confirmada/i.test(m)) return { texto: 'Falta confirmar em que lavoura esta máquina trabalha.', trocarFoto: false, soTexto: false }
+  if (/^Sem cultura confirmada/i.test(m)) return { texto: 'Falta confirmar em que lavoura esta máquina trabalha.', trocarFoto: false, soTexto: true }
   if (/cena não ficou boa|não consegui conferir se/i.test(m)) return { texto: 'Não deu para fazer uma imagem boa com essa foto.', trocarFoto: true, soTexto: true }
   if (/não é desta máquina|sem foto certa|baixar a foto/i.test(m)) return { texto: 'A foto desta máquina não serve. Troque a foto.', trocarFoto: true, soTexto: false }
   if (/limit|quota|billing|rate|429|sobrecarreg|overloaded/i.test(m)) return { texto: 'A IA está ocupada agora. Tente de novo daqui a pouco.', trocarFoto: false, soTexto: false }

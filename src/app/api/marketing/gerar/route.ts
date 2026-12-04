@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as { origem?: string; referencia_id?: string; pedido?: Record<string, unknown> }
   if (!ORIGENS.includes(b.origem as Origem)) return falha(new Error('Origem inválida.'))
   try {
-    const pedido = Object.fromEntries(Object.entries(b.pedido || {}).filter(([k]) => ['semCena', 'formato', 'tema', 'dia', 'hora', 'foto'].includes(k)))
+    const pedido = Object.fromEntries(Object.entries(b.pedido || {}).filter(([k]) => ['semCena', 'formato', 'tema', 'dia', 'hora', 'foto', 'refazer'].includes(k)))
     const id = await criarGeracao({ origem: b.origem as Origem, referencia_id: String(b.referencia_id || '').slice(0, 200) || null, pedido, userId: g.user.id, nome: g.user.nome || g.user.email || undefined })
     after(() => rodarGeracao(id))
     return NextResponse.json({ ok: true, id })

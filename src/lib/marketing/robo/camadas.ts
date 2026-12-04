@@ -47,8 +47,27 @@ export async function desenhar(c: Camadas, altura: 1350 | 1920 = 1350, fundo?: B
     layout: 'cena', foto: `data:${tipo};base64,${f.toString('base64')}`, altura,
     data: c.data || undefined, titulo: c.titulo, frase: c.frase, destaque: c.destaque || undefined,
     paleta: c.paleta, posicao: c.posicao, estilo: c.estilo || 'cena',
+    ...(c.encaixe === 'inteira' ? { encaixe: 'inteira' as const, fundoFoto: await fundoDaFoto(f) } : {}),
   })
   return sharp(png).jpeg({ quality: 90, mozjpeg: true }).toBuffer()
+}
+
+/** 04/12/2026: o que vai atrás da foto inteira. Borda lisa (foto de catálogo) = a cor da borda, a foto parece
+ *  "sair" do fundo; borda variada (foto de campo) = a própria foto desfocada e escurecida (sem faixa vazia). */
+async function fundoDaFoto(f: Buffer): Promise<string> {
+  const N = 48
+  const { data } = await sharp(f, { failOn: 'none' }).rotate().resize(N, N, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  const borda: number[][] = []
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (x > 1 && x < N - 2 && y > 1 && y < N - 2) continue
+    const i = (y * N + x) * 3
+    borda.push([data[i], data[i + 1], data[i + 2]])
+  }
+  const media = [0, 1, 2].map((k) => borda.reduce((s, p) => s + p[k], 0) / borda.length)
+  const desvio = Math.sqrt(borda.reduce((s, p) => s + [0, 1, 2].reduce((t, k) => t + (p[k] - media[k]) ** 2, 0) / 3, 0) / borda.length)
+  if (desvio < 16) return `#${media.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`
+  const borrado = await sharp(f, { failOn: 'none' }).rotate().resize(360).blur(18).modulate({ brightness: 0.55 }).jpeg({ quality: 70 }).toBuffer()
+  return `data:image/jpeg;base64,${borrado.toString('base64')}`
 }
 
 async function subir(pasta: string, arq: Buffer, tipo: 'image/jpeg' | 'video/mp4' = 'image/jpeg') {

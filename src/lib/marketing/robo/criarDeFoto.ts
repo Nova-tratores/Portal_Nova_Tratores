@@ -6,7 +6,8 @@
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { ideiaParaFoto } from './ideia'
 import { jsonPelaReserva } from './reserva'
-import { gerarPecas, guardarCena, type Camadas } from './camadas'
+import { guardarCena, type Camadas } from './camadas'
+import { notaDaRevisao, pecasRevisadas } from './diretorArte'
 import { PALETAS_EM_ORDEM } from './paletas'
 import { TIPOS_POST } from '../redes/etiquetas'
 import type { RedeId } from '../redes/redes'
@@ -32,17 +33,20 @@ export async function gerarPostDeFoto(o: { foto: string; tema?: string; dia: str
   await o.etapa?.('cena')
   const camadas: Camadas = {
     cena: await guardarCena(bytes), data: null, titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
-    paleta: PALETAS_EM_ORDEM[Math.floor(Math.random() * PALETAS_EM_ORDEM.length)], posicao: 'alto', estilo: 'faixa', foto_url: o.foto,
+    paleta: PALETAS_EM_ORDEM[Math.floor(Math.random() * PALETAS_EM_ORDEM.length)], posicao: 'alto', estilo: 'faixa', foto_url: o.foto, encaixe: 'inteira',
   }
   await o.etapa?.('conferindo')
-  const pecas = await gerarPecas(camadas)
   const story = formato === 'story'
+  // 04/12/2026: diretor de arte (foto da equipe: faixa ou quadro, sempre inteira)
+  const rev = await pecasRevisadas(camadas, { formato, legenda: ideia.legenda, assunto: o.tema || ideia.titulo, estilos: ['faixa', 'quadro'] })
+  const pecas = rev.pecas
+  Object.assign(camadas, rev.camadas)
   const redes: RedeId[] = story ? [] : ['instagram', 'facebook']
   const midia: Record<string, string> = { feed: pecas.feed, vertical: pecas.vertical, ...(pecas.video && !story ? { video: pecas.video } : {}), ...(story ? { stories: 'instagram,facebook' } : {}) }
   const { data: p, error } = await sb.from('site_posts').insert({
     titulo: ideia.titulo.slice(0, 120), legenda: `${ideia.legenda.trim()}\n\n${ideia.hashtags.join(' ')}`.slice(0, 5000),
     redes, formato: story ? 'story' : 'feed', midia, quando: new Date(`${o.dia}T${o.hora}:00-03:00`).toISOString(), status: 'ideia', resultado: {},
-    notas: [`Feito pelo "Criar post" a partir de uma foto da equipe.`, ideia.confirmar.length ? `Conferir:\n${ideia.confirmar.map((c) => `- ${c}`).join('\n')}` : ''].filter(Boolean).join('\n\n'),
+    notas: [notaDaRevisao(rev.revisao), `Feito pelo "Criar post" a partir de uma foto da equipe.`, ideia.confirmar.length ? `Conferir:\n${ideia.confirmar.map((c) => `- ${c}`).join('\n')}` : ''].filter(Boolean).join('\n\n'),
     arte: camadas, etiqueta_tipo: olhar.tipo, gente_real: olhar.tem_pessoas, gancho: 'outro', criado_por: 'Robô de posts', atualizado_por: 'Robô de posts',
   }).select('id').single()
   if (error) throw new Error(`criar o post: ${error.message}`)

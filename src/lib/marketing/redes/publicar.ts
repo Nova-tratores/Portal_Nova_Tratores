@@ -10,6 +10,7 @@
 // TikTok e YouTube continuam pelo celular (sem conta ligada).
 // =============================================================================
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
+import { APROVADORES, MIN_APROVACOES, faltamDoPost } from './aprovacao'
 import { storiesDe, chaveStories, ehChaveStories, type ChaveStories, type Midia } from '@/lib/marketing/redes/redes'
 
 const VERSAO = process.env.META_GRAPH_VERSION || 'v23.0'
@@ -127,6 +128,8 @@ export async function publicarAgora(postId: string, so?: Alvo[]): Promise<{ resu
   if (!p) throw new Error('Post não encontrado.')
   const post = p as Linha
   if (post.etiqueta_tipo === 'promocao' && !post.aprovado_em) throw new Error('Post de preço ou condição: alguém precisa aprovar antes de postar.')
+  // 04/12/2026: nenhum post sai sem as aprovações (lib/marketing/redes/aprovacao.ts). Sem a coluna (SQL não rodou) não trava.
+  if ('aprovacoes' in post && faltamDoPost(post)) throw new Error(`Faltam aprovações: precisa de ${MIN_APROVACOES} (${APROVADORES.map((x) => x.nome).join(', ')}) antes de sair.`)
   const { todos: todas, meta } = alvosDo(post)
   const redes = meta.filter((x) => !so || so.includes(x))
   const resultado = { ...((post.resultado || {}) as Record<string, Res>) }
@@ -169,10 +172,11 @@ async function avisarQuemPediu(post: Linha, tentou: Alvo[], resultado: Record<st
  *  sozinho, para não publicar coisa esquecida). Pega o post antes (pronto → agendado) para dois processos não postarem
  *  o mesmo. */
 export async function postarAgendados(agora = new Date()): Promise<{ resumo: string }> {
-  const { data, error } = await sb.from('site_posts').select('id, titulo, redes, resultado, midia')
+  const { data, error } = await sb.from('site_posts').select('*')
     .eq('status', 'pronto').lte('quando', agora.toISOString()).gte('quando', new Date(agora.getTime() - 12 * 3600_000).toISOString()).limit(10)
   if (error) throw new Error(error.message)
-  const daMeta = ((data || []) as Linha[]).filter((p) => alvosDo(p).meta.some((x) => !((p.resultado || {}) as Record<string, Res>)[x]?.ok))
+  // 04/12/2026: post sem as aprovações espera (continua Pronto; sai na próxima rodada depois de aprovado, até 12 h)
+  const daMeta = ((data || []) as Linha[]).filter((p) => !('aprovacoes' in p && faltamDoPost(p)) && alvosDo(p).meta.some((x) => !((p.resultado || {}) as Record<string, Res>)[x]?.ok))
   const feitos: string[] = []
   for (const p of daMeta) {
     const pego = await sb.from('site_posts').update({ status: 'agendado' }).eq('id', p.id as string).eq('status', 'pronto').select('id')

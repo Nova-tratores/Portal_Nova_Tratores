@@ -15,9 +15,17 @@ export const CUSTO_CENA_USD = 0.06
 /** 03/12/2026 (guia do Conteúdo, trava de iluminação): "a máquina nunca pode ficar escura; é ela que vende". */
 export const LUZ = 'LIGHTING (mandatory): bright daylight with the sun lighting the machine from the FRONT or the SIDE, the machine well lit, sharp and with every detail visible. NO backlight (sun behind the machine), no night, no dusk, no sunset, no dark or stormy sky, no heavy shadow on the machine, no dark cinematic filter, no vignette. True-to-life colors: Mahindra red, the original paint of the implement, readable logos.'
 
+// 04/12/2026 (José, "10 erros mais comuns em geradores de posts": "pode aplicar o que não tem"):
+// 7) mesma cara em todos os posts: sempre foto comercial real, nunca 3D/ilustração/pintura;
+// 2) cores de concorrente proibidas na pintura de máquina; 8) gente em escala certa, mãos e rostos naturais;
+// 6) composição com espaço livre (regra dos terços) — e o conferente agora confere isso.
+export const ESTILO_FOTO = 'STYLE (mandatory, same on every post): professional commercial photograph shot on a full-frame camera with a 35mm lens, natural color grading, rule of thirds, sharp focus on the machine. NEVER a 3D render, CGI, illustration, painting, cartoon or HDR look.'
+export const CORES_PROIBIDAS = 'NO competitor colors on any machine: no John Deere green and yellow, no New Holland blue, no Valtra or Massey Ferguson schemes, no mixed parts from other brands. Tractors are only Mahindra red.'
+export const GENTE = 'PEOPLE (if any): correct human scale next to the machine (an adult standing is a little taller than the rear tire, never giant or tiny), natural hands with five fingers, natural faces or seen from behind, Brazilian farm workwear.'
+
 const REGRAS = [
   'Realistic photograph, high detail, looks like a real photo taken in the countryside of São Paulo state, Brazil.',
-  LUZ,
+  ESTILO_FOTO, LUZ, CORES_PROIBIDAS, GENTE,
   'Keep this exact Mahindra tractor unchanged: same shape, red and black colors, logos, model badges, cab and tires. Do not redraw or restyle the tractor.',
   // teste de 26/11: a IA trocou o "2025" do capô por "2030" e escreveu "Malnbre" nas caixas
   'Do NOT change, add or invent any numbers, model names or letters on the tractor: copy its badges exactly as they are. Any boxes, signs or objects in the scene must be plain, without printed words or logos.',
@@ -61,9 +69,11 @@ const NOTA_MINIMA = Number(process.env.MARKETING_FIDELIDADE_MIN || 8)
 const TENTATIVAS = 3
 /** nota = trator fiel ao real; edicao = parece foto real (03/12: José pediu critério "tanto no trator quanto na edição");
  *  luz = máquina bem iluminada (visão + medida); cultura_ok = cultura e cenário coerentes com a máquina (guia do Conteúdo). */
-export type Fidelidade = { nota: number; edicao: number; luz: number; cultura_ok: boolean; outra_marca: boolean; diferencas: string[] }
-const passou = (f: Fidelidade) => f.nota >= NOTA_MINIMA && f.edicao >= NOTA_MINIMA && f.luz >= LUZ_MINIMA && f.cultura_ok && !f.outra_marca
-const total = (f: Fidelidade) => Math.min(f.nota, f.edicao, f.luz) * 10 + f.nota + f.edicao + f.luz + (f.cultura_ok ? 20 : 0) + (f.outra_marca ? -40 : 0)
+/** 04/12/2026: texto_limpo = a área onde vai o título está calma (erro 6); pessoas_ok = gente em escala, sem mão/rosto
+ *  deformado (erro 8). */
+export type Fidelidade = { nota: number; edicao: number; luz: number; cultura_ok: boolean; outra_marca: boolean; texto_limpo: boolean; pessoas_ok: boolean; diferencas: string[] }
+const passou = (f: Fidelidade) => f.nota >= NOTA_MINIMA && f.edicao >= NOTA_MINIMA && f.luz >= LUZ_MINIMA && f.cultura_ok && !f.outra_marca && f.texto_limpo && f.pessoas_ok
+const total = (f: Fidelidade) => Math.min(f.nota, f.edicao, f.luz) * 10 + f.nota + f.edicao + f.luz + (f.cultura_ok ? 20 : 0) + (f.outra_marca ? -40 : 0) + (f.texto_limpo ? 8 : 0) + (f.pessoas_ok ? 10 : 0)
 
 // -----------------------------------------------------------------------------
 // Trava de iluminação (03/12/2026): medida objetiva na caixa da máquina (a IA devolve onde ela está) + pergunta por visão.
@@ -112,7 +122,7 @@ export async function clarearFoto(img: Buffer): Promise<Buffer> {
 const dataUrl = async (b: Buffer) => `data:image/jpeg;base64,${(await sharp(b, { failOn: 'none' }).rotate().resize({ width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer()).toString('base64')}`
 
 /** Compara a máquina da foto real (1ª) com a da cena gerada (2ª). Nota 0 a 10 (10 = idêntica). */
-export async function conferirFidelidade(real: Buffer, gerada: Buffer, oQue = 'trator', cultura = ''): Promise<Fidelidade> {
+export async function conferirFidelidade(real: Buffer, gerada: Buffer, oQue = 'trator', cultura = '', texto: 'alto' | 'baixo' = 'alto'): Promise<Fidelidade> {
   const { jsonPelaReserva } = await import('./reserva')
   const num = { type: 'number' }
   const f = await jsonPelaReserva<Fidelidade & { inteira: boolean; caixa: Caixa }>({
@@ -120,15 +130,17 @@ export async function conferirFidelidade(real: Buffer, gerada: Buffer, oQue = 't
     imagens: [await dataUrl(real), await dataUrl(gerada)],
     molde: { type: 'object', properties: {
       inteira: { type: 'boolean' }, nota: num, edicao: num, luz: num, cultura_ok: { type: 'boolean' }, outra_marca: { type: 'boolean' },
+      texto_limpo: { type: 'boolean' }, pessoas_ok: { type: 'boolean' },
       caixa: { type: 'object', properties: { x: num, y: num, w: num, h: num }, required: ['x', 'y', 'w', 'h'], additionalProperties: false },
       diferencas: { type: 'array', items: { type: 'string' } },
-    }, required: ['inteira', 'nota', 'edicao', 'luz', 'cultura_ok', 'outra_marca', 'caixa', 'diferencas'], additionalProperties: false },
+    }, required: ['inteira', 'nota', 'edicao', 'luz', 'cultura_ok', 'outra_marca', 'texto_limpo', 'pessoas_ok', 'caixa', 'diferencas'], additionalProperties: false },
     sistema: 'Você é um inspetor rigoroso de fidelidade de produto para a concessionária. Compare a máquina, nunca o cenário.',
     pedido: `A 1ª imagem é a foto REAL do ${oQue}. A 2ª foi gerada por IA colocando esse ${oQue} num cenário novo.
 O ${oQue} da 2ª precisa ser IDÊNTICO ao real. Compare só a máquina (ignore cenário, luz, ângulo da câmera e pessoas):
 formato do capô e da carroceria; capô/portas na mesma posição (aberto x fechado); cabine ou capota/arco (presença e formato);
 rodas e pneus (tamanho, quantidade, aro, desenho); cores e onde ficam; logotipos, faixas, números e letras (mesmo texto);
-peças a mais ou a menos; deformações (partes tortas, derretidas, fora de proporção, misturadas).
+peças a mais ou a menos; deformações (partes tortas, derretidas, fora de proporção, misturadas, roda oval, cabine
+assimétrica, mangueira hidráulica solta ou flutuando, implemento fundido no trator de jeito impossível).
 ${oQue === 'trator' ? 'Carreta ou implemento engatado ATRÁS do trator faz parte do cenário (pode mudar); o carregador frontal, se houver, é do trator.\n' : ''}Letra pequena que só ficou borrada ou ilegível pela distância não conta; conta texto ou número DIFERENTE (ex.: 5050 virou 5080).
 Nota de 0 a 10: 10 = idêntico; 8 = só diferença mínima que um cliente não perceberia; 5 = mesmo modelo com uma peça
 errada visível; 2 = deformado (capô, cabine ou rodas tortos, derretidos, fora de proporção, peças misturadas); 0 = outra
@@ -139,7 +151,8 @@ pessoa na frente, detalhe), a IA inventou o resto: marque inteira=false e dê no
 Liste as diferenças em português, curtas (vazio se não houver).
 EDIÇÃO (nota "edicao", 0 a 10, só da 2ª imagem): parece UMA foto real? Desconte perspectiva/horizonte diferente entre
 máquina e fundo (máquina "flutuando"), luz e sombra em direções diferentes, sem contato com o chão, borda recortada ou
-serrilhada, cor/nitidez diferente do resto, escala errada perto das pessoas, pessoas ou objetos deformados. 10 = foto real
+serrilhada, cor/nitidez diferente do resto, escala errada perto das pessoas, pessoas ou objetos deformados, cara de 3D,
+ilustração, pintura ou HDR exagerado (tem que ser foto comercial real). 10 = foto real
 impecável; 8 = só um fotógrafo perceberia; 5 = dá para notar montagem; 2 = claramente colado ou artificial.
 Coloque também os problemas de edição na lista de diferenças, começando com "Edição:".
 LUZ (nota "luz", 0 a 10, só da 2ª imagem): a máquina está bem iluminada, nítida e com os detalhes visíveis? Desconte contraluz
@@ -148,7 +161,13 @@ frente ou de lado, máquina clara; 5 = dá para ver mas está apagada; 2 = escur
 caixa: onde a máquina está na 2ª imagem (x, y, largura, altura de 0 a 1, canto de cima à esquerda).
 OUTRA MARCA (outra_marca): somos concessionária Mahindra. outra_marca = true se na 2ª imagem aparece QUALQUER trator que
 não seja Mahindra vermelho (ex.: New Holland azul, John Deere verde e amarelo, Massey Ferguson, Case, Valtra, logos dessas
-marcas), mesmo puxando o implemento ou ao fundo. Problema com "Marca:" na lista.
+marcas), mesmo puxando o implemento ou ao fundo. Também conta máquina pintada com as cores de concorrente (verde e amarelo
+John Deere, azul New Holland). Problema com "Marca:" na lista.
+ESPAÇO PARA O TEXTO (texto_limpo): o título vai ser escrito no terço de ${texto === 'baixo' ? 'BAIXO' : 'CIMA'} da 2ª imagem.
+texto_limpo = true se essa faixa é calma e simples (céu, chão, parede, fundo desfocado), sem a máquina nem detalhe forte
+(galhos, grade, reflexo); false se a máquina ou algo carregado ocupa essa faixa. Problema com "Espaço:" na lista.
+PESSOAS (pessoas_ok): se aparece gente, está na escala certa perto da máquina (nem gigante nem minúscula), com mãos e rosto
+naturais (sem dedo a mais, sem rosto derretido)? Sem gente = true. Problema com "Pessoas:" na lista.
 ${cultura ? `CULTURA E CENÁRIO (cultura_ok): esta máquina só pode aparecer assim: ${cultura}
 cultura_ok = false se a 2ª imagem mostra cultura proibida, cultura que não está na lista, ou o momento errado (ex.: plantadeira
 em lavoura já crescida, escarificador em cultura em pé, pulverizador de barra em cafezal adulto, roçadeira em soja). Problemas com "Cultura:" na lista.` : 'cultura_ok: true (não há regra de cultura para este post).'}`,
@@ -165,16 +184,16 @@ em lavoura já crescida, escarificador em cultura em pé, pulverizador de barra 
 }
 
 /** Gera a cena, confere com a foto real e tenta de novo se não ficou igual. Lança erro se nenhuma passar. */
-async function gerarConferido(original: Buffer, prompt: string, oQue: string, cultura = ''): Promise<Buffer> {
+async function gerarConferido(original: Buffer, prompt: string, oQue: string, cultura = '', texto: 'alto' | 'baixo' = 'alto'): Promise<Buffer> {
   const real = await clarearFoto(original)   // trava de luz: foto de origem escura é clareada (ou recusada) antes
   let melhor: { png: Buffer; f: Fidelidade } | null = null
   for (let i = 0; i < TENTATIVAS; i++) {
     const png = await editar(real, i === 0 ? prompt
-      : `${prompt}\n\nPREVIOUS ATTEMPT WAS REJECTED because: ${melhor?.f.diferencas.join('; ') || 'not identical'}. Copy the ${oQue} pixel-faithfully from the input photo, keep it brightly lit by the sun from the front or side${cultura ? ', and use ONLY the allowed crop and setting' : ''}.`)
+      : `${prompt}\n\nPREVIOUS ATTEMPT WAS REJECTED because: ${melhor?.f.diferencas.join('; ') || 'not identical'}. Copy the ${oQue} pixel-faithfully from the input photo, keep it brightly lit by the sun from the front or side, keep the ${texto === 'baixo' ? 'lower' : 'upper'} third calm and empty for the text, people (if any) at correct human scale${cultura ? ', and use ONLY the allowed crop and setting' : ''}.`)
     let f: Fidelidade
-    try { f = await conferirFidelidade(real, png, oQue, cultura) }
+    try { f = await conferirFidelidade(real, png, oQue, cultura, texto) }
     catch (e) { console.warn('[cena] conferente fora do ar:', (e as Error).message); throw new Error(`Não consegui conferir se o ${oQue} ficou igual ao real (${(e as Error).message}). A cena não foi usada.`) }
-    console.log(`[cena] tentativa ${i + 1}: ${oQue} ${f.nota}/10 · edição ${f.edicao}/10 · luz ${f.luz}/10 · cultura ${f.cultura_ok ? 'ok' : 'ERRADA'}`, f.diferencas.join(' | '))
+    console.log(`[cena] tentativa ${i + 1}: ${oQue} ${f.nota}/10 · edição ${f.edicao}/10 · luz ${f.luz}/10 · cultura ${f.cultura_ok ? 'ok' : 'ERRADA'} · espaço ${f.texto_limpo ? 'ok' : 'SUJO'} · pessoas ${f.pessoas_ok ? 'ok' : 'ERRADAS'}`, f.diferencas.join(' | '))
     if (passou(f)) return png
     if (!melhor || total(f) > total(melhor.f)) melhor = { png, f }
   }
@@ -191,13 +210,13 @@ export async function montarCena(trator: Buffer, cena: string, texto: 'alto' | '
   const lugar = texto === 'baixo'
     ? 'Place the tractor in the UPPER-MIDDLE part of the image. The lower third must be calm and simple (ground, grass or soft background) because text will be written there.'
     : 'Place the tractor in the LOWER HALF of the image. The upper third must be calm and simple (sky, wall or soft background) because text will be written there.'
-  return gerarConferido(trator, `${cena.trim()}\n\n${REGRAS} ${lugar}`, 'trator')
+  return gerarConferido(trator, `${cena.trim()}\n\n${REGRAS} ${lugar}`, 'trator', '', texto)
 }
 
 /** 02/12/2026: post de máquina do estoque. Mantém a máquina/implemento da foto igual e monta o lugar em volta. */
 const REGRAS_MAQUINA = [
   'Realistic photograph, high detail, looks like a real photo taken in the countryside of São Paulo state, Brazil.',
-  LUZ,
+  ESTILO_FOTO, LUZ, CORES_PROIBIDAS, GENTE,
   'Keep this exact machine/implement unchanged: same shape, colors, logos, labels, parts and proportions. Do not redraw, restyle or add parts. Remove any website watermark, text overlay or white studio background and place it naturally in the scene.',
   'Do NOT change, add or invent numbers, model names or letters. Objects in the scene must be plain, without printed words or logos.',
   // 03/12/2026 (reclamação: story da Plantadeira 1150 saiu com um trator New Holland azul puxando — veio da foto do site)

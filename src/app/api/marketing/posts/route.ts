@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server'
 import { guardarSite, sb, SITE_URL } from '@/lib/marketing/redes/server'
 import { STATUS_POST, ehRede, ehChaveStories, storiesDe, type Arte, type Midia } from '@/lib/marketing/redes/redes'
 import { TIPOS_POST, FORMATOS_POST, GANCHOS, etiquetasFaltando, gerarCodigo, numeroWhats } from '@/lib/marketing/redes/etiquetas'
+import { APROVADORES, CAMPOS_APROVADOS, MIN_APROVACOES, aplicar as aplicarAprovacao, derrubarAprovacoes, faltamAprovacoes, faltamDoPost, quemAprovou } from '@/lib/marketing/redes/aprovacao'
 
 /** Fase 4 (23/11/2026): post que sai (não é mais ideia) precisa das etiquetas — é o que permite comparar depois. */
 function semEtiqueta(final: Record<string, unknown>): string | null {
@@ -137,7 +138,7 @@ export async function GET(req: Request) {
   }
   return NextResponse.json({
     ok: true, posts: noPeriodo.data || [], ideias: ideias.data || [], contas: contas.data || [], podeEditar: podeEditar(g.user),
-    whatsapp, siteUrl: SITE_URL, podeAprovar: podeAprovar(g.user),
+    whatsapp, siteUrl: SITE_URL, podeAprovar: podeAprovar(g.user), eu: g.user.id,
     metaConfigurada: !!(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_CONFIG_ID),
     metaFacebook: !!(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_CONFIG_ID_FACEBOOK),
   })
@@ -181,6 +182,38 @@ export async function PATCH(req: Request) {
   if (faltaEtq) return NextResponse.json({ ok: false, erro: faltaEtq }, { status: 400 })
   const a = (atual || {}) as Linha
   const final = { ...a, ...l.v }
+  // 04/12/2026: aprovação por mais de uma pessoa (lib/marketing/redes/aprovacao.ts). Sem a coluna (SQL não rodou) não trava.
+  const temAprov = 'aprovacoes' in a
+  const eu = APROVADORES.find((x) => x.id === g.user.id)
+  if (b.aprovacao === 'aprovar' || b.aprovacao === 'tirar' || b.aprovacao === 'olhei') {
+    if (!temAprov) return NextResponse.json({ ok: false, erro: 'Aprovações não ativadas: rode sql/marketing-aprovacoes.sql no projeto do portal.' }, { status: 400 })
+    if (!eu) return NextResponse.json({ ok: false, erro: `Só ${APROVADORES.map((x) => x.nome).join(', ')} aprovam post.` }, { status: 403 })
+    l.v.aprovacoes = aplicarAprovacao(a.aprovacoes, eu, b.aprovacao)
+  } else if (temAprov && quemAprovou(a.aprovacoes).length) {
+    // mudou o que vai para as redes depois de aprovado: as aprovações caem
+    const mexeu = CAMPOS_APROVADOS.some((k) => k in l.v && JSON.stringify(l.v[k] ?? null) !== JSON.stringify(a[k] ?? null))
+    if (mexeu) l.v.aprovacoes = derrubarAprovacoes(a.aprovacoes)
+  }
+  if (temAprov) {
+    const antes = (a.resultado || {}) as Record<string, { ok?: boolean }>
+    const depois = ('resultado' in l.v ? l.v.resultado : antes) as Record<string, { ok?: boolean }>
+    const falta = faltamDoPost({ aprovacoes: 'aprovacoes' in l.v ? l.v.aprovacoes : a.aprovacoes, origem_ref: a.origem_ref })
+    if (falta && Object.entries(depois || {}).some(([k, x]) => x?.ok && !antes?.[k]?.ok)) {
+      return NextResponse.json({ ok: false, erro: `Falta${falta > 1 ? 'm' : ''} ${falta} aprovação${falta > 1 ? 'ões' : ''} para este post sair (precisa de ${MIN_APROVACOES}).` }, { status: 400 })
+    }
+  }
+  // cutucar: avisa no sino um aprovador que ainda não aprovou
+  if (typeof b.cutucar === 'string') {
+    const alvo = APROVADORES.find((x) => x.id === b.cutucar)
+    if (!alvo) return NextResponse.json({ ok: false, erro: 'Essa pessoa não aprova post.' }, { status: 400 })
+    const quando = a.quando ? new Date(String(a.quando)).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'sem data'
+    await sb.from('portal_notificacoes').insert({
+      user_id: alvo.id, tipo: 'sistema', titulo: `${g.user.nome?.split(' ')[0] || 'Alguém'} pediu sua aprovação num post`.slice(0, 200),
+      descricao: `"${String(a.titulo || 'Post').slice(0, 120)}" (${quando}). Falta${faltamAprovacoes(a.aprovacoes) > 1 ? 'm' : ''} ${faltamAprovacoes(a.aprovacoes)} aprovação para sair.`.slice(0, 1000),
+      link: `/marketing/conteudo?post=${id}`,
+    })
+    return NextResponse.json({ ok: true, post: a, cutucado: alvo.nome })
+  }
   // Fase 3.5: aprovação de post de preço/condição
   if (b.aprovar === true || b.aprovar === false) {
     if (!podeAprovar(g.user)) return NextResponse.json({ ok: false, erro: 'Só quem tem a permissão "aprovar post" aprova.' }, { status: 403 })

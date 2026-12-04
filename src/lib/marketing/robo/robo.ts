@@ -16,7 +16,8 @@ import type { RedeId } from '../redes/redes'
 import { CUSTO_IDEIA_USD, ETAPAS_CAMPANHA, TEMAS_DIA, ideiaParaCampanha, ideiaParaData, ideiaParaDia, type CampanhaDoPost, type EtapaCampanha, type Ideia } from './ideia'
 import { CUSTO_CENA_USD, fotoInteira, imagemPronta, montarCena } from './cena'
 import { PALETAS_EM_ORDEM, type Paleta } from './arte'
-import { gerarPecas, guardarCena, type Camadas } from './camadas'
+import { guardarCena, type Camadas } from './camadas'
+import { notaDaRevisao, pecasRevisadas } from './diretorArte'
 import { ESTILOS_EM_ORDEM, type Estilo, type Posicao } from './paletas'
 import { blocoDoSorteio, postsRecentes, sortearPost, type Recente, type TipoPost } from './sorteio'
 
@@ -152,9 +153,12 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
   }
   // todas as redes (José, 26/11): feed 1080×1350, em pé 1080×1920 e vídeo em pé (TikTok e Shorts só aceitam vídeo)
   await o.etapa?.('conferindo')
-  const pecas = await gerarPecas(camadas)
   // 02/12/2026 (José): evento e promoção são "variáveis" e vão para o stories; o feed fica para os tratores Mahindra
   const story = vaga.tipo === 'campanha' || !!o.story
+  // 04/12/2026: o diretor de arte olha a arte final; reprovada = fica em Rascunho com o motivo
+  const rev = await pecasRevisadas(camadas, { formato: story ? 'story' : 'feed', legenda: ideia.legenda, assunto: `${ideia.titulo}${vaga.acao ? ` (campanha ${vaga.acao.nome})` : vaga.data ? ` (data: ${vaga.data.nome})` : ''}` })
+  const pecas = rev.pecas
+  Object.assign(camadas, rev.camadas)
   const midia: Record<string, string> = { feed: pecas.feed, vertical: pecas.vertical, ...(pecas.video && !story ? { video: pecas.video } : {}), ...(story ? { stories: 'instagram,facebook' } : {}) }
 
   const post = {
@@ -162,7 +166,7 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
     legenda: `${ideia.legenda.trim()}\n\n${ideia.hashtags.join(' ')}`.slice(0, 5000),
     redes: story ? [] : o.redes || SOCIAIS, formato: story ? 'story' : 'feed', midia,
     quando: new Date(`${vaga.dia}T${o.hora || HORA}:00-03:00`).toISOString(),
-    status: o.status || 'ideia', resultado: {}, notas: notasDoRobo(ideia, vaga),
+    status: rev.revisao.aprovado ? o.status || 'ideia' : 'ideia', resultado: {}, notas: `${notaDaRevisao(rev.revisao)}\n\n${notasDoRobo(ideia, vaga)}`,
     criado_por: 'Robô de posts', atualizado_por: 'Robô de posts',
   }
   // 03/12/2026: etiquetas completas, senão o ✓ "Postar" do calendário é recusado ("marque: gente real, gancho").

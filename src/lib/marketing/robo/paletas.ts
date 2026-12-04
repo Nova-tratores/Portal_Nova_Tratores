@@ -37,4 +37,7 @@ export type Camadas = {
   cena_transformacao?: string     // 30/11: modo conceito, o material novo do trator (robo/conceito.ts)
   cena_sacada?: string            // 30/11: a sacada da referência, para a conferência
   sorteio?: Partial<Record<'tipo' | 'abertura' | 'hora' | 'lugar' | 'enquadramento' | 'cta', string>>  // 03/12: robo/sorteio.ts
+  encaixe?: 'inteira'            // 04/12: foto real (estoque/equipe) sempre inteira no quadro/faixa, nunca cortada
+  /** 04/12: nota do diretor de arte (robo/diretorArte.ts); aprovado=false → fica em Rascunho com "Falta: revisão da arte" */
+  revisao?: { nota: number; aprovado: boolean; problemas: string[]; dicas?: string[]; em: string }
 }

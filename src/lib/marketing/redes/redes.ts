@@ -1,5 +1,6 @@
 // Redes da Nova Tratores controladas pelo módulo Site (José, 12/11/2026): site, Instagram, Facebook, TikTok, YouTube Shorts.
 // Uma fonte só para nome, cor, ícone, o que cada rede aceita e o tamanho ideal das artes.
+import { faltamDoPost } from './aprovacao'
 
 export type RedeId = 'site' | 'instagram' | 'facebook' | 'tiktok' | 'youtube'
 export type Arte = 'site' | 'feed' | 'vertical' | 'video'
@@ -76,11 +77,16 @@ export function situacaoPost(p: { status: StatusPost; quando: string | null }): 
 }
 
 /** O que falta para o post ficar Pronto, em palavras curtas ("dia", "arte do Instagram", "gancho"). Vazio = nada. */
-export function oQueFalta(p: { quando: string | null; redes: RedeId[]; midia: Midia; status: StatusPost }, etiquetasQueFaltam: string[] = []): string[] {
-  if (['pronto', 'publicado', 'parcial', 'agendado'].includes(p.status)) return []
+export function oQueFalta(p: { quando: string | null; redes: RedeId[]; midia: Midia; status: StatusPost; arte?: { revisao?: { aprovado?: boolean } } | null; aprovacoes?: unknown; origem_ref?: string | null }, etiquetasQueFaltam: string[] = []): string[] {
+  // 04/12/2026: aprovações (lib/marketing/redes/aprovacao.ts); vale até para o Pronto, que só sai com elas
+  const n = p.aprovacoes !== undefined && !['publicado', 'parcial'].includes(p.status) ? faltamDoPost(p) : 0
+  const aprov = n ? [`${n} aprovaç${n > 1 ? 'ões' : 'ão'}`] : []
+  if (['pronto', 'publicado', 'parcial', 'agendado'].includes(p.status)) return aprov
   const f: string[] = []
+  // 04/12/2026: o diretor de arte reprovou (robo/diretorArte.ts); os motivos estão nas notas do post
+  if (p.arte?.revisao?.aprovado === false) f.push('revisão da arte')
   if (!p.quando) f.push('dia')
   if (!p.redes.length && !storiesDe(p.midia).length) f.push('rede')
   for (const x of faltas(p.redes, p.midia)) f.push(REDE[x.rede]?.soVideo ? `vídeo do ${REDE[x.rede].nome}` : `arte do ${REDE[x.rede]?.nome || x.rede}`)
-  return [...f, ...etiquetasQueFaltam]
+  return [...f, ...etiquetasQueFaltam, ...aprov]
 }

@@ -25,9 +25,11 @@ function Miniatura({ estilo, cor }: { estilo: Estilo; cor: string }) {
   return <span style={base}><span style={linha(8, 34, cor, 6)} /><span style={linha(18, 40)} /></span>;
 }
 
-export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }: {
+export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo, semImagem, onPrevia }: {
   postId: string; arte: Camadas; atual?: string; podeEditar: boolean;
   onSalvo: (pecas: { feed: string; vertical: string; video?: string }, arte: Camadas) => void;
+  /** 04/12/2026 (José: "no lugar de aparecer esses dois, mostra só a arte no celular"): a prévia vai para o celular */
+  semImagem?: boolean; onPrevia?: (p: { url: string | null; carregando: boolean }) => void;
 }) {
   const [c, setC] = useState<Camadas>(arte);
   const [previa, setPrevia] = useState<string | null>(null);
@@ -39,6 +41,7 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }:
   const ultima = useRef(0);
   const mudou = JSON.stringify(c) !== JSON.stringify(arte);
   const estilo = c.estilo || 'cena';
+  useEffect(() => { onPrevia?.({ url: mudou ? previa : null, carregando: carregando || ocupado === 'cena' }); }, [mudou, previa, carregando, ocupado, onPrevia]);
 
   // prévia: espera parar de digitar (0,6 s) e redesenha no servidor
   useEffect(() => {
@@ -90,7 +93,7 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }:
   return (
     <div style={{ display: 'grid', gap: 20, alignItems: 'start' }}>{/* 01/12/2026 (José): os controles ficam embaixo da imagem */}
       {/* prévia (fica parada enquanto rola as opções) */}
-      <div style={{ display: 'grid', gap: 8, width: '100%', maxWidth: 440, justifySelf: 'center' }}>
+      {!semImagem && <div style={{ display: 'grid', gap: 8, width: '100%', maxWidth: 440, justifySelf: 'center' }}>
         <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', border: `1px solid ${BORDA}`, aspectRatio: '4 / 5', background: '#111', maxWidth: '100%', boxShadow: '0 8px 24px rgba(17,17,19,.10)' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={(mudou && previa) || atual || undefined} alt="Prévia da arte" style={{ width: '100%', height: '100%', objectFit: 'cover', display: previa || atual ? 'block' : 'none', transition: 'opacity .2s', opacity: carregando ? 0.6 : 1 }} />
@@ -103,7 +106,8 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo }:
             {mudou ? 'Prévia, ainda não guardada' : 'Arte atual'}
           </span>
         </div>
-      </div>
+      </div>}
+      {semImagem && mudou && <span style={{ fontSize: 13, color: 'var(--nt-atencao, #B7791F)' }}>{carregando ? 'Desenhando a prévia no celular…' : 'A prévia no celular ainda não está guardada. Toque em Guardar para valer.'}</span>}
 
       {/* camadas */}
       <div style={{ display: 'grid', gap: 22 }}>

@@ -15,6 +15,9 @@ import { COR_PRIOR, NOME_PRIOR, DATAS_AGRO, datasDoDia, guiaDe, temporadasDoMes,
 import { ATENCAO, AZUL, BOM, Campo, MARCA, NEUTRO, SUP2, Secao, T1, T2, T3, Voltar, bt, campoNP, cartaoNP, grade, ic } from '@/components/marketing/redes/np';
 import ReferenciasDaData from '@/components/marketing/redes/ReferenciasDaData';
 import MaquinasEstoque from '@/components/marketing/redes/MaquinasEstoque';
+import Aprovacoes from '@/components/marketing/redes/Aprovacoes';
+import RevisaoDesigner from '@/components/marketing/redes/RevisaoDesigner';
+import { MIN_APROVACOES, dispensaAprovacao, faltamDoPost, quemAprovou } from '@/lib/marketing/redes/aprovacao';
 import CriarPost, { type InicioCriar } from '@/components/marketing/redes/CriarPost';
 import { TIPOS_POST, FORMATOS_POST, GANCHOS, etiquetasFaltando, linkWhatsDoPost, linkSiteDoPost } from '@/lib/marketing/redes/etiquetas';
 import { LogoRede } from '@/components/marketing/redes/LogoRede';
@@ -39,7 +42,6 @@ const ESTILO_CAL = `
 @media (prefers-reduced-motion: reduce) { .cal-hoje { animation: none; } }
 `;
 const ehVideo = (u: string) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u);
-const NOME_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 type Resultado = Partial<Record<RedeId | ChaveStories, { ok: boolean; link?: string | null; em?: string; manual?: boolean; erro?: string | null }>>;
 type Post = {
@@ -51,7 +53,9 @@ type Etq = { etiqueta_tipo?: string | null; gente_real?: boolean | null; maquina
   /** Fase 3.2: texto por rede (vazio = o texto único), primeiro comentário, hashtags, título do YouTube */
   textos?: Partial<Record<RedeId, string>>; primeiro_comentario?: string | null; hashtags?: string | null; titulo_youtube?: string | null;
   /** Fase 3.5: aprovação de post de preço */
-  aprovado_por?: string | null; aprovado_em?: string | null; arte?: Camadas | null };
+  aprovado_por?: string | null; aprovado_em?: string | null; arte?: Camadas | null;
+  /** 04/12/2026: aprovação por mais de uma pessoa (lib/marketing/redes/aprovacao.ts) */
+  aprovacoes?: unknown; origem_ref?: string | null };
 type Rascunho = { id?: string; titulo: string; legenda: string; redes: RedeId[]; formato: string; midia: Midia; data: string; hora: string; notas: string; promocao_id: string | null; status: StatusPost; resultado: Resultado; chave: string } & Etq & { codigo?: string | null; contatos?: number; arte?: Camadas | null };
 type Conta = { rede: RedeId; nome: string | null };
 
@@ -143,6 +147,8 @@ export default function CalendarioRedes() {
   const [semana, setSemana] = useState(() => segundaDe(hoje()));
   const [mesAberto, setMesAberto] = useState(false);
   const [podeAprovar, setPodeAprovar] = useState(false);   // Fase 3.5
+  const [eu, setEu] = useState<string | null>(null);   // 04/12: id de quem está logado (aprovações)
+  const [previaArte, setPreviaArte] = useState<{ url: string | null; carregando: boolean }>({ url: null, carregando: false });   // 04/12: prévia do Editar arte no celular
   const [ajustar, setAjustar] = useState<RedeId | null>(null);   // Fase 3.2: rede com texto próprio aberta
   const [whats, setWhats] = useState<string | null>(null);   // WhatsApp da empresa (link do post)
   const [siteUrl, setSiteUrl] = useState('');
@@ -172,27 +178,12 @@ export default function CalendarioRedes() {
     const j = await res.json().catch(() => ({}));
     if (!res.ok || !j.ok) { setErro(j.erro || 'Não consegui carregar o calendário.'); setPosts([]); return; }
     setErro(''); setPosts(j.posts); setIdeias(j.ideias); setContas(j.contas || []); setPodeEditar(!!j.podeEditar);
-    setWhats(j.whatsapp || null); setSiteUrl(j.siteUrl || ''); setPodeAprovar(!!j.podeAprovar);
+    setWhats(j.whatsapp || null); setSiteUrl(j.siteUrl || ''); setPodeAprovar(!!j.podeAprovar); setEu(j.eu || null);
   }, [inicioGrade, rota.ano]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { carregar(); }, [carregar]);
 
-  // Melhor dia da semana para postar: média de pessoas alcançadas por dia da semana (todas as redes, robô da Meta).
-  // Quem não tem acesso à aba Acessos simplesmente não vê esse cartão.
-  const [melhorDia, setMelhorDia] = useState<{ nome: string; media: number } | null>(null);
-  useEffect(() => {
-    fetchAuth('/api/marketing/redes?rede=todas').then(async (res) => {
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok || !j.ok) return;
-      const porDia = new Map<string, number>();
-      for (const m of (j.metricas || []) as { dia: string; alcance: number | null }[]) porDia.set(m.dia, (porDia.get(m.dia) || 0) + (Number(m.alcance) || 0));
-      const s = Array.from({ length: 7 }, () => ({ soma: 0, n: 0 }));
-      for (const [d, v] of porDia) { const w = new Date(`${d}T12:00:00Z`).getUTCDay(); s[w].soma += v; s[w].n++; }
-      const medias = s.map((x, w) => ({ w, media: x.n ? x.soma / x.n : 0 }));
-      const top = medias.reduce((a, b) => (b.media > a.media ? b : a), medias[0]);
-      if (top.media > 0) setMelhorDia({ nome: NOME_SEMANA[top.w], media: Math.round(top.media) });
-    }).catch(() => {});
-  }, []);
+
 
   // Arrastar um post para outro dia (mantém a hora). Post que já saiu não se arrasta.
   const [arrastando, setArrastando] = useState<string | null>(null);
@@ -252,7 +243,7 @@ export default function CalendarioRedes() {
       hora: p.quando ? horaDe(p.quando) : '09:00', notas: p.notas || '', promocao_id: p.promocao_id, status: p.status, resultado: p.resultado || {},
       etiqueta_tipo: p.etiqueta_tipo ?? null, gente_real: p.gente_real ?? null, maquina: p.maquina ?? null, gancho: p.gancho ?? null, codigo: p.codigo ?? null, contatos: p.contatos,
       textos: p.textos || {}, primeiro_comentario: p.primeiro_comentario ?? null, hashtags: p.hashtags ?? null, titulo_youtube: p.titulo_youtube ?? null,
-      aprovado_por: p.aprovado_por ?? null, aprovado_em: p.aprovado_em ?? null, arte: p.arte ?? null };
+      aprovado_por: p.aprovado_por ?? null, aprovado_em: p.aprovado_em ?? null, arte: p.arte ?? null, aprovacoes: p.aprovacoes, origem_ref: p.origem_ref ?? null };
   }
 
   async function chamar(metodo: string, corpo?: unknown, q = '') {
@@ -276,7 +267,7 @@ export default function CalendarioRedes() {
     if (!j) return null;
     carregar();
     if (fecharDepois) fechar();
-    else { setR({ ...r, id: j.post.id }); }
+    else { setR({ ...r, id: j.post.id, aprovacoes: j.post.aprovacoes }); }
     return j.post as Post;
   }
   /** 30/11/2026 (José: "deixa um botão para postar imediatamente"): grava o que está na tela e publica na hora pela
@@ -302,6 +293,11 @@ export default function CalendarioRedes() {
   async function apagar() {
     if (!r?.id || !confirm('Apagar este post do calendário? (O que já saiu nas redes continua lá.)')) return;
     if (await chamar('DELETE', undefined, `?id=${r.id}`)) { carregar(); fechar(); }
+  }
+  /** 04/12/2026: aprovação nova (painel Aprovação): atualiza o post aberto e o calendário. */
+  function mudouAprovacoes(lista: unknown) {
+    setR((x) => (x ? { ...x, aprovacoes: lista } : x));
+    carregar();
   }
   /** Fase 3.5: aprovar (ou desfazer) post de preço/condição. */
   async function aprovar(sim: boolean) {
@@ -386,6 +382,23 @@ export default function CalendarioRedes() {
     );
   };
   // 25/11/2026: o post mostra a miniatura da arte e as logos das redes; dá para arrastar para outro dia
+  // 04/12/2026 (José: "coloca selo de aprovação ao lado de cada post"): quantos dos aprovadores já aprovaram.
+  // Verde = pode sair; laranja = falta; Chatwoot = não precisa. Sem a coluna (SQL não rodou) ou já publicado: sem selo.
+  const seloAprov = (p: Post, so = false) => {
+    if (p.aprovacoes === undefined || ['publicado', 'parcial'].includes(p.status)) return null;
+    const chat = dispensaAprovacao(p);
+    const quem = quemAprovou(p.aprovacoes);
+    const ok = chat || quem.length >= MIN_APROVACOES;
+    const cor = ok ? BOM : ATENCAO;
+    const texto = chat ? 'Veio do Chatwoot' : ok ? `Aprovado ${quem.length}/${MIN_APROVACOES}` : `${quem.length}/${MIN_APROVACOES} aprovações`;
+    const dica = chat ? 'Pedido pelo Chatwoot: não precisa de aprovação' : quem.length ? `Aprovado por ${quem.map((a) => a.nome).join(', ')}` : 'Ninguém aprovou ainda';
+    const icone = chat ? 'fa-comment-dots' : ok ? 'fa-circle-check' : 'fa-user-clock';
+    if (so) return <span key="aprov" title={dica} aria-label={`${texto}. ${dica}`} style={{ color: cor, display: 'inline-flex' }}>{ic(icone)}</span>;
+    return (
+      <span key="aprov" title={dica} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', fontSize: 11.5, fontWeight: 500, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap',
+        color: cor, background: `color-mix(in srgb, ${cor} 11%, transparent)` }}>{ic(icone)}{texto}</span>
+    );
+  };
   const chipPost = (p: Post, compacto: boolean) => {
     const s = situacaoPost(p);
     // 03/12/2026 (guia do Conteúdo, Fase 1): todo post que não está Pronto diz o que falta
@@ -422,7 +435,7 @@ export default function CalendarioRedes() {
         {miniatura({ width: lado, height: lado, borderRadius: 7 })}
         <span style={{ display: 'grid', gap: 3, minWidth: 0 }}>
           <span style={{ display: 'flex', gap: 5, alignItems: 'center', fontSize: 11.5, color: etiqueta.cor, minWidth: 0 }}>
-            {ic(etiqueta.icone)}<span style={{ color: T2 }}>{p.quando ? horaDe(p.quando) : 'sem data'}</span>
+            {ic(etiqueta.icone)}<span style={{ color: T2 }}>{p.quando ? horaDe(p.quando) : 'sem data'}</span>{seloAprov(p, true)}
             <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 2 }}>{p.redes.map((id) => <LogoRede key={id} id={id} tam={14} />)}</span>
           </span>
           <span style={{ fontSize: 12.5, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.titulo}</span>
@@ -435,7 +448,7 @@ export default function CalendarioRedes() {
         {miniatura({ width: '100%', height: 130 })}
         <span style={{ display: 'grid', gap: 6, padding: '8px 10px 10px', minWidth: 0 }}>
           <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            {pilula}
+            {pilula}{seloAprov(p)}
             <span style={{ fontSize: 12.5, color: T2, marginLeft: 'auto' }}>{ic('fa-clock')} {p.quando ? horaDe(p.quando) : 'sem data'}</span>
           </span>
           <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.titulo}</span>
@@ -608,6 +621,15 @@ export default function CalendarioRedes() {
           </Secao>
         )}
 
+        {/* 04/12/2026 (José: "mostra só a arte no celular lá na esquerda"): o celular é a única prévia; a edição da arte desenha nele */}
+        <Secao icone="fa-mobile-screen" cor="var(--nt-texto, #2B1D17)" titulo="Como vai aparecer" sub={previaArte.carregando ? 'Desenhando a prévia…' : previaArte.url ? 'Prévia da arte editada, ainda não guardada' : 'O post como sai no celular. Muda na hora enquanto você escreve'}>
+          <div style={{ opacity: previaArte.carregando ? 0.6 : 1, transition: 'opacity .2s' }}>
+          <PreviaCelular midia={previaArte.url ? { ...r.midia, feed: previaArte.url } : r.midia} texto={textoDaRede(r, r.redes.includes("instagram") ? "instagram" : r.redes[0] || "instagram")} redes={r.redes}
+            nome={conta("instagram")?.nome || "novatratores"}
+            quando={r.data ? nomeDia(r.data, { day: "numeric", month: "long" }) : "Agora"} />
+          </div>
+        </Secao>
+
         <Secao icone="fa-share-nodes" titulo="Onde vai sair" sub="Toque para ligar ou desligar cada rede. Pode ser uma só ou todas">
           <EscolherRedes so={SOCIAIS} valor={r.redes} onChange={(v) => setR({ ...r, redes: v })} />
           {/* 01/12/2026 (José: "escolher Stories e Feed junto"): Stories usam a arte em pé, sem texto */}
@@ -632,10 +654,13 @@ export default function CalendarioRedes() {
         {/* 26/11/2026: post do robô vem em camadas (cena + texto + cor) e dá para editar aqui */}
         {r.id && r.arte?.cena && (
           <Secao icone="fa-layer-group" titulo="Editar arte" sub="Mude o texto, as cores ou a posição. A prévia aparece em 1 segundo, sem custo">
-            <EditarArte key={r.id} postId={r.id} arte={r.arte} atual={r.midia.feed || undefined} podeEditar={podeEditar}
+            <EditarArte key={r.id} postId={r.id} arte={r.arte} atual={r.midia.feed || undefined} podeEditar={podeEditar} semImagem onPrevia={setPreviaArte}
               onSalvo={(pecas, arte) => { setR((x) => (x ? { ...x, midia: { ...x.midia, feed: pecas.feed, vertical: pecas.vertical, ...(pecas.video ? { video: pecas.video } : {}) }, arte } : x)); carregar(); }} />
           </Secao>
         )}
+
+        {/* 04/12/2026: nota e dicas do diretor de arte (lib/marketing/robo/diretorArte.ts) */}
+        {r.id && r.arte?.cena && <RevisaoDesigner postId={r.id} revisao={r.arte.revisao} podeEditar={podeEditar} onMudou={(arte) => { setR((x) => (x ? { ...x, arte } : x)); carregar(); }} />}
 
         <Secao icone="fa-images" titulo="Artes" sub="Cada rede usa um tamanho. Os ícones mostram quem usa cada arte">
           <ArtesDasRedes semSite redes={r.redes} midia={r.midia} pasta="posts" onTroca={(a: Arte, u) => setR({ ...r, midia: { ...r.midia, [a]: u } })} />
@@ -700,11 +725,6 @@ export default function CalendarioRedes() {
 
         <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
         {/* 27/11/2026 (José: "antes de agendar, a pessoa vê o post no formato de feed do celular, não num formulário") */}
-        <Secao icone="fa-mobile-screen" cor="var(--nt-texto, #2B1D17)" titulo="Como vai aparecer" sub="O post como sai no celular. Muda na hora enquanto você escreve">
-          <PreviaCelular midia={r.midia} texto={textoDaRede(r, r.redes.includes("instagram") ? "instagram" : r.redes[0] || "instagram")} redes={r.redes}
-            nome={conta("instagram")?.nome || "novatratores"}
-            quando={r.data ? nomeDia(r.data, { day: "numeric", month: "long" }) : "Agora"} />
-        </Secao>
         {/* 30/11/2026 (José: "o bloco de quando sai fica lá em cima, em cima do texto") */}
         <Secao icone="fa-calendar-days" titulo="Quando sai" sub={r.id && r.data && r.status === 'ideia'
           ? 'Dia sugerido: o primeiro livre no calendário. Já está guardado como rascunho nesse dia; mude se quiser'
@@ -765,6 +785,9 @@ export default function CalendarioRedes() {
           <span style={{ fontSize: 12, color: T3 }}>Regra de ouro: mostrar gente real da região (cliente, técnico, operador). Sem material próprio, melhor não postar card genérico. Post de venda termina com o WhatsApp.</span>
         </Secao>
 
+        {/* 04/12/2026: aprovação por mais de uma pessoa, para todo post gravado */}
+        {r.id && <Aprovacoes postId={r.id} aprovacoes={r.aprovacoes} eu={eu} onMudou={mudouAprovacoes} doChat={String(r.origem_ref || '').startsWith('chatwoot:')} />}
+
         {r.redes.length > 0 && (
           <Secao icone="fa-paper-plane" cor="var(--nt-bom, #2E7D4F)" titulo="Postar" sub="Por enquanto pelo celular em 1 toque. Instagram e Facebook vão sair sozinhos quando a conta for ligada">
             <div style={{ display: 'grid', gap: 8 }}>
@@ -791,7 +814,7 @@ export default function CalendarioRedes() {
               {/* 27/11/2026 (José: "melhora os botões de postar"): um cartão por rede, com 1 botão grande e o passo a passo */}
               {r.redes.map((id) => {
                 const rs = r.resultado[id];
-                const espera = r.etiqueta_tipo === 'promocao' && !r.aprovado_em;
+                const espera = (r.etiqueta_tipo === 'promocao' && !r.aprovado_em) || (r.aprovacoes !== undefined && faltamDoPost(r) > 0);
                 // sem arte, ou post de preço ainda não aprovado: não dá para marcar que saiu
                 const semArte = f.some((x) => x.rede === id) || espera;
                 const sozinho = REDE[id].envio === 'automatico' && !!conta(id);
@@ -863,7 +886,7 @@ export default function CalendarioRedes() {
               {/* 01/12/2026: Stories escolhidos, um cartão curto cada (sai junto, na mesma hora, com a arte em pé) */}
               {storiesDe(r.midia).map((s) => {
                 const k = chaveStories(s), rs = r.resultado[k], cor = REDE[s].cor;
-                const espera = r.etiqueta_tipo === 'promocao' && !r.aprovado_em;
+                const espera = (r.etiqueta_tipo === 'promocao' && !r.aprovado_em) || (r.aprovacoes !== undefined && faltamDoPost(r) > 0);
                 const semArte = !r.midia.vertical && !r.midia.video && !r.midia.feed;
                 const sozinho = !!conta(s);
                 const quando = (iso?: string) => new Date(iso || '').toLocaleString('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -924,6 +947,36 @@ export default function CalendarioRedes() {
   // um no lugar"): cada vaga tem dono (stories = máquinas do estoque, feed = tratores Mahindra), X apaga, Gerar refaz.
   const [gerandoVaga, setGerandoVaga] = useState<string[]>([]);
   const [erroVaga, setErroVaga] = useState('');
+  // 04/12/2026 (José: "precisa ter um botão para regerar os posts, todos ou um só"): post → id da geração em andamento
+  const [regerando, setRegerando] = useState<Record<string, string>>({});
+  const [etapaRegerar, setEtapaRegerar] = useState<Record<string, { etapa: string; desde: number }>>({});   // id da geração → etapa
+  async function regerar(lista: Post[]) {
+    setErroVaga('');
+    for (const p of lista) {
+      const res = await fetchAuth('/api/marketing/gerar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ origem: 'tema', referencia_id: p.id, pedido: { refazer: true } }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) { setErroVaga(j.erro || 'Não consegui pedir para regerar.'); continue; }
+      setRegerando((r) => ({ ...r, [p.id]: j.id }));
+    }
+  }
+  // acompanha as gerações: terminou → recarrega o calendário (o post novo entra no lugar do antigo)
+  useEffect(() => {
+    const ids = Object.values(regerando);
+    if (!ids.length) return;
+    const t = setInterval(async () => {
+      const res = await fetchAuth(`/api/marketing/gerar?ids=${ids.join(',')}`).catch(() => null);
+      const j = await res?.json().catch(() => null);
+      const todas = (j?.geracoes || []) as { id: string; status: string; etapa: string; erro_amigavel: string | null }[];
+      setEtapaRegerar((e) => { const n = { ...e }; for (const g of todas) if (n[g.id]?.etapa !== g.etapa) n[g.id] = { etapa: g.etapa, desde: Date.now() }; return n; });
+      const fim = todas.filter((g) => g.status === 'pronto' || g.status === 'erro');
+      if (!fim.length) return;
+      const erros = fim.filter((g) => g.status === 'erro').map((g) => g.erro_amigavel).filter(Boolean);
+      if (erros.length) setErroVaga(`Não deu para regerar ${erros.length === 1 ? 'um post' : `${erros.length} posts`}: ${[...new Set(erros)].join(' · ')} (o antigo continua).`);
+      setRegerando((r) => Object.fromEntries(Object.entries(r).filter(([, g]) => !fim.some((x) => x.id === g))));
+      carregar();
+    }, 4000);
+    return () => clearInterval(t);
+  }, [regerando, carregar]);
   async function apagarDaLinha(p: Post) {
     if (!confirm(`Tirar "${p.titulo}" do calendário? Depois você pode gerar outro no lugar.`)) return;
     const res = await fetchAuth(`/api/marketing/posts?id=${p.id}`, { method: 'DELETE' });
@@ -995,6 +1048,16 @@ export default function CalendarioRedes() {
           <button type="button" style={bt(NEUTRO)} onClick={() => { setDiaVisto(somaDias(dia, -1)); setAbertoHoje(null); }}>{ic('fa-chevron-left')}{ehHoje ? 'Ontem' : 'Dia anterior'}</button>
           {!ehHoje && <button type="button" style={bt(MARCA, true)} onClick={() => { setDiaVisto(hoje()); setAbertoHoje(null); }}>{ic('fa-location-crosshairs')}Hoje</button>}
           <button type="button" style={bt(NEUTRO)} onClick={() => { setDiaVisto(somaDias(dia, 1)); setAbertoHoje(null); }}>{ehHoje ? 'Amanhã' : 'Próximo dia'}{ic('fa-chevron-right')}</button>
+          {podeEditar && !jaFoi && (() => {
+            const daPraRegerar = doDia.filter((p) => !['publicado', 'parcial'].includes(p.status) && !regerando[p.id] && (!ehHoje || horaDe(p.quando!) > agoraReal));
+            const n = Object.keys(regerando).filter((id) => doDia.some((p) => p.id === id)).length;
+            return (
+              <button type="button" style={bt(AZUL, n > 0)} disabled={!daPraRegerar.length && !n} title="Refaz os posts do dia que ainda não saíram: mesmo assunto, texto e imagem novos (2 por vez)"
+                onClick={() => { if (daPraRegerar.length && confirm(`Regerar ${daPraRegerar.length} post${daPraRegerar.length === 1 ? '' : 's'} deste dia? Cada um fica pronto em 2 a 4 min; o antigo só sai quando o novo estiver pronto.`)) regerar(daPraRegerar); }}>
+                {ic(n ? 'fa-spinner fa-spin' : 'fa-rotate')}{n ? `Regerando ${n}…` : 'Regerar todos'}
+              </button>
+            );
+          })()}
         </div>
         </div>
         {erroVaga && <span style={{ fontSize: 13, color: ATENCAO }}>{ic('fa-circle-exclamation')} {erroVaga}</span>}
@@ -1008,7 +1071,7 @@ export default function CalendarioRedes() {
               const destinos = [...p.redes.map((x) => ({ k: x as string, nome: REDE[x]?.nome || x })), ...storiesDe(p.midia).map((x) => ({ k: chaveStories(x) as string, nome: `Stories do ${REDE[x].nome}` }))];
               return (
                 <div style={{ flex: 1, minWidth: 0, borderRadius: 14, border: `1px solid ${aberto ? `color-mix(in srgb, ${s.cor} 40%, var(--border))` : 'var(--border)'}`, background: 'var(--surface)', overflow: 'hidden' }}>
-                  <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
                   <button type="button" onClick={() => setAbertoHoje(aberto ? null : p.id)} aria-expanded={aberto}
                     style={{ flex: 1, minWidth: 0, display: 'flex', gap: 10, alignItems: 'center', padding: 8, font: 'inherit', color: T1, textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer' }}>
                     <span style={{ width: 44, height: 44, flex: 'none', borderRadius: 9, overflow: 'hidden', display: 'grid', placeItems: 'center', color: s.cor, background: `color-mix(in srgb, ${s.cor} 12%, transparent)` }}>
@@ -1018,7 +1081,7 @@ export default function CalendarioRedes() {
                     <span style={{ display: 'grid', gap: 4, minWidth: 0, flex: 1 }}>
                       <span style={{ fontSize: 14, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.titulo}</span>
                       <span style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
-                        {ehFeed(p) && chip('Feed', T1)}{ehStory(p) && chip('Stories', '#c13584')}{chip(s.nome, s.cor)}
+                        {ehFeed(p) && chip('Feed', T1)}{ehStory(p) && chip('Stories', '#c13584')}{chip(s.nome, s.cor)}{seloAprov(p)}
                         <span style={{ display: 'inline-flex', gap: 2 }}>{p.redes.map((id) => <LogoRede key={id} id={id} tam={14} />)}</span>
                       </span>
                     </span>
@@ -1032,17 +1095,31 @@ export default function CalendarioRedes() {
                         {ic(icone)}
                       </button>
                     );
-                    const trocando = gerandoVaga.some((k) => k.startsWith(`${dia} ${horaDe(p.quando!)} `));
+                    const trocando = gerandoVaga.some((k) => k.startsWith(`${dia} ${horaDe(p.quando!)} `)) || !!regerando[p.id];
                     return (
-                      <div style={{ display: 'flex', gap: 6, marginRight: 8, flex: 'none' }}>
+                      <div style={{ display: 'flex', gap: 6, margin: '0 8px 8px auto', flex: 'none' }}>
                         {acao(p.status === 'pronto' ? 'Vai postar' : 'Postar', p.status === 'pronto' ? `Aprovado: sai às ${horaDe(p.quando!)}. Toque para voltar a rascunho` : `Aprovar: sai às ${horaDe(p.quando!)} sozinho`, 'fa-check', '#16a34a', () => marcarPostar(p), p.status === 'pronto')}
                         {acao('Editar', 'Abrir para editar', 'fa-pen', T1, () => abrirPost(p))}
-                        {acao('Substituir', trocando ? 'Gerando outro…' : 'Trocar por outro gerado na hora (1 a 2 min)', trocando ? 'fa-spinner fa-spin' : 'fa-rotate', AZUL, () => { if (!trocando) trocarPost(p, dia); })}
+                        {acao('Regerar', trocando ? 'Regerando… (2 a 4 min)' : 'Regerar: mesmo assunto, texto e imagem novos (2 a 4 min)', trocando ? 'fa-spinner fa-spin' : 'fa-rotate', AZUL, () => { if (!trocando) regerar([p]); })}
                         {acao('Não postar', 'Não postar: tira do calendário', 'fa-xmark', MARCA, () => apagarDaLinha(p))}
                       </div>
                     );
                   })()}
                   </div>
+                  {regerando[p.id] && (() => {
+                    // 04/12/2026 (José: "enquanto gerar, mostra a barra de carregamento")
+                    const g = etapaRegerar[regerando[p.id]]?.etapa || 'fila';
+                    const ETAPAS: Record<string, [number, string]> = { fila: [6, 'Na fila…'], texto: [22, 'Escrevendo o texto…'], foto: [40, 'Escolhendo a foto…'], cena: [62, 'Montando a imagem…'], conferindo: [84, 'Diretor de arte conferindo…'], fim: [100, 'Pronto'] };
+                    const [pct, rotulo] = ETAPAS[g] || ETAPAS.fila;
+                    return (
+                      <div style={{ display: 'grid', gap: 6, padding: '0 12px 12px' }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Regerando o post">
+                        <span style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: T2 }}><span>{ic('fa-rotate fa-spin')} {rotulo}</span><span>{pct}%</span></span>
+                        <span style={{ display: 'block', height: 8, borderRadius: 999, background: SUP2, overflow: 'hidden' }}>
+                          <span style={{ display: 'block', height: '100%', width: `${pct}%`, borderRadius: 999, background: AZUL, transition: 'width .8s ease' }} />
+                        </span>
+                      </div>
+                    );
+                  })()}
                   {aberto && (
                     <div className="np-entra" style={{ display: 'grid', gap: 12, padding: '4px 12px 12px', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', alignItems: 'start' }}>
                       <div style={{ display: 'flex', gap: 8 }}>
@@ -1067,7 +1144,11 @@ export default function CalendarioRedes() {
                             );
                           })}
                         </div>
-                        <button type="button" style={{ ...bt(T1), justifySelf: 'start' }} onClick={() => abrirPost(p)}>{ic('fa-pen')}Abrir o post</button>
+                        <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button type="button" style={bt(T1)} onClick={() => abrirPost(p)}>{ic('fa-pen')}Abrir o post</button>
+                          {/* 04/12/2026: o antigo "Substituir" (outro assunto na mesma hora) ficou aqui; o 🔄 da linha agora regera o mesmo post */}
+                          {podeEditar && !jaFoi && !['publicado', 'parcial'].includes(p.status) && <button type="button" style={bt(NEUTRO)} onClick={() => trocarPost(p, dia)}>{ic('fa-shuffle')}Trocar por outro assunto</button>}
+                        </span>
                       </div>
                     </div>
                   )}
@@ -1114,59 +1195,18 @@ export default function CalendarioRedes() {
   const mesAnt =() => { const d = new Date(`${rota.mes}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1); ir({ mes: d.toISOString().slice(0, 7) }); };
   const mesProx = () => { const d = new Date(`${rota.mes}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); ir({ mes: d.toISOString().slice(0, 7) }); };
 
-  // ---- resumo do topo (semana da tela)
-  const diasSemana = Array.from({ length: 7 }, (_, i) => somaDias(semana, i));
-  const postsSemana = diasSemana.flatMap((d) => porDia.get(d) || []);
-  const prontosSemana = postsSemana.filter((p) => p.status !== 'ideia').length;
-  const vaziosSemana = diasSemana.filter((d) => d >= hoje() && !porDia.get(d)?.length);
   const faltamDias = (d: string) => Math.round((new Date(`${d}T12:00:00Z`).getTime() - new Date(`${hoje()}T12:00:00Z`).getTime()) / 864e5);
-  const quandoFalta = (d: string) => { const f = faltamDias(d); return f <= 0 ? 'é hoje' : f === 1 ? 'amanhã' : `em ${f} dias`; };
-  const proxAgro = proximasAgro.find((x) => !porDia.get(x.d)?.length) || null;
-  const resumoCartao = (i: number, icone: string, cor: string, rotulo: string, valor: React.ReactNode, sub: React.ReactNode, acao?: () => void, dica?: string) => {
-    const Tag = acao ? 'button' : 'div';
-    return (
-      <Tag type={acao ? 'button' : undefined} onClick={acao} title={dica} className={`np-entra${acao ? ' np-sobe' : ''}`}
-        style={{ ...cartaoNP, display: 'grid', gap: 6, alignContent: 'start', textAlign: 'left', font: 'inherit', color: T1, cursor: acao ? 'pointer' : 'default', animationDelay: `${i * 80}ms`,
-          background: `linear-gradient(135deg, color-mix(in srgb, ${cor} 9%, var(--surface)), var(--surface) 65%)` }}>
-        <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: T2 }}>
-          <span style={{ width: 30, height: 30, borderRadius: 9, display: 'grid', placeItems: 'center', color: cor, background: `color-mix(in srgb, ${cor} 15%, transparent)` }}>{ic(icone)}</span>
-          {rotulo}
-          {acao && <span style={{ marginLeft: 'auto', color: cor, fontSize: 12 }}>{ic('fa-arrow-right')}</span>}
-        </span>
-        <span style={{ fontSize: 24, fontWeight: 500, lineHeight: 1.15 }}>{valor}</span>
-        <span style={{ fontSize: 13, color: T2, lineHeight: 1.35 }}>{sub}</span>
-      </Tag>
-    );
-  };
 
   return (
     <div style={{ ...tela, color: T1 }}>
       <style>{ESTILO_CAL}</style>
-      <SubAbas abas={ABAS_CONTEUDO} />
+      {/* 04/12/2026 (José: "deixa esses atalhos só na aba de conteúdo"): com um post aberto, a faixa some */}
+      {!r && <SubAbas abas={ABAS_CONTEUDO} />}
       {erro && <Aviso>{erro}</Aviso>}
       {r ? editor() : (
         <>
-          {/* resumo da semana em cartões (25/11/2026) */}
-          {!rota.ano && posts && (
-            <div style={grade(220)}>
-              {resumoCartao(0, 'fa-calendar-week', NEUTRO, largo ? 'Esta semana' : 'Semana de hoje',
-                <>{postsSemana.length} post{postsSemana.length === 1 ? '' : 's'}</>,
-                postsSemana.length ? `${prontosSemana} pronto${prontosSemana === 1 ? '' : 's'} · ${postsSemana.length - prontosSemana} em rascunho` : 'Nenhum post marcado nesta semana')}
-              {resumoCartao(1, 'fa-calendar-xmark', vaziosSemana.length ? MARCA : BOM, 'Dias sem post',
-                vaziosSemana.length ? <>{vaziosSemana.length} dia{vaziosSemana.length === 1 ? '' : 's'}</> : <>Nenhum {ic('fa-circle-check')}</>,
-                vaziosSemana.length ? `Próximo vazio: ${nomeDia(vaziosSemana[0], { weekday: 'long', day: '2-digit', month: '2-digit' })}` : 'Semana toda coberta',
-                podeEditar && vaziosSemana.length ? () => setCriar({ dia: vaziosSemana[0] }) : undefined, 'Criar um post no próximo dia vazio')}
-              {proxAgro && resumoCartao(2, 'fa-wheat-awn', COR_PRIOR[proxAgro.prior], 'Próxima data do agro',
-                <>{proxAgro.nome}</>,
-                <><b style={{ fontWeight: 500, color: COR_PRIOR[proxAgro.prior] }}>{quandoFalta(proxAgro.d)}</b> ({nomeDia(proxAgro.d, { day: '2-digit', month: '2-digit' })}) · ainda sem post</>,
-                podeEditar ? () => setCriar({ origem: 'data', data: proxAgro }) : undefined, 'Criar o post já com a ideia da data')}
-              {melhorDia && resumoCartao(3, 'fa-chart-line', NEUTRO, 'Melhor dia para postar',
-                <>{melhorDia.nome}</>,
-                <>Em média {melhorDia.media.toLocaleString('pt-BR')} pessoas alcançadas nesse dia (números reais das redes)</>,
-                () => { window.location.href = '/marketing/acessos/todas'; }, 'Ver os números em Acessos')}
-            </div>
-          )}
-
+          {/* 04/12/2026 (José: "remove esses cartões"): saíram os 4 cartões de resumo (semana, dias sem post, data do agro,
+              melhor dia). A data do agro e os dias vazios continuam no calendário e no "Novo post". */}
           <section style={{ ...cartaoNP, display: 'grid', gap: 12 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <span style={{ display: 'inline-flex', padding: 4, borderRadius: 999, gap: 4, background: SUP2 }}>

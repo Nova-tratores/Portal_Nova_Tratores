@@ -42,6 +42,10 @@ export type DadosArte = {
   whatsapp?: string
   /** 02/12/2026 (animação 2D): segundo da animação. Sem ele = arte parada (tudo no lugar). Só no layout 'cena'. */
   anim?: number
+  /** 04/12/2026 (José: máquina cortada no quadro): 'inteira' = foto real inteira (contain) sobre `fundoFoto`,
+   *  que é a cor da borda da foto (#hex, catálogo) ou uma cópia desfocada dela (data:, foto de campo). */
+  encaixe?: 'inteira'
+  fundoFoto?: string
 }
 
 /** Entrada de cada peça na animação: 0 → 1 com freio no fim (ease-out). */
@@ -172,9 +176,18 @@ export async function arteDoPost(d: DadosArte): Promise<Buffer> {
       </div>
     )
     const frase = (t: number) => <div style={{ display: 'flex', marginTop: 20, maxWidth: 920, ...entra(d.anim, 1.1, .5, 0, 30) }}><Frase frase={d.frase} destaque={d.destaque} c={branco} tam={t} /></div>
-    const foto = (w: number, h: number, extra: React.CSSProperties = {}) => (
+    const zoom = d.anim === undefined ? {} : { transform: `scale(${(1.14 - .14 * entrada(d.anim, 0, 2.4)).toFixed(4)})` }
+    const foto = (w: number, h: number, extra: React.CSSProperties = {}) => d.encaixe === 'inteira' && estilo !== 'cena' ? (
+      // 04/12/2026: foto real nunca cortada: inteira no meio, com a cor da borda ou ela mesma desfocada atrás
+      <div style={{ display: 'flex', position: 'relative', width: w, height: h, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: d.fundoFoto?.startsWith('#') ? d.fundoFoto : '#15171a', ...extra }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {d.fundoFoto && !d.fundoFoto.startsWith('#') && <img src={d.fundoFoto} alt="" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={d.foto} alt="" style={{ width: '94%', height: '94%', objectFit: 'contain', ...zoom }} />
+      </div>
+    ) : (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={d.foto} alt="" width={w} height={h} style={{ width: w, height: h, objectFit: 'cover', ...extra, ...(d.anim === undefined ? {} : { transform: `scale(${(1.14 - .14 * entrada(d.anim, 0, 2.4)).toFixed(4)})` }) }} />
+      <img src={d.foto} alt="" width={w} height={h} style={{ width: w, height: h, objectFit: 'cover', ...extra, ...zoom }} />
     )
 
     if (estilo === 'faixa') {

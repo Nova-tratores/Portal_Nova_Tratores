@@ -19,10 +19,11 @@ import { recalcular } from '@/lib/empresa/painel-gravado'
 import { CUSTO_IDEIA_USD, ideiaParaMaquina, type TemaMaquina } from './ideia'
 import { ANGULOS_MAQUINA, CUSTO_CENA_USD, imagemPronta, montarCenaMaquina } from './cena'
 import { gerarPecas, guardarCena, type Camadas } from './camadas'
+import { notaDaRevisao, pecasRevisadas } from './diretorArte'
 import { filaDeVisuais, type Visual } from './robo'
 import type { RedeId } from '../redes/redes'
 import { caiNaReserva, jsonPelaReserva } from './reserva'
-import { regraDaMaquina, type Compat } from './compat'
+import { regraDaMaquina, type Compat, type Regra } from './compat'
 
 /** 03/12/2026 (Fase 2): etapas da geração, para a tela mostrar o andamento. */
 export type Etapa = 'foto' | 'texto' | 'cena' | 'conferindo'
@@ -123,6 +124,10 @@ export async function listarMaquinas(): Promise<{ maquinas: MaquinaEstoque[]; at
 export async function gerarPostMaquina(m: MaquinaEstoque, visual?: Visual, semCena = false, etapa?: (e: Etapa) => unknown, quando: { dia: string; hora: string; formato: 'story' | 'feed' } | null = null): Promise<string> {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error('IA de texto não configurada (ANTHROPIC_API_KEY)')
   if (!imagemPronta()) throw new Error('IA de imagem não configurada (OPENAI_API_KEY)')
+  // 04/12/2026: usa a melhor foto do Banco do modelo (conferida na regra nova, a menos usada); senão a do estoque
+  const doBanco = (await fotosDoModelo(m))[0]
+  if (doBanco) return montarPeca(m, { chave: PREFIXO + m.chave, foto: doBanco, formato: 'story', redes: [], quando: null, status: 'ideia', visual, semCena, etapa,
+    ...(quando ? { formato: quando.formato, redes: quando.formato === 'feed' ? SOCIAIS : [], quando: new Date(`${quando.dia}T${quando.hora}:00-03:00`).toISOString() } : {}) })
   if (!m.foto || m.fotoOk === false) throw new Error('Máquina sem foto certa. Toque em "Trocar foto" e escolha uma foto dela.')
   if (m.fotoOk === null) {   // ainda não conferida: confere agora (não gera post com foto de sala de estar)
     const v = await fotoEDaMaquina(m.foto, m.nome, m.descricao)
@@ -144,7 +149,12 @@ async function montarPeca(m: MaquinaEstoque, o: {
 }): Promise<string> {
   try {
     // 03/12/2026 (trava de cultura): sem compatibilidade confirmada, não gera (erro "Sem cultura confirmada")
-    const regra = await regraDaMaquina(m.chave, m.nome, o.quando)
+    // 04/12/2026 (José: "gera os posts do estoque pra hoje"): só com a foto real (sem cena da IA) a lavoura não aparece
+    // na imagem, então a falta de confirmação não barra; o texto fica proibido de citar cultura.
+    const regra: Pick<Regra, 'texto' | 'textoEn' | 'avisoEpoca'> = await regraDaMaquina(m.chave, m.nome, o.quando).catch((e: Error) => {
+      if (o.semCena && /^Sem cultura confirmada/.test(e.message)) return { texto: 'Lavoura desta máquina ainda não confirmada: NÃO cite cultura, lavoura nem época de uso; fale só da máquina e do que ela resolve.', textoEn: '', avisoEpoca: null }
+      throw e
+    })
     const { data: tit } = await sb.from('site_posts').select('titulo').eq('maquina', m.nome.slice(0, 120)).order('criado_em', { ascending: false }).limit(12)
     await o.etapa?.('texto')
     const ideia = await ideiaParaMaquina({ nome: m.nome, descricao: m.descricao, familia: m.familia, marca: m.marca, qtd: m.qtd, usada: m.usada },
@@ -163,18 +173,24 @@ async function montarPeca(m: MaquinaEstoque, o: {
       cena: await guardarCena(o.semCena ? base : await montarCenaMaquina(base, ideia.cena, o.angulo, regra.texto, regra.textoEn)), data: null,
       titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
       paleta: visual.paleta, posicao: o.semCena ? 'alto' : visual.posicao, estilo: o.semCena ? 'quadro' : visual.estilo, foto_url: o.foto.url, foto_id: o.foto.id || null, cena_pedido: ideia.cena.slice(0, 1000),
+      ...(o.semCena ? { encaixe: 'inteira' as const } : {}),
     }
     await o.etapa?.('conferindo')
-    const pecas = await gerarPecas(camadas)
+    // 04/12/2026: diretor de arte; foto real (sem cena da IA) só nos modelos com quadro/faixa, sempre inteira
+    const rev = await pecasRevisadas(camadas, { formato: o.formato, legenda: ideia.legenda, assunto: `${m.nome} (${m.qtd} un. no estoque)${o.tema ? `, tema: ${o.tema}` : ''}`, estilos: o.semCena ? ['quadro', 'faixa'] : undefined })
+    const pecas = rev.pecas
+    Object.assign(camadas, rev.camadas)
+    const status = rev.revisao.aprovado ? o.status : 'ideia'
     const midia: Record<string, string> = { feed: pecas.feed, vertical: pecas.vertical, ...(pecas.video && o.formato === 'feed' ? { video: pecas.video } : {}), stories: 'instagram,facebook' }
     const notas = [
-      `Criado pelo robô das máquinas do estoque (${m.nome}, ${m.qtd} un., ${m.dias} dias no estoque)${o.tema ? `, tema: ${o.tema}` : ''}.${o.status === 'pronto' ? ' Sai sozinho na hora marcada; apague ou edite se algo estiver errado.' : ' Confira antes de marcar Pronto.'}`,
+      notaDaRevisao(rev.revisao),
+      `Criado pelo robô das máquinas do estoque (${m.nome}, ${m.qtd} un., ${m.dias} dias no estoque)${o.tema ? `, tema: ${o.tema}` : ''}.${status === 'pronto' ? ' Sai sozinho na hora marcada; apague ou edite se algo estiver errado.' : ' Confira antes de marcar Pronto.'}`,
       // 03/12/2026: aviso de época (fora da janela de uso) só avisa, não bloqueia
       [regra.avisoEpoca, ...ideia.confirmar].filter(Boolean).length ? `Conferir:\n${[regra.avisoEpoca, ...ideia.confirmar].filter(Boolean).map((c) => `- ${c}`).join('\n')}` : '',
     ].filter(Boolean).join('\n\n')
     const { data: p, error } = await sb.from('site_posts').insert({
       titulo: ideia.titulo.slice(0, 120), legenda: `${ideia.legenda.trim()}\n\n${ideia.hashtags.join(' ')}`.slice(0, 5000),
-      redes: o.redes, formato: o.formato === 'story' ? 'story' : 'feed', midia, quando: o.quando, status: o.status, resultado: {}, notas,
+      redes: o.redes, formato: o.formato === 'story' ? 'story' : 'feed', midia, quando: o.quando, status, resultado: {}, notas,
       arte: camadas, etiqueta_tipo: 'maquina', gente_real: false, gancho: 'outro', maquina: m.nome.slice(0, 120), criado_por: 'Robô de posts', atualizado_por: 'Robô de posts',
     }).select('id').single()
     if (error) throw new Error(`criar o post: ${error.message}`)
@@ -254,37 +270,120 @@ const somarDias = (dia: string, n: number) => new Date(new Date(`${dia}T12:00:00
 // toda foto conferida de máquina do estoque entra no Banco de fotos (origem_id "estoque:<modelo>"), até 3 por modelo,
 // de ângulos diferentes. Os stories giram entre elas.
 const ORIGEM = (chave: string) => `estoque:${chave}`
+/** Fotos boas do modelo no Banco (nota ≥ 2; as reprovadas ficam com nota 1), a menos usada primeiro. */
 async function fotosDoModelo(m: MaquinaEstoque): Promise<{ url: string; id: string }[]> {
-  const { data } = await sb.from('mkt_fotos').select('id, url, usada_em').eq('origem_id', ORIGEM(m.chave)).order('usada_em').order('criado_em')
+  const { data } = await sb.from('mkt_fotos').select('id, url, usada_em').eq('origem_id', ORIGEM(m.chave)).gte('nota', 2).order('usada_em').order('criado_em')
   return ((data || []) as { id: string; url: string }[]).map((f) => ({ id: f.id, url: f.url }))
 }
-async function guardarNoBanco(chave: string, nome: string, url: string, descricao: string) {
+async function guardarNoBanco(chave: string, nome: string, url: string, descricao: string, extra: { cenario?: string; qualidade?: number } = {}) {
   const { data: tem } = await sb.from('mkt_fotos').select('id').eq('origem_id', ORIGEM(chave)).eq('url', url).maybeSingle()
   if (tem) return
   const { error } = await sb.from('mkt_fotos').insert({
     url, miniatura: url, origem: 'envio', origem_id: ORIGEM(chave), origem_titulo: `Estoque: ${nome}`, descricao: descricao.slice(0, 300),
-    etiquetas: ['implemento', 'estoque'], modelo: nome.slice(0, 120), nota: 4, ia_status: 'ok', criado_por: 'Estoque (Omie)',
+    etiquetas: ['implemento', 'estoque', `conf${VERSAO_CONF}`, ...(extra.cenario ? [extra.cenario] : [])], modelo: nome.slice(0, 120),
+    nota: extra.qualidade != null && extra.qualidade >= 8 ? 5 : 4, ia_status: 'ok', criado_por: 'Estoque (Omie)',
   })
   if (error) console.warn('[maquinas] banco de fotos:', error.message)
 }
-/** Até 3 fotos conferidas por modelo: completa com opções do Bing (de outro ângulo) que a IA aprovar. */
-async function completarAngulos(chave: string, nome: string, descricao: string, marca: string, jaTem: number) {
-  if (jaTem >= 3) return
-  let falta = 3 - jaTem
-  for (const o of (await buscarOpcoesFoto(termoFoto(descricao, marca), 10)).slice(0, 6)) {
-    if (falta <= 0) break
-    const v = await fotoEDaMaquina(o.miniatura, nome, descricao).catch(() => ({ ok: false, motivo: '' }))
-    if (!v.ok) continue
-    // guarda no armazenamento do portal (a original de outro site pode sumir ou bloquear)
-    const b = await fetch(o.original, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10_000) }).then(async (r) => (r.ok && /^image\//.test(r.headers.get('content-type') || '') ? { buf: Buffer.from(await r.arrayBuffer()), tipo: r.headers.get('content-type')!.split(';')[0] } : null)).catch(() => null)
-      || await fetch(o.miniatura).then(async (r) => (r.ok ? { buf: Buffer.from(await r.arrayBuffer()), tipo: 'image/jpeg' } : null)).catch(() => null)
-    if (!b || b.buf.length < 6000) continue
-    const caminho = `estoque/${chave.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.${b.tipo.includes('png') ? 'png' : 'jpg'}`
-    const up = await sb.storage.from('fotos-maquinas').upload(caminho, b.buf, { contentType: b.tipo, upsert: true })
-    if (up.error) continue
-    await guardarNoBanco(chave, nome, sb.storage.from('fotos-maquinas').getPublicUrl(caminho).data.publicUrl, v.motivo)
-    falta--
+
+// 04/12/2026 (José: "pesquisar fotos desses implementos, pois nós somos revendedores, temos autorização, porém eles não
+// têm um banco de dados para nos enviar; só não pode aparecer trator de outras marcas"): até FOTOS_POR_MODELO fotos boas
+// por modelo. Confere de novo as do Banco (regra nova da marca) e procura com vários termos (catálogo, em campo,
+// trabalhando). Só guarda foto grande (≥ 700 px), da máquina inteira, sem trator de outra marca.
+const FOTOS_POR_MODELO = Math.max(1, Math.min(8, Number(process.env.MARKETING_FOTOS_POR_MODELO) || 4))
+const baixarImagem = (u: string) => fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(12_000) })
+  .then(async (r) => (r.ok && /^image\//.test(r.headers.get('content-type') || '') ? { buf: Buffer.from(await r.arrayBuffer()), tipo: r.headers.get('content-type')!.split(';')[0] } : null)).catch(() => null)
+
+/** 04/12/2026: links de foto do equipamento achados pela busca na web da OpenAI (sites do fabricante e de revendas).
+ *  A busca de imagem do Bing que o portal usava devolvia capa de filme e cartão do Canva para "motobomba"/"plantadeira".
+ *  O link pode estar errado ou morto: quem decide é o download + a conferência (fotoEDaMaquina). */
+async function fotosNaWeb(m: Pick<MaquinaEstoque, 'nome' | 'descricao' | 'marca'>): Promise<{ original: string; pagina: string }[]> {
+  if (!process.env.OPENAI_API_KEY) return []
+  const modelo = process.env.MARKETING_IA_RESERVA && process.env.MARKETING_IA_RESERVA !== 'off' ? process.env.MARKETING_IA_RESERVA : 'gpt-5.5'
+  const pedido = [
+    `Equipamento agrícola no estoque de uma revenda autorizada: "${m.nome}". Descrição no sistema (abreviada): ${m.descricao.slice(0, 200)}.${m.marca ? ` Marca no cadastro: ${m.marca}.` : ''}`,
+    'Descubra que equipamento é (fabricante, tipo e modelo; corrija a abreviação do sistema) e pesquise na web páginas do FABRICANTE e de revendas/lojas que mostram esse modelo.',
+    'Devolva até 10 URLs DIRETAS de imagem (arquivo .jpg/.jpeg/.png/.webp, de preferência grande) que mostrem ESTE equipamento: foto de produto do fabricante e fotos dele trabalhando no campo.',
+    'Evite fotos em que apareça trator que não seja Mahindra. Não invente URL: só links que você viu nas páginas. Em "pagina", a página onde a imagem está.',
+  ].join('\n')
+  for (let tentativa = 0; tentativa < 3; tentativa++) try {
+    const r = await fetch('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: modelo, tools: [{ type: 'web_search' }], input: pedido,
+        text: { format: { type: 'json_schema', name: 'fotos_web', strict: true, schema: {
+          type: 'object', additionalProperties: false, required: ['equipamento', 'imagens'],
+          properties: {
+            equipamento: { type: 'string' },
+            imagens: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['url', 'pagina'], properties: { url: { type: 'string' }, pagina: { type: 'string' } } } },
+          },
+        } } },
+      }),
+      signal: AbortSignal.timeout(240_000),
+    })
+    const j = (await r.json().catch(() => ({}))) as { output?: { type: string; content?: { type: string; text?: string }[] }[]; error?: { message?: string } }
+    if (r.status === 429 && tentativa < 2) {
+      // limite por minuto da OpenAI (a busca na web gasta muitos tokens): espera o que ela pede e tenta de novo
+      const s = Number(j.error?.message?.match(/try again in ([\d.]+)s/)?.[1]) || 20
+      await new Promise((ok) => setTimeout(ok, (s + 2) * 1000)); continue
+    }
+    if (!r.ok) { console.warn('[fotos] busca na web:', j.error?.message || r.status); return [] }
+    const txt = (j.output || []).filter((o) => o.type === 'message').flatMap((o) => o.content || []).find((c) => c.type === 'output_text')?.text
+    if (!txt) return []
+    const res = JSON.parse(txt) as { equipamento: string; imagens: { url: string; pagina: string }[] }
+    console.log(`[fotos] ${m.nome} = ${res.equipamento} · ${res.imagens.length} link(s)`)
+    return res.imagens.filter((x) => /^https:\/\//.test(x.url)).map((x) => ({ original: x.url, pagina: x.pagina }))
+  } catch (e) { console.warn('[fotos] busca na web:', (e as Error).message); return [] }
+  return []
+}
+
+export async function pesquisarFotos(m: Pick<MaquinaEstoque, 'chave' | 'nome' | 'descricao' | 'marca'>, o: { maxConferir?: number } = {}): Promise<{ boas: number; novas: number; reprovadas: string[] }> {
+  const sharp = (await import('sharp')).default
+  const reprovadas: string[] = []
+  // 1) as que já estão no Banco e foram conferidas na regra antiga
+  const { data: ja } = await sb.from('mkt_fotos').select('id, url, etiquetas, nota').eq('origem_id', ORIGEM(m.chave))
+  let boas = 0
+  for (const f of (ja || []) as { id: string; url: string; etiquetas: string[] | null; nota: number | null }[]) {
+    if ((f.nota ?? 3) < 2) continue
+    if ((f.etiquetas || []).includes(`conf${VERSAO_CONF}`)) { boas++; continue }
+    const bytes = await baixarImagem(f.url)
+    if (!bytes) continue   // não abriu agora: tenta na próxima rodada (não reprova por erro de conexão)
+    const v = await fotoEDaMaquina(bytes.buf, m.nome, m.descricao).catch(() => null)
+    if (!v) continue
+    if (v.ok) { boas++; await sb.from('mkt_fotos').update({ etiquetas: [...new Set([...(f.etiquetas || []), `conf${VERSAO_CONF}`, ...(v.cenario ? [v.cenario] : [])])] }).eq('id', f.id) }
+    else { reprovadas.push(v.motivo); await sb.from('mkt_fotos').update({ nota: 1, descricao: `Reprovada (04/12): ${v.motivo}`.slice(0, 300) }).eq('id', f.id) }
   }
+  // 2) procura novas
+  let novas = 0, olhadas = 0
+  const maxConferir = o.maxConferir ?? 14
+  // fontes: busca na web (fabricante e revendas); o Bing só entra se a web não trouxe nada
+  const daWeb = await fotosNaWeb(m)
+  const fontes = daWeb.length ? [daWeb] : [await buscarOpcoesFoto(termoFoto(m.descricao, m.marca), 12).catch(() => [])]
+  const vistas = new Set(((ja || []) as { url: string }[]).map((f) => f.url))
+  for (const opcoes of fontes) {
+    if (boas >= FOTOS_POR_MODELO || olhadas >= maxConferir) break
+    for (const op of opcoes.slice(0, 12)) {
+      if (boas >= FOTOS_POR_MODELO || olhadas >= maxConferir) break
+      if (vistas.has(op.original)) continue
+      vistas.add(op.original)
+      // baixa primeiro: foto pequena nem vale a conferência
+      const b = await baixarImagem(op.original)
+      if (!b || b.buf.length < 15000) continue
+      const meta = await sharp(b.buf, { failOn: 'none' }).metadata().catch(() => null)
+      if (!meta?.width || Math.max(meta.width, meta.height || 0) < 700) continue
+      olhadas++
+      const v = await fotoEDaMaquina(b.buf, m.nome, m.descricao).catch(() => null)
+      if (!v?.ok) { if (v?.motivo) reprovadas.push(v.motivo); continue }
+      // guarda no armazenamento do portal (a original de outro site pode sumir ou bloquear)
+      const caminho = `estoque/${m.chave.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.${b.tipo.includes('png') ? 'png' : 'jpg'}`
+      const up = await sb.storage.from('fotos-maquinas').upload(caminho, b.buf, { contentType: b.tipo, upsert: true })
+      if (up.error) continue
+      await guardarNoBanco(m.chave, m.nome, sb.storage.from('fotos-maquinas').getPublicUrl(caminho).data.publicUrl, v.motivo, v)
+      boas++; novas++
+    }
+  }
+  return { boas, novas, reprovadas }
 }
 
 /** Agendador: confere as fotos novas e guarda no Banco de fotos. Post de feed por máquina saiu (02/12: estoque só
@@ -307,43 +406,71 @@ export async function rodarMaquinas(max = Math.max(1, Math.min(10, Number(proces
 }
 
 // ------------------------------------------------------------------ conferência das fotos
-type Veredito = { ok: boolean; motivo: string; em: string }
+type Veredito = { ok: boolean; motivo: string; em: string; v?: number }
 const AREA_CONF = 'mkt_fotos_conferidas'
+/** Só valem as conferidas na versão atual (VERSAO_CONF): as antigas não olhavam a marca do trator e são olhadas de novo. */
 async function lerConferidas(): Promise<Record<string, Veredito>> {
   const { data } = await sb.from('empresa_painel').select('dados').eq('area', AREA_CONF).maybeSingle()
-  return ((data?.dados as Record<string, Veredito> | null) || {})
+  return Object.fromEntries(Object.entries((data?.dados as Record<string, Veredito> | null) || {}).filter(([, x]) => x.v === VERSAO_CONF))
 }
 async function gravarConferidas(c: Record<string, Veredito>) {
+  for (const x of Object.values(c)) x.v = VERSAO_CONF
   const { error } = await sb.from('empresa_painel').upsert({ area: AREA_CONF, dados: c, calculado_em: new Date().toISOString(), erro: null }, { onConflict: 'area' })
   if (error) console.warn('[maquinas] conferidas:', error.message)
 }
 
 let cliente: Anthropic | null = null
 const ia = () => (cliente ??= new Anthropic())
-const MOLDE_FOTO = { type: 'object', properties: { ok: { type: 'boolean' }, motivo: { type: 'string' } }, required: ['ok', 'motivo'], additionalProperties: false } as const
+const MOLDE_FOTO = {
+  type: 'object',
+  properties: {
+    e_a_maquina: { type: 'boolean' }, outra_marca: { type: 'boolean' }, inteira: { type: 'boolean' },
+    qualidade: { type: 'number' }, cenario: { type: 'string', enum: ['catalogo', 'campo', 'patio', 'outro'] }, motivo: { type: 'string' },
+  },
+  required: ['e_a_maquina', 'outra_marca', 'inteira', 'qualidade', 'cenario', 'motivo'], additionalProperties: false,
+} as const
+export type VereditoFoto = { ok: boolean; motivo: string; cenario?: string; qualidade?: number }
+/** Versão da conferência: foto conferida numa versão antiga é olhada de novo (04/12: entrou a regra da marca). */
+const VERSAO_CONF = 2
 
-/** A IA olha a foto: é esta máquina (ou uma igual do mesmo tipo/modelo)? */
-export async function fotoEDaMaquina(url: string, nome: string, descricao: string): Promise<{ ok: boolean; motivo: string }> {
+/** A IA olha a foto: é esta máquina (ou uma igual do mesmo tipo/modelo)? 04/12/2026 (José: "pesquisar fotos desses
+ *  implementos ... só não pode aparecer trator de outras marcas"): reprova também trator que não seja Mahindra,
+ *  máquina cortada e foto ruim. */
+export async function fotoEDaMaquina(urlOuBytes: string | Buffer, nome: string, descricao: string): Promise<VereditoFoto> {
+  // 04/12/2026: com os bytes na mão a IA não precisa baixar (a de reserva falhava em sites que bloqueiam)
+  const sharp = (await import('sharp')).default
+  const url = typeof urlOuBytes === 'string' ? urlOuBytes
+    : `data:image/jpeg;base64,${(await sharp(urlOuBytes, { failOn: 'none' }).rotate().resize(1024, 1024, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()).toString('base64')}`
+  const fonte = url.startsWith('data:')
+    ? { type: 'base64' as const, media_type: 'image/jpeg' as const, data: url.slice(url.indexOf(',') + 1) }
+    : { type: 'url' as const, url }
   const texto = [
-    `Esta foto vai num post de venda da máquina "${nome}" (descrição no sistema: ${descricao.slice(0, 200)}).`,
-    'ok = true só se a foto mostra claramente essa máquina/implemento (o mesmo tipo de equipamento e, se der para ver, a mesma marca/modelo), inteira ou quase, sem ser cartaz, catálogo cheio de texto, peça solta ou outro equipamento.',
-    'ok = false se for outra coisa (casa, pessoa, cartaz, logo, outro tipo de máquina) ou se não dá para reconhecer. motivo: uma frase curta em português.',
+    `Esta foto vai num post de venda da máquina "${nome}" (descrição no sistema: ${descricao.slice(0, 200)}). A Nova Tratores é revenda autorizada da marca do implemento e concessionária Mahindra.`,
+    'e_a_maquina: a foto mostra claramente essa máquina/implemento (o mesmo tipo de equipamento e, se der para ver, a mesma marca/modelo); false se for outra coisa (casa, pessoa, cartaz, logo, peça solta, outro equipamento) ou se não dá para reconhecer.',
+    'outra_marca: aparece algum TRATOR que não seja Mahindra (New Holland azul, John Deere verde/amarelo, Massey Ferguson, Valtra, Case, Ford, Fendt...)? Trator vermelho sem marca visível que não pareça Mahindra também conta. Implemento de outra marca NÃO conta (só trator).',
+    'inteira: a máquina aparece inteira ou quase (nada importante cortado pela borda).',
+    'qualidade: 0 a 10 para post profissional (nítida, bem iluminada, sem marca d\'água grande, sem texto/catálogo por cima, boa resolução).',
+    'cenario: catalogo (fundo liso de estúdio) · campo (trabalhando na lavoura/pasto) · patio (parada em pátio/loja/feira) · outro.',
+    'motivo: uma frase curta em português.',
   ].join('\n')
-  let txt: string | undefined
+  type R = { e_a_maquina: boolean; outra_marca: boolean; inteira: boolean; qualidade: number; cenario: string; motivo: string }
+  let r: R
   try {
-    const r = await ia().messages.create({
-      model: process.env.MARKETING_IA_MODELO || 'claude-opus-5-5', max_tokens: 400,
+    const resp = await ia().messages.create({
+      model: process.env.MARKETING_IA_MODELO || 'claude-opus-5-5', max_tokens: 500,
       output_config: { format: { type: 'json_schema', schema: MOLDE_FOTO as unknown as Record<string, unknown> } },
-      messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'url', url } }, { type: 'text', text: texto }] }],
+      messages: [{ role: 'user', content: [{ type: 'image', source: fonte }, { type: 'text', text: texto }] }],
     })
-    txt = r.content.find((b) => b.type === 'text')?.text
+    const txt = resp.content.find((b) => b.type === 'text')?.text
+    if (!txt) return { ok: false, motivo: 'a IA não respondeu' }
+    r = JSON.parse(txt) as R
   } catch (e) {
     // limite da Anthropic (02/12/2026): a IA de reserva olha a mesma foto
     if (!caiNaReserva(e)) throw e
-    return jsonPelaReserva<{ ok: boolean; motivo: string }>({ pedido: texto, imagem: url, molde: MOLDE_FOTO as unknown as Record<string, unknown>, nome: 'foto_confere' })
+    r = await jsonPelaReserva<R>({ pedido: texto, imagem: url, molde: MOLDE_FOTO as unknown as Record<string, unknown>, nome: 'foto_confere' })
   }
-  if (!txt) return { ok: false, motivo: 'a IA não respondeu' }
-  return JSON.parse(txt) as { ok: boolean; motivo: string }
+  const motivo = !r.e_a_maquina ? r.motivo : r.outra_marca ? `aparece trator de outra marca (${r.motivo})` : !r.inteira ? `máquina cortada (${r.motivo})` : r.qualidade < 6 ? `foto fraca, nota ${r.qualidade} (${r.motivo})` : r.motivo
+  return { ok: r.e_a_maquina && !r.outra_marca && r.inteira && r.qualidade >= 6, motivo, cenario: r.cenario, qualidade: r.qualidade }
 }
 
 /** Confere as fotos ainda não olhadas; troca as erradas por uma certa da internet. Devolve um resumo curto. */
@@ -358,14 +485,14 @@ export async function conferirFotos(max = 12): Promise<string> {
     try {
       const v = await fotoEDaMaquina(it.imagem_url, nome, it.descricao)
       conf[it.imagem_url] = { ...v, em: new Date().toISOString() }
-      if (v.ok) { certas++; await guardarNoBanco(slug(termoFoto(it.descricao, null)), nome, it.imagem_url, v.motivo); continue }
+      if (v.ok) { certas++; await guardarNoBanco(slug(termoFoto(it.descricao, null)), nome, it.imagem_url, v.motivo, v); continue }
       // errada: procura outra e confere (olha a miniatura do Bing, que sempre abre; guarda a original)
       let achou: string | null = null
       for (const o of (await buscarOpcoesFoto(termoFoto(it.descricao, it.marca), 8)).slice(0, 5)) {
-        const w = await fotoEDaMaquina(o.miniatura, nome, it.descricao).catch(() => ({ ok: false, motivo: '' }))
+        const w: VereditoFoto = await fotoEDaMaquina(o.miniatura, nome, it.descricao).catch(() => ({ ok: false, motivo: '' }))
         if (!w.ok) continue
         achou = await guardarFoto(it.codigo_produto, it.conta_omie, o.original, o.miniatura)
-        if (achou) { conf[achou] = { ok: true, motivo: w.motivo, em: new Date().toISOString() }; await guardarNoBanco(slug(termoFoto(it.descricao, null)), nome, achou, w.motivo); break }
+        if (achou) { conf[achou] = { ok: true, motivo: w.motivo, em: new Date().toISOString() }; await guardarNoBanco(slug(termoFoto(it.descricao, null)), nome, achou, w.motivo, w); break }
       }
       if (achou) { trocadas++; mudou = true } else sem++
     } catch (e) { console.warn('[maquinas] conferir foto:', it.descricao.slice(0, 40), (e as Error).message) }
@@ -379,8 +506,8 @@ export async function conferirFotos(max = 12): Promise<string> {
     if (completou >= 4) break
     const tem = await fotosDoModelo(m)
     if (!tem.length && m.foto) await guardarNoBanco(m.chave, m.nome, m.foto, 'foto do estoque')
-    if (tem.length >= 3) continue
-    await completarAngulos(m.chave, m.nome, m.descricao, m.marca, Math.max(1, tem.length)).catch((e) => console.warn('[maquinas] ângulos:', (e as Error).message))
+    if (tem.length >= FOTOS_POR_MODELO) continue
+    await pesquisarFotos(m, { maxConferir: 8 }).catch((e) => console.warn('[maquinas] pesquisar fotos:', (e as Error).message))
     completou++
   }
   return itens.length ? `${certas} certa(s), ${trocadas} trocada(s), ${sem} sem foto boa` : ''
