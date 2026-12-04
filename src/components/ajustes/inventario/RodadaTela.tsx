@@ -88,7 +88,7 @@ const COLUNAS_BASE: ColunaTabela<Item>[] = [
   { chave: 'saldo', titulo: 'Saldo Omie', ordem: (i) => saldoDoItem(i), direita: true, render: nadaRender },
   { chave: 'contado', titulo: 'Contado', ordem: (i) => i.qtd_contada, valores: (i) => [i.qtd_contada == null ? '' : fmtNum(i.qtd_contada)], direita: true, render: nadaRender },
   { chave: 'diferenca', titulo: 'Diferença', ordem: (i) => diferenca(i), valores: (i) => [situacaoDiferenca(i)], direita: true, render: nadaRender },
-  { chave: 'explicacao', titulo: 'Explicação', ordem: (i) => i.observacao, valores: (i) => [(i.observacao || '').trim() ? 'Com explicação' : ''], render: nadaRender },
+  { chave: 'explicacao', titulo: 'Explicação', ordem: (i) => i.observacao ?? null, valores: (i) => [(i.observacao || '').trim() ? 'Com explicação' : ''], render: nadaRender },
   { chave: 'docs', titulo: 'Docs', ordem: () => null, semFiltro: true, semOrdem: true, render: nadaRender },
   { chave: 'decisao', titulo: 'Decisão', ordem: (i) => situacaoDecisao(i), render: nadaRender },
 ];
