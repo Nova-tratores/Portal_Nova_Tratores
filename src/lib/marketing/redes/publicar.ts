@@ -173,7 +173,8 @@ async function avisarQuemPediu(post: Linha, tentou: Alvo[], resultado: Record<st
  *  o mesmo. */
 export async function postarAgendados(agora = new Date()): Promise<{ resumo: string }> {
   const { data, error } = await sb.from('site_posts').select('*')
-    .eq('status', 'pronto').lte('quando', agora.toISOString()).gte('quando', new Date(agora.getTime() - 12 * 3600_000).toISOString()).limit(10)
+    .eq('status', 'pronto').lte('quando', agora.toISOString()).gte('quando', new Date(agora.getTime() - 12 * 3600_000).toISOString())
+    .order('quando', { ascending: true }).limit(10)   // sequência de stories sai na ordem, mesmo aprovada toda de uma vez
   if (error) throw new Error(error.message)
   // 04/12/2026: post sem as aprovações espera (continua Pronto; sai na próxima rodada depois de aprovado, até 12 h)
   const daMeta = ((data || []) as Linha[]).filter((p) => !('aprovacoes' in p && faltamDoPost(p)) && alvosDo(p).meta.some((x) => !((p.resultado || {}) as Record<string, Res>)[x]?.ok))

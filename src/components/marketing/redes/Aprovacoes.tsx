@@ -6,7 +6,7 @@
 // =============================================================================
 import { useEffect, useRef, useState } from 'react';
 import { fetchAuth } from '@/lib/auth/client';
-import { APROVADORES, MIN_APROVACOES, ehAprovador, faltamAprovacoes, situacaoDosAprovadores } from '@/lib/marketing/redes/aprovacao';
+import { APROVACAO_DESLIGADA_ATE, APROVADORES, MIN_APROVACOES, aprovacaoDesligada, ehAprovador, faltamAprovacoes, situacaoDosAprovadores } from '@/lib/marketing/redes/aprovacao';
 import { ATENCAO, BOM, NEUTRO, Secao, T2, T3, bt, ic } from './np';
 
 const FUSO = 'America/Sao_Paulo';
@@ -44,6 +44,11 @@ export default function Aprovacoes({ postId, aprovacoes, eu, onMudou, doChat }: 
   // 04/12/2026: post pedido pelo Chatwoot passou pela verificação da foto e não precisa de aprovação
   if (doChat) return (
     <Secao icone="fa-comment-dots" titulo="Aprovação" sub="Veio do Chatwoot: um funcionário pediu pelo chat e a foto passou na verificação. Não precisa de aprovação."><span /></Secao>
+  );
+  // 04/12/2026 (José: "tira a autorização por um período"): enquanto desligada, o post sai sem esperar ninguém
+  if (aprovacaoDesligada()) return (
+    <Secao icone="fa-user-check" titulo="Aprovação"
+      sub={`Aprovação desligada até ${APROVACAO_DESLIGADA_ATE.split('-').reverse().slice(0, 2).join('/')}: o post sai no horário sem esperar ninguém.`}><span /></Secao>
   );
   return (
     <Secao icone="fa-user-check" titulo="Aprovação"

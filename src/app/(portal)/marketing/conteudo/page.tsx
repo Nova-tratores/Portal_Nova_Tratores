@@ -16,6 +16,7 @@ import { ATENCAO, AZUL, BOM, Campo, MARCA, NEUTRO, SUP2, Secao, T1, T2, T3, Volt
 import ReferenciasDaData from '@/components/marketing/redes/ReferenciasDaData';
 import MaquinasEstoque from '@/components/marketing/redes/MaquinasEstoque';
 import Aprovacoes from '@/components/marketing/redes/Aprovacoes';
+import EnviarFoto from '@/components/marketing/redes/EnviarFoto';
 import RevisaoDesigner from '@/components/marketing/redes/RevisaoDesigner';
 import { MIN_APROVACOES, dispensaAprovacao, faltamDoPost, quemAprovou } from '@/lib/marketing/redes/aprovacao';
 import CriarPost, { type InicioCriar } from '@/components/marketing/redes/CriarPost';
@@ -1018,6 +1019,29 @@ export default function CalendarioRedes() {
       carregar();
     } finally { setGerandoVaga((g) => g.filter((x) => x !== k)); }
   }
+  // 04/12/2026 (José: "um sinal de mais para a gente selecionar um story de algo já pronto, aí abre para editar"):
+  // cada arte pronta enviada vira um story (Instagram + Facebook) em rascunho neste dia, na ordem escolhida, de 3 em 3
+  // min; o primeiro abre no editor. Continua passando pela aprovação como qualquer post.
+  async function storiesProntos(dia: string, urls: string[]) {
+    setErroVaga('');
+    const agoraMin = (() => { const [h, m] = new Date().toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }).split(':').map(Number); return h * 60 + m; })();
+    const inicio = dia === hoje() ? Math.min(23 * 60 + 30, Math.ceil((agoraMin + 10) / 5) * 5) : 9 * 60;   // hoje: daqui a uns 10 min; outro dia: 9h
+    const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+    let primeiro: string | null = null;
+    for (const [i, url] of urls.entries()) {
+      const res = await fetchAuth('/api/marketing/posts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        titulo: urls.length > 1 ? `Story pronto ${i + 1}/${urls.length}` : 'Story pronto', legenda: '', redes: [], formato: 'story',
+        midia: { vertical: url, stories: 'instagram,facebook' }, quando: `${dia}T${hhmm(Math.min(23 * 60 + 59, inicio + i * 3))}:00-03:00`,
+        status: 'rascunho', etiqueta_tipo: 'maquina', gancho: 'outro', gente_real: false,
+        notas: urls.length > 1 ? `Sequência de ${urls.length} stories com arte pronta (sai nesta ordem).` : 'Story com arte pronta.',
+      }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) { setErroVaga(j.erro || 'Não consegui criar o story.'); break; }
+      primeiro = primeiro || String(j.post.id);
+    }
+    await carregar();
+    if (primeiro) { setMesAberto(false); abriuAqui.current = true; ir({ post: primeiro, novo: null, promo: null }); window.scrollTo({ top: 0 }); }
+  }
   function hojePorHora() {
     const dia = diaVisto, ehHoje = dia === hoje(), jaFoi = dia < hoje();
     const doDia = (porDia.get(dia) || []).filter((p) => p.quando).sort((a, b) => a.quando!.localeCompare(b.quando!));
@@ -1048,6 +1072,7 @@ export default function CalendarioRedes() {
           <button type="button" style={bt(NEUTRO)} onClick={() => { setDiaVisto(somaDias(dia, -1)); setAbertoHoje(null); }}>{ic('fa-chevron-left')}{ehHoje ? 'Ontem' : 'Dia anterior'}</button>
           {!ehHoje && <button type="button" style={bt(MARCA, true)} onClick={() => { setDiaVisto(hoje()); setAbertoHoje(null); }}>{ic('fa-location-crosshairs')}Hoje</button>}
           <button type="button" style={bt(NEUTRO)} onClick={() => { setDiaVisto(somaDias(dia, 1)); setAbertoHoje(null); }}>{ehHoje ? 'Amanhã' : 'Próximo dia'}{ic('fa-chevron-right')}</button>
+          {podeEditar && !jaFoi && <EnviarFoto pasta="posts" varias rotulo="Story pronto" icone="fa-plus" cor={MARCA} onEnviada={(urls) => storiesProntos(dia, urls)} />}
           {podeEditar && !jaFoi && (() => {
             const daPraRegerar = doDia.filter((p) => !['publicado', 'parcial'].includes(p.status) && !regerando[p.id] && (!ehHoje || horaDe(p.quando!) > agoraReal));
             const n = Object.keys(regerando).filter((id) => doDia.some((p) => p.id === id)).length;

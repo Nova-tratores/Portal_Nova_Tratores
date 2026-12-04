@@ -42,7 +42,12 @@ export const faltamAprovacoes = (v: unknown) => Math.max(0, MIN_APROVACOES - que
 
 /** 04/12/2026 (José: "esses posts não precisam de aprovação, que vêm do Chatwoot"): post pelo chat (já passou pela
  *  verificação da foto e foi pedido por um funcionário) não espera aprovação. */
-export const dispensaAprovacao = (p: { origem_ref?: unknown }) => String(p.origem_ref || '').startsWith('chatwoot:')
+export const dispensaAprovacao = (p: { origem_ref?: unknown }) => aprovacaoDesligada() || String(p.origem_ref || '').startsWith('chatwoot:')
+
+/** 04/12/2026 (José: "tira a autorização por um período"): até esta data (fim do dia, horário de Brasília) nenhum post
+ *  espera aprovação. Para religar antes, ponha uma data passada; para estender, uma data maior. */
+export const APROVACAO_DESLIGADA_ATE = '2026-12-11'
+export const aprovacaoDesligada = (agora = Date.now()) => agora <= new Date(`${APROVACAO_DESLIGADA_ATE}T23:59:59-03:00`).getTime()
 /** Faltam quantas aprovações para ESTE post (0 = pode sair; post do Chatwoot = 0). */
 export const faltamDoPost = (p: { aprovacoes?: unknown; origem_ref?: unknown }) => (dispensaAprovacao(p) ? 0 : faltamAprovacoes(p.aprovacoes))
 
