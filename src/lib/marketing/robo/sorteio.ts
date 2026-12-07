@@ -55,10 +55,11 @@ export async function postsRecentes(): Promise<Recente[]> {
 
 /** Sorteia o post de hoje evitando o que saiu nos últimos. `comTipo`/`comLugar`: só no dia comum (data e campanha já
  *  têm o assunto e o lugar delas). */
-export function sortearPost(r: Recente[], o: { comTipo: boolean; comLugar: boolean }): Sorteio {
+export function sortearPost(r: Recente[], o: { comTipo: boolean; comLugar: boolean; tipos?: TipoPost[] }): Sorteio {
   const ult = <K extends keyof Sorteio>(k: K, n: number) => r.slice(0, n).map((p) => p.sorteio?.[k]) as Sorteio[K][]
   return {
-    ...(o.comTipo ? { tipo: sortear(Object.keys(TIPOS) as TipoPost[], ult('tipo', 4)) } : {}),
+    // 07/12/2026 (José: informativos e ofertas do Mahindra): tipos = só estes (quarta = produto; seg/sex = sem produto)
+    ...(o.comTipo ? { tipo: sortear(o.tipos?.length ? o.tipos : (Object.keys(TIPOS) as TipoPost[]), ult('tipo', 4)) } : {}),
     abertura: sortear(Object.keys(ABERTURAS) as Abertura[], ult('abertura', 3)),
     hora: sortear(HORAS, ult('hora', 2)),
     ...(o.comLugar ? { lugar: sortear(LUGARES, ult('lugar', 3)) } : {}),

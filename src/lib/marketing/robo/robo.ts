@@ -20,7 +20,8 @@ import { PALETAS_EM_ORDEM, type Paleta } from './arte'
 import { guardarCena, type Camadas } from './camadas'
 import { notaDaRevisao, pecasRevisadas } from './diretorArte'
 import { ESTILOS_EM_ORDEM, type Estilo, type Posicao } from './paletas'
-import { blocoDoSorteio, postsRecentes, sortearPost, type Recente, type TipoPost } from './sorteio'
+import { TIPOS, blocoDoSorteio, postsRecentes, sortearPost, type Recente, type TipoPost } from './sorteio'
+import { listarFichas, type Ponto } from './pontosFortes'
 
 /** 03/12/2026: tipo sorteado → etiqueta do post (para medir depois qual tipo traz mais contato). */
 const ETIQUETA_DO_TIPO: Record<TipoPost, string> = {
@@ -111,6 +112,22 @@ async function vermelhoMantido(inteira: Buffer, recorte: Buffer): Promise<number
   return tudo < 50 ? 0 : (await conta(recorte)) / tudo
 }
 
+/** 07/12/2026 (quarta = oferta): o trator Mahindra da semana, em rodízio (o que está há mais tempo sem oferta), com um
+ *  ponto forte APROVADO da biblioteca (o menos usado). Sem biblioteca, devolve null e o post segue informativo de produto. */
+async function ofertaDaSemana(): Promise<{ modelo: string; ponto: Ponto | null } | null> {
+  const fichas = (await listarFichas().catch(() => [])).filter((f) => f.tipo === 'trator' && f.pontos.some((p) => p.situacao !== 'fora'))
+  if (!fichas.length) return null
+  const { data } = await sb.from('site_posts').select('maquina, legenda, criado_em').eq('criado_por', 'Robô de posts').like('maquina', 'Mahindra%').order('criado_em', { ascending: false }).limit(60)
+  const ult = new Map<string, number>(); ((data || []) as { maquina: string; criado_em: string }[]).forEach((p, i) => { if (!ult.has(p.maquina)) ult.set(p.maquina, i) })
+  const comAprovado = fichas.filter((f) => f.pontos.some((p) => p.situacao === 'aprovado'))
+  const pool = (comAprovado.length ? comAprovado : fichas).sort((a, b) => (ult.get(b.modelo) ?? 999) - (ult.get(a.modelo) ?? 999))
+  const f = pool[0]
+  const legendas = ((data || []) as { maquina: string; legenda: string | null }[]).filter((p) => p.maquina === f.modelo).map((p) => (p.legenda || '').toLowerCase()).join(' ')
+  const aprovados = f.pontos.filter((p) => p.situacao === 'aprovado')
+  const ponto = aprovados.find((p) => !legendas.includes(p.titulo.toLowerCase().split(' ')[0])) || aprovados[0] || null
+  return { modelo: f.modelo, ponto }
+}
+
 /** Foto de trator para a cena: combina com as etiquetas da ideia, é pouco usada e não saiu nos últimos posts. */
 async function escolherFoto(ideia: Ideia, evitar: string[]): Promise<Foto | null> {
   const { data } = await sb.from('mkt_fotos').select('id, url, etiquetas, usada_em, nota').contains('etiquetas', ['trator']).eq('ia_status', 'ok').limit(300)
@@ -135,8 +152,16 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
   await o.etapa?.('texto')
   // 03/12/2026 (guia "Posts automáticos"): o código sorteia tipo/abertura/cena/chamada; data e campanha já têm assunto e lugar
   const dia = vaga.tipo === 'dia'
-  const sorteio = sortearPost(ctx.historico, { comTipo: dia, comLugar: dia })
-  const c = { tecnicos: ctx.tecnicos, recentes: ctx.recentes, sorteio: blocoDoSorteio(sorteio, ctx.historico), extra: o.extra }
+  // 07/12/2026 (José: "uns informativos e outros oferecendo e mostrando vantagens"): ritmo fixo no dia comum.
+  // Quarta = OFERTA (um Mahindra da biblioteca + ponto forte aprovado); segunda e sexta = INFORMATIVO (sem 'produto').
+  const oferta = dia && semana(vaga.dia) === 3 ? await ofertaDaSemana() : null
+  const tipos = !dia ? undefined : semana(vaga.dia) === 3 ? ['produto' as const] : (Object.keys(TIPOS) as TipoPost[]).filter((t) => t !== 'produto')
+  const sorteio = sortearPost(ctx.historico, { comTipo: dia, comLugar: dia, tipos })
+  const extraOferta = oferta ? [
+    `POST DE OFERTA (quarta): mostre e ofereça o ${oferta.modelo}. Fale do benefício concreto para o produtor e chame para conversar com o vendedor no WhatsApp (pedir a ficha, ver o trator no pátio, simular consórcio). Sem preço.`,
+    oferta.ponto ? `Argumento principal (ponto forte APROVADO, do ${oferta.ponto.fonte}): "${oferta.ponto.titulo}": ${oferta.ponto.texto}${oferta.ponto.numero ? ` [${oferta.ponto.numero}]` : ''}. Use este número como está.` : 'Sem ponto forte aprovado para este modelo: fale do uso dele na região sem inventar número.',
+  ].join('\n') : ''
+  const c = { tecnicos: ctx.tecnicos, recentes: ctx.recentes, sorteio: blocoDoSorteio(sorteio, ctx.historico), extra: [o.extra, extraOferta].filter(Boolean).join('\n') || undefined }
   const ideia = vaga.tipo === 'data'
     ? await ideiaParaData(vaga.data!, c)
     : vaga.tipo === 'campanha'
@@ -157,7 +182,7 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
       redes: story ? [] : o.redes || SOCIAIS, formato: story ? 'story' : 'feed', midia: story ? { stories: 'instagram,facebook' } : {},
       quando: new Date(`${vaga.dia}T${o.hora || HORA}:00-03:00`).toISOString(), status: 'ideia', resultado: {},
       notas: `PAUTA: a arte é feita ${ARTE_ANTES} dias antes da data (até lá, mude o texto à vontade: a arte sai do texto que estiver aqui).\n\n${notasDoRobo(ideia, vaga)}`,
-      criado_por: 'Robô de posts', atualizado_por: 'Robô de posts', etiqueta_tipo: etiqueta, gente_real: false, gancho: 'outro', pauta,
+      criado_por: 'Robô de posts', atualizado_por: 'Robô de posts', etiqueta_tipo: etiqueta, gente_real: false, gancho: 'outro', pauta, ...(oferta ? { maquina: oferta.modelo } : {}),
     }).select('id').single()
     if (!r.error) { ctx.historico.unshift({ titulo: ideia.titulo, legenda: ideia.legenda, sorteio }); return { postId: String(r.data.id), ideia, fotoId: null as string | null } }
     if (!/pauta/.test(r.error.message)) throw new Error(`criar a pauta: ${r.error.message}`)
@@ -177,7 +202,7 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
   }
   // 03/12/2026: etiquetas completas, senão o ✓ "Postar" do calendário é recusado ("marque: gente real, gancho").
   // Cena do robô é montada (sem gente real); gancho = outro.
-  const etq = { etiqueta_tipo: etiqueta, gente_real: false, gancho: 'outro' }
+  const etq = { etiqueta_tipo: etiqueta, gente_real: false, gancho: 'outro', ...(oferta ? { maquina: oferta.modelo } : {}) }
   let r = await sb.from('site_posts').insert({ ...post, arte: camadas, ...etq }).select('id').single()
   // SQL da Fase 4 (etiqueta_tipo) ou das camadas (arte) ainda não rodou: grava sem a coluna que falta
   if (r.error && /etiqueta_tipo|gente_real|gancho|arte/.test(r.error.message)) r = await sb.from('site_posts').insert(/arte/.test(r.error.message) ? { ...post, ...etq } : { ...post, arte: camadas }).select('id').single()

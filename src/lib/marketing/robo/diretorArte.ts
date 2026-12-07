@@ -33,7 +33,7 @@ type Parecer = {
 type Checklist = { maquina_mahindra_reconhecivel: boolean; outra_marca: boolean; texto_legivel: boolean; texto_sobre_maquina: boolean;
   letreiro_inventado: boolean; combina_com_assunto: boolean; erro_portugues: boolean }
 const ITENS: Record<keyof Checklist, { ok: boolean; falha: string }> = {
-  maquina_mahindra_reconhecivel: { ok: true, falha: 'a máquina Mahindra não aparece ou não dá para reconhecer' },
+  maquina_mahindra_reconhecivel: { ok: true, falha: 'a máquina do post não aparece ou não dá para reconhecer' },
   outra_marca: { ok: false, falha: 'aparece máquina de outra marca' },
   texto_legivel: { ok: true, falha: 'o texto não está legível no celular' },
   texto_sobre_maquina: { ok: false, falha: 'o texto está em cima da máquina' },
@@ -46,6 +46,9 @@ function decidir(p: Parecer, c: Camadas, legenda: string): { aprovado: boolean; 
   const falhas = (Object.keys(ITENS) as (keyof Checklist)[]).filter((k) => p.checklist && Boolean(p.checklist[k]) !== ITENS[k].ok).map((k) => ITENS[k].falha)
   const cl = clichesNoTexto(`${c.titulo} ${c.frase} ${legenda}`)
   if (cl.length) falhas.push(`clichê proibido: ${cl.map((x) => '"' + x + '"').join(', ')}`)
+  // 07/12/2026: lacuna que o robô deixou para a equipe preencher (ex.: "[função da G300]") não pode ir para o ar
+  const lacunas = `${c.titulo} ${c.frase} ${legenda}`.match(/\[[^\]]{2,80}\]/g)
+  if (lacunas?.length) falhas.push(`texto com lacuna para preencher: ${[...new Set(lacunas)].slice(0, 3).join(', ')}`)
   if (!p.checklist) falhas.push('a conferência não veio completa')
   return { aprovado: !falhas.length, falhas }
 }
@@ -83,7 +86,7 @@ function pedido(c: Camadas, o: { formato: 'feed' | 'story'; legenda: string; ass
     recentes.length ? `Títulos recentes: ${recentes.map((r) => `"${r.titulo}"`).join(', ')}` : '',
     '',
     'checklist (é o que DECIDE se o post sai; responda com cuidado, sim ou não):',
-    '- maquina_mahindra_reconhecivel: a máquina Mahindra (vermelha) aparece e dá para reconhecer o que é (close de detalhe bem feito conta).',
+    '- maquina_mahindra_reconhecivel: a máquina DO ASSUNTO aparece e dá para reconhecer o que é (trator Mahindra vermelho, ou o implemento/máquina do estoque que o post anuncia; close de detalhe bem feito conta). Foto pixelada, borrada ou recortada mal = false.',
     '- outra_marca: aparece trator/máquina de OUTRA marca (verde/amarelo, azul, etc.)?',
     '- texto_legivel: título e frase dá para ler no celular (tamanho e contraste)?',
     '- texto_sobre_maquina: o texto da arte fica em cima da máquina, tapando parte dela?',
