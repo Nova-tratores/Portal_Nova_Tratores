@@ -19,7 +19,8 @@ import type { Trator } from "@/lib/revisoes/types";
 
 const MESES_TRATOR_LONGO = 60; // 5 anos
 const MESES_PADRAO = 12;       // 1 ano (implementos e tratores CBU/L)
-const CATEGORIAS_EQUIP = ["Venda de Tratores", "Venda de Implementos", "Venda de Mercadoria Fabricadas"];
+// 02/12/2026: "Venda de Tratores"/"Venda de Implementos" viraram "Venda de Máquinas Novas" (+ Seminovas); os antigos ficam p/ o histórico
+const CATEGORIAS_EQUIP = ["Venda de Tratores", "Venda de Implementos", "Venda de Mercadoria Fabricadas", "Venda de Máquinas Novas", "Venda de Máquinas Seminovas"];
 
 interface ItemEnriquecido { familia?: string | null; descricao?: string | null }
 interface PedidoRow {

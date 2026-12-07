@@ -35,20 +35,27 @@ export const BLOCOS_CONTAS_MES: BlocoModulo[] = [
   {
     codigo: 'F1', nome: 'Fixas', slug: 'fixas', fa: 'fa-house-signal', cor: '#0e7490',
     categorias: ['Aluguel', 'Água e Esgoto', 'Energia Elétrica', 'Telefonia', 'Sistemas e Informática', 'Contabilidade', 'Advogados',
-      'Despesas Jurídicas/Honorários Advocatício', 'Seguros', 'Documentação (Correios, Cartório, etc)', 'Despesas com Contratos (Cartório/Correios )'],
+      'Despesas Jurídicas/Honorários Advocatício', 'Seguros', 'Documentação (Correios, Cartório, etc)', 'Despesas com Contratos (Cartório/Correios )',
+      // nomes do plano de 02/12/2026 (os antigos ficam para o histórico)
+      'Advogados e Honorários', 'Despesas Jurídicas', 'Cartório, Documentação e Correios', 'Seguro e Rastreamento de Veículos',
+      'Seguro Patrimonial', 'Consulta de Crédito e Cobrança'],
   },
   {
     codigo: 'F2', nome: 'Impostos', slug: 'impostos', fa: 'fa-landmark', cor: '#b42318',
     categorias: ['IPVA', 'IPVA/LICENCIAMENTO', 'Multa/Licenciamento Veicular', 'IRPJ', 'Contribuição Social', 'IPTU', 'ISS', 'PIS',
-      'Taxa de Licenca para Funcionamento', 'Taxa Licenca para funcionamento'],
+      'Taxa de Licenca para Funcionamento', 'Taxa Licenca para funcionamento', 'IPVA e Licenciamento', 'Multas de Trânsito',
+      // 03/12/2026: as duas de licença viraram uma só, igual na Nova e na Castro
+      'Taxas Municipais (Alvará e Licenças)'],
   },
   {
     codigo: 'F3', nome: 'Bens e consórcios', slug: 'bens', fa: 'fa-car', cor: '#7c3aed',
-    categorias: ['Consórcio Veículos', 'Veículos', 'Máquinas e Equipamentos', 'Equipamentos de Informática', 'Móveis e Utensílios'],
+    categorias: ['Consórcio Veículos', 'Veículos', 'Máquinas e Equipamentos', 'Equipamentos de Informática', 'Móveis e Utensílios',
+      'Consórcio de Veículos', 'Imóveis', 'Compra de Ferramentas'],
   },
   {
     codigo: 'F4', nome: 'Marketing', slug: 'marketing', fa: 'fa-bullhorn', cor: '#c2410c',
-    categorias: ['Marketing', 'Brindes', 'Bonificações', 'Doações', 'Folhetos/Cartões/Faixas'],
+    categorias: ['Marketing', 'Brindes', 'Bonificações', 'Doações', 'Folhetos/Cartões/Faixas',
+      'Marketing - Brindes', 'Marketing - Material Físico', 'Marketing - Eventos e Feiras', 'Marketing - Anúncios e Mídias Digitais'],
   },
 ]
 
@@ -70,19 +77,26 @@ export const BLOCOS_COMPRAS: BlocoModulo[] = [
   {
     codigo: 'C1', nome: 'Mercadoria para revenda', slug: 'mercadoria', fa: 'fa-boxes-stacked', cor: '#b45309',
     categorias: ['Compras de Peças para Revenda', 'Compras de Implementos para Revenda', 'Recebimento de Peças Garantia/Outras Entradas',
-      'Outras Entradas de Peças', 'Entrada de mercadoria em demonstraçao'],
+      'Outras Entradas de Peças', 'Entrada de mercadoria em demonstraçao', 'Peças Recebidas em Garantia'],
   },
-  { codigo: 'C2', nome: 'Tratores Mahindra', slug: 'tratores', fa: 'fa-tractor', cor: '#b42318', categorias: ['Compras de Tratores para Revenda'] },
+  // 02/12/2026: trator e implemento viraram "Compra de Máquinas Novas para Revenda" (+ Seminovas)
+  { codigo: 'C2', nome: 'Tratores Mahindra', slug: 'tratores', fa: 'fa-tractor', cor: '#b42318',
+    categorias: ['Compras de Tratores para Revenda', 'Compra de Máquinas Novas para Revenda', 'Compra de Máquinas Seminovas para Revenda'] },
   {
     codigo: 'C3', nome: 'Uso e consumo', slug: 'uso-e-consumo', fa: 'fa-screwdriver-wrench', cor: '#0e7490',
     categorias: ['Compras de Mercadorias para Manutenção de Maquinas/Veiculos', 'Compra de Material de Consumo da Oficina',
-      'Compras de Peças para Manutenção de Tratores/Implementos', 'Material de Escritório', 'Almoxarifado /  Limpeza', 'Limpeza'],
+      'Compras de Peças para Manutenção de Tratores/Implementos', 'Material de Escritório', 'Almoxarifado /  Limpeza', 'Limpeza',
+      'Peças Compradas para OS', 'Material de Consumo da Oficina (não cobrado)', 'Material Cobrado do Cliente na OS',
+      'Limpeza e Almoxarifado', 'Ferramentas', 'Copa e Alimentação'],
   },
-  { codigo: 'C4', nome: 'Frete', slug: 'frete', fa: 'fa-truck', cor: '#3b5bdb', categorias: ['Frete', 'Frete (Retirada)', 'Envio de Peças (Correios, Transportadora)'] },
+  { codigo: 'C4', nome: 'Frete', slug: 'frete', fa: 'fa-truck', cor: '#3b5bdb',
+    categorias: ['Frete', 'Frete (Retirada)', 'Envio de Peças (Correios, Transportadora)', 'Frete sobre Compras', 'Frete sobre Vendas e Entregas'] },
   {
     codigo: 'C5', nome: 'Serviço de terceiros', slug: 'servicos', fa: 'fa-handshake', cor: '#7c3aed',
     categorias: ['Compra de Serviços', 'Compra de Serviços para Implementos', 'Compra de Serviços para Tratores Mahindra',
-      'Compra de Serviços para Tratores de Outras Marcas', 'Compra de Serviços para ATVs e UTVs'],
+      'Compra de Serviços para Tratores de Outras Marcas', 'Compra de Serviços para ATVs e UTVs',
+      'Serviços de Terceiros - Tratores Mahindra', 'Serviços de Terceiros - Tratores Outras Marcas',
+      'Serviços de Terceiros - Implementos', 'Serviços de Terceiros - Quadriciclo'],
   },
   { codigo: 'C6', nome: 'Devolução ao cliente', slug: 'devolucoes', fa: 'fa-rotate-left', cor: '#475569', categorias: ['Devoluções de Vendas de Mercadoria'] },
 ]

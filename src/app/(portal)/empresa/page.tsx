@@ -158,7 +158,9 @@ function Pizza({ fatias, tam = 150, onFatia, centro }: { fatias: Fatia[]; tam?: 
 
 // ── DRE GERENCIAL (src/lib/empresa/dre-gerencial.ts via /api/empresa/dre-gerencial) ─────────────────────
 interface LinhasG { receita: number; deducoes: number; custos: number; margem: number; outrasReceitas: number; despesas: number; rateio: number; resultado: number }
-interface MesG { mes: string; parcial: boolean; setores: Record<K, LinhasG>; empresa: LinhasG; omie: number; ajustes: Array<{ id: string; nome: string; explica: string; valor: number; qtd: number }>; parteReceita: Record<K, number> }
+// confiança de cada número (03/12/2026) — calculada em dre-gerencial.ts; mês gravado antes disso vem sem
+interface ConfiancaG { pct: number; pctLancamentos: number; pctResultado: number | null; emDuvida: number; nivel: 'alta' | 'media' | 'baixa'; faltas: Array<{ motivo: string; texto: string; valor: number; qtd: number }> }
+interface MesG { mes: string; parcial: boolean; setores: Record<K, LinhasG>; empresa: LinhasG; omie: number; ajustes: Array<{ id: string; nome: string; explica: string; valor: number; qtd: number }>; parteReceita: Record<K, number>; confianca?: { setores: Record<K, ConfiancaG>; empresa: ConfiancaG } }
 const NOME_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const rotMes = (k: string) => NOME_MES[Number(k.slice(5, 7)) - 1]
 /** valor em mil, no padrão de relatório gerencial (IBCS): sem "R$", unidade no cabeçalho */
@@ -210,6 +212,45 @@ function CascataH({ linhas }: { linhas: Array<{ nome: string; v: number; total?:
           <span className={`ib-casc-val${p.v < 0 ? ' ib-neg' : ''}`}>{p.total ? '' : p.v >= 0 ? '+' : ''}{mil(p.v)}</span>
         </button>
       ))}
+    </div>
+  )
+}
+
+/**
+ * Selo de confiança do número (planejamento financeiro, seção 6): verde ≥ 95%, amarelo 80–95% ("provisório"),
+ * vermelho < 80%. Tocar abre o porquê: o que falta nos lançamentos e quanto dinheiro está em dúvida.
+ */
+const SELO = {
+  alta: { cor: '#15803d', fundo: 'rgba(21,128,61,.10)', nome: 'confiável' },
+  media: { cor: '#b45309', fundo: 'rgba(180,83,9,.10)', nome: 'provisório' },
+  baixa: { cor: '#b91c1c', fundo: 'rgba(185,28,28,.10)', nome: 'pouco confiável' },
+} as const
+function SeloConfianca({ c, doQue }: { c?: ConfiancaG; doQue: string }) {
+  const [aberto, setAberto] = useState(false)
+  if (!c) return null
+  const s = SELO[c.nivel]
+  return (
+    <div style={{ display: 'grid', gap: 6, margin: '6px 0 10px' }}>
+      <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}
+        style={{ justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 6, border: `1px solid ${s.cor}`, background: s.fundo, color: s.cor, borderRadius: 999, padding: '2px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+        <span style={{ width: 7, height: 7, borderRadius: 4, background: s.cor }} />
+        {s.nome} · {Math.round(c.pct)}% <ChevronRight size={12} style={{ transform: aberto ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }} />
+      </button>
+      {aberto && (
+        <div style={{ fontSize: 13, lineHeight: 1.5, borderLeft: '1px solid #d4d4d4', paddingLeft: 10, maxWidth: 640 }}>
+          <div>
+            {c.pctResultado !== null
+              ? <>{brl(c.emDuvida)} deste {doQue} podem ser de outro setor ({Math.round(c.pctResultado)}% do resultado está firme). Dos lançamentos, {Math.round(c.pctLancamentos)}% do valor está completo.</>
+              : <>{Math.round(c.pctLancamentos)}% do valor dos lançamentos está completo. O total da empresa não muda; o que falta só afeta a divisão entre os setores.</>}
+          </div>
+          {c.faltas.length ? (
+            <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+              {c.faltas.map((f) => <li key={f.motivo}><b>{brl(f.valor)}</b> em {f.qtd} lançamento{f.qtd === 1 ? '' : 's'}: {f.texto}.</li>)}
+            </ul>
+          ) : <div style={{ marginTop: 4 }}>Nada faltando.</div>}
+          <div style={{ marginTop: 6, color: '#525252' }}>Verde a partir de 95%, amarelo de 80% a 95%, vermelho abaixo de 80%. Melhora quando o financeiro coloca o departamento nos lançamentos.</div>
+        </div>
+      )}
     </div>
   )
 }
@@ -961,6 +1002,7 @@ export default function ComoEstaAEmpresa() {
     return (
       <div className="fx-pad ib" style={{ paddingBottom: 0 }}>
         <div className="ib-msg">{NOME[k]}, {rotMes(gAtual.mes)} até o dia {diaHoje}: resultado de {mil(l.resultado)} mil{l.receita ? ` · margem de ${pct((l.margem / l.receita) * 100)}` : ''}.</div>
+        <SeloConfianca c={gAtual.confianca?.setores[k]} doQue="resultado" />
         <div className="fx-duas">
           <section className="fx-bloco">
             <div className="ib-tab-cab"><span>A conta do setor · R$ mil</span><button className="ce-oque" onClick={() => nova({ tipo: 'termo', id: 'gerencial' })}><HelpCircle size={13} /></button></div>
@@ -1349,6 +1391,7 @@ function ConteudoJanela({ j, ...c }: { j: Janela } & Ctx) {
       <><Cab titulo="A conta da empresa" valor={`${sobrou ? 'Sobrou' : 'Faltou'} ${brl(Math.abs(e.resultado))}`} cor={sobrou ? COR.verde : COR.vermelho}
           sub={`${rotMes(j.m.mes)}${j.m.parcial ? ` até o dia ${j.dia}` : ''} · Comercial + Pós-Vendas + Peças, sem os lançamentos que o Omie classifica errado`} termo="gerencial" abrir={abrir} />
         <div className="ce-m-corpo">
+          <SeloConfianca c={j.m.confianca?.empresa} doQue="resultado" />
           <div className="ce-m-cols">
             <div className="ce-m-col"><div className="ce-m-sec">A conta do mês</div>
               <LinhaConta rot="Entrou" val={e.receita} termo="faturou" abrir={abrir} />

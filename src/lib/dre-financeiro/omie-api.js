@@ -1551,9 +1551,12 @@ async function consultarDREPorPeriodo(conta, anoMesIni, anoMesFim, cTipoData = '
       try {
         const movimentos = await consultarDREOmie(conta, dIni, dFim, cTipoData);
         const resumo = computeResumoDRE(movimentos, conta);
-        // Resposta MENOR que a copia guardada = Omie respondeu pela metade: nao grava por cima (11/11/2026).
+        // Resposta MUITO menor que a copia guardada = Omie respondeu pela metade: nao grava por cima (11/11/2026).
+        // 03/12/2026: tolerancia de 20%. Mudar uma conta para categoria fora do DRE (Retirada de Socios, Imoveis,
+        // emprestimos) tira o lancamento do DRE de proposito; sem a tolerancia o mes ficava preso na copia antiga
+        // (todo 2026 ficou: de 1% a 11% a menos depois da reorganizacao das categorias).
         const guardado = tamanhoGuardado.get(`${m.ano}-${m.mes}`) || 0;
-        if (guardado > 0 && movimentos.length < guardado) {
+        if (guardado > 0 && movimentos.length < guardado * 0.8) {
           console.log(`[DRE ${conta} ${m.ano}-${m.mes}] Omie trouxe ${movimentos.length} lancamentos e a copia tem ${guardado}: mantida a copia`);
           const { data: velho } = await supabaseAdmin.from('dre_cache').select('movimentos')
             .eq('conta_omie', conta).eq('ano', m.ano).eq('mes', m.mes).eq('c_tipo_data', cTipoData).maybeSingle();

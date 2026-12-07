@@ -44,6 +44,55 @@ export interface LinhasDre {
 
 export interface AjusteDre { id: string; nome: string; explica: string; valor: number; qtd: number }
 
+// CONFIANÇA DE CADA NÚMERO (planejamento financeiro de 01/12/2026, seção 6; José 03/12: "colocar a confiabilidade
+// de cada número, e o porquê dela"). Confiança = % do valor em reais (absoluto) cujos lançamentos têm tudo o que a
+// conta precisa. Acima de 95% verde; de 80% a 95% amarelo ("provisório"); abaixo de 80% vermelho, com o que falta.
+export type MotivoFalta = 'sem_departamento' | 'receita_sem_setor' | 'custo_sem_venda'
+export const MOTIVOS_FALTA: Record<MotivoFalta, string> = {
+  sem_departamento: 'Despesa sem departamento: não dá para saber de qual setor é, então entra no rateio',
+  receita_sem_setor: 'Venda sem setor: a categoria e o departamento não dizem de quem é a venda',
+  custo_sem_venda: 'Custo sem a venda: não achou a nota de venda nem o departamento, então o setor foi chutado pela categoria',
+}
+export type NivelConfianca = 'alta' | 'media' | 'baixa'
+export interface FaltaConfianca { motivo: MotivoFalta; texto: string; valor: number; qtd: number }
+/**
+ * pct = o menor entre pctLancamentos (regra do planejamento: % do valor com tudo preenchido) e pctResultado
+ * (quanto do RESULTADO pode mudar de setor: o valor em dúvida comparado com o tamanho do resultado). Sem o
+ * segundo, a receita (milhões) dilui o problema e um resultado que pode estar todo em outro setor sairia verde.
+ * Na empresa inteira o pctResultado não se aplica: faltar o setor não muda o total, só a divisão.
+ */
+export interface Confianca { total: number; ok: number; pct: number; pctLancamentos: number; pctResultado: number | null; emDuvida: number; nivel: NivelConfianca; faltas: FaltaConfianca[] }
+
+export function nivelConfianca(pct: number): NivelConfianca { return pct >= 95 ? 'alta' : pct >= 80 ? 'media' : 'baixa' }
+
+/** Acumulador: some o valor (absoluto) de cada lançamento e o que faltou nele. */
+class Medidor {
+  total = 0; ok = 0; faltas = new Map<MotivoFalta, { valor: number; qtd: number }>()
+  somar(v: number, falta: MotivoFalta | null, peso = 1) {
+    const a = Math.abs(v) * peso
+    if (!a) return
+    this.total += a
+    if (!falta) { this.ok += a; return }
+    const f = this.faltas.get(falta) || { valor: 0, qtd: 0 }; f.valor += a; f.qtd += peso; this.faltas.set(falta, f)
+  }
+  juntar(o: Medidor, peso = 1) {
+    this.total += o.total * peso; this.ok += o.ok * peso
+    for (const [k, f] of o.faltas) { const g = this.faltas.get(k) || { valor: 0, qtd: 0 }; g.valor += f.valor * peso; g.qtd += f.qtd * peso; this.faltas.set(k, g) }
+  }
+  /** resultado: o do setor (liga a régua do resultado); sem ele, só a regra do planejamento */
+  fechar(resultado?: number): Confianca {
+    const r1 = (x: number) => Math.round(x * 10) / 10
+    const pctLancamentos = this.total ? r1((this.ok / this.total) * 100) : 100
+    const emDuvida = [...this.faltas.values()].reduce((a, f) => a + f.valor, 0)
+    const pctResultado = resultado === undefined ? null
+      : Math.abs(resultado) > 0.005 ? r1(Math.max(0, Math.min(100, (1 - emDuvida / Math.abs(resultado)) * 100))) : (emDuvida ? 0 : 100)
+    const pct = pctResultado === null ? pctLancamentos : Math.min(pctLancamentos, pctResultado)
+    const faltas = [...this.faltas].map(([motivo, f]) => ({ motivo, texto: MOTIVOS_FALTA[motivo], valor: Math.round(f.valor * 100) / 100, qtd: Math.round(f.qtd) }))
+      .sort((a, b) => b.valor - a.valor)
+    return { total: Math.round(this.total * 100) / 100, ok: Math.round(this.ok * 100) / 100, pct, pctLancamentos, pctResultado, emDuvida: Math.round(emDuvida * 100) / 100, nivel: nivelConfianca(pct), faltas }
+  }
+}
+
 export interface DreGerencial {
   setores: Record<SetorG, LinhasDre>
   geral: LinhasDre         // o que ficou sem setor (antes do rateio) — rateio sai daqui
@@ -51,6 +100,8 @@ export interface DreGerencial {
   omie: number             // resultado do DRE do Omie (sem intercompany), para comparar
   ajustes: AjusteDre[]     // o que o gerencial tirou
   parteReceita: Record<SetorG, number> // chave do rateio (0..1)
+  /** confiança do resultado de cada setor (com a parte do rateio que cabe a ele) e da empresa */
+  confianca: { setores: Record<SetorG, Confianca>; empresa: Confianca }
 }
 
 const n = (v: unknown) => Number(v) || 0
@@ -59,8 +110,9 @@ const linhasVazias = (): LinhasDre => ({ receita: 0, deducoes: 0, custos: 0, mar
 const AJUSTES: Array<{ id: string; nome: string; explica: string; teste: (m: MovDre) => boolean }> = [
   { id: 'compras_revenda', nome: 'Compras para revenda', explica: 'Compra de máquina e peça para vender é estoque, não custo. O custo entra no CMC quando a venda acontece.',
     teste: (m) => /compras?\s+de\s+.*para\s+revenda/i.test(m.categoria || '') },
-  { id: 'entradas_estoque', nome: 'Entradas de estoque', explica: '"Outras Entradas de Peças" é entrada de estoque, não custo.',
-    teste: (m) => /outras\s+entradas\s+de\s+pe/i.test(m.categoria || '') },
+  // 02/12/2026 a categoria foi renomeada para "Peças Recebidas em Garantia" (os meses antigos guardam o nome velho)
+  { id: 'entradas_estoque', nome: 'Entradas de estoque', explica: 'Peça recebida em garantia ("Outras Entradas de Peças") é entrada de estoque, não custo.',
+    teste: (m) => /outras\s+entradas\s+de\s+pe|pe[çc]as\s+recebidas\s+em\s+garantia/i.test(m.categoria || '') },
   { id: 'emprestimos', nome: 'Principal de empréstimos', explica: 'Devolver o dinheiro emprestado não é despesa. Os juros continuam como despesa financeira.',
     teste: (m) => /pagamento\s+de\s+empr/i.test(m.categoria || '') },
   { id: 'adiantamentos', nome: 'Adiantamento a fornecedores', explica: 'Adiantamento é dinheiro que volta como mercadoria ou serviço, não é custo.',
@@ -73,8 +125,9 @@ const AJUSTES: Array<{ id: string; nome: string; explica: string; teste: (m: Mov
 export function setorPorDepartamento(dep: string | undefined): SetorG | null {
   const d = String(dep || '').toLowerCase()
   if (!d || d === 'n/d') return null
-  if (/comercial\s+pe[çc]as/.test(d)) return 'pecas'
-  if (/oficina|servi[çc]os?\s+em/.test(d)) return 'posvendas'
+  // nomes novos de 02/12/2026: "Peças", "Pós Vendas - Oficina", "Pós Vendas - Garantias" (os antigos continuam valendo)
+  if (/comercial\s+pe[çc]as|^(\d+\.\s*)?pe[çc]as\b/.test(d)) return 'pecas'
+  if (/oficina|servi[çc]os?\s+em|p[óo]s[\s-]*vendas?|garantia/.test(d)) return 'posvendas'
   if (/comercial|marketing/.test(d)) return 'comercial'
   return null // administrativo, "sua empresa", desativado…
 }
@@ -83,7 +136,7 @@ export function setorPorCategoria(cat: string | undefined): SetorG | null {
   const c = String(cat || '').toLowerCase()
   if (!c || c === 'n/d') return null
   if (/pe[çc]as\s+balc/.test(c)) return 'pecas'
-  if (/serv\s*prest|servi[çc]os?\s+prestados|deslocamento|pe[çc]as\s+(em\s+servi|revis)|garantia|entrega\s+t[ée]cnica|montagem/.test(c)) return 'posvendas'
+  if (/serv\s*prest|servi[çc]os?\s+prestados|servi[çc]o\s+de\s+revis|deslocamento|pe[çc]as\s+(em\s+)?(servi|revis)|garantia|entrega\s+t[ée]cnica|montagem/.test(c)) return 'posvendas'
   if (/venda\s+de\s+(tratores|implementos|m[áa]quinas)|atv|utv|seminov/.test(c)) return 'comercial'
   return null
 }
@@ -118,14 +171,26 @@ export function montarDreGerencial(movs: MovDre[], onLanc?: (m: MovDre, setor: S
     const s = setorPorCategoria(m.categoria) ?? setorPorDepartamento(m.departamento)
     if (s) for (const nf of String(m.numeroDocFiscal || '').split('/').map((x) => x.trim()).filter(Boolean)) setorDaNota.set(nf, s)
   }
-  const setorDe = (m: MovDre, linha: string): SetorG | null => {
-    if (linha === 'receita' || linha === 'deducoes') return setorPorCategoria(m.categoria) ?? setorPorDepartamento(m.departamento)
+  const temDepto = (m: MovDre) => { const d = String(m.departamento || '').trim().toLowerCase(); return !!d && d !== 'n/d' }
+  /** setor do lançamento + o que faltou para a conta ser confiável (null = nada faltou) */
+  const setorDe = (m: MovDre, linha: string): [SetorG | null, MotivoFalta | null] => {
+    // setor escolhido pelo José na correção do portal (07/12/2026) vale mais que nota e categoria; null = geral (rateio)
+    if ((m as MovDre & { deptoForcado?: boolean }).deptoForcado) return [setorPorDepartamento(m.departamento), null]
+    if (linha === 'receita' || linha === 'deducoes') {
+      const s = setorPorCategoria(m.categoria) ?? setorPorDepartamento(m.departamento)
+      return [s, s ? null : 'receita_sem_setor']
+    }
     if (linha === 'custos') {
       const daNota = String(m.numeroDocFiscal || '').split('/').map((x) => setorDaNota.get(x.trim())).find(Boolean)
-      return daNota ?? setorPorDepartamento(m.departamento) ?? setorPorCategoria(m.categoria)
+      if (daNota) return [daNota, null]
+      const pd = setorPorDepartamento(m.departamento)
+      if (pd) return [pd, null]
+      return [setorPorCategoria(m.categoria), temDepto(m) ? null : 'custo_sem_venda']
     }
-    return setorPorDepartamento(m.departamento) ?? setorPorCategoria(m.categoria)
+    return [setorPorDepartamento(m.departamento) ?? setorPorCategoria(m.categoria), temDepto(m) ? null : 'sem_departamento']
   }
+  const medSetor = Object.fromEntries(SETORES_G.map((s) => [s, new Medidor()])) as Record<SetorG, Medidor>
+  const medGeral = new Medidor()
 
   for (const m of movs) {
     const v = n(m.valor), tipo = String(m.dreTipo || '')
@@ -134,7 +199,8 @@ export function montarDreGerencial(movs: MovDre[], onLanc?: (m: MovDre, setor: S
     if (aj >= 0) { ajustes[aj].valor += v; ajustes[aj].qtd++; continue }
     const linha = linhaDe(m)
     if (!linha) continue
-    const setor = setorDe(m, linha)
+    const [setor, falta] = setorDe(m, linha)
+    ;(setor ? medSetor[setor] : medGeral).somar(v, falta)
     onLanc?.(m, setor, linha as Linha)
     const alvo = setor ? setores[setor] : geral
     alvo[linha] += v
@@ -163,7 +229,17 @@ export function montarDreGerencial(movs: MovDre[], onLanc?: (m: MovDre, setor: S
   }
   for (const [c, v] of Object.entries(geral.porConta)) empresa.porConta[c] = (empresa.porConta[c] || 0) + v
 
-  return { setores, geral, empresa, omie, ajustes: ajustes.filter((a) => a.qtd > 0), parteReceita }
+  // confiança: cada setor responde pelos seus lançamentos + a parte do geral que o rateio joga nele
+  const medEmpresa = new Medidor()
+  const confSetores = {} as Record<SetorG, Confianca>
+  for (const s of SETORES_G) {
+    const md = new Medidor(); md.juntar(medSetor[s]); md.juntar(medGeral, parteReceita[s])
+    confSetores[s] = md.fechar(setores[s].resultado)
+    medEmpresa.juntar(medSetor[s])
+  }
+  medEmpresa.juntar(medGeral)
+
+  return { setores, geral, empresa, omie, ajustes: ajustes.filter((a) => a.qtd > 0), parteReceita, confianca: { setores: confSetores, empresa: medEmpresa.fechar() } }
 }
 
 /** Tira os lançamentos entre as empresas do grupo (a mesma regra do DRE consolidado). */
