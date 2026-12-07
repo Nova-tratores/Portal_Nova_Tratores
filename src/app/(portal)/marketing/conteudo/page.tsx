@@ -1310,6 +1310,27 @@ export default function CalendarioRedes() {
                 ))}
               </div>
             )}
+            {/* 07/12/2026 (José: "coloca esse cronograma ali pra gente ver"): o ritmo da semana e o molde de cada tipo de post */}
+            {!rota.ano && (
+              <div style={{ display: 'grid', gap: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: T2 }}>{ic('fa-calendar-week')} Ritmo da semana</span>
+                <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))' }}>
+                  {([
+                    ['Segunda', 'Carrossel do manual', 'Capa com foto; lâminas claras com número grande, uma dica por lâmina', 'fa-clone'],
+                    ['Quarta', 'Oferta Mahindra', 'Trator trabalhando bem grande + selo da condição', 'fa-tag'],
+                    ['Sexta', 'Dica', 'Foto cheia + título curto embaixo, sombra suave, sem bloco', 'fa-lightbulb'],
+                    ['Datas e eventos', 'Data / evento / equipe', 'Foto real da equipe, quase sem texto, só uma etiqueta', 'fa-camera'],
+                    ['Todo dia 10h e 17h', 'Story do estoque', 'Em pé, foto na tela toda, texto grande no meio, selo "pronta entrega"', 'fa-mobile-screen'],
+                  ] as const).map(([dia, tipo, molde, icone]) => (
+                    <div key={dia} style={{ display: 'grid', gap: 4, alignContent: 'start', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                      <span style={{ fontSize: 12, color: T2 }}>{dia}</span>
+                      <span style={{ fontSize: 14, fontWeight: 600, color: T1 }}><span style={{ color: MARCA, marginRight: 6 }}>{ic(icone)}</span>{tipo}</span>
+                      <span style={{ fontSize: 12.5, color: T2, lineHeight: 1.45 }}>{molde}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {/* 07/12/2026 (plano do gerador, Fase 2: "Aprovar amanhã"): atalho para a lista de amanhã quando tem post esperando */}
             {(() => {
               const amanha = somaDias(hoje(), 1);
