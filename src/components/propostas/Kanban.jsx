@@ -365,7 +365,7 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0, antes
         if (r.ok) telefones = (await r.json()).telefones || {}
       } catch { /* sem telefone: sai '---' */ }
       const colsPdf = COLS_LISTA.map(c => c.k === 'tag' ? { k: 'telefone', label: 'Telefone' } : c)
-      const textoPdf = (c, k) => k === 'telefone' ? (telefones[c.id] || '') : colTexto(c, k)
+      const textoPdf = (c, k) => k === 'telefone' ? (telefones[c.id] || 'Verificar com vendedor') : colTexto(c, k)
       await gerarPdfLista({
         titulo: 'PROPOSTAS COMERCIAIS - RELACAO DA TELA',
         colunas: colsPdf.map(c => c.label),
