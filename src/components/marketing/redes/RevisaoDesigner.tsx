@@ -33,11 +33,11 @@ export default function RevisaoDesigner({ postId, revisao, podeEditar, onMudou }
   );
   return (
     <Secao icone="fa-palette" titulo="Revisão do designer"
-      sub={revisao ? `Nota ${revisao.nota}/10 · ${revisao.aprovado ? 'aprovada' : 'abaixo de 8, veja as dicas'}. Toda arte guardada passa por aqui de novo` : 'Ainda sem revisão. Peça uma para ver a nota e as dicas'}>
+      sub={revisao ? `${revisao.aprovado ? 'Conferência ok' : 'Não passou na conferência, veja o que falhou'} · nota de gosto ${revisao.nota}/10 (só informação). Toda arte guardada passa por aqui de novo` : 'Ainda sem revisão. Peça uma para ver a conferência e as dicas'}>
       <div style={{ display: 'grid', gap: 14 }}>
         {revisao && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifySelf: 'start', padding: '6px 12px', borderRadius: 999, fontSize: 14, fontWeight: 600, color: cor, background: `color-mix(in srgb, ${cor} 12%, transparent)` }}>
-            {ic(revisao.aprovado ? 'fa-circle-check' : 'fa-triangle-exclamation')} {revisao.nota}/10
+            {ic(revisao.aprovado ? 'fa-circle-check' : 'fa-triangle-exclamation')} {revisao.aprovado ? 'Conferência ok' : 'Conferência: falhou'}
           </span>
         )}
         {revisao && lista('O que está pegando', revisao.problemas, 'fa-circle-exclamation', ATENCAO)}

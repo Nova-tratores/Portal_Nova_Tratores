@@ -131,7 +131,7 @@ const notasDoRobo = (i: Ideia, vaga: Vaga) => [
 ].filter(Boolean).join('\n\n')
 
 /** Faz uma vaga inteira. Devolve o id do post. */
-async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string[]; fotosRecentes: string[]; temaDia: string; visual: Visual; historico: Recente[] }, o: { hora?: string; redes?: RedeId[]; status?: 'ideia' | 'pronto'; story?: boolean; extra?: string; etapa?: (e: 'texto' | 'foto' | 'cena' | 'conferindo') => unknown } = {}) {
+async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string[]; fotosRecentes: string[]; temaDia: string; visual: Visual; historico: Recente[] }, o: { hora?: string; redes?: RedeId[]; status?: 'ideia' | 'pronto'; story?: boolean; extra?: string; soPauta?: boolean; etapa?: (e: 'texto' | 'foto' | 'cena' | 'conferindo') => unknown } = {}) {
   await o.etapa?.('texto')
   // 03/12/2026 (guia "Posts automáticos"): o código sorteia tipo/abertura/cena/chamada; data e campanha já têm assunto e lugar
   const dia = vaga.tipo === 'dia'
@@ -145,12 +145,66 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
   // feira e ação de loja = "Evento"; campanha/promoção = "Promoção" (post de condição só sai depois de aprovado)
   const etiqueta = vaga.tipo === 'data' ? 'data' : vaga.tipo === 'campanha' ? (vaga.acao!.tipo === 'campanha' ? 'promocao' : 'evento') : sorteio.tipo ? ETIQUETA_DO_TIPO[sorteio.tipo] : 'maquina'
 
-  await o.etapa?.('foto')
-  const foto = await escolherFoto(ideia, ctx.fotosRecentes)
+  // feira e campanha vão para o stories (02/12); o resto é feed
+  const story = vaga.tipo === 'campanha' || !!o.story
+  // 07/12/2026 (plano do gerador, Fase 3: "calendário gera só pauta"): longe da data, grava só o texto + a ideia da arte
+  // (coluna pauta); a arte é feita perto da data por arteDasPautas(). Sem a coluna (SQL não rodou), faz o post completo.
+  if (o.soPauta) {
+    const pauta: Pauta = { arte_titulo: ideia.arte_titulo, arte_frase: ideia.arte_frase, arte_destaque: ideia.arte_destaque || '', fotos: ideia.fotos, cena: ideia.cena.slice(0, 1000), sorteio,
+      vaga: { dia: vaga.dia, tipo: vaga.tipo, data: vaga.data ? { nome: vaga.data.nome } : null, acao: vaga.acao ? { nome: vaga.acao.nome, data_inicio: vaga.acao.data_inicio } : null }, story }
+    const r = await sb.from('site_posts').insert({
+      titulo: ideia.titulo.slice(0, 120), legenda: `${ideia.legenda.trim()}\n\n${ideia.hashtags.join(' ')}`.slice(0, 5000),
+      redes: story ? [] : o.redes || SOCIAIS, formato: story ? 'story' : 'feed', midia: story ? { stories: 'instagram,facebook' } : {},
+      quando: new Date(`${vaga.dia}T${o.hora || HORA}:00-03:00`).toISOString(), status: 'ideia', resultado: {},
+      notas: `PAUTA: a arte é feita ${ARTE_ANTES} dias antes da data (até lá, mude o texto à vontade: a arte sai do texto que estiver aqui).\n\n${notasDoRobo(ideia, vaga)}`,
+      criado_por: 'Robô de posts', atualizado_por: 'Robô de posts', etiqueta_tipo: etiqueta, gente_real: false, gancho: 'outro', pauta,
+    }).select('id').single()
+    if (!r.error) { ctx.historico.unshift({ titulo: ideia.titulo, legenda: ideia.legenda, sorteio }); return { postId: String(r.data.id), ideia, fotoId: null as string | null } }
+    if (!/pauta/.test(r.error.message)) throw new Error(`criar a pauta: ${r.error.message}`)
+  }
+  const a = await montarArte({ titulo: ideia.titulo, legenda: ideia.legenda, cena: ideia.cena, fotos: ideia.fotos, arte_titulo: ideia.arte_titulo, arte_frase: ideia.arte_frase, arte_destaque: ideia.arte_destaque || '',
+    sorteio, vaga: { dia: vaga.dia, data: vaga.data ? { nome: vaga.data.nome } : null, acao: vaga.acao ? { nome: vaga.acao.nome, data_inicio: vaga.acao.data_inicio } : null }, story },
+  { visual: ctx.visual, fotosRecentes: ctx.fotosRecentes }, o.etapa)
+  const { camadas, midia, rev, foto } = a
+
+  const post = {
+    titulo: ideia.titulo.slice(0, 120),
+    legenda: `${ideia.legenda.trim()}\n\n${ideia.hashtags.join(' ')}`.slice(0, 5000),
+    redes: story ? [] : o.redes || SOCIAIS, formato: story ? 'story' : 'feed', midia,
+    quando: new Date(`${vaga.dia}T${o.hora || HORA}:00-03:00`).toISOString(),
+    status: rev.revisao.aprovado ? o.status || 'ideia' : 'ideia', resultado: {}, notas: `${notaDaRevisao(rev.revisao)}\n\n${notasDoRobo(ideia, vaga)}`,
+    criado_por: 'Robô de posts', atualizado_por: 'Robô de posts',
+  }
+  // 03/12/2026: etiquetas completas, senão o ✓ "Postar" do calendário é recusado ("marque: gente real, gancho").
+  // Cena do robô é montada (sem gente real); gancho = outro.
+  const etq = { etiqueta_tipo: etiqueta, gente_real: false, gancho: 'outro' }
+  let r = await sb.from('site_posts').insert({ ...post, arte: camadas, ...etq }).select('id').single()
+  // SQL da Fase 4 (etiqueta_tipo) ou das camadas (arte) ainda não rodou: grava sem a coluna que falta
+  if (r.error && /etiqueta_tipo|gente_real|gancho|arte/.test(r.error.message)) r = await sb.from('site_posts').insert(/arte/.test(r.error.message) ? { ...post, ...etq } : { ...post, arte: camadas }).select('id').single()
+  if (r.error && /etiqueta_tipo|arte/.test(r.error.message)) r = await sb.from('site_posts').insert(post).select('id').single()
+  if (r.error) throw new Error(`criar o post: ${r.error.message}`)
+
+  await sb.from('mkt_fotos').update({ usada_em: foto.usada_em + 1 }).eq('id', foto.id)
+  // o próximo post da mesma rodada já evita este
+  ctx.historico.unshift({ titulo: post.titulo, legenda: post.legenda, sorteio })
+  return { postId: String(r.data.id), ideia, fotoId: foto.id as string | null }
+}
+
+/** O que a pauta guarda para a arte ser feita depois (site_posts.pauta, sql/marketing-pauta.sql). */
+type Pauta = { arte_titulo: string; arte_frase: string; arte_destaque: string; fotos: string[]; cena: string; sorteio?: Camadas['sorteio']; story: boolean
+  vaga: { dia: string; tipo?: string; data: { nome: string } | null; acao: { nome: string; data_inicio: string } | null } }
+const ARTE_ANTES = 2   // dias antes da data em que a arte da pauta é feita
+
+/** Foto + corte + camadas + diretor de arte (usado pelo post completo e pela pauta que chegou perto da data). */
+async function montarArte(p: Omit<Pauta, 'vaga'> & { titulo: string; legenda: string; vaga: Omit<Pauta['vaga'], 'tipo'> }, ctx: { visual: Visual; fotosRecentes: string[] }, etapa?: (e: 'texto' | 'foto' | 'cena' | 'conferindo') => unknown) {
+  const ideia = { cena: p.cena, fotos: p.fotos, arte_titulo: p.arte_titulo, arte_frase: p.arte_frase, arte_destaque: p.arte_destaque, titulo: p.titulo, legenda: p.legenda }
+  const vaga = { ...p.vaga }, sorteio = p.sorteio, story = p.story
+  await etapa?.('foto')
+  const foto = await escolherFoto(ideia as Ideia, ctx.fotosRecentes)
   if (!foto) throw new Error('O Banco de fotos não tem foto de trator etiquetada. Envie fotos de tratores em Conteúdo → Banco de fotos.')
   const base = Buffer.from(await (await fetch(foto.url, { signal: AbortSignal.timeout(30_000) })).arrayBuffer())
   // camadas (José, 26/11): a cena fica guardada à parte; texto, cor e posição podem ser editados no Marketing
-  await o.etapa?.('cena')
+  await etapa?.('cena')
   // 07/12/2026 (plano do gerador, Fase 2: "cara de IA" vinha da cena inventada): por padrão a FOTO REAL entra como está.
   // A cena gerada pela OpenAI só volta com MARKETING_CENA_IA=on. Foto deitada no estilo 'cena' (foto inteira na tela): corte
   // inteligente 4:5 (sharp 'attention' acha o trator) antes de guardar, para o post em pé não cortar a máquina.
@@ -174,36 +228,42 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
     sorteio, ...(!cenaIA && estiloFinal !== 'cena' ? { encaixe: 'inteira' as const } : {}),
   }
   // todas as redes (José, 26/11): feed 1080×1350, em pé 1080×1920 e vídeo em pé (TikTok e Shorts só aceitam vídeo)
-  await o.etapa?.('conferindo')
-  // 02/12/2026 (José): evento e promoção são "variáveis" e vão para o stories; o feed fica para os tratores Mahindra
-  const story = vaga.tipo === 'campanha' || !!o.story
+  await etapa?.('conferindo')
   // 04/12/2026: o diretor de arte olha a arte final; reprovada = fica em Rascunho com o motivo
   const rev = await pecasRevisadas(camadas, { formato: story ? 'story' : 'feed', legenda: ideia.legenda, assunto: `${ideia.titulo}${vaga.acao ? ` (campanha ${vaga.acao.nome})` : vaga.data ? ` (data: ${vaga.data.nome})` : ''}` })
   const pecas = rev.pecas
   Object.assign(camadas, rev.camadas)
   const midia: Record<string, string> = { feed: pecas.feed, vertical: pecas.vertical, ...(pecas.video && !story ? { video: pecas.video } : {}), ...(story ? { stories: 'instagram,facebook' } : {}) }
+  return { camadas, midia, rev, foto }
+}
 
-  const post = {
-    titulo: ideia.titulo.slice(0, 120),
-    legenda: `${ideia.legenda.trim()}\n\n${ideia.hashtags.join(' ')}`.slice(0, 5000),
-    redes: story ? [] : o.redes || SOCIAIS, formato: story ? 'story' : 'feed', midia,
-    quando: new Date(`${vaga.dia}T${o.hora || HORA}:00-03:00`).toISOString(),
-    status: rev.revisao.aprovado ? o.status || 'ideia' : 'ideia', resultado: {}, notas: `${notaDaRevisao(rev.revisao)}\n\n${notasDoRobo(ideia, vaga)}`,
-    criado_por: 'Robô de posts', atualizado_por: 'Robô de posts',
+/** 07/12/2026 (Fase 3): faz a arte das pautas do robô que chegaram perto da data (até ARTE_ANTES dias). Usa o texto que
+ *  estiver no post AGORA (a equipe pode ter mudado a pauta). Chamado pelo agendador logo depois do robô. */
+export async function arteDasPautas(max = 6): Promise<{ resumo: string; feitos: string[]; erros: string[] }> {
+  const hoje = diaSP(new Date())
+  const { data, error } = await sb.from('site_posts').select('id, titulo, legenda, notas, quando, pauta, status')
+    .eq('criado_por', 'Robô de posts').not('pauta', 'is', null).is('arte', null)
+    .gte('quando', new Date().toISOString()).lte('quando', `${somar(hoje, ARTE_ANTES)}T23:59:59-03:00`).order('quando').limit(max)
+  if (error) return { resumo: /pauta/.test(error.message) ? 'pautas: rode sql/marketing-pauta.sql' : `pautas: ${error.message}`, feitos: [], erros: [] }
+  if (!data?.length) return { resumo: '', feitos: [], erros: [] }
+  const { data: ultArtes } = await sb.from('site_posts').select('arte').eq('criado_por', 'Robô de posts').not('arte', 'is', null).order('criado_em', { ascending: false }).limit(6)
+  const visuais = filaDeVisuais(((ultArtes || []) as { arte?: Partial<Visual> | null }[]).map((p) => p.arte || {}))
+  const { data: caderno } = await sb.from('mkt_robo').select('foto_id').not('foto_id', 'is', null).order('criado_em', { ascending: false }).limit(4)
+  const fotosRecentes = ((caderno || []) as { foto_id: string }[]).map((c) => c.foto_id)
+  const feitos: string[] = [], erros: string[] = []
+  for (const [n, p] of (data as { id: string; titulo: string; legenda: string; notas: string | null; pauta: Pauta; status: string }[]).entries()) {
+    try {
+      const legendaSemTags = String(p.legenda || '').replace(/(\s*#\S+)+\s*$/, '')
+      const a = await montarArte({ ...p.pauta, titulo: p.titulo, legenda: legendaSemTags }, { visual: visuais[n % visuais.length], fotosRecentes })
+      const notas = `${notaDaRevisao(a.rev.revisao)}\n\n${String(p.notas || '').replace(/^PAUTA:[^\n]*\n\n/, '')}`
+      const up = await sb.from('site_posts').update({ arte: a.camadas, midia: a.midia, notas, atualizado_por: 'Robô de posts', atualizado_em: new Date().toISOString() }).eq('id', p.id).is('arte', null)
+      if (up.error) throw new Error(up.error.message)
+      await sb.from('mkt_fotos').update({ usada_em: a.foto.usada_em + 1 }).eq('id', a.foto.id)
+      fotosRecentes.unshift(a.foto.id)
+      feitos.push(p.titulo.slice(0, 40))
+    } catch (e) { erros.push(`${p.titulo.slice(0, 40)}: ${(e as Error).message.slice(0, 200)}`); if (/Banco de fotos|ANTHROPIC|OPENAI|quota|billing|limit/i.test((e as Error).message)) break }
   }
-  // 03/12/2026: etiquetas completas, senão o ✓ "Postar" do calendário é recusado ("marque: gente real, gancho").
-  // Cena do robô é montada (sem gente real); gancho = outro.
-  const etq = { etiqueta_tipo: etiqueta, gente_real: false, gancho: 'outro' }
-  let r = await sb.from('site_posts').insert({ ...post, arte: camadas, ...etq }).select('id').single()
-  // SQL da Fase 4 (etiqueta_tipo) ou das camadas (arte) ainda não rodou: grava sem a coluna que falta
-  if (r.error && /etiqueta_tipo|gente_real|gancho|arte/.test(r.error.message)) r = await sb.from('site_posts').insert(/arte/.test(r.error.message) ? { ...post, ...etq } : { ...post, arte: camadas }).select('id').single()
-  if (r.error && /etiqueta_tipo|arte/.test(r.error.message)) r = await sb.from('site_posts').insert(post).select('id').single()
-  if (r.error) throw new Error(`criar o post: ${r.error.message}`)
-
-  await sb.from('mkt_fotos').update({ usada_em: foto.usada_em + 1 }).eq('id', foto.id)
-  // o próximo post da mesma rodada já evita este
-  ctx.historico.unshift({ titulo: post.titulo, legenda: post.legenda, sorteio })
-  return { postId: String(r.data.id), ideia, fotoId: foto.id }
+  return { resumo: `${feitos.length} arte(s) de pauta: ${feitos.join(' · ')}${erros.length ? ` · erros: ${erros.join(' | ')}` : ''}`, feitos, erros }
 }
 
 /** Uma rodada do robô. `max` = quantas vagas no máximo (padrão MARKETING_ROBO_POR_DIA).
@@ -248,10 +308,11 @@ export async function rodarRobo(max = POR_VEZ(), soAcao?: string): Promise<{ res
     ctx.visual = visuais[n % visuais.length]
     ctx.temaDia = TEMAS_DIA.find((t) => !usadosDia.some((u) => u.includes(t.split(' ')[0]))) || TEMAS_DIA[Math.floor(Math.random() * TEMAS_DIA.length)]
     try {
-      const r = await fazerVaga(vaga, ctx)
+      // 07/12/2026 (Fase 3): longe da data = só pauta (texto); a arte sai ARTE_ANTES dias antes (arteDasPautas)
+      const r = await fazerVaga(vaga, ctx, { soPauta: vaga.dia > somar(hoje, ARTE_ANTES) })
       // mkt_robo.tipo só aceita 'data'/'dia' (check do SQL): campanha entra como 'data'; a chave "campanha:..." diferencia
-      await sb.from('mkt_robo').upsert({ chave: vaga.chave, dia: vaga.dia, tipo: vaga.tipo === 'dia' ? 'dia' : 'data', tema: r.ideia.tema, post_id: r.postId, foto_id: r.fotoId, cena: r.ideia.cena.slice(0, 1000), status: 'feito', erro: null, custo_usd: CUSTO_IDEIA_USD + CUSTO_CENA_USD })
-      ctx.recentes.unshift(r.ideia.tema); ctx.fotosRecentes.unshift(r.fotoId); usadosDia.unshift(r.ideia.tema.toLowerCase())
+      await sb.from('mkt_robo').upsert({ chave: vaga.chave, dia: vaga.dia, tipo: vaga.tipo === 'dia' ? 'dia' : 'data', tema: r.ideia.tema, post_id: r.postId, foto_id: r.fotoId, cena: r.ideia.cena.slice(0, 1000), status: 'feito', erro: null, custo_usd: CUSTO_IDEIA_USD + (r.fotoId ? CUSTO_CENA_USD : 0) })
+      ctx.recentes.unshift(r.ideia.tema); if (r.fotoId) ctx.fotosRecentes.unshift(r.fotoId); usadosDia.unshift(r.ideia.tema.toLowerCase())
       feitos.push(`${vaga.dia.slice(8)}/${vaga.dia.slice(5, 7)} ${r.ideia.arte_titulo}`)
     } catch (e) {
       const m = (e as Error).message.slice(0, 300)

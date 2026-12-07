@@ -14,6 +14,7 @@ import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { desenhar, gerarPecas, type Camadas, type Pecas } from './camadas'
 import { PALETAS_EM_ORDEM, type Estilo, type Paleta } from './paletas'
 import { caiNaReserva, jsonPelaReserva } from './reserva'
+import { clichesNoTexto } from './guiaVoz'
 
 const NOTA_MIN = () => Number(process.env.MARKETING_DIRETOR_NOTA) || 8
 const TENTATIVAS = () => Math.max(1, Math.min(5, Number(process.env.MARKETING_DIRETOR_TENTATIVAS) || 3))
@@ -25,6 +26,28 @@ type Parecer = {
   notas: Record<Criterio, number>; nota_final: number; problemas: string[]
   titulo_novo: string; frase_nova: string; destaque_novo: string; trocar_visual: boolean
   dicas: string[]
+  checklist: Checklist
+}
+/** 07/12/2026 (plano do gerador, Fase 3: "diretor de arte vira checklist objetivo"): o que decide é a conferência; a nota
+ *  fica só como informação. Gosto (se ficou bonito) é decisão de uma pessoa. */
+type Checklist = { maquina_mahindra_reconhecivel: boolean; outra_marca: boolean; texto_legivel: boolean; texto_sobre_maquina: boolean;
+  letreiro_inventado: boolean; combina_com_assunto: boolean; erro_portugues: boolean }
+const ITENS: Record<keyof Checklist, { ok: boolean; falha: string }> = {
+  maquina_mahindra_reconhecivel: { ok: true, falha: 'a máquina Mahindra não aparece ou não dá para reconhecer' },
+  outra_marca: { ok: false, falha: 'aparece máquina de outra marca' },
+  texto_legivel: { ok: true, falha: 'o texto não está legível no celular' },
+  texto_sobre_maquina: { ok: false, falha: 'o texto está em cima da máquina' },
+  letreiro_inventado: { ok: false, falha: 'tem letreiro ou texto estranho dentro da foto' },
+  combina_com_assunto: { ok: true, falha: 'a imagem não combina com o assunto' },
+  erro_portugues: { ok: false, falha: 'tem erro de português no texto' },
+}
+/** Decide pela conferência + clichês proibidos do guia de voz. */
+function decidir(p: Parecer, c: Camadas, legenda: string): { aprovado: boolean; falhas: string[] } {
+  const falhas = (Object.keys(ITENS) as (keyof Checklist)[]).filter((k) => p.checklist && Boolean(p.checklist[k]) !== ITENS[k].ok).map((k) => ITENS[k].falha)
+  const cl = clichesNoTexto(`${c.titulo} ${c.frase} ${legenda}`)
+  if (cl.length) falhas.push(`clichê proibido: ${cl.map((x) => '"' + x + '"').join(', ')}`)
+  if (!p.checklist) falhas.push('a conferência não veio completa')
+  return { aprovado: !falhas.length, falhas }
 }
 
 const SISTEMA = [
@@ -44,8 +67,10 @@ const MOLDE = {
     titulo_novo: { type: 'string' }, frase_nova: { type: 'string' }, destaque_novo: { type: 'string' },
     trocar_visual: { type: 'boolean' },
     dicas: { type: 'array', items: { type: 'string' } },
+    checklist: { type: 'object', additionalProperties: false, required: ['maquina_mahindra_reconhecivel', 'outra_marca', 'texto_legivel', 'texto_sobre_maquina', 'letreiro_inventado', 'combina_com_assunto', 'erro_portugues'],
+      properties: { maquina_mahindra_reconhecivel: { type: 'boolean' }, outra_marca: { type: 'boolean' }, texto_legivel: { type: 'boolean' }, texto_sobre_maquina: { type: 'boolean' }, letreiro_inventado: { type: 'boolean' }, combina_com_assunto: { type: 'boolean' }, erro_portugues: { type: 'boolean' } } },
   },
-  required: ['notas', 'nota_final', 'problemas', 'titulo_novo', 'frase_nova', 'destaque_novo', 'trocar_visual', 'dicas'],
+  required: ['notas', 'nota_final', 'problemas', 'titulo_novo', 'frase_nova', 'destaque_novo', 'trocar_visual', 'dicas', 'checklist'],
   additionalProperties: false,
 } as const
 
@@ -57,7 +82,15 @@ function pedido(c: Camadas, o: { formato: 'feed' | 'story'; legenda: string; ass
     `Legenda: ${o.legenda.slice(0, 900)}`,
     recentes.length ? `Títulos recentes: ${recentes.map((r) => `"${r.titulo}"`).join(', ')}` : '',
     '',
-    'Dê nota de 0 a 10 (pode usar meio ponto) em cada critério:',
+    'checklist (é o que DECIDE se o post sai; responda com cuidado, sim ou não):',
+    '- maquina_mahindra_reconhecivel: a máquina Mahindra (vermelha) aparece e dá para reconhecer o que é (close de detalhe bem feito conta).',
+    '- outra_marca: aparece trator/máquina de OUTRA marca (verde/amarelo, azul, etc.)?',
+    '- texto_legivel: título e frase dá para ler no celular (tamanho e contraste)?',
+    '- texto_sobre_maquina: o texto da arte fica em cima da máquina, tapando parte dela?',
+    '- letreiro_inventado: dentro da FOTO há letras/placa/letreiro deformado ou inventado (texto da arte e logos verdadeiros não contam)?',
+    '- combina_com_assunto: a imagem tem a ver com o assunto e o texto do post?',
+    '- erro_portugues: título, frase ou legenda têm erro de português?',
+    'Depois, só como informação (não decide), dê nota de 0 a 10 (pode usar meio ponto) em cada critério:',
     '- produto: a máquina/produto aparece INTEIRA, reconhecível, nítida e bem iluminada; nada cortado pela borda ou pelo quadro; peça cortada ou close sem mostrar o que é = no máximo 4. Trator que NÃO seja Mahindra (azul, verde, amarelo, de outra marca, ou marca que não dá para ver em trator de outra cor) = 0.',
     '- leitura: hierarquia clara (título → frase → contato), contraste bom, letra legível no celular, texto não fica em cima da máquina.',
     '- composicao: equilíbrio e respiro; foto bem aproveitada; sem "caixa dentro de caixa" (foto com fundo preto/branco dentro de moldura sobre outra cor), sem área morta, sem aspecto de montagem amadora.',
@@ -80,7 +113,7 @@ async function avaliar(arte: Buffer, c: Camadas, o: { formato: 'feed' | 'story';
   const b64 = arte.toString('base64')
   try {
     const r = await ia().messages.create({
-      model: process.env.MARKETING_IA_MODELO || 'claude-opus-5-5', max_tokens: 1500, system: SISTEMA,
+      model: process.env.MARKETING_IA_MODELO || 'claude-opus-5-5', max_tokens: 3000, system: SISTEMA,
       output_config: { format: { type: 'json_schema', schema: MOLDE as unknown as Record<string, unknown> } },
       messages: [{ role: 'user', content: [
         { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
@@ -153,9 +186,10 @@ export async function pecasRevisadas(c0: Camadas, o: { formato: 'feed' | 'story'
     }
     const min = Math.min(...CRITERIOS.map((k) => Number(p.notas[k]) || 0))
     const nota = Math.round(Math.min(Number(p.nota_final) || 0, min < 6 ? 6 : 10) * 10) / 10
-    const r: Revisao = { nota, aprovado: nota >= NOTA_MIN() && min >= 6, problemas: p.problemas.slice(0, 6).map((x) => String(x).slice(0, 200)), dicas: (p.dicas || []).slice(0, 5).map((x) => String(x).slice(0, 240)), em: agora() }
+    const d = decidir(p, c, o.legenda)
+    const r: Revisao = { nota, aprovado: d.aprovado, problemas: [...d.falhas, ...p.problemas].slice(0, 6).map((x) => String(x).slice(0, 200)), dicas: (p.dicas || []).slice(0, 5).map((x) => String(x).slice(0, 240)), em: agora() }
     console.log(`[diretor] tentativa ${i + 1}: ${nota}/10 ${CRITERIOS.map((k) => `${k} ${p.notas[k]}`).join(' · ')}${r.problemas.length ? ` · ${r.problemas[0]}` : ''}`)
-    if (!melhor || r.nota > melhor.r.nota) melhor = { c, r }
+    if (!melhor || (r.aprovado && !melhor.r.aprovado) || (r.aprovado === melhor.r.aprovado && r.nota > melhor.r.nota)) melhor = { c, r }
     if (r.aprovado) break
     let prox = aplicarTexto(c, p)
     if (p.trocar_visual || (p.notas.variedade < 8) || (p.notas.composicao < 8) || prox === c) prox = outroVisual(prox, estilos, [...recentes.slice(0, 2), { estilo: c.estilo, paleta: c.paleta }])
@@ -168,8 +202,8 @@ export async function pecasRevisadas(c0: Camadas, o: { formato: 'feed' | 'story'
 
 /** Linha para as notas do post. */
 export const notaDaRevisao = (r: Revisao) => r.aprovado
-  ? `Revisão da arte: ${r.nota}/10, aprovada.`
-  : `Falta: revisão da arte (nota ${r.nota}/10, precisa de ${NOTA_MIN()}). O que o diretor de arte apontou:\n${r.problemas.map((x) => `- ${x}`).join('\n')}${r.dicas?.length ? `\nDicas para melhorar:\n${r.dicas.map((x) => `- ${x}`).join('\n')}` : ''}`
+  ? `Conferência da arte: tudo certo (nota de gosto ${r.nota}/10, só informação: quem decide se ficou bonito é a equipe).`
+  : `Falta: conferência da arte. O que não passou:\n${r.problemas.map((x) => `- ${x}`).join('\n')}${r.dicas?.length ? `\nDicas para melhorar:\n${r.dicas.map((x) => `- ${x}`).join('\n')}` : ''}`
 
 /** 04/12/2026 (José: edição à mão "com aprovação do designer"): uma revisão da arte como está, sem refazer nada.
  *  Usada ao Guardar no "Editar arte" e no botão "Pedir nova revisão". */
@@ -181,7 +215,8 @@ export async function revisarArte(c: Camadas, o: { formato: 'feed' | 'story'; le
     const p = await avaliar(arte, c, o, recentes.filter((r) => r.arte !== c.cena).slice(0, 6))
     const min = Math.min(...CRITERIOS.map((k) => Number(p.notas[k]) || 0))
     const nota = Math.round(Math.min(Number(p.nota_final) || 0, min < 6 ? 6 : 10) * 10) / 10
-    return { nota, aprovado: nota >= NOTA_MIN() && min >= 6, problemas: p.problemas.slice(0, 6).map((x) => String(x).slice(0, 200)), dicas: (p.dicas || []).slice(0, 5).map((x) => String(x).slice(0, 240)), em: agora() }
+    const d = decidir(p, c, o.legenda)
+    return { nota, aprovado: d.aprovado, problemas: [...d.falhas, ...p.problemas].slice(0, 6).map((x) => String(x).slice(0, 200)), dicas: (p.dicas || []).slice(0, 5).map((x) => String(x).slice(0, 240)), em: agora() }
   } catch (e) {
     return { nota: 0, aprovado: false, problemas: [`a revisão não rodou (${(e as Error).message.slice(0, 160)})`], dicas: [], em: agora() }
   }

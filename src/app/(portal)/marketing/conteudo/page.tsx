@@ -57,7 +57,9 @@ type Etq = { etiqueta_tipo?: string | null; gente_real?: boolean | null; maquina
   /** Fase 3.5: aprovação de post de preço */
   aprovado_por?: string | null; aprovado_em?: string | null; arte?: Camadas | null;
   /** 04/12/2026: aprovação por mais de uma pessoa (lib/marketing/redes/aprovacao.ts) */
-  aprovacoes?: unknown; origem_ref?: string | null };
+  aprovacoes?: unknown; origem_ref?: string | null;
+  /** 07/12/2026 (Fase 3): pauta do robô; a arte sai 2 dias antes (lib/marketing/robo/robo.ts, arteDasPautas) */
+  pauta?: unknown };
 type Rascunho = { id?: string; titulo: string; legenda: string; redes: RedeId[]; formato: string; midia: Midia; data: string; hora: string; notas: string; promocao_id: string | null; status: StatusPost; resultado: Resultado; chave: string } & Etq & { codigo?: string | null; contatos?: number; arte?: Camadas | null };
 type Conta = { rede: RedeId; nome: string | null };
 
@@ -1157,7 +1159,9 @@ export default function CalendarioRedes() {
                         {p.midia?.feed && <img src={p.midia.feed} alt="Arte do feed" style={{ width: '55%', aspectRatio: '4 / 5', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--border)' }} />}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {p.midia?.vertical && <img src={p.midia.vertical} alt="Arte em pé" style={{ width: '38%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 10, border: '1px solid var(--border)' }} />}
-                        {!p.midia?.feed && !p.midia?.vertical && <span style={{ fontSize: 13, color: ATENCAO }}>{ic('fa-image')} Sem arte ainda</span>}
+                        {!p.midia?.feed && !p.midia?.vertical && (p.pauta && p.quando
+                          ? <span style={{ fontSize: 13, color: AZUL }}>{ic('fa-clipboard-list')} Pauta: a arte sai em {somaDias(diaDe(p.quando), -2).slice(8, 10)}/{somaDias(diaDe(p.quando), -2).slice(5, 7)} (mude o texto até lá)</span>
+                          : <span style={{ fontSize: 13, color: ATENCAO }}>{ic('fa-image')} Sem arte ainda</span>)}
                       </div>
                       <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
                         {p.legenda && <span style={{ fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 6, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.legenda}</span>}

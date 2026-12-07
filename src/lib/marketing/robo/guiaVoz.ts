@@ -4,6 +4,13 @@
 // depoimento da piscicultura (19). Posts genéricos do robô ("na sua lavoura…", dica de pneu) ficaram em 3 curtidas.
 // Para mudar o tom, edite AQUI: entra em todo texto que o robô escreve (ideia.ts → rodape).
 
+/** Clichês proibidos (o diretor de arte confere no título, na frase e na legenda; robo/diretorArte.ts). */
+export const CLICHES = ['você sabia', 'potência e eficiência', 'parceiro ideal', 'faz toda a diferença', 'fazendo a diferença', 'imperdível',
+  'não fique de fora', 'próximo nível', 'solução completa', 'alta performance', 'transforme sua produção', 'o futuro do agro']
+const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+/** Quais clichês aparecem no texto. */
+export const clichesNoTexto = (texto: string) => CLICHES.filter((c) => semAcento(texto).includes(semAcento(c)))
+
 export const GUIA_VOZ = [
   'GUIA DE VOZ DA NOVA TRATORES (obrigatório):',
   '- Fale como gente da Nova, de Piraju: quem vende, entrega e conserta trator. Tom técnico e direto, próximo, sem pose de propaganda.',

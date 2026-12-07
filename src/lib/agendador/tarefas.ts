@@ -205,9 +205,12 @@ export const TAREFAS: Record<string, Tarefa> = {
   // Marketing (26/11/2026): robô de posts — preenche o calendário 30 dias à frente (lib/marketing/robo/robo.ts).
   'marketing-robo-posts': async () => {
     if (desligada('MARKETING_ROBO_POSTS')) return { pular: 'desligado (MARKETING_ROBO_POSTS=off)' };
-    const { rodarRobo } = await import('@/lib/marketing/robo/robo');
+    const { rodarRobo, arteDasPautas } = await import('@/lib/marketing/robo/robo');
     const r = await rodarRobo();
-    return r.pulado ? { pular: r.pulado } : { resumo: r.resumo };
+    // 07/12/2026 (plano do gerador, Fase 3): as pautas que chegaram perto da data ganham a arte agora
+    const a = await arteDasPautas().catch((e: Error) => ({ resumo: `pautas: erro ${e.message}` }));
+    const resumo = [r.resumo, a.resumo].filter(Boolean).join(' · ');
+    return resumo ? { resumo } : { pular: r.pulado || 'nada a fazer' };
   },
 
   // Marketing (02/12/2026): 1 post de cada máquina do estoque (lib/marketing/robo/maquinasEstoque.ts).
