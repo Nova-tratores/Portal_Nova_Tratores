@@ -149,3 +149,68 @@ export function eventoDoLog(acao: string, detalhes: unknown): EventoHist {
     default: return { tipo: 'editar', descricao: acao.replace(/_/g, ' ') };
   }
 }
+
+// ── histórico do BANCO (07/12/2026, sql/requisicao-historico.sql) ─────────────
+// O gatilho grava campo por campo "de → para" a cada mudança, venha de onde vier (tela, robô,
+// OS, app, API). Mudanças no MESMO instante pela MESMA pessoa = uma "gravação" (como um commit),
+// que vira uma ou mais frases.
+
+export interface LinhaGatilho {
+  em: string; operacao: string; campo: string | null; de: string | null; para: string | null;
+  usuario_id: string | null; usuario_email: string | null; sistema: boolean;
+}
+export interface EventoGatilho extends EventoHist { em: string; usuario_id: string | null; usuario_email: string | null; sistema: boolean }
+
+const AUTORIZACAO: Record<string, EventoHist> = {
+  falta_pedir: { tipo: 'pedido', descricao: 'Passou a precisar da autorização do Diretor (R$ 200 ou mais)' },
+  aguardando: { tipo: 'pedido', descricao: 'Pediu autorização ao Diretor' },
+  autorizada: { tipo: 'aprovado', descricao: 'AUTORIZADA pelo Diretor' },
+  recusada: { tipo: 'recusado', descricao: 'NÃO AUTORIZADA pelo Diretor' },
+};
+
+export function eventosDoGatilho(linhas: LinhaGatilho[]): EventoGatilho[] {
+  const grupos = new Map<string, LinhaGatilho[]>();
+  for (const l of linhas) {
+    const k = `${l.em}|${l.usuario_id || ''}|${l.operacao}`;
+    (grupos.get(k) || grupos.set(k, []).get(k)!).push(l);
+  }
+  const out: EventoGatilho[] = [];
+  for (const g of grupos.values()) {
+    const base = { em: g[0].em, usuario_id: g[0].usuario_id, usuario_email: g[0].usuario_email, sistema: g[0].sistema };
+    const add = (e: EventoHist) => out.push({ ...e, ...base });
+    if (g[0].operacao === 'criou') { add({ tipo: 'criar', descricao: 'Criou a requisição' }); continue; }
+    if (g[0].operacao === 'apagou') { add({ tipo: 'lixeira', descricao: 'Apagou a requisição de vez' }); continue; }
+    const porCampo = new Map(g.map((l) => [String(l.campo || ''), l]));
+    const st = porCampo.get('status');
+    if (st) {
+      const de = txt(st.de), para = txt(st.para);
+      if (para === 'lixeira') add({ tipo: 'lixeira', descricao: 'Moveu para a lixeira' });
+      else if (de === 'lixeira') add({ tipo: 'fase', descricao: 'Restaurou da lixeira', detalhe: `voltou para ${fase(para)}` });
+      else add({ tipo: 'fase', descricao: para === 'financeiro' ? 'Enviou ao financeiro' : `Mudou a fase para ${fase(para)}`, detalhe: de ? `estava em ${fase(de)}` : undefined });
+    }
+    const aut = porCampo.get('autorizacao_status');
+    if (aut && AUTORIZACAO[txt(aut.para)]) {
+      const motivo = txt(porCampo.get('autorizacao_motivo')?.para) || txt(porCampo.get('autorizacao_obs')?.para);
+      add({ ...AUTORIZACAO[txt(aut.para)], detalhe: motivo ? curto(motivo) : undefined });
+    }
+    const pago = porCampo.get('pago');
+    if (pago && (pago.para === 'true') !== (pago.de === 'true')) add(pago.para === 'true' ? { tipo: 'pago', descricao: 'Marcou como PAGO' } : { tipo: 'recusado', descricao: 'Desmarcou o PAGO' });
+    const compra = porCampo.get('compra_aprovada_por');
+    if (compra) add(txt(compra.para) ? { tipo: 'aprovado', descricao: 'Aprovou a compra' } : { tipo: 'recusado', descricao: 'Retirou a aprovação da compra', detalhe: txt(compra.de) ? `era de ${txt(compra.de)}` : undefined });
+    for (const [campo, rotulo] of Object.entries(CAMPOS_ANEXO)) {
+      const l = porCampo.get(campo);
+      if (!l) continue;
+      if (vazio(l.para)) add({ tipo: 'anexo', descricao: `Removeu o anexo ${rotulo}` });
+      else add({ tipo: 'anexo', descricao: vazio(l.de) ? `Anexou ${rotulo}` : `Trocou o anexo ${rotulo}` });
+    }
+    const mudancas: Mudanca[] = [];
+    for (const l of g) {
+      const c = String(l.campo || '');
+      if (!c || c === 'status' || c === 'pago' || c in CAMPOS_ANEXO || IGNORAR.has(c)) continue;
+      if (txt(l.de) === txt(l.para)) continue;
+      mudancas.push({ campo: c, rotulo: ROTULO_CAMPO[c] || c, de: txt(l.de), para: txt(l.para) });
+    }
+    if (mudancas.length) add(frasesDasMudancas(mudancas));
+  }
+  return out;
+}

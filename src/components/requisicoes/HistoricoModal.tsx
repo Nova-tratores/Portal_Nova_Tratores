@@ -1,8 +1,10 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { fetchAuth } from '@/lib/auth/client';
 import { X, Clock, PlusCircle, Pencil, ArrowRightLeft, ShieldCheck, ShieldX, ShieldAlert, Trash2, Paperclip, BadgeDollarSign } from 'lucide-react';
-import { eventoDoLog, type EventoHist } from '@/lib/requisicoes/historico';
+import { eventoDoLog, eventosDoGatilho, type EventoHist, type LinhaGatilho } from '@/lib/requisicoes/historico';
+import { ROTULO_FASE } from '@/lib/requisicoes/inteligencia';
 
 interface Props { reqId: number; titulo?: string; open: boolean; onClose: () => void }
 
@@ -19,18 +21,64 @@ export default function HistoricoModal({ reqId, titulo, open, onClose }: Props) 
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // 07/12/2026: o histórico de verdade vem do BANCO (requisicao_historico, gatilho que pega toda
+  // mudança, venha de onde vier). Antes dele começar, vale o que a tela gravava (audit_log) e as
+  // mudanças de fase que o banco já guardava (processos_status_hist) — sem repetir a mesma ação.
   const carregar = useCallback(async () => {
     setLoading(true);
-    const [aud, aut] = await Promise.all([
+    const [gat, aud, aut, fases, usus] = await Promise.all([
+      supabase.from('requisicao_historico').select('em, operacao, campo, de, para, usuario_id, usuario_email, sistema').eq('req_id', reqId).order('em', { ascending: true }),
       supabase.from('audit_log').select('*').eq('entidade', 'requisicao').eq('entidade_id', String(reqId)).order('created_at', { ascending: false }),
       supabase.from('requisicao_autorizacoes').select('*').eq('requisicao_id', reqId).order('criado_em', { ascending: false }),
+      // fases antigas: o navegador não lê essa tabela, vem pelo servidor
+      fetchAuth(`/api/requisicoes/${reqId}/fases`).then((r) => (r.ok ? r.json() : { fases: [] })).then((j) => ({ data: j.fases || [] })).catch(() => ({ data: [] })),
+      supabase.from('financeiro_usu').select('id, nome, email'),
     ]);
 
+    const nomePorId = new Map<string, string>(), nomePorEmail = new Map<string, string>();
+    for (const u of (usus.data || []) as { id: string; nome: string; email: string }[]) {
+      if (u.id) nomePorId.set(String(u.id), u.nome);
+      if (u.email) nomePorEmail.set(String(u.email).trim().toLowerCase(), u.nome);
+    }
+    const quemDe = (id: string | null, email: string | null, sistema = false) =>
+      (id && nomePorId.get(String(id))) || (email && nomePorEmail.get(email.trim().toLowerCase())) || email || (sistema || !id ? 'Sistema (automático)' : '—');
+
     const evs: Evento[] = [];
+    const linhasGat = (gat.data || []) as LinhaGatilho[];
+    for (const e of eventosDoGatilho(linhasGat)) {
+      evs.push({ tipo: e.tipo, descricao: e.descricao, detalhe: e.detalhe, quando: e.em, quem: quemDe(e.usuario_id, e.usuario_email, e.sistema) });
+    }
+    // a partir da 1ª linha do banco, tudo já está lá: a tela antiga só conta antes disso
+    const corte = linhasGat.length ? new Date(linhasGat[0].em).getTime() - 2000 : Infinity;
+    const SEMPRE_DA_TELA = new Set(['cotacao_indicada', 'cotacao_comprada']); // não mudam colunas da requisição
 
     // cada linha vira uma frase com a ação de verdade (lib/requisicoes/historico)
+    const fasesDaTela: { para: string; t: number }[] = [];
+    let telaTemCriar = false;
     for (const a of (aud.data || [])) {
+      const t = new Date(a.created_at).getTime();
+      if (t >= corte && !SEMPRE_DA_TELA.has(String(a.acao))) continue;
+      const d = (a.detalhes || {}) as Record<string, unknown>;
+      if (a.acao === 'criar') telaTemCriar = true;
+      const para = a.acao === 'mover_status' ? d.para : a.acao === 'deletar' ? 'lixeira' : a.acao === 'editar' ? d.status : null;
+      if (para) fasesDaTela.push({ para: String(para), t });
       evs.push({ ...eventoDoLog(String(a.acao || ''), a.detalhes), quando: a.created_at, quem: a.user_nome || '—' });
+    }
+
+    // fases que o banco guardou e a tela não (robô, OS, app…): só antes do corte e sem repetir
+    for (const f of (fases.data || []) as { status_de: string | null; status_para: string; usuario_id: string | null; usuario_email: string | null; criado_em: string }[]) {
+      const t = new Date(f.criado_em).getTime();
+      if (t >= corte) continue;
+      const quem = quemDe(f.usuario_id, f.usuario_email);
+      if (!f.status_de) {
+        if (!telaTemCriar) evs.push({ tipo: 'criar', descricao: 'Criou a requisição', quando: f.criado_em, quem });
+        continue;
+      }
+      if (fasesDaTela.some((x) => x.para === f.status_para && Math.abs(x.t - t) < 180_000)) continue;
+      const rot = (s: string) => ROTULO_FASE[s] || s;
+      evs.push(f.status_para === 'lixeira'
+        ? { tipo: 'lixeira', descricao: 'Moveu para a lixeira', quando: f.criado_em, quem }
+        : { tipo: 'fase', descricao: f.status_para === 'financeiro' ? 'Enviou ao financeiro' : `Mudou a fase para ${rot(f.status_para)}`, detalhe: `estava em ${rot(f.status_de)}`, quando: f.criado_em, quem });
     }
 
     for (const p of (aut.data || [])) {
