@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { dataReqBR } from '@/lib/requisicoes/datas';
 import MapaCotacoesPDF from './MapaCotacoesPDF';
 import CarimbosReq from './CarimbosReq';
 
@@ -88,9 +89,9 @@ export default function TemplatePDF({ req, anexos = [] }: { req: any, anexos?: {
   // Castro = a requisição é da Castro (coluna empresa) ou do setor de Fartura. Antes vinha da grafia
   // "Frota-Veiculos" (sem acento), que era só das 15 da Castro — as "Frota-Veículos" da Castro saíam como Nova.
   const unidade = (/castro/i.test(String(req.empresa || '')) || req.setor?.includes('Fartura')) ? UNIDADES.castro : UNIDADES.nova;
-  const dataFormatada = req.data ? new Date(req.data).toLocaleDateString('pt-BR') : '___/___/_____';
+  const dataFormatada = dataReqBR(req.data, '___/___/_____');
   const dataCriacao = req.created_at ? new Date(req.created_at).toLocaleString('pt-BR') : '---';
-  const dataFinanceiro = req.enviado_financeiro_data ? new Date(req.enviado_financeiro_data).toLocaleDateString('pt-BR') : '---';
+  const dataFinanceiro = dataReqBR(req.enviado_financeiro_data, '---');
   const cleanObs = req.obs ? req.obs.replace(/\[APPSHEET_ID:.*?\]/g, '').trim() : '';
 
   return (

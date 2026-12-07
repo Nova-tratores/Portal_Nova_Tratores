@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { dataReqBR } from '@/lib/requisicoes/datas';
 import MapaCotacoesPDF from '@/components/requisicoes/MapaCotacoesPDF';
 import CarimbosReq from '@/components/requisicoes/CarimbosReq';
 
@@ -85,9 +86,9 @@ export default function ImprimirRequisicao() {
   // Castro pela coluna empresa (ver TemplatePDF)
   const unidade = (/castro/i.test(String(req.empresa || '')) || req.setor?.includes('Fartura')) ? UNIDADES.castro : UNIDADES.nova;
   const ehFrota = req.tipo === 'Frota-Veiculos' || req.tipo === 'Frota-Veículos';
-  const dataFormatada = req.data ? new Date(req.data + 'T12:00:00').toLocaleDateString('pt-BR') : '___/___/_____';
+  const dataFormatada = dataReqBR(req.data, '___/___/_____');
   const dataCriacao = req.created_at ? new Date(req.created_at).toLocaleString('pt-BR') : '---';
-  const dataFinanceiro = req.enviado_financeiro_data ? new Date(req.enviado_financeiro_data).toLocaleDateString('pt-BR') : '---';
+  const dataFinanceiro = dataReqBR(req.enviado_financeiro_data, '---');
   const cleanObs = req.obs ? req.obs.replace(/\[APPSHEET_ID:.*?\]/g, '').trim() : '';
 
   return (
