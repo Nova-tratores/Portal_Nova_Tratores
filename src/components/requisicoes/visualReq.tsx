@@ -69,6 +69,20 @@ export const ESTILO_REQ_VN = `
 .req-vn .rq-req-meta i { color: var(--rq-apag); margin-right: 5px; font-size: 11px }
 .req-vn .rq-req-selos { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px }
 .req-vn .rq-req-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--rq-borda) }
+/* cartão enxuto, 3 linhas (07/12/2026) */
+.req-vn .rq-req3-l1 { display: flex; align-items: flex-start; gap: 10px }
+.req-vn .rq-req3-titulo { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-top: 4px }
+.req-vn .rq-req3-num { font-size: 11.5px; font-weight: 500; letter-spacing: .03em; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--c) 75%, #0f172a); margin-right: 2px; white-space: nowrap }
+.req-vn .rq-req3-mais { width: 30px; height: 30px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--rq-apag); display: grid; place-items: center; cursor: pointer }
+.req-vn .rq-req3-mais:hover, .req-vn .rq-req3-mais[aria-expanded="true"] { color: var(--c); border-color: var(--rq-borda); background: var(--surface, #fefefe) }
+.req-vn .rq-req3-l2 { font-size: 12.5px; color: var(--rq-sec); margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.req-vn .rq-req3-sep { margin: 0 5px; color: var(--rq-apag) }
+.req-vn .rq-req3-l3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--rq-borda) }
+.req-vn .rq-req3-l3 .rq-num { flex-shrink: 0 }
+.req-vn .rq-req3-l3 .rq-pilula { min-width: 0; max-width: 100% }
+.req-vn .rq-req3-l3 .rq-pilula > span { overflow: hidden; text-overflow: ellipsis }
+.req-vn .rq-req3-anexo { flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px; font-size: 10px; padding: 3px 6px; border-radius: 7px; color: #15803d; background: color-mix(in srgb, #16a34a 10%, var(--surface, #fefefe)) }
+@media (hover: none) { .req-vn .rq-req3-mais { width: 38px; height: 38px } }
 .req-vn .rq-anexo { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 7px; border-radius: 7px; color: var(--rq-apag); background: var(--portal-bg-secondary, #f1f5f9) }
 .req-vn .rq-anexo.on { color: #15803d; background: color-mix(in srgb, #16a34a 10%, var(--surface, #fefefe)) }
 

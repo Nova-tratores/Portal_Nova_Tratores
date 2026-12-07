@@ -1,17 +1,15 @@
 'use client';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import {
-  Calendar, UserCircle, Briefcase,
-  HardHat, ClipboardList, Printer, Trash2,
-  Receipt, Paperclip, Building2, Tag, BadgeCheck, Clock, Banknote
-} from 'lucide-react';
+import { HardHat, Printer, Paperclip, Clock, MoreHorizontal } from 'lucide-react';
+import CamadaFechar from './CamadaFechar';
+import { pendenciaPrincipal, tituloSemTipo } from '@/lib/requisicoes/pendencia';
 import HistoricoModal from './HistoricoModal';
 import DialogoImprimirReq from './DialogoImprimirReq';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { IconeQuadrado } from './visualReq';
-import { brl, diasAberta, FASES_ABERTAS, normalizarStatus, normalizarTipo, valorReq, visualTipo } from '@/lib/requisicoes/inteligencia';
-import { SeloCobranca, temCobranca } from '@/components/pos/CobrancaRequisicao';
+import { brl, diasAberta, normalizarTipo, valorReq, visualTipo } from '@/lib/requisicoes/inteligencia';
+import { statusCobranca, temCobranca } from '@/components/pos/CobrancaRequisicao';
 
 // Carrega CardReq completo só quando o modal abre
 const CardReq = dynamic(() => import('./CardReq'), { ssr: false });
@@ -31,7 +29,6 @@ export default function CardCapaReq({ req, onUpdate, onPrint, dadosCompartilhado
   const veioDoApp = req.origem === 'app_tecnico' || req.obs?.includes('[APPSHEET_ID:');
   const tipoNome = normalizarTipo(req.tipo || req.ReqTipo);
   const visual = visualTipo(tipoNome);
-  const aberta = (FASES_ABERTAS as string[]).includes(normalizarStatus(req.status));
   // dias parada: calculado uma vez por render (a tela já relê sozinha)
   const dias = diasAberta(req, new Date());
   const cobravel = temCobranca(req);
@@ -67,12 +64,19 @@ export default function CardCapaReq({ req, onUpdate, onPrint, dadosCompartilhado
     return req.solicitante;
   }, [req.solicitante, dadosCompartilhados?.usuarios]);
 
-  const handleTrash = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (confirm("Mover esta requisição para a lixeira?")) {
-      onUpdate(req.id, { status: 'lixeira' });
-    }
-  };
+  // Cartão enxuto (07/12/2026): UMA pendência, a mais importante (regra em lib/requisicoes/pendencia)
+  const pendencia = useMemo(() => pendenciaPrincipal(req, {
+    notaAchada,
+    aCobrar: cobravel && statusCobranca(req) === 'a_cobrar',
+  }), [req, notaAchada, cobravel]);
+  const anexos = useMemo(() => ([
+    ['foto_nf', 'NF'], ['foto_nf2', 'NF 2'], ['foto_nf3', 'NF 3'], ['foto_nf4', 'NF 4'], ['foto_nf5', 'NF 5'],
+    ['boleto_fornecedor', 'Boleto'], ['recibo_fornecedor', 'Recibo'],
+  ] as const).filter(([c]) => !!req[c]).map(([, n]) => n), [req]);
+  const titulo = tituloSemTipo(req.titulo, tipoNome) || 'Sem título';
+  // Histórico e Imprimir num menu "⋯"; a lixeira saiu do cartão (fica no detalhe, com confirmação)
+  const [menuAberto, setMenuAberto] = useState(false);
+  const fecharMenu = useCallback(() => setMenuAberto(false), []);
 
   // Igual ao botão do modal: se tiver anexo, pergunta o que entra; senão imprime direto.
   const [dlgImprimir, setDlgImprimir] = useState(false);
@@ -90,94 +94,82 @@ export default function CardCapaReq({ req, onUpdate, onPrint, dadosCompartilhado
 
   return (
     <>
-      {/* CAPA DO CARD NO QUADRO — visual novo (Estilo POS NewPortal) */}
+      {/* CAPA DO CARD NO QUADRO — 3 linhas (07/12/2026):
+          1) tipo + nº + título · 2) quem · data · setor (+ veículo/cliente) · 3) valor + UMA pendência */}
       <div
-        draggable={podeMoverFase && !modoComparar}
+        draggable={podeMoverFase && !modoComparar && !menuAberto}
         onDragStart={(e) => { if (podeMoverFase && !modoComparar) e.dataTransfer.setData("idRequisicao", req.id.toString()); }}
         onClick={() => (modoComparar ? onEscolherComparar?.(req) : setModalAberto(true))}
         className={`rq-card rq-req clicavel ${modoComparar ? '' : podeMoverFase ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        title={`${tipoNome} · REQ ${req.id}`}
         style={{
           ['--c' as any]: visual.cor,
+          padding: '12px 14px 11px',
+          // menu aberto: sem o "levantar" do hover (o transform prenderia a camada de fechar dentro do cartão)
+          ...(menuAberto ? { transform: 'none', zIndex: 5 } : {}),
           ...(escolhidoParaComparar ? { borderColor: '#D97706', boxShadow: '0 0 0 2px #fde68a' } : {}),
         }}
       >
-        <div className="rq-req-topo">
-          <IconeQuadrado icone={visual.icone} cor={visual.cor} />
-          <div style={{ minWidth: 0 }}>
-            <span className="rq-req-num"><small>REQ</small>{req.id}</span>
-            <div className="rq-req-tipo">{tipoNome}</div>
+        {/* LINHA 1 */}
+        <div className="rq-req3-l1">
+          <IconeQuadrado icone={visual.icone} cor={visual.cor} tamanho={30} />
+          <div className="rq-req3-titulo">
+            <span className="rq-req3-num">REQ {req.id}</span>{' '}{titulo}
           </div>
           {!modoComparar && (
-            <div className="rq-req-acoes">
-              <button onClick={(e) => { e.stopPropagation(); setHistAberto(true); }} title="Histórico da requisição"><Clock size={14} /></button>
-              {podeImprimir && <button onClick={handlePrintClick} title="Imprimir requisição"><Printer size={14} /></button>}
-              {podeExcluir && <button onClick={handleTrash} title="Mover para a lixeira"><Trash2 size={14} /></button>}
+            <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+              <button type="button" className="rq-req3-mais" title="Mais ações" aria-haspopup="menu" aria-expanded={menuAberto}
+                onClick={() => setMenuAberto((v) => !v)}><MoreHorizontal size={16} /></button>
+              {menuAberto && <CamadaFechar onFechar={fecharMenu} />}
+              {menuAberto && (
+                <div role="menu" className="absolute right-0 top-full mt-1 z-[60] w-44 rounded-xl border border-zinc-200 bg-white shadow-xl p-1">
+                  <button type="button" role="menuitem" onClick={() => { setMenuAberto(false); setHistAberto(true); }}
+                    className="w-full flex items-center gap-2.5 h-10 px-2.5 rounded-lg text-[13.5px] text-zinc-800 hover:bg-zinc-50"><Clock size={14} /> Histórico</button>
+                  {podeImprimir && (
+                    <button type="button" role="menuitem" onClick={(e) => { setMenuAberto(false); handlePrintClick(e); }}
+                      className="w-full flex items-center gap-2.5 h-10 px-2.5 rounded-lg text-[13.5px] text-zinc-800 hover:bg-zinc-50"><Printer size={14} /> Imprimir</button>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        <div className="rq-req-titulo">{req.titulo || 'Sem título'}</div>
-        {subtituloContextual && <div className="rq-req-sub">{subtituloContextual}</div>}
-
-        <div className="rq-req-meta">
-          <span><i className="fa-regular fa-calendar" />{req.data ? new Date(req.data + 'T12:00:00').toLocaleDateString('pt-BR') : '—'}</span>
-          {(req.setor || req.ReqQuem) && <span><i className="fa-solid fa-building" />{req.setor || req.ReqQuem}</span>}
-          <span title="Quem pediu"><i className="fa-solid fa-user" />{nomeExibicao || req.criado_por || '—'}</span>
-          {req.fornecedor && <span title="Fornecedor"><i className="fa-solid fa-store" />{req.fornecedor}</span>}
+        {/* LINHA 2 */}
+        <div className="rq-req3-l2">
+          {veioDoApp && <HardHat size={12} className="inline -mt-0.5 mr-1" aria-label="Criada pelo técnico no aplicativo" />}
+          <span>{nomeExibicao || req.criado_por || '—'}</span>
+          <span className="rq-req3-sep">·</span>
+          <span title={dias != null && dias > 7 ? `Aberta há ${dias} dias` : undefined}
+            style={dias != null && dias > 7 ? { color: dias > 30 ? '#DC2626' : '#D97706' } : undefined}>
+            {req.data ? new Date(req.data + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '—'}
+            {dias != null && dias > 7 ? ` · ${dias}d` : ''}
+          </span>
+          {(req.setor || req.ReqQuem) && <><span className="rq-req3-sep">·</span><span>{req.setor || req.ReqQuem}</span></>}
+          {subtituloContextual && <><span className="rq-req3-sep">·</span><span>{subtituloContextual}</span></>}
         </div>
 
-        {(cobravel || notaAchada || veioDoApp || req.compra_aprovada_por || escolhidoParaComparar || dias != null && dias > 7 || (!req.fornecedor && aberta)) && (
-          <div className="rq-req-selos">
-            {/* cobrança do cliente; o motivo do "Não cobrada" aparece ao passar o mouse e no cartão aberto (José, 26/10/2026) */}
-            {cobravel && <SeloCobranca req={req} compacto />}
-            {notaAchada && (
-              <button type="button" className="rq-pilula rq-pulsa" style={{ ['--c' as any]: '#2563EB', cursor: 'pointer', border: '1px solid color-mix(in srgb, #2563EB 30%, transparent)' }}
+        {/* LINHA 3 */}
+        <div className="rq-req3-l3">
+          <div className="rq-num" style={{ fontSize: 18 }}>{brl(valorReq(req))}</div>
+          <div className="flex items-center justify-end gap-1.5 min-w-0">
+            {anexos.length > 0 && (
+              <span className="rq-req3-anexo" title={`Anexado: ${anexos.join(', ')}`}>
+                <Paperclip size={12} /><i className="fa-solid fa-check" />
+              </span>
+            )}
+            {pendencia && (pendencia.chave === 'nota_achada' ? (
+              <button type="button" className="rq-pilula rq-pulsa" style={{ ['--c' as any]: pendencia.cor, cursor: 'pointer' }}
                 title="Achei no Omie uma nota de entrada que parece ser desta requisição — clique para conferir"
                 onClick={(e) => { e.stopPropagation(); onVerNotaAchada?.(req.id); }}>
-                <i className="fa-solid fa-file-invoice" /> Nota achada no Omie
+                <i className={`fa-solid ${pendencia.icone}`} /><span>{pendencia.texto}</span>
               </button>
-            )}
-            {/* autorização do Diretor (17/11/2026) */}
-            {req.autorizacao_status === 'falta_pedir' && <span className="rq-pilula" style={{ ['--c' as any]: '#D97706' }} title="De R$ 200 ou mais: abra e clique Pedir autorização"><i className="fa-solid fa-stamp" /> falta pedir autorização</span>}
-            {req.autorizacao_status === 'aguardando' && <span className="rq-pilula" style={{ ['--c' as any]: '#DC2626' }} title={req.autorizacao_motivo ? `Explicação: ${req.autorizacao_motivo}` : 'O Diretor ainda não decidiu'}><i className="fa-solid fa-stamp" /> esperando o Diretor</span>}
-            {req.autorizacao_status === 'recusada' && <span className="rq-pilula" style={{ ['--c' as any]: '#7F1D1D' }} title={req.autorizacao_obs ? `Motivo: ${req.autorizacao_obs}` : ''}><i className="fa-solid fa-ban" /> não autorizada{req.autorizacao_obs ? `: ${String(req.autorizacao_obs).slice(0, 40)}` : ''}</span>}
-            {req.autorizacao_status === 'autorizada' && <span className="rq-pilula" style={{ ['--c' as any]: '#059669' }} title={`Autorizada por ${req.autorizacao_por || ''}`}><i className="fa-solid fa-circle-check" /> Aprovada</span>}
-            {escolhidoParaComparar && <span className="rq-pilula" style={{ ['--c' as any]: '#D97706' }}>Escolhida</span>}
-            {req.compra_aprovada_por && (
-              <span className="rq-pilula" style={{ ['--c' as any]: '#059669' }}
-                title={`Compra aprovada por ${req.compra_aprovada_por}${req.compra_aprovada_em ? ' em ' + new Date(req.compra_aprovada_em).toLocaleString('pt-BR') : ''}`}>
-                <i className="fa-solid fa-circle-check" /> compra aprovada
+            ) : (
+              <span className="rq-pilula" style={{ ['--c' as any]: pendencia.cor }}
+                title={pendencia.chave === 'nao_autorizada' && req.autorizacao_obs ? `Motivo: ${req.autorizacao_obs}` : pendencia.chave === 'esperando_diretor' && req.autorizacao_motivo ? `Explicação: ${req.autorizacao_motivo}` : undefined}>
+                <i className={`fa-solid ${pendencia.icone}`} /><span>{pendencia.texto}</span>
               </span>
-            )}
-            {veioDoApp && <span className="rq-pilula" style={{ ['--c' as any]: '#2563EB' }} title="Criada pelo técnico no aplicativo"><HardHat size={11} /> Técnico (app)</span>}
-            {dias != null && dias > 7 && (
-              <span className="rq-pilula" style={{ ['--c' as any]: dias > 30 ? '#DC2626' : '#D97706' }} title="Há quantos dias está aberta">
-                <Clock size={11} /> parada há {dias} dias
-              </span>
-            )}
-            {!req.fornecedor && aberta && <span className="rq-pilula" style={{ ['--c' as any]: '#64748B' }}>sem fornecedor</span>}
-          </div>
-        )}
-
-        <div className="rq-req-rodape">
-          <div className="rq-num" style={{ fontSize: 21 }}>{brl(valorReq(req))}</div>
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {([
-              { campo: 'foto_nf', sigla: 'NF', nome: 'Nota fiscal', Icone: Receipt },
-              { campo: 'boleto_fornecedor', sigla: 'Boleto', nome: 'Boleto do fornecedor', Icone: Banknote },
-              { campo: 'recibo_fornecedor', sigla: 'Recibo', nome: 'Recibo / outros', Icone: Paperclip },
-            ] as const).map(({ campo, sigla, nome, Icone }) => {
-              // NF: conta as até 5 notas (foto_nf + foto_nf2..5) num chip só
-              const qtd = campo === 'foto_nf'
-                ? ['foto_nf', 'foto_nf2', 'foto_nf3', 'foto_nf4', 'foto_nf5'].filter(c => !!req[c]).length
-                : (req[campo] ? 1 : 0);
-              return (
-                <span key={campo} className={`rq-anexo ${qtd > 0 ? 'on' : ''}`}
-                  title={qtd > 0 ? `${nome} anexado${qtd > 1 ? ` (${qtd})` : ''}` : `Sem ${nome.toLowerCase()}`}>
-                  <Icone size={12} /> {sigla}{qtd > 1 ? ` ×${qtd}` : ''}
-                </span>
-              );
-            })}
+            ))}
           </div>
         </div>
       </div>
@@ -192,6 +184,7 @@ export default function CardCapaReq({ req, onUpdate, onPrint, dadosCompartilhado
           aberto={true}
           onFechar={() => { setModalAberto(false); onCardFechado?.(req.id); }}
           podeEditar={podeEditar}
+          podeExcluir={podeExcluir}
           grupos={grupos}
           usuarioAtual={usuarioAtual}
           onGruposChange={onGruposChange}

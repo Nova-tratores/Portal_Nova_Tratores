@@ -12,7 +12,7 @@ import {
   Store, ArrowRight, Gauge,
   Receipt, Eye, ExternalLink, Car,
   Plus, CheckCheck, Building2, User, Cpu,
-  Package, CreditCard, Upload, Check, Lock, ShieldCheck, ShieldAlert, Clock, FolderOpen, Link2, ChevronDown, Send, Star, ShoppingCart
+  Package, CreditCard, Upload, Check, Lock, ShieldCheck, ShieldAlert, Clock, FolderOpen, Link2, ChevronDown, Send, Star, ShoppingCart, Trash2
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
@@ -51,7 +51,7 @@ function parseMoeda(valorFmt: string): string {
   return valorFmt.replace(/\./g, '').replace(',', '.');
 }
 
-export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, aberto = false, onFechar, podeEditar = true, grupos = [], usuarioAtual = '', onGruposChange, onExpandirGrupo }: { req: any, onUpdate: any, onPrint: any, dadosCompartilhados?: any, aberto?: boolean, onFechar?: () => void, podeEditar?: boolean, grupos?: any[], usuarioAtual?: string, onGruposChange?: () => void, onExpandirGrupo?: (id: number) => void }) {
+export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, aberto = false, onFechar, podeEditar = true, podeExcluir = false, grupos = [], usuarioAtual = '', onGruposChange, onExpandirGrupo }: { req: any, onUpdate: any, onPrint: any, dadosCompartilhados?: any, aberto?: boolean, onFechar?: () => void, podeEditar?: boolean, podeExcluir?: boolean, grupos?: any[], usuarioAtual?: string, onGruposChange?: () => void, onExpandirGrupo?: (id: number) => void }) {
   const [modalAberto, setModalAberto] = useState(aberto);
   // Monitor de uso: avisa a jornada qual requisição está aberta (só hashes ficam no navegador).
   useMarcarCaso(modalAberto ? { req: req.id, os: req.ordem_servico, doc: req.cliente_cnpj, chassi: req.chassis } : null);
@@ -715,6 +715,13 @@ export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, a
     setModalAberto(false);
     onFechar?.();
   };
+  // A lixeira saiu do cartão do quadro (07/12/2026): só aqui, com confirmação
+  const moverParaLixeira = () => {
+    if (!confirm(`Mover a requisição #${req.id} para a lixeira? Dá para restaurar depois na aba Lixeira.`)) return;
+    onUpdate(req.id, { status: 'lixeira' });
+    fecharDeVez();
+  };
+
   const fecharModal = () => {
     if (autSt === 'falta_pedir' && !saindo) { setSaindo(true); setAvisoAut(true); return; }
     fecharDeVez();
@@ -997,6 +1004,9 @@ export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, a
                     <Send size={16}/> <span className="hidden md:inline">{criandoConta ? 'Criando…' : 'Conta a pagar'}</span>
                   </button>
                 )
+              )}
+              {podeExcluir && req.status !== 'lixeira' && (
+                <button onClick={moverParaLixeira} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-red-600 hover:text-white hover:border-red-600 transition-all shrink-0" title="Mover para a lixeira"><Trash2 size={16}/></button>
               )}
               <button onClick={() => setHistAberto(true)} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-zinc-800 hover:text-white hover:border-zinc-800 transition-all shrink-0" title="Histórico"><Clock size={16}/></button>
               <button onClick={handlePrint} className="h-10 w-10 md:w-auto md:px-4 flex items-center justify-center gap-2 rounded-lg bg-orange-600 border border-orange-600 text-white text-sm hover:bg-orange-500 transition-all shrink-0" title="Imprimir a requisição"><Printer size={16}/> <span className="hidden md:inline">Imprimir</span></button>
