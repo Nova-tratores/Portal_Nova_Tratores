@@ -142,7 +142,7 @@ export async function gerarPostMaquina(m: MaquinaEstoque, visual?: Visual, semCe
 
 /** Faz um post de máquina (feed ou story) e anota no caderno do robô. Devolve o id do post. */
 async function montarPeca(m: MaquinaEstoque, o: {
-  chave: string; foto: { url: string; id?: string }; formato: 'feed' | 'story'; redes: RedeId[]; quando: string | null; status: 'ideia' | 'pronto'
+  chave: string; foto: { url: string; id?: string }; formato: 'feed' | 'story'; redes: RedeId[]; quando: string | null; status: 'ideia' | 'rascunho' | 'pronto'
   tema?: TemaMaquina; angulo?: string; visual?: Visual
   /** 03/12/2026 (Fase 1, "Fazer só com texto"): sem IA de imagem; a foto real entra num quadro sobre fundo de cor */
   semCena?: boolean
@@ -217,12 +217,13 @@ async function montarPeca(m: MaquinaEstoque, o: {
 // Todo dia o robô prepara os 5 stories de AMANHÃ (dá um dia para a equipe olhar): as 5 máquinas há mais tempo sem story
 // (nunca teve = primeiro). Para cada uma: o próximo tema (problema → vantagem → utilidade), o próximo ângulo e a foto
 // do Banco menos usada daquele modelo. Saem como "Pronto" nos horários da meta (o agendador publica).
-const HORAS_STORIES = ['08:00', '10:00', '12:00', '15:00', '18:00']
+// 07/12/2026 (José, plano do gerador, Fase 1): de 5 para 2 stories do estoque por dia (o rodízio ficava óbvio)
+const HORAS_STORIES = ['10:00', '17:00', '08:00', '12:00', '15:00']   // as 2 primeiras são as do dia; o resto só se pedirem mais
 const TEMAS_RODA: TemaMaquina[] = ['problema', 'vantagem', 'utilidade']
 const PREFIXO_STORY = 'story:'
 
 /** `hora`: faz só 1 story naquela hora (botão "Gerar" da vaga no calendário, depois de apagar um no X). */
-export async function storiesDoEstoque(dia = somarDias(hojeSP(), 1), quantos = Math.max(1, Math.min(10, Number(process.env.MARKETING_STORIES_ESTOQUE_DIA) || 5)), hora?: string): Promise<{ resumo?: string; pular?: string }> {
+export async function storiesDoEstoque(dia = somarDias(hojeSP(), 1), quantos = Math.max(1, Math.min(10, Number(process.env.MARKETING_STORIES_ESTOQUE_DIA) || 2)), hora?: string): Promise<{ resumo?: string; pular?: string }> {
   if (!process.env.ANTHROPIC_API_KEY || !imagemPronta()) return { pular: 'IA não configurada' }
   const { maquinas } = await listarMaquinas()
   const prontas = maquinas.filter((m) => m.fotoOk === true && m.foto)
@@ -260,7 +261,7 @@ export async function storiesDoEstoque(dia = somarDias(hojeSP(), 1), quantos = M
     const foto = fotos[n % fotos.length] || { url: m.foto! }
     try {
       await montarPeca(m, {
-        chave: `${PREFIXO_STORY}${m.chave}:${dia}${hora ? `:${Date.now()}` : ''}`, foto, formato: 'story', redes: [], status: 'pronto',
+        chave: `${PREFIXO_STORY}${m.chave}:${dia}${hora ? `:${Date.now()}` : ''}`, foto, formato: 'story', redes: [], status: 'rascunho',   // 07/12/2026 (José, plano do gerador, Fase 0): nada do estoque sai sozinho; alguém marca Pronto
         quando: new Date(`${dia}T${horasLivres[i] || '18:00'}:00-03:00`).toISOString(),
         tema: TEMAS_RODA[n % TEMAS_RODA.length], angulo: ANGULOS_MAQUINA[n % ANGULOS_MAQUINA.length], visual: visuais[i % visuais.length],
       })

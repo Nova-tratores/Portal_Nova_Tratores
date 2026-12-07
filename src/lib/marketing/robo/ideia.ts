@@ -9,6 +9,7 @@ import { ETIQUETAS, type Etiqueta } from '../fotos/ia'
 import type { DataAgro } from '../redes/datasAgro'
 import { caiNaReserva, jsonPelaReserva } from './reserva'
 import { COMECOS_PROIBIDOS, PALAVRAS_PROIBIDAS } from './sorteio'
+import { GUIA_VOZ } from './guiaVoz'
 
 const MODELO = process.env.MARKETING_IA_MODELO || 'claude-opus-5-5'
 export const WHATSAPP = '(14) 3351-6049'
@@ -159,6 +160,7 @@ async function pedir(pedido: string, imagem?: string | null): Promise<Ideia> {
 
 export type Contexto = { tecnicos?: string[]; recentes?: string[]; extra?: string; sorteio?: string; cultura?: string }
 const rodape = (c: Contexto) => [
+  GUIA_VOZ,   // 07/12/2026: guia de voz (robo/guiaVoz.ts), em todo texto do robô
   c.tecnicos?.length ? `Técnicos da oficina hoje: ${c.tecnicos.join(', ')}.` : '',
   c.recentes?.length ? `Posts das últimas semanas (NÃO repita assunto, título nem cena parecida): ${c.recentes.join(' | ')}` : '',
   c.extra ? `Recado da equipe: ${c.extra}` : '',

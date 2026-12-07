@@ -19,7 +19,7 @@ import Aprovacoes from '@/components/marketing/redes/Aprovacoes';
 import EnviarFoto from '@/components/marketing/redes/EnviarFoto';
 import BibliotecaPontos from '@/components/marketing/redes/BibliotecaPontos';
 import RevisaoDesigner from '@/components/marketing/redes/RevisaoDesigner';
-import { MIN_APROVACOES, dispensaAprovacao, faltamDoPost, quemAprovou } from '@/lib/marketing/redes/aprovacao';
+import { APROVACAO_DESLIGADA_ATE, MIN_APROVACOES, aprovacaoDesligada, faltamDoPost, quemAprovou } from '@/lib/marketing/redes/aprovacao';
 import CriarPost, { type InicioCriar } from '@/components/marketing/redes/CriarPost';
 import { TIPOS_POST, FORMATOS_POST, GANCHOS, etiquetasFaltando, linkWhatsDoPost, linkSiteDoPost } from '@/lib/marketing/redes/etiquetas';
 import { LogoRede } from '@/components/marketing/redes/LogoRede';
@@ -388,13 +388,15 @@ export default function CalendarioRedes() {
   // Verde = pode sair; laranja = falta; Chatwoot = não precisa. Sem a coluna (SQL não rodou) ou já publicado: sem selo.
   const seloAprov = (p: Post, so = false) => {
     if (p.aprovacoes === undefined || ['publicado', 'parcial'].includes(p.status)) return null;
-    const chat = dispensaAprovacao(p);
+    // 07/12/2026: o selo do Chatwoot olha a ORIGEM do post (com a aprovação desligada, dispensaAprovacao vale para todos)
+    const chat = String(p.origem_ref || '').startsWith('chatwoot:');
+    const livre = !chat && aprovacaoDesligada();
     const quem = quemAprovou(p.aprovacoes);
-    const ok = chat || quem.length >= MIN_APROVACOES;
+    const ok = chat || livre || quem.length >= MIN_APROVACOES;
     const cor = ok ? BOM : ATENCAO;
-    const texto = chat ? 'Veio do Chatwoot' : ok ? `Aprovado ${quem.length}/${MIN_APROVACOES}` : `${quem.length}/${MIN_APROVACOES} aprovações`;
-    const dica = chat ? 'Pedido pelo Chatwoot: não precisa de aprovação' : quem.length ? `Aprovado por ${quem.map((a) => a.nome).join(', ')}` : 'Ninguém aprovou ainda';
-    const icone = chat ? 'fa-comment-dots' : ok ? 'fa-circle-check' : 'fa-user-clock';
+    const texto = chat ? 'Veio do Chatwoot' : livre ? 'Aprovação desligada' : ok ? `Aprovado ${quem.length}/${MIN_APROVACOES}` : `${quem.length}/${MIN_APROVACOES} aprovações`;
+    const dica = chat ? 'Pedido pelo Chatwoot: não precisa de aprovação' : livre ? `Aprovação desligada até ${APROVACAO_DESLIGADA_ATE.split('-').reverse().slice(0, 2).join('/')}: sai no horário sem esperar ninguém` : quem.length ? `Aprovado por ${quem.map((a) => a.nome).join(', ')}` : 'Ninguém aprovou ainda';
+    const icone = chat ? 'fa-comment-dots' : livre ? 'fa-lock-open' : ok ? 'fa-circle-check' : 'fa-user-clock';
     if (so) return <span key="aprov" title={dica} aria-label={`${texto}. ${dica}`} style={{ color: cor, display: 'inline-flex' }}>{ic(icone)}</span>;
     return (
       <span key="aprov" title={dica} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', fontSize: 11.5, fontWeight: 500, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap',
@@ -944,7 +946,7 @@ export default function CalendarioRedes() {
   // 02/12/2026 (José: "deixa o calendário mostrando os posts de hoje por horas e a gente clica para expandir" ·
   // "aumentar a quantidade de post no feed e nos stories diários"): linha do tempo do dia com os posts e as vagas da
   // meta (1 feed às 9h + 5 stories). Vaga vazia vira "+ criar" já com a hora.
-  const META_FEED = ['09:00'], META_STORIES = ['08:00', '10:00', '12:00', '15:00', '18:00'];
+  const META_FEED = ['09:00'], META_STORIES = ['10:00', '17:00'];   // 07/12/2026: 2 stories por dia (era 5)
   // 02/12/2026 (José: "tal horário stories estoque e tal horário feed Mahindra… se eu quiser retirar aperto o X e gero
   // um no lugar"): cada vaga tem dono (stories = máquinas do estoque, feed = tratores Mahindra), X apaga, Gerar refaz.
   const [gerandoVaga, setGerandoVaga] = useState<string[]>([]);
