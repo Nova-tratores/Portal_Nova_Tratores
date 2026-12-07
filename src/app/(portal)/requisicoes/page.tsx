@@ -24,7 +24,7 @@ import PainelAtencao from '@/components/requisicoes/PainelAtencao';
 import PainelGastos from '@/components/requisicoes/PainelGastos';
 import LixeiraReq from '@/components/requisicoes/LixeiraReq';
 import MenuAbasReq from '@/components/requisicoes/MenuAbasReq';
-import ConfirmarNotas, { NotasEncontradasCartao } from '@/components/requisicoes/ConfirmarNotas';
+import ConfirmarNotas from '@/components/requisicoes/ConfirmarNotas';
 import type { SugestaoNota } from '@/lib/requisicoes/casar-nota-server';
 import { fetchAuth } from '@/lib/auth/client';
 
@@ -476,8 +476,20 @@ function RequisicoesPageInner() {
   }, [carregarDados]);
 
   const abertasCount = useMemo(() => requisicoes.filter(r => ['pedido', 'completa', 'aguardando'].includes(r.status)).length, [requisicoes]);
+  // Visão do Quadro: colunas × lista. Entra no mesmo menu "Visão" das abas (07/12/2026).
+  const [visaoQuadro, setVisaoQuadro] = useState<'kanban' | 'lista'>('kanban');
+  const visaoAtiva = abaAtiva === 'kanban' && visaoQuadro === 'lista' ? 'lista' : abaAtiva;
+  const trocarVisao = useCallback((id: string) => {
+    if (id === 'lista') { setVisaoQuadro('lista'); setAbaAtiva('kanban'); return; }
+    if (id === 'kanban') setVisaoQuadro('kanban');
+    setAbaAtiva(id);
+  }, []);
+  const notasAtencao = useMemo(() => (podeEditar && sugestoesNota.length
+    ? { qtd: sugestoesNota.length, ids: [...reqsComNota], onAbrir: () => { setFocoNota(null); setVerNotas(true); } }
+    : null), [podeEditar, sugestoesNota.length, reqsComNota]);
   const tabs = [
     { id: 'kanban', label: 'Quadro', icone: 'fa-table-columns', cor: '#EA580C', conta: abertasCount },
+    { id: 'lista', label: 'Lista', icone: 'fa-list', cor: '#EA580C' },
     { id: 'painel', label: 'Painel', icone: 'fa-chart-pie', cor: '#7C3AED' },
     podeFornecedor && { id: 'fornecedores', label: 'Fornecedores', icone: 'fa-store', cor: '#2563EB' },
     { id: 'relatorio', label: 'Relatório', icone: 'fa-file-lines', cor: '#0891B2' },
@@ -676,7 +688,7 @@ function RequisicoesPageInner() {
       {/* No Quadro, o botão de atenção e o menu das abas vão para a barra do Kanban (uma linha só); nas outras abas fica só o menu */}
       {abaAtiva !== "kanban" && (
         <div style={{ marginBottom: 10, display: "flex", justifyContent: "flex-end" }}>
-          <MenuAbasReq abas={tabs} ativa={abaAtiva} onTrocar={setAbaAtiva} />
+          <MenuAbasReq abas={tabs} ativa={visaoAtiva} onTrocar={trocarVisao} />
         </div>
       )}
 
@@ -709,9 +721,6 @@ function RequisicoesPageInner() {
           {abaAtiva === 'kanban' && isDev && userProfile && (
             <PainelDev devId={userProfile.id} devNome={userProfile.nome} cartao />
           )}
-          {abaAtiva === 'kanban' && podeEditar && (
-            <NotasEncontradasCartao qtd={sugestoesNota.length} onAbrir={() => { setFocoNota(null); setVerNotas(true); }} />
-          )}
           {verNotas && (
             <ConfirmarNotas sugestoes={sugestoesNota} requisicoes={requisicoes}
               foco={focoNota} onConfirmar={confirmarNota} onRecusar={recusarNota} onFechar={() => setVerNotas(false)} />
@@ -726,8 +735,9 @@ function RequisicoesPageInner() {
           )}
           {abaAtiva === 'kanban' && (
             <Kanban
-              inicioBarra={<PainelAtencao requisicoes={requisicoes} filtroAtivo={filtroEspecial?.chave || null} onFiltrar={(it: ItemAtencao | null) => setFiltroEspecial(it ? { chave: it.chave, ids: it.ids, titulo: it.titulo } : null)} />}
-              fimBarra={<MenuAbasReq abas={tabs} ativa={abaAtiva} onTrocar={setAbaAtiva} />}
+              inicioBarra={<PainelAtencao requisicoes={requisicoes} notas={notasAtencao} filtroAtivo={filtroEspecial?.chave || null} onFiltrar={(it: ItemAtencao | null) => setFiltroEspecial(it ? { chave: it.chave, ids: it.ids, titulo: it.titulo } : null)} />}
+              fimBarra={<MenuAbasReq abas={tabs} ativa={visaoAtiva} onTrocar={trocarVisao} />}
+              visao={visaoQuadro}
               filtroEspecial={filtroEspecial}
               onLimparEspecial={() => setFiltroEspecial(null)}
               notasAchadas={podeEditar ? reqsComNota : null}

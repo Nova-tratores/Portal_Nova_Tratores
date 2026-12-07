@@ -5,16 +5,22 @@
 // 17/11/2026 (José: "ficou um espaço em branco e ruim de ler… que o usuário só vê se quiser"):
 // virou um BOTÃO "Atenção (N)" na mesma linha do menu das abas; a lista só abre ao clicar,
 // um caso por linha (número, nome, valor). Com filtro ligado, o botão mostra qual e um X para tirar.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+// 07/12/2026: o número do botão conta requisições ÚNICAS (antes somava as categorias, e a mesma
+// requisição parada + sem fornecedor contava 2x); "Notas achadas no Omie" virou um item daqui
+// (antes era um banner fixo no topo); fecha com Esc e com clique fora sem acionar o que está embaixo.
+import React, { useMemo, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { brl, itensAtencao, type ItemAtencao, type Req } from '@/lib/requisicoes/inteligencia';
 import { statusCobranca, temCobranca } from '@/components/pos/CobrancaRequisicao';
+import CamadaFechar from './CamadaFechar';
 
-export default function PainelAtencao({ requisicoes, filtroAtivo, onFiltrar }: {
+export default function PainelAtencao({ requisicoes, filtroAtivo, onFiltrar, notas = null }: {
   requisicoes: Req[];
   /** chave do caso que está filtrando o quadro agora */
   filtroAtivo: string | null;
   onFiltrar: (item: ItemAtencao | null) => void;
+  /** notas de entrada do Omie que parecem ser de requisições sem nº de nota (abre a conferência) */
+  notas?: { qtd: number; ids: number[]; onAbrir: () => void } | null;
 }) {
   const itens = useMemo(() => {
     // Filtro rápido "A cobrar do cliente": cobráveis ainda sem valor cobrado (José, 26/10/2026)
@@ -27,31 +33,24 @@ export default function PainelAtencao({ requisicoes, filtroAtivo, onFiltrar }: {
     return [cobrar, ...itensAtencao(requisicoes, new Date())];
   }, [requisicoes]);
   const [aberto, setAberto] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const total = itens.reduce((s, i) => s + i.ids.length, 0);
+  const fechar = React.useCallback(() => setAberto(false), []);
+  const qtdNotas = notas?.qtd || 0;
+  // requisições únicas: a mesma pode cair em mais de um caso
+  const total = useMemo(() => {
+    const s = new Set<number>();
+    for (const it of itens) for (const id of it.ids) s.add(Number(id));
+    for (const id of notas?.ids || []) s.add(Number(id));
+    return s.size;
+  }, [itens, notas?.ids]);
   const ativo = itens.find((i) => i.chave === filtroAtivo) || null;
-
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: MouseEvent | TouchEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
-    document.addEventListener('mousedown', fora);
-    document.addEventListener('touchstart', fora);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', fora);
-      document.removeEventListener('touchstart', fora);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [aberto]);
 
   const corBotao = ativo ? ativo.cor : total ? '#DC2626' : '#16A34A';
 
   return (
-    <div ref={ref} className="relative flex items-center gap-1.5 min-w-0">
+    <div className="relative flex items-center gap-1.5 min-w-0 shrink-0">
       <button type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto}
-        title="O que está travado nas requisições"
-        className="flex items-center gap-2 h-[40px] pl-1.5 pr-2.5 rounded-xl border-2 transition-colors min-w-0"
+        title={total ? `${total} requisição(ões) precisam de atenção` : 'Nada travado'}
+        className="relative flex items-center gap-2 h-[40px] pl-1.5 pr-2 sm:pr-2.5 rounded-xl border-2 transition-colors min-w-0"
         style={{
           // com casos e sem filtro: o botão "grita" (fundo vermelho claro + bolinha piscando) para ninguém deixar passar
           borderColor: ativo ? corBotao : total ? '#FCA5A5' : 'var(--border, #e2e8f0)',
@@ -59,24 +58,24 @@ export default function PainelAtencao({ requisicoes, filtroAtivo, onFiltrar }: {
         }}>
         <span className="relative w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-white" style={{ background: corBotao }}>
           <i className={`fa-solid ${ativo ? ativo.icone : total ? 'fa-triangle-exclamation' : 'fa-check'}`} />
-          {!ativo && total > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-red-600 border-2 border-white" />
+          {!ativo && qtdNotas > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-3 w-3" title="Nota achada no Omie">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75 animate-ping" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-blue-600 border-2 border-white" />
             </span>
           )}
         </span>
         {ativo ? (
-          <span className="text-[14px] text-zinc-900 truncate">Só: <b className="font-medium">{ativo.titulo}</b> ({ativo.ids.length})</span>
+          <span className="text-[14px] text-zinc-900 truncate max-w-[40vw] sm:max-w-none"><span className="hidden sm:inline">Só: </span><b className="font-medium">{ativo.titulo}</b> ({ativo.ids.length})</span>
         ) : total ? (
           <>
-            <span className="text-[14px] font-medium text-red-700 whitespace-nowrap"><span className="hidden 2xl:inline">Precisa de </span>atenção</span>
+            <span className="hidden sm:inline text-[14px] font-medium text-red-700 whitespace-nowrap">atenção</span>
             <span className="text-[12px] font-semibold text-white rounded-full px-2 py-0.5 bg-red-600">{total}</span>
           </>
         ) : (
-          <span className="text-[15px] font-medium text-green-700">Tudo em dia</span>
+          <span className="hidden sm:inline text-[15px] font-medium text-green-700">Tudo em dia</span>
         )}
-        <ChevronDown size={16} className={`text-zinc-500 shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`} />
+        <ChevronDown size={16} className={`hidden sm:block text-zinc-500 shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`} />
       </button>
       {ativo && (
         <button type="button" onClick={() => onFiltrar(null)} title="Tirar o filtro"
@@ -85,9 +84,22 @@ export default function PainelAtencao({ requisicoes, filtroAtivo, onFiltrar }: {
         </button>
       )}
 
+      {aberto && <CamadaFechar onFechar={fechar} />}
       {aberto && (
-        <div role="menu" className="absolute left-0 top-full mt-1.5 z-[60] w-[min(400px,calc(100vw-32px))] rounded-xl border border-zinc-200 bg-white shadow-xl p-1.5">
-          <div className="px-2 pt-1 pb-2 text-[12px] text-zinc-500">Clique num caso para ver só aquelas no quadro.</div>
+        <div role="menu" className="absolute left-0 top-full mt-1.5 z-[60] w-[min(400px,calc(100vw-24px))] max-h-[70vh] overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-xl p-1.5">
+          <div className="px-2 pt-1 pb-2 text-[12px] text-zinc-500">{total} requisição(ões) no total · clique num caso para ver só aquelas.</div>
+          {qtdNotas > 0 && notas && (
+            <button type="button" role="menuitem" title="Mesmo fornecedor e mesmo valor (ou várias requisições que somam a nota), com data perto. Confira e confirme."
+              onClick={() => { setAberto(false); notas.onAbrir(); }}
+              className="w-full flex items-center gap-3 min-h-[48px] px-2 rounded-lg text-left transition-colors hover:bg-blue-50 mb-1 border border-blue-100">
+              <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: '#2563EB1A', color: '#2563EB' }}>
+                <i className="fa-solid fa-file-invoice" />
+              </span>
+              <span className="w-9 text-right text-[16px] font-semibold shrink-0" style={{ color: '#2563EB' }}>{qtdNotas}</span>
+              <span className="flex-1 min-w-0 text-[14px] text-zinc-800 leading-tight">{qtdNotas === 1 ? 'Nota achada' : 'Notas achadas'} no Omie · conferir</span>
+              <i className="fa-solid fa-chevron-right text-[12px] text-zinc-400" />
+            </button>
+          )}
           {itens.map((it) => {
             const vazio = it.ids.length === 0;
             const on = it.chave === filtroAtivo;

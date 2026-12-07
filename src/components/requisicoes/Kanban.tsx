@@ -5,7 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { normalizarNomePessoa, paraBusca } from '@/lib/texto';
-import { Search, Calendar, Building2, X, Layout, UserCircle, Layers, SlidersHorizontal, Receipt, FileDown, Info, Plus, FolderOpen, Car, Filter, ArrowLeft, Check, Tag, ArrowLeftRight, LayoutGrid, List } from 'lucide-react';
+import { Search, Calendar, Building2, X, Layout, UserCircle, Layers, SlidersHorizontal, FolderOpen, Car, ArrowLeft, Check, Tag, ArrowLeftRight, LayoutGrid, ArrowDownUp } from 'lucide-react';
+import CamadaFechar from './CamadaFechar';
 import CompararReqs from './CompararReqs';
 import PainelGrupos from './grupos/PainelGrupos';
 import dynamic from 'next/dynamic';
@@ -18,17 +19,21 @@ const CardReq = dynamic(() => import('./CardReq'), { ssr: false });
 
 const LISTA_FORNECEDORES_CADASTRADOS = ["Rodrigo Torneiro (Panda)"];
 
-export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, idDestaque = null, podeEditar = true, podeMoverFase = true, podeImprimir = true, podeExcluir = true, extraControles = null, inicioBarra = null, fimBarra = null, filtroEspecial = null, onLimparEspecial, notasAchadas = null, onVerNotaAchada }: any) {
+export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, idDestaque = null, podeEditar = true, podeMoverFase = true, podeImprimir = true, podeExcluir = true, extraControles = null, inicioBarra = null, fimBarra = null, filtroEspecial = null, onLimparEspecial, notasAchadas = null, onVerNotaAchada, visao = 'kanban' }: any) {
   // filtroEspecial: { ids, titulo } vindo do "Precisa da sua atenção" ou do Painel
   const idsEspecial = useMemo(() => (filtroEspecial ? new Set((filtroEspecial.ids || []).map((x: any) => Number(x))) : null), [filtroEspecial]);
   const isMobile = useIsMobile();
   // No celular mostramos UMA fase por vez, escolhida por botão (o kanban de colunas não cabe).
   const [faseMobile, setFaseMobile] = useState('pedido');
-  // Visão: kanban (colunas) × lista (tabela com todas as fases)
-  const [visao, setVisao] = useState<'kanban' | 'lista'>('kanban');
+  // Visão kanban (colunas) × lista (tabela com todas as fases): vem do menu "Visão" da página (07/12/2026)
   const [reqAbertaLista, setReqAbertaLista] = useState<any>(null);
-  // No celular os filtros (data/filtro/grupos/comparar) ficam num painel que abre/fecha.
-  const [mobileFiltros, setMobileFiltros] = useState(false);
+  // Painel único de filtros (07/12/2026): Data, Ordenar, Solicitante, Tipo, Veículo, Fornecedor, Fase, Grupo
+  const [painelFiltros, setPainelFiltros] = useState(false);
+  const fecharPainelFiltros = useCallback(() => { setPainelFiltros(false); setFiltroCampo(null); setFiltroValorBusca(''); }, []);
+  type Ordem = 'recentes' | 'antigas' | 'maior' | 'menor';
+  const [ordem, setOrdem] = useState<Ordem>('recentes');
+  // "Enviado ao financeiro" é o fim da fila: por padrão só os últimos 30 dias (07/12/2026)
+  const [verConcluidas, setVerConcluidas] = useState(false);
   // Dados compartilhados - buscados UMA vez, passados para todos os cards
   const [dadosCompartilhados, setDadosCompartilhados] = useState<{ fornecedores: any[], usuarios: any[], veiculos: any[] }>({ fornecedores: [], usuarios: [], veiculos: [] });
 
@@ -57,12 +62,8 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
   // Filtro único faceteado: cada critério é { campo, valor, label }.
   // Mesmo campo com vários valores = OU; campos diferentes = E.
   const [filtros, setFiltros] = useState<{ campo: string; valor: string; label: string }[]>([]);
-  const [filtroMenu, setFiltroMenu] = useState(false);
   const [filtroCampo, setFiltroCampo] = useState<string | null>(null);
   const [filtroValorBusca, setFiltroValorBusca] = useState('');
-  const filtroMenuRef = useRef<HTMLDivElement>(null);
-  const grupoMenuRef = useRef<HTMLDivElement>(null);
-  const [grupoMenu, setGrupoMenu] = useState(false);
 
   // ── Grupos (coletivos) de requisições ──
   const { userProfile } = useAuth();
@@ -234,27 +235,6 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
     setFiltros(prev => prev.filter(f => !(f.campo === campo && f.valor === valor)));
   }, []);
 
-  // Fecha o menu ao clicar fora
-  useEffect(() => {
-    if (!filtroMenu) return;
-    const onDoc = (e: MouseEvent) => {
-      if (filtroMenuRef.current && !filtroMenuRef.current.contains(e.target as Node)) {
-        setFiltroMenu(false); setFiltroCampo(null); setFiltroValorBusca('');
-      }
-    };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [filtroMenu]);
-
-  useEffect(() => {
-    if (!grupoMenu) return;
-    const onDoc = (e: MouseEvent) => {
-      if (grupoMenuRef.current && !grupoMenuRef.current.contains(e.target as Node)) setGrupoMenu(false);
-    };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [grupoMenu]);
-
   const filtradas = useMemo(() => {
     const q = paraBusca(filtroBusca).trim();
     const idsGrupo = grupoAtivo ? new Set((grupoAtivo.membros || []).map((x: any) => Number(x))) : null;
@@ -292,8 +272,32 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
   }, [requisicoes, filtroBusca, filtroData, nomeSolicitante, grupoAtivo, filtros, valorCampo, idsEspecial, userProfile]);
 
   const temFiltroAtivo = filtroBusca || filtroData || filtros.length > 0;
-  const limparFiltros = () => { setFiltroBusca(''); setFiltroData(''); setFiltros([]); };
+  const limparFiltros = () => { setFiltroBusca(''); setFiltroData(''); setFiltros([]); setGrupoFiltro(null); };
   const resultCount = filtradas.filter((r: any) => r.status !== 'lixeira').length;
+  const nFiltrosAtivos = filtros.length + (filtroData ? 1 : 0) + (grupoFiltro != null ? 1 : 0);
+
+  // Financeiro antigo (> 30 dias) fica fora da fila — volta com "mostrar concluídas" ou com
+  // qualquer busca/filtro ligado (quem procura uma requisição velha precisa achá-la).
+  const limiteFin = useMemo(() => new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10), []);
+  const mostrarTodasFin = verConcluidas || !!temFiltroAtivo || !!filtroEspecial || grupoFiltro != null;
+  const finAntiga = useCallback((r: any) => r.status === 'financeiro' && String(r.enviado_financeiro_data || r.data || '').slice(0, 10) < limiteFin, [limiteFin]);
+  const nFinAntigas = useMemo(() => filtradas.filter(finAntiga).length, [filtradas, finAntiga]);
+
+  // Ordem dos cartões: "recentes" mantém o jeito de sempre de cada coluna
+  const ordenar = useCallback((lista: any[], colId: string) => {
+    const dataDe = (r: any) => String((colId === 'financeiro' ? (r.enviado_financeiro_data || r.data) : r.data) || '');
+    const arr = [...lista];
+    if (ordem === 'maior') return arr.sort((a, b) => valorReq(b) - valorReq(a));
+    if (ordem === 'menor') return arr.sort((a, b) => valorReq(a) - valorReq(b));
+    if (ordem === 'antigas') return arr.sort((a, b) => dataDe(a).localeCompare(dataDe(b)) || Number(a.id) - Number(b.id));
+    if (colId === 'financeiro' || colId === 'aguardando') return arr.sort((a, b) => dataDe(b).localeCompare(dataDe(a)));
+    return arr;
+  }, [ordem]);
+  const itensDaColuna = useCallback((colId: string) => {
+    let items = filtradas.filter((r: any) => r.status === colId);
+    if (colId === 'financeiro' && !mostrarTodasFin) items = items.filter((r: any) => !finAntiga(r));
+    return ordenar(items, colId);
+  }, [filtradas, mostrarTodasFin, finAntiga, ordenar]);
 
   const gerarPdfCobranca = async (fornecedor?: string) => {
     const { default: jsPDF } = await import('jspdf');
@@ -447,19 +451,18 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
   return (
     <div className="w-full transition-all duration-700 pb-20">
 
-      {/* BARRA DE FILTROS — inline compacta */}
+      {/* BARRA — uma linha só (07/12/2026): [atenção] [busca] [Filtros (N)] [Visão] */}
       <div ref={barraRef} className="w-full px-3 md:px-6 pt-2 pb-2 md:sticky z-30" style={{ top: fixo.topo, background: "var(--portal-bg)" }}>
-        <div className="flex items-center gap-2 flex-wrap md:flex-nowrap">
+        <div className="flex items-center gap-2">
 
-          {/* Atenção + menu das abas na MESMA linha da barra (José, 17/11/2026: "joga tudo para uma linha") */}
           {inicioBarra}
 
-          {/* BUSCA UNIFICADA (pesquisa em vários campos) — largura total no celular */}
-          <div className="relative w-full md:flex-1 md:w-auto min-w-0 md:min-w-[150px]">
+          {/* BUSCA UNIFICADA (pesquisa em vários campos) */}
+          <div className="relative flex-1 min-w-0">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-orange-500 pointer-events-none"/>
             <input
               type="text"
-              placeholder="Buscar nº, título, fornecedor, nota…"
+              placeholder={isMobile ? 'Buscar…' : 'Buscar nº, título, fornecedor, nota…'}
               title="Pesquisa por: Nº ID · Título · Fornecedor · Nº da Nota · Solicitante · Tipo"
               value={filtroBusca}
               onChange={e => setFiltroBusca(e.target.value)}
@@ -471,73 +474,108 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
             }
           </div>
 
-          {/* Botão "Filtros" — só no celular: abre/fecha o painel abaixo */}
-          {isMobile && (() => {
-            const nAtivos = filtros.length + (filtroData ? 1 : 0) + (grupoFiltro != null ? 1 : 0);
-            return (
-              <button onClick={() => setMobileFiltros(v => !v)}
-                className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold transition-all ${mobileFiltros || nAtivos ? 'border-orange-300 bg-orange-50 text-orange-600' : 'border-zinc-200 bg-white text-black'}`}>
-                <SlidersHorizontal size={14} /> Filtros
-                {nAtivos > 0 && <span className="text-[10px] font-bold px-1.5 rounded-full bg-orange-600 text-white">{nAtivos}</span>}
-              </button>
-            );
-          })()}
-
-          {/* No PC (md:contents) os controles fluem direto na barra; no celular viram
-              um painel (fundo/borda só no mobile) que só aparece com "Filtros" aberto. */}
-          <div className={`w-full md:w-auto ${mobileFiltros ? 'flex' : 'hidden'} md:contents flex-wrap items-center gap-2 mt-1 md:mt-0 p-3 md:p-0 bg-white md:bg-transparent rounded-2xl border border-zinc-200 md:border-0`}>
-
-          {/* Data exata */}
-          <div className="relative shrink-0" title="Pesquisar por data exata">
-            <Calendar size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-black pointer-events-none z-10"/>
-            <input
-              type="date"
-              value={filtroData}
-              onChange={e => setFiltroData(e.target.value)}
-              className={`${inputInline} w-[150px] pl-7 pr-2 ${filtroData ? '!border-orange-400 !bg-orange-50 !text-orange-700' : ''}`}
-            />
-            {filtroData && <button onClick={() => setFiltroData('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-black hover:text-orange-500 bg-white"><X size={12}/></button>}
-          </div>
-
-          {/* FILTRO ÚNICO (faceteado): Solicitante · Tipo · Veículo · Fornecedor · Fase */}
-          <div className="relative shrink-0" ref={filtroMenuRef}>
+          {/* FILTROS — um painel só */}
+          <div className="relative shrink-0">
             <button
-              onClick={() => { setFiltroMenu(v => !v); setFiltroCampo(null); setFiltroValorBusca(''); }}
-              className={`${pillBase} ${filtros.length > 0 || filtroMenu ? pillActive : pillInactive}`}
-              title="Filtrar por solicitante, tipo, veículo, fornecedor ou fase"
+              onClick={() => (painelFiltros ? fecharPainelFiltros() : setPainelFiltros(true))}
+              className={`${pillBase} ${nFiltrosAtivos > 0 || painelFiltros ? pillActive : pillInactive}`}
+              title="Data, ordem, solicitante, tipo, veículo, fornecedor, fase e grupo"
+              aria-expanded={painelFiltros}
             >
-              <Filter size={13} /> Filtro
-              {filtros.length > 0 && (
-                <span className="ml-0.5 text-[11px] px-1.5 rounded-full bg-orange-600 text-white">{filtros.length}</span>
+              <SlidersHorizontal size={14} /> <span className="hidden sm:inline">Filtros</span>
+              {nFiltrosAtivos > 0 && (
+                <span className="text-[11px] px-1.5 rounded-full bg-orange-600 text-white">{nFiltrosAtivos}</span>
               )}
             </button>
 
-            {filtroMenu && (
-              <div className="absolute left-0 top-full mt-1.5 z-40 w-72 bg-white rounded-xl shadow-2xl border border-zinc-200 overflow-hidden">
+            {painelFiltros && <CamadaFechar onFechar={fecharPainelFiltros} />}
+            {painelFiltros && (
+              <div className="absolute right-0 top-full mt-1.5 z-[60] w-[min(360px,calc(100vw-24px))] bg-white rounded-xl shadow-2xl border border-zinc-200 overflow-hidden">
                 {!filtroCampo ? (
-                  <div className="py-1.5">
-                    <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-black">Filtrar por</div>
-                    {CAMPOS_FILTRO.map(c => {
-                      const nAtivos = filtros.filter(f => f.campo === c.key).length;
-                      return (
-                        <button key={c.key} onClick={() => { setFiltroCampo(c.key); setFiltroValorBusca(''); }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-black hover:bg-orange-50 hover:text-orange-600 transition-colors">
-                          <c.Icon size={14} className="text-black" />
-                          <span className="flex-1 text-left font-medium">{c.label}</span>
-                          {nAtivos > 0 && <span className="text-[10px] font-bold bg-orange-100 text-orange-600 px-1.5 rounded-full">{nAtivos}</span>}
-                          <span className="text-zinc-300">›</span>
-                        </button>
-                      );
-                    })}
+                  <div className="max-h-[75vh] overflow-y-auto">
+                    <div className="p-3 flex flex-col gap-2.5 border-b border-zinc-100">
+                      <label className="flex items-center gap-3 text-[13px] text-black">
+                        <Calendar size={14} className="shrink-0" /> <span className="w-16 shrink-0">Data</span>
+                        <input type="date" value={filtroData} onChange={e => setFiltroData(e.target.value)}
+                          className={`${inputInline} flex-1 min-w-0 px-2 ${filtroData ? '!border-orange-400 !bg-orange-50 !text-orange-700' : ''}`} />
+                        {filtroData && <button onClick={() => setFiltroData('')} title="Tirar a data" className="text-black hover:text-orange-500"><X size={13}/></button>}
+                      </label>
+                      <label className="flex items-center gap-3 text-[13px] text-black">
+                        <ArrowDownUp size={14} className="shrink-0" /> <span className="w-16 shrink-0">Ordenar</span>
+                        <select value={ordem} onChange={e => setOrdem(e.target.value as Ordem)} className={`${selectInline} flex-1 min-w-0`}>
+                          <option value="recentes">Mais recentes</option>
+                          <option value="antigas">Mais antigas</option>
+                          <option value="maior">Maior valor</option>
+                          <option value="menor">Menor valor</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div className="py-1.5">
+                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-black">Filtrar por</div>
+                      {[...CAMPOS_FILTRO, { key: 'grupo', label: 'Grupo', Icon: Layers }].map(c => {
+                        const nAtivos = c.key === 'grupo' ? (grupoFiltro != null ? 1 : 0) : filtros.filter(f => f.campo === c.key).length;
+                        const resumo = c.key === 'grupo' ? (grupoAtivo?.nome || '') : filtros.filter(f => f.campo === c.key).map(f => f.label).join(', ');
+                        return (
+                          <button key={c.key} onClick={() => { setFiltroCampo(c.key); setFiltroValorBusca(''); }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-black hover:bg-orange-50 hover:text-orange-600 transition-colors">
+                            <c.Icon size={14} className="text-black shrink-0" />
+                            <span className="font-medium shrink-0">{c.label}</span>
+                            <span className="flex-1 min-w-0 text-left truncate text-[12px] text-orange-600">{resumo}</span>
+                            {nAtivos > 0 && <span className="text-[10px] font-bold bg-orange-100 text-orange-600 px-1.5 rounded-full">{nAtivos}</span>}
+                            <span className="text-zinc-300">›</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex items-center gap-2 p-2 border-t border-zinc-100 bg-zinc-50/60">
+                      <button onClick={() => { fecharPainelFiltros(); if (!modoComparar) setModoComparar(true); }}
+                        title="Escolher duas requisições e ver lado a lado"
+                        className="flex-1 whitespace-nowrap text-[13px] px-3 h-10 rounded-lg border border-zinc-300 bg-white text-black hover:border-orange-300 flex items-center justify-center gap-1.5">
+                        <ArrowLeftRight size={13} /> Comparar duas
+                      </button>
+                      <button onClick={limparFiltros} disabled={!temFiltroAtivo && grupoFiltro == null}
+                        className="flex-1 whitespace-nowrap text-[13px] px-3 h-10 rounded-lg border border-zinc-300 bg-white text-black hover:border-orange-300 disabled:opacity-40 flex items-center justify-center gap-1.5">
+                        <X size={13} /> Limpar tudo
+                      </button>
+                    </div>
+                  </div>
+                ) : filtroCampo === 'grupo' ? (
+                  <div className="flex flex-col max-h-[60vh]">
+                    <div className="flex items-center gap-2 px-2 py-2 border-b border-zinc-100">
+                      <button onClick={() => setFiltroCampo(null)} className="p-1 text-black hover:text-orange-500"><ArrowLeft size={15} /></button>
+                      <span className="text-[13px] font-bold text-black">Grupo</span>
+                    </div>
+                    <div className="overflow-y-auto py-1">
+                      {gruposAbertos.length === 0 ? (
+                        <div className="px-3 py-6 text-center text-[12px] text-black">Nenhum grupo aberto</div>
+                      ) : gruposAbertos.map((g: any) => {
+                        const ativo = grupoFiltro === g.id;
+                        return (
+                          <button key={g.id} onClick={() => { setGrupoFiltro(ativo ? null : g.id); setFiltroCampo(null); }}
+                            className={`w-full flex items-center gap-2.5 px-3 py-2 text-[13px] transition-colors ${ativo ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-black hover:bg-zinc-50'}`}>
+                            <FolderOpen size={14} className={ativo ? 'text-orange-500' : 'text-black'} />
+                            <span className="flex-1 text-left truncate">{g.nome}</span>
+                            <span className="text-[10px] font-bold text-black">{(g.membros || []).length}</span>
+                            {ativo && <Check size={13} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {/* "+ Novo grupo" saiu do filtro (07/12/2026): criar/gerenciar fica no painel dos grupos */}
+                    <button onClick={() => { fecharPainelFiltros(); setPainelGrupos('ver'); }}
+                      className="w-full flex items-center justify-center gap-1.5 px-3 h-10 text-[13px] text-black border-t border-zinc-100 hover:bg-zinc-50"
+                      title="Todos os grupos, inclusive concluídos e cancelados">
+                      <LayoutGrid size={13} /> Gerenciar grupos{grupos.length > 0 ? ` (${grupos.length})` : ''}
+                    </button>
                   </div>
                 ) : (
-                  <div className="flex flex-col max-h-[340px]">
+                  <div className="flex flex-col max-h-[60vh]">
                     <div className="flex items-center gap-2 px-2 py-2 border-b border-zinc-100">
                       <button onClick={() => { setFiltroCampo(null); setFiltroValorBusca(''); }} className="p-1 text-black hover:text-orange-500"><ArrowLeft size={15} /></button>
                       <span className="text-[13px] font-bold text-black">{CAMPOS_FILTRO.find(c => c.key === filtroCampo)?.label}</span>
                     </div>
                     <div className="p-2 border-b border-zinc-100">
-                      <input autoFocus value={filtroValorBusca} onChange={e => setFiltroValorBusca(e.target.value)}
+                      <input autoFocus={!isMobile} value={filtroValorBusca} onChange={e => setFiltroValorBusca(e.target.value)}
                         placeholder="Buscar..." className="w-full text-[13px] bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-orange-400" />
                     </div>
                     <div className="overflow-y-auto py-1">
@@ -565,106 +603,33 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
             )}
           </div>
 
-          {/* Chips dos filtros ativos */}
-          {filtros.map(f => {
-            const campoLabel = CAMPOS_FILTRO.find(c => c.key === f.campo)?.label || f.campo;
-            return (
-              <span key={`${f.campo}:${f.valor}`} className="inline-flex items-center gap-1.5 text-[12px] font-semibold bg-orange-50 text-orange-700 border border-orange-200 rounded-full pl-2.5 pr-1.5 py-1">
-                <span className="text-orange-400 font-bold text-[10px] uppercase">{campoLabel}</span>
-                {f.label}
-                <button onClick={() => removerFiltro(f.campo, f.valor)} className="text-orange-400 hover:text-orange-600"><X size={12} /></button>
-              </span>
-            );
-          })}
-
-          {/* GRUPOS (coletivos de requisições) */}
-          {/* Grupos num dropdown só — antes eram N pílulas soltas poluindo a barra */}
-          <div className="relative shrink-0" ref={grupoMenuRef}>
-            <button
-              onClick={() => setGrupoMenu(v => !v)}
-              title="Filtrar por grupo, criar ou gerenciar grupos"
-              className={`${pillBase} ${grupoFiltro != null || grupoMenu ? pillActive : pillInactive}`}
-            >
-              <Layers size={13} /> {grupoFiltro != null ? (gruposAbertos.find((g: any) => g.id === grupoFiltro)?.nome || 'Grupos') : 'Grupos'}
-              {grupoFiltro != null
-                ? <X size={12} className="ml-0.5" onClick={(e) => { e.stopPropagation(); setGrupoFiltro(null); }} />
-                : gruposAbertos.length > 0 && <span className="ml-0.5 text-[10px] font-bold px-1.5 rounded-full bg-zinc-100 text-black">{gruposAbertos.length}</span>}
-            </button>
-
-            {grupoMenu && (
-              <div className="absolute left-0 top-full mt-1.5 z-40 w-80 max-w-[calc(100vw-24px)] bg-white rounded-xl shadow-2xl border border-zinc-200 overflow-hidden">
-                <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-black">Filtrar por grupo</div>
-                <div className="max-h-[300px] overflow-y-auto pb-1">
-                  {gruposAbertos.length === 0 ? (
-                    <div className="px-3 py-2 text-[13px] text-black italic">Nenhum grupo aberto</div>
-                  ) : gruposAbertos.map((g: any) => {
-                    const ativo = grupoFiltro === g.id;
-                    return (
-                      <button key={g.id} onClick={() => { setGrupoFiltro(ativo ? null : g.id); setGrupoMenu(false); }}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2 text-[13px] transition-colors ${ativo ? 'bg-orange-50 text-orange-600' : 'text-black hover:bg-zinc-50'}`}>
-                        <FolderOpen size={14} className={ativo ? 'text-orange-500' : 'text-black'} />
-                        <span className="flex-1 text-left font-medium truncate">{g.nome}</span>
-                        <span className={`text-[10px] font-bold px-1.5 rounded-full ${ativo ? 'bg-orange-100 text-orange-600' : 'bg-zinc-100 text-black'}`}>{(g.membros || []).length}</span>
-                        {ativo && <X size={13} />}
-                      </button>
-                    );
-                  })}
-                </div>
-                {grupoAtivo && grupoAtivo.status === 'aberto' && (
-                  <button onClick={() => { if (confirm(`Concluir o grupo "${grupoAtivo.nome}"? Dá para reabrir depois em Ver grupos.`)) { mudarStatusGrupo(grupoAtivo.id, 'concluido'); setGrupoMenu(false); } }}
-                    className="w-full flex items-center gap-2 px-3 py-2.5 text-[13px] text-emerald-700 border-t border-zinc-100 hover:bg-emerald-50">
-                    <i className="fas fa-circle-check" /> Concluir &quot;{grupoAtivo.nome}&quot;
-                  </button>
-                )}
-                <div className="flex items-center gap-2 p-2 border-t border-zinc-100 bg-zinc-50/60">
-                  <button onClick={() => { setGrupoMenu(false); setPainelGrupos('criar'); }}
-                    className="flex-1 whitespace-nowrap text-[13px] font-semibold px-3 h-10 rounded-lg bg-orange-600 text-white hover:bg-orange-700 flex items-center justify-center gap-1.5">
-                    <Plus size={14} /> Novo grupo
-                  </button>
-                  <button onClick={() => { setGrupoMenu(false); setPainelGrupos('ver'); }}
-                    className="flex-1 whitespace-nowrap text-[13px] font-semibold px-3 h-10 rounded-lg border border-zinc-300 bg-white text-black hover:border-zinc-500 flex items-center justify-center gap-1.5"
-                    title="Todos os grupos, inclusive os concluídos e cancelados">
-                    <LayoutGrid size={13} /> Ver todos{grupos.length > 0 ? ` (${grupos.length})` : ''}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <button
-            onClick={() => (modoComparar ? sairDaComparacao() : setModoComparar(true))}
-            title="Escolher duas requisições e ver lado a lado"
-            className={`${pillBase} shrink-0 ${modoComparar ? pillActive : 'bg-white text-black border-zinc-200 hover:border-orange-300 hover:text-orange-600'}`}
-          >
-            <ArrowLeftRight size={14} /> <span className="hidden 2xl:inline">Comparar</span>
-          </button>
-
-          {/* Painel do Dev saiu da barra (José, 23/10/2026): os pedidos aparecem como cartão no topo, só quando existem */}
-
-          {/* Visão: colunas × lista */}
-          <div className="flex items-center shrink-0 border border-zinc-200 rounded-[11px] overflow-hidden bg-white h-[38px]">
-            <button onClick={() => setVisao('kanban')} title="Ver em colunas (kanban)"
-              className={`h-full px-3.5 text-[14px] flex items-center gap-1.5 transition-all ${visao === 'kanban' ? 'bg-orange-50 text-orange-700' : 'text-zinc-700 hover:text-orange-600'}`}>
-              <LayoutGrid size={14} /> <span className="hidden 2xl:inline">Quadro</span>
-            </button>
-            <button onClick={() => setVisao('lista')} title="Ver em lista (todas as fases)"
-              className={`h-full px-3.5 text-[14px] flex items-center gap-1.5 transition-all border-l border-zinc-200 ${visao === 'lista' ? 'bg-orange-50 text-orange-700' : 'text-zinc-700 hover:text-orange-600'}`}>
-              <List size={14} /> <span className="hidden 2xl:inline">Lista</span>
-            </button>
-          </div>
-
-          {/* Contador + Limpar */}
-          {temFiltroAtivo && (
-            <>
-              <span className="text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-full shrink-0">{resultCount}</span>
-              <button onClick={limparFiltros} className={`${pillBase} ${pillActive} shrink-0`}>
-                <X size={12} /> Limpar
-              </button>
-            </>
-          )}
-          </div>{/* fim fileira de controles secundários (mobile) */}
-          {fimBarra && <div className="ml-auto shrink-0">{fimBarra}</div>}
+          {fimBarra && <div className="shrink-0">{fimBarra}</div>}
         </div>
+
+        {/* Filtros ligados: chips + quantas sobraram + limpar (só aparece quando tem filtro) */}
+        {(filtros.length > 0 || filtroData) && (
+          <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+            {filtroData && (
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold bg-orange-50 text-orange-700 border border-orange-200 rounded-full pl-2.5 pr-1.5 py-1">
+                <span className="text-orange-400 font-bold text-[10px] uppercase">Data</span>
+                {new Date(filtroData + 'T12:00:00').toLocaleDateString('pt-BR')}
+                <button onClick={() => setFiltroData('')} className="text-orange-400 hover:text-orange-600"><X size={12} /></button>
+              </span>
+            )}
+            {filtros.map(f => {
+              const campoLabel = CAMPOS_FILTRO.find(c => c.key === f.campo)?.label || f.campo;
+              return (
+                <span key={`${f.campo}:${f.valor}`} className="inline-flex items-center gap-1.5 text-[12px] font-semibold bg-orange-50 text-orange-700 border border-orange-200 rounded-full pl-2.5 pr-1.5 py-1">
+                  <span className="text-orange-400 font-bold text-[10px] uppercase">{campoLabel}</span>
+                  {f.label}
+                  <button onClick={() => removerFiltro(f.campo, f.valor)} className="text-orange-400 hover:text-orange-600"><X size={12} /></button>
+                </span>
+              );
+            })}
+            <span className="text-[12px] text-zinc-600 ml-1">{resultCount} requisição(ões)</span>
+            <button onClick={limparFiltros} className="text-[12px] text-orange-600 hover:underline ml-1">Limpar</button>
+          </div>
+        )}
 
         {/* Barra do modo comparação */}
         {modoComparar && (
@@ -767,7 +732,9 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
         {isMobile && (
           <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-3 -mx-3 px-3">
             {colunasVisiveis.map((col) => {
-              const n = filtradas.filter((r: any) => r.status === col.id).length;
+              const doCol = itensDaColuna(col.id);
+              const n = doCol.length;
+              const totalCol = doCol.reduce((s2: number, r: any) => s2 + valorReq(r), 0);
               const ativo = faseMobile === col.id;
               return (
                 <button key={col.id} onClick={() => setFaseMobile(col.id)}
@@ -776,6 +743,7 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
                   <span className="w-2 h-2 rounded-full" style={{ background: COR_FASE[col.id] }}></span>
                   {col.titulo}
                   <span className="text-xs px-1.5 py-0.5 rounded-full" style={{ background: ativo ? COR_FASE[col.id] : '#f1f5f9', color: ativo ? '#fefefe' : '#475569' }}>{n}</span>
+                  {ativo && <span className="text-xs text-zinc-600" style={{ fontVariantNumeric: 'tabular-nums' }}>{brl(totalCol)}</span>}
                 </button>
               );
             })}
@@ -794,21 +762,8 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
         {/* Colunas esticam pra ocupar a tela inteira (sem teto de largura) */}
         <div className="flex flex-col md:flex-row gap-4 md:overflow-x-auto xl:overflow-x-visible md:snap-x pb-8 scrollbar-hide justify-start">
           {(isMobile ? colunasVisiveis.filter((c) => c.id === faseMobile) : colunasVisiveis).map((col) => {
-            let items = filtradas.filter((r: any) => r.status === col.id);
-            if (col.id === 'financeiro') {
-              items = [...items].sort((a: any, b: any) => {
-                const da = a.enviado_financeiro_data || a.data || '';
-                const db = b.enviado_financeiro_data || b.data || '';
-                return db.localeCompare(da);
-              });
-            }
-            if (col.id === 'aguardando') {
-              items = [...items].sort((a: any, b: any) => {
-                const da = a.data || '';
-                const db = b.data || '';
-                return db.localeCompare(da);
-              });
-            }
+            const items = itensDaColuna(col.id);
+            const finCortado = col.id === 'financeiro' && !mostrarTodasFin;
             const isOver = colunaArrastando === col.id;
 
             return (
@@ -821,17 +776,18 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
                   isOver ? 'bg-orange-50/50 border-orange-200' : 'bg-transparent border-transparent'
                 }`}
               >
-                {/* TÍTULO DA FASE: ícone na cor da fase, quantidade e valor */}
-                <div className="rq-col-cab xl:sticky z-20" style={{ ['--c' as any]: COR_FASE[col.id], flexDirection: 'column', alignItems: 'stretch', top: fixo.topo + fixo.barra, boxShadow: '0 6px 10px -6px rgba(0,0,0,.08)' }}>
+                {/* TÍTULO DA FASE: ícone na cor da fase, quantidade e valor.
+                    No celular some: a pílula da fase já mostra nome, quantidade e total (07/12/2026). */}
+                {!isMobile && <div className="rq-col-cab xl:sticky z-20" style={{ ['--c' as any]: COR_FASE[col.id], flexDirection: 'column', alignItems: 'stretch', top: fixo.topo + fixo.barra, boxShadow: '0 6px 10px -6px rgba(0,0,0,.08)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <IconeQuadrado icone={col.icone} cor={COR_FASE[col.id]} tamanho={34} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="rq-col-nome">{col.titulo}</div>
-                      <div className="rq-col-sub">{items.length} · {brl(items.reduce((s2: number, r: any) => s2 + valorReq(r), 0))}</div>
+                      <div className="rq-col-sub">{items.length} · {brl(items.reduce((s2: number, r: any) => s2 + valorReq(r), 0))}{finCortado ? ' · últimos 30 dias' : ''}</div>
                     </div>
                   </div>
                   {/* "Cobrar NF/Boleto" saiu da coluna (José, 17/11/2026) */}
-                </div>
+                </div>}
 
                 {/* ÁREA DOS CARDS — no celular SEM scroll próprio (rola a página inteira);
                     no PC cada coluna tem seu scroll de até 72vh. */}
@@ -882,6 +838,12 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
                       <span className="text-[13px]">Nada nesta fase</span>
                     </div>
                   )}
+                  {col.id === 'financeiro' && nFinAntigas > 0 && (verConcluidas || finCortado) && (
+                    <button onClick={() => setVerConcluidas(v => !v)}
+                      className="mt-2 w-full h-[40px] rounded-[11px] border border-zinc-200 bg-white text-[13px] text-zinc-700 hover:border-indigo-300 transition-all">
+                      {verConcluidas ? 'Esconder as concluídas antigas' : `Mostrar concluídas antigas (${nFinAntigas})`}
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -908,7 +870,11 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
             <tbody>
               {(() => {
                 const idsFase = colunas.map(c => c.id);
-                const linhas = filtradas.filter((r: any) => idsFase.includes(r.status)).sort((a: any, b: any) => Number(b.id) - Number(a.id));
+                const base = filtradas.filter((r: any) => idsFase.includes(r.status) && (mostrarTodasFin || !finAntiga(r)));
+                const linhas = ordem === 'maior' ? base.sort((a: any, b: any) => valorReq(b) - valorReq(a))
+                  : ordem === 'menor' ? base.sort((a: any, b: any) => valorReq(a) - valorReq(b))
+                  : ordem === 'antigas' ? base.sort((a: any, b: any) => Number(a.id) - Number(b.id))
+                  : base.sort((a: any, b: any) => Number(b.id) - Number(a.id));
                 if (linhas.length === 0) return (
                   <tr><td colSpan={8} className="px-3 py-12 text-center" style={{ color: 'var(--rq-apag)' }}>Nenhuma requisição no filtro.</td></tr>
                 );
@@ -939,6 +905,12 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
             </tbody>
           </table>
         </div>
+        {nFinAntigas > 0 && (verConcluidas || !mostrarTodasFin) && (
+          <button onClick={() => setVerConcluidas(v => !v)}
+            className="mt-2 w-full h-[40px] rounded-[11px] border border-zinc-200 bg-white text-[13px] text-zinc-700 hover:border-indigo-300 transition-all">
+            {verConcluidas ? 'Esconder as concluídas antigas (financeiro há mais de 30 dias)' : `Mostrar concluídas antigas (${nFinAntigas} no financeiro há mais de 30 dias)`}
+          </button>
+        )}
       </div>
       )}
 
