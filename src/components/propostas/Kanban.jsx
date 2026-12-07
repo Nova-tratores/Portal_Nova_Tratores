@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { supabase } from '@/lib/supabase'
+import { fetchAuth } from '@/lib/auth/client'
 import { Search, X, Printer, AlertTriangle } from 'lucide-react'
 import { gerarPdfLista, hojeISO } from '@/lib/propostas/pdf-lista'
 import { useAuditLog } from '@/hooks/useAuditLog'
@@ -357,10 +358,18 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0, antes
       const colSort = COLS_LISTA.find(c => c.k === sort.key)
       if (colSort) filtrosResumo.push(`Ordenado por ${colSort.label} ${sort.dir === 'asc' ? '(A-Z)' : '(Z-A)'}`)
       const somaTotal = filtradas.reduce((acc, c) => acc + parseValor(c.Valor_Total), 0)
+      // No papel, a coluna Tag vira o telefone do cliente (vem do cadastro Omie/manual).
+      let telefones = {}
+      try {
+        const r = await fetchAuth('/api/propostas/telefones', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ordenadas.map(c => c.id) }) })
+        if (r.ok) telefones = (await r.json()).telefones || {}
+      } catch { /* sem telefone: sai '---' */ }
+      const colsPdf = COLS_LISTA.map(c => c.k === 'tag' ? { k: 'telefone', label: 'Telefone' } : c)
+      const textoPdf = (c, k) => k === 'telefone' ? (telefones[c.id] || '') : colTexto(c, k)
       await gerarPdfLista({
         titulo: 'PROPOSTAS COMERCIAIS - RELACAO DA TELA',
-        colunas: COLS_LISTA.map(c => c.label),
-        linhas: ordenadas.map(c => COLS_LISTA.map(col => colTexto(c, col.k) || '---')),
+        colunas: colsPdf.map(c => c.label),
+        linhas: ordenadas.map(c => colsPdf.map(col => textoPdf(c, col.k) || '---')),
         filtrosResumo,
         rodape: [
           { texto: `VALOR TOTAL (${filtradas.length} proposta${filtradas.length !== 1 ? 's' : ''}): R$ ${formatBRL(somaTotal)}`, destaque: true },
@@ -369,8 +378,8 @@ export default function Kanban({ onCardClick, modo = 'tabela', versao = 0, antes
         arquivo: `propostas_${hojeISO()}.pdf`,
         legenda: COLUNAS.map(c => ({ label: c.label, fill: c.pdf.fill, text: c.pdf.text })),
         estiloLinha: (i) => COLUNAS.find(c => c.nome === ordenadas[i]?.status)?.pdf || null,
-        colStatus: COLS_LISTA.findIndex(c => c.k === 'status'),
-        columnStyles: { 0: { cellWidth: 18 }, 6: { cellWidth: 30, halign: 'right', fontStyle: 'bold', textColor: [220, 38, 38] }, 7: { cellWidth: 36 }, 8: { cellWidth: 20 }, 9: { cellWidth: 24 }, 10: { cellWidth: 22 } },
+        colStatus: colsPdf.findIndex(c => c.k === 'status'),
+        columnStyles: { 0: { cellWidth: 18 }, 5: { cellWidth: 30 }, 6: { cellWidth: 30, halign: 'right', fontStyle: 'bold', textColor: [220, 38, 38] }, 7: { cellWidth: 36 }, 8: { cellWidth: 20 }, 9: { cellWidth: 24 }, 10: { cellWidth: 22 } },
       })
       log({ sistema: 'Proposta Comercial', acao: 'relatorio', entidade: 'propostas_lista', detalhes: { total: ordenadas.length, filtros: filtrosResumo } })
     } catch (err) {
