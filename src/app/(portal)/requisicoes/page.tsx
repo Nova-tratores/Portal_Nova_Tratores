@@ -263,7 +263,8 @@ function RequisicoesPageInner() {
   // Rastreia quais cards foram editados enquanto estavam abertos
   const cardsEditadosRef = useRef<Set<number>>(new Set());
 
-  const handleUpdateReq = useCallback(async (id: number, dados: Record<string, unknown>, opcoes?: { soLocal?: boolean; motivo?: string }) => {
+  // devolve false quando NÃO gravou (o detalhe mostra "Não salvou" no lugar de "Salvo")
+  const handleUpdateReq = useCallback(async (id: number, dados: Record<string, unknown>, opcoes?: { soLocal?: boolean; motivo?: string }): Promise<boolean> => {
     // como estava ANTES (o histórico grava "de X para Y", não só o valor novo)
     const antes = requisicoesRef.current.find(r => r.id === id);
     setRequisicoes(prev => prev.map(r => r.id === id ? { ...r, ...dados } : r));
@@ -273,10 +274,10 @@ function RequisicoesPageInner() {
     // traz de volta para o cartão já reagir (abre a janela de pedir autorização)
     if (!error && volta) setRequisicoes(prev => prev.map(r => r.id === id ? { ...r, ...volta } : r));
     // soLocal: o servidor já gravou (ex.: "Aprovar compra"); só atualiza a lista
-    if (opcoes?.soLocal) return;
+    if (opcoes?.soLocal) return !error;
     // trava da autorização do Diretor (gatilho no banco) volta com a explicação: mostra e recarrega
-    if (error && /autoriza/i.test(String(error.message || ''))) { alert(error.message); carregarDados(true); return }
-    if (error) { console.error('[Requisições] Erro ao atualizar:', error?.message, error?.code, error?.details, error?.hint); carregarDados(true); return }
+    if (error && /autoriza/i.test(String(error.message || ''))) { alert(error.message); carregarDados(true); return false }
+    if (error) { console.error('[Requisições] Erro ao atualizar:', error?.message, error?.code, error?.details, error?.hint); carregarDados(true); return false }
     // cada ação com nome próprio (mudou de fase, anexou, marcou pago, alterou X de A para B)
     for (const reg of registrosDaMudanca(antes, dados, { motivo: opcoes?.motivo })) {
       auditLog({ sistema: 'requisicoes', acao: reg.acao, entidade: 'requisicao', entidade_id: String(id), entidade_label: antes?.titulo || undefined, detalhes: reg.detalhes });
@@ -290,6 +291,7 @@ function RequisicoesPageInner() {
     // Marca que esse card foi editado (notificação só ao fechar)
     cardsEditadosRef.current.add(id);
     if (typeof dados.status === 'string' && dados.status !== 'lixeira') avisarSolicitante(id, dados.status);
+    return true;
   }, [carregarDados, auditLog, avisarSolicitante, avisarAutorizadores])
 
   const handleCardFechado = useCallback((id: number) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pendenciaPrincipal, tituloSemTipo } from '../pendencia';
+import { checklistReq, pendenciaPrincipal, proximoPasso, tituloSemTipo } from '../pendencia';
 
 const base = { id: 1, status: 'pedido', tipo: 'Peças', valor_despeza: '100,00', fornecedor: 'Loja X', foto_nf: 'a.pdf' };
 
@@ -45,5 +45,38 @@ describe('tituloSemTipo', () => {
   });
   it('nunca fica vazio', () => {
     expect(tituloSemTipo('ALIMENTAÇÃO', 'Alimentação')).toBe('ALIMENTAÇÃO');
+  });
+});
+
+
+describe('checklistReq', () => {
+  it('Peças: fornecedor, valor, NF, pago', () => {
+    const c = checklistReq({ id: 1, tipo: 'Peças', fornecedor: 'F', valor_despeza: '0', foto_nf: 'x', pago: false });
+    expect(c.map((i) => [i.chave, i.ok])).toEqual([['fornecedor', true], ['valor', false], ['nf', true], ['pago', false]]);
+  });
+  it('Alimentação: sem fornecedor, anexo no lugar da NF', () => {
+    const c = checklistReq({ id: 1, tipo: 'Alimentação', valor_despeza: '30', recibo_fornecedor: 'r' });
+    expect(c.map((i) => i.chave)).toEqual(['valor', 'anexo', 'pago']);
+    expect(c.find((i) => i.chave === 'anexo')?.ok).toBe(true);
+  });
+});
+
+describe('proximoPasso', () => {
+  it('pedido → botão para aguardando nota', () => {
+    expect(proximoPasso({ id: 1, status: 'pedido' }).avancarPara).toBe('aguardando');
+  });
+  it('aguardando → botão para o financeiro', () => {
+    expect(proximoPasso({ id: 1, status: 'aguardando' }).avancarPara).toBe('financeiro');
+  });
+  it('autorização travada: sem botão', () => {
+    expect(proximoPasso({ id: 1, status: 'pedido', autorizacao_status: 'falta_pedir' }).avancarPara).toBeNull();
+    expect(proximoPasso({ id: 1, status: 'completa', autorizacao_status: 'aguardando' }).avancarPara).toBeNull();
+    expect(proximoPasso({ id: 1, status: 'recusada' }).avancarPara).toBeNull();
+  });
+  it('autorizada na fase de autorização → pode seguir para aguardando nota', () => {
+    expect(proximoPasso({ id: 1, status: 'completa', autorizacao_status: 'autorizada' }).avancarPara).toBe('aguardando');
+  });
+  it('financeiro: fim', () => {
+    expect(proximoPasso({ id: 1, status: 'financeiro' }).avancarPara).toBeNull();
   });
 });

@@ -17,6 +17,8 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import { useIsMobile } from '@/hooks/useIsMobile';
+import { checklistReq, proximoPasso } from '@/lib/requisicoes/pendencia';
+import { COR_FASE, ROTULO_FASE } from '@/lib/requisicoes/inteligencia';
 import { isValorAlto, buscarAutorizacaoAtiva, criarPedidoPermissao, consumirAutorizacao, parseValorBR, LIMITE_BLOQUEIO, type Autorizacao } from '@/lib/requisicoes/autorizacao';
 import HistoricoModal from './HistoricoModal';
 import TicketsDaReq from './TicketsDaReq';
@@ -51,8 +53,17 @@ function parseMoeda(valorFmt: string): string {
   return valorFmt.replace(/\./g, '').replace(',', '.');
 }
 
-export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, aberto = false, onFechar, podeEditar = true, podeExcluir = false, grupos = [], usuarioAtual = '', onGruposChange, onExpandirGrupo }: { req: any, onUpdate: any, onPrint: any, dadosCompartilhados?: any, aberto?: boolean, onFechar?: () => void, podeEditar?: boolean, podeExcluir?: boolean, grupos?: any[], usuarioAtual?: string, onGruposChange?: () => void, onExpandirGrupo?: (id: number) => void }) {
+export default function CardReq({ req, onUpdate: onUpdateProp, onPrint, dadosCompartilhados, aberto = false, onFechar, podeEditar = true, podeExcluir = false, podeMoverFase = false, grupos = [], usuarioAtual = '', onGruposChange, onExpandirGrupo }: { req: any, onUpdate: any, onPrint: any, dadosCompartilhados?: any, aberto?: boolean, onFechar?: () => void, podeEditar?: boolean, podeExcluir?: boolean, podeMoverFase?: boolean, grupos?: any[], usuarioAtual?: string, onGruposChange?: () => void, onExpandirGrupo?: (id: number) => void }) {
   const [modalAberto, setModalAberto] = useState(aberto);
+  // "Salvando… / Salvo / Não salvou" (07/12/2026): o detalhe grava sozinho ao sair de cada campo
+  const [estadoSalvo, setEstadoSalvo] = useState<'idle' | 'salvando' | 'salvo' | 'erro'>('idle');
+  const gravandoRef = useRef(0);
+  const onUpdate = useCallback((id: any, dados: any, opcoes?: any) => {
+    gravandoRef.current += 1; setEstadoSalvo('salvando');
+    return Promise.resolve(onUpdateProp(id, dados, opcoes))
+      .then((ok: unknown) => ok !== false, () => false)
+      .then((ok: boolean) => { gravandoRef.current -= 1; if (!ok) setEstadoSalvo('erro'); else if (gravandoRef.current === 0) setEstadoSalvo((e) => (e === 'erro' ? e : 'salvo')); return ok; });
+  }, [onUpdateProp]);
   // Monitor de uso: avisa a jornada qual requisição está aberta (só hashes ficam no navegador).
   useMarcarCaso(modalAberto ? { req: req.id, os: req.ordem_servico, doc: req.cliente_cnpj, chassi: req.chassis } : null);
 
@@ -715,6 +726,19 @@ export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, a
     setModalAberto(false);
     onFechar?.();
   };
+  // Checklist e próximo passo do cabeçalho (regras em lib/requisicoes/pendencia)
+  const checklist = checklistReq(localData);
+  const passo = proximoPasso(req);
+  // Mesmo efeito do arrastar no quadro (Kanban.handleDrop); o banco continua barrando o que não pode
+  const avancarFase = () => {
+    const para = passo.avancarPara;
+    if (!para) return;
+    const dados: Record<string, string> = { status: para };
+    if (para === 'financeiro') dados.enviado_financeiro_data = new Date().toISOString().slice(0, 10);
+    setLocalData((prev: any) => ({ ...prev, ...dados }));
+    onUpdate(req.id, dados);
+  };
+
   // A lixeira saiu do cartão do quadro (07/12/2026): só aqui, com confirmação
   const moverParaLixeira = () => {
     if (!confirm(`Mover a requisição #${req.id} para a lixeira? Dá para restaurar depois na aba Lixeira.`)) return;
@@ -764,13 +788,6 @@ export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, a
   const selectBase = `${inputBase} [&>option]:text-black [&>option]:bg-white cursor-pointer`;
   const labelBase = "text-[13px] font-semibold text-zinc-500 uppercase tracking-wider mb-2 flex items-center gap-2";
   const sectionTitle = "text-[13px] font-bold uppercase tracking-wider mb-4 flex items-center gap-2";
-
-  const statusColors: Record<string, string> = {
-    pedido: 'bg-orange-500',
-    completa: 'bg-cyan-500',
-    aguardando: 'bg-orange-400',
-    financeiro: 'bg-indigo-600',
-  };
 
   const anexosNoDrive = anexosNoDriveDe(localData);
 
@@ -974,43 +991,71 @@ export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, a
               </div>
             )}
 
-            {/* HEADER */}
-            <div className="px-4 md:px-8 py-3 md:py-5 border-b border-zinc-200 flex items-center gap-3 md:gap-5 shrink-0 bg-zinc-50/50">
-              <div className={`w-11 h-11 md:w-14 md:h-14 shrink-0 rounded-xl flex items-center justify-center text-base md:text-lg font-bold ${veioDoApp ? 'bg-orange-500/15 text-orange-600' : 'bg-zinc-100 text-black'}`}>
-                {req.id}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-3">
-                  <h2 className="text-[15px] md:text-lg font-bold text-black truncate">{localData.titulo || 'Sem título'}</h2>
-                  {veioDoApp && <span className="bg-orange-600 text-white text-[10px] px-2.5 py-0.5 rounded-md font-bold shrink-0">APP</span>}
+            {/* HEADER — fixo no topo do detalhe (07/12/2026): nº, título, fase, salvando…,
+                checklist do que falta e o próximo passo (botão só quando a regra de hoje deixa) */}
+            <div className="px-4 md:px-8 py-3 md:py-4 border-b border-zinc-200 shrink-0 bg-zinc-50/50">
+              <div className="flex items-center gap-3 md:gap-4">
+                <div className={`w-11 h-11 md:w-14 md:h-14 shrink-0 rounded-xl flex items-center justify-center text-base md:text-lg font-bold ${veioDoApp ? 'bg-orange-500/15 text-orange-600' : 'bg-zinc-100 text-black'}`}>
+                  {req.id}
                 </div>
-                <div className="flex items-center gap-2 md:gap-3 mt-1">
-                  <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${statusColors[req.status] || 'bg-slate-500'}`}></div>
-                  <span className="text-[11px] md:text-xs text-black uppercase tracking-wider font-semibold truncate">{req.status}</span>
-                  {nomeExibicao && <span className="text-[11px] md:text-xs text-black truncate hidden sm:inline">· {nomeExibicao}</span>}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-3">
+                    <h2 className="text-[15px] md:text-lg font-bold text-black truncate">{localData.titulo || 'Sem título'}</h2>
+                    {veioDoApp && <span className="bg-orange-600 text-white text-[10px] px-2.5 py-0.5 rounded-md font-bold shrink-0">APP</span>}
+                  </div>
+                  <div className="flex items-center gap-2 mt-1 min-w-0">
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-2 py-0.5 rounded-full shrink-0"
+                      style={{ color: COR_FASE[req.status] || '#475569', background: `color-mix(in srgb, ${COR_FASE[req.status] || '#475569'} 10%, #fff)` }}>
+                      <span className="w-2 h-2 rounded-full" style={{ background: COR_FASE[req.status] || '#475569' }} />
+                      {ROTULO_FASE[req.status] || req.status}
+                    </span>
+                    {podeEditar && estadoSalvo !== 'idle' && (
+                      <span className={`text-[12px] shrink-0 ${estadoSalvo === 'erro' ? 'text-red-600 font-semibold' : estadoSalvo === 'salvo' ? 'text-emerald-700' : 'text-zinc-500'}`} aria-live="polite">
+                        {estadoSalvo === 'salvando' ? 'Salvando…' : estadoSalvo === 'salvo' ? <><Check size={12} className="inline -mt-0.5" /> Salvo</> : 'Não salvou'}
+                      </span>
+                    )}
+                    {nomeExibicao && <span className="text-[12px] text-zinc-600 truncate hidden sm:inline">· {nomeExibicao}</span>}
+                  </div>
                 </div>
+                {localData.status === 'financeiro' && podeCriarConta && (
+                  contaFin ? (
+                    <a href={`/financeiro/home-financeiro?id=${contaFin.id}&tipo=pagar`} target="_blank" rel="noreferrer"
+                      title={`Conta a pagar #${contaFin.id}${contaFin.omie_cod_lancamento ? ' (já no Omie)' : ' (rascunho)'} — abrir no painel do financeiro`}
+                      className="h-10 w-10 md:w-auto md:px-4 flex items-center justify-center gap-2 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-700 text-sm font-semibold hover:bg-emerald-100 transition-all shrink-0">
+                      <CheckCheck size={16}/> <span className="hidden md:inline">Conta #{contaFin.id}</span>
+                    </a>
+                  ) : (
+                    <button type="button" onClick={enviarContaPagar} disabled={criandoConta}
+                      title="Cria a conta a pagar em rascunho no painel do financeiro, já com fornecedor, valor, NF e anexos desta requisição"
+                      className="h-10 w-10 md:w-auto md:px-4 flex items-center justify-center gap-2 rounded-lg bg-emerald-600 border border-emerald-600 text-white text-sm font-semibold hover:bg-emerald-500 disabled:opacity-60 transition-all shrink-0">
+                      <Send size={16}/> <span className="hidden md:inline">{criandoConta ? 'Criando…' : 'Conta a pagar'}</span>
+                    </button>
+                  )
+                )}
+                {podeExcluir && req.status !== 'lixeira' && (
+                  <button onClick={moverParaLixeira} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-red-600 hover:text-white hover:border-red-600 transition-all shrink-0" title="Mover para a lixeira"><Trash2 size={16}/></button>
+                )}
+                <button onClick={() => setHistAberto(true)} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-zinc-800 hover:text-white hover:border-zinc-800 transition-all shrink-0" title="Histórico"><Clock size={16}/></button>
+                <button onClick={handlePrint} className="h-10 w-10 md:w-auto md:px-4 flex items-center justify-center gap-2 rounded-lg bg-white border border-zinc-200 text-black hover:bg-orange-600 hover:text-white hover:border-orange-600 text-sm transition-all shrink-0" title="Imprimir a requisição"><Printer size={16}/> <span className="hidden md:inline">Imprimir</span></button>
+                <button onClick={fecharModal} title="Fechar" className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-orange-500 hover:text-white hover:border-orange-500 transition-all shrink-0"><X size={18}/></button>
               </div>
-              {localData.status === 'financeiro' && podeCriarConta && (
-                contaFin ? (
-                  <a href={`/financeiro/home-financeiro?id=${contaFin.id}&tipo=pagar`} target="_blank" rel="noreferrer"
-                    title={`Conta a pagar #${contaFin.id}${contaFin.omie_cod_lancamento ? ' (já no Omie)' : ' (rascunho)'} — abrir no painel do financeiro`}
-                    className="h-10 w-10 md:w-auto md:px-4 flex items-center justify-center gap-2 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-700 text-sm font-semibold hover:bg-emerald-100 transition-all shrink-0">
-                    <CheckCheck size={16}/> <span className="hidden md:inline">Conta #{contaFin.id}</span>
-                  </a>
-                ) : (
-                  <button type="button" onClick={enviarContaPagar} disabled={criandoConta}
-                    title="Cria a conta a pagar em rascunho no painel do financeiro, já com fornecedor, valor, NF e anexos desta requisição"
-                    className="h-10 w-10 md:w-auto md:px-4 flex items-center justify-center gap-2 rounded-lg bg-emerald-600 border border-emerald-600 text-white text-sm font-semibold hover:bg-emerald-500 disabled:opacity-60 transition-all shrink-0">
-                    <Send size={16}/> <span className="hidden md:inline">{criandoConta ? 'Criando…' : 'Conta a pagar'}</span>
-                  </button>
-                )
+
+              {req.status !== 'lixeira' && (
+                <div className="mt-3 flex items-center gap-1.5 flex-wrap">
+                  {checklist.map((i) => (
+                    <span key={i.chave} className={`inline-flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-full border ${i.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-white border-zinc-300 text-zinc-600'}`}>
+                      <i className={`${i.ok ? 'fa-solid fa-check' : 'fa-regular fa-circle'} text-[10px]`} /> {i.rotulo}
+                    </span>
+                  ))}
+                  <span className="text-[12px] text-zinc-600 ml-1 flex-1 min-w-[200px]"><span className="text-zinc-400">Avança quando:</span> {passo.quando}</span>
+                  {passo.avancarPara && podeMoverFase && podeEditar && (
+                    <button type="button" onClick={avancarFase}
+                      className="h-9 px-3.5 rounded-lg bg-orange-600 text-white text-[13px] font-semibold hover:bg-orange-500 flex items-center gap-1.5 shrink-0">
+                      {passo.rotuloBotao} <ArrowRight size={14} />
+                    </button>
+                  )}
+                </div>
               )}
-              {podeExcluir && req.status !== 'lixeira' && (
-                <button onClick={moverParaLixeira} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-red-600 hover:text-white hover:border-red-600 transition-all shrink-0" title="Mover para a lixeira"><Trash2 size={16}/></button>
-              )}
-              <button onClick={() => setHistAberto(true)} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-zinc-800 hover:text-white hover:border-zinc-800 transition-all shrink-0" title="Histórico"><Clock size={16}/></button>
-              <button onClick={handlePrint} className="h-10 w-10 md:w-auto md:px-4 flex items-center justify-center gap-2 rounded-lg bg-orange-600 border border-orange-600 text-white text-sm hover:bg-orange-500 transition-all shrink-0" title="Imprimir a requisição"><Printer size={16}/> <span className="hidden md:inline">Imprimir</span></button>
-              <button onClick={fecharModal} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-orange-500 hover:text-white hover:border-orange-500 transition-all shrink-0"><X size={18}/></button>
             </div>
 
             {erroConta && (
@@ -1045,92 +1090,6 @@ export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, a
             {/* CONTEÚDO — Scroll único */}
             <div className="flex-1 overflow-y-auto px-4 md:px-8 py-5 md:py-6 space-y-5 md:space-y-6">
 
-              {/* ── LINK DIRETO ── */}
-              {/* Cada requisição tem o próprio endereço; copiar aqui pra colar no
-                  chat/WhatsApp e a pessoa cair direto neste card. */}
-              <div className="flex items-center gap-3 bg-white border border-zinc-200 rounded-xl px-4 py-2.5">
-                <Link2 size={15} className="text-black shrink-0" />
-                <span className="text-[13px] text-black font-mono truncate flex-1" title={linkDaReq}>
-                  /requisicoes?req={req.id}
-                </span>
-                <button onClick={copiarLink}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold transition-all shrink-0 ${
-                    linkCopiado ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-black hover:bg-orange-600 hover:text-white'
-                  }`}>
-                  {linkCopiado ? <><Check size={14} /> Copiado!</> : <><Link2 size={14} /> Copiar link</>}
-                </button>
-              </div>
-
-              {/* ── OUTRAS REQUISIÇÕES DO MESMO GRUPO — sempre à vista quando a req está num grupo ── */}
-              {gruposDaReq.map((g: any) => (
-                <div key={`ver-${g.id}`} className="bg-orange-50/60 border border-orange-200 rounded-xl px-4 py-3">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Layers size={14} className="text-orange-600 shrink-0" />
-                    <span className="text-[13px] font-bold text-black">Requisições do grupo {g.nome}</span>
-                    {g.status !== 'aberto' && <span className="text-[10px] uppercase text-black">({g.status})</span>}
-                  </div>
-                  <ReqsDoGrupo membros={g.membros || []} reqAtual={Number(req.id)} />
-                </div>
-              ))}
-
-              {/* ── GRUPOS (coletivos) — dropdown pra não poluir ── */}
-              {/* Fechado mostra só o resumo (quantos grupos). Abre ao clicar. */}
-              <div className="bg-zinc-50 border border-zinc-200 rounded-xl">
-                <button type="button" onClick={() => setGruposAberto(o => !o)}
-                  className="w-full flex items-center gap-2 px-4 py-3 text-left">
-                  <FolderOpen size={14} className="text-orange-600 shrink-0" />
-                  <span className="text-[13px] font-bold text-black">Grupos</span>
-                  <span className="text-[12px] text-black">
-                    {gruposDaReq.length === 0 ? 'nenhum grupo' : gruposDaReq.length === 1 ? gruposDaReq[0].nome : `${gruposDaReq.length} grupos`}
-                  </span>
-                  {gruposDaReq.length > 0 && (() => {
-                    const outras = new Set(gruposDaReq.flatMap((g: any) => (g.membros || []).map(Number)).filter((n: number) => n !== Number(req.id))).size;
-                    return outras > 0 ? <span className="text-[12px] font-semibold text-orange-700">· {outras} {outras === 1 ? 'outra requisição' : 'outras requisições'}</span> : null;
-                  })()}
-                  <ChevronDown size={16} className={`ml-auto text-black transition-transform ${gruposAberto ? 'rotate-180' : ''}`} />
-                </button>
-                {gruposAberto && (
-                  <div className="px-4 pb-3 -mt-1">
-                    {gruposDaReq.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mb-2">
-                        {gruposDaReq.map((g: any) => (
-                          <span key={g.id} className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-orange-700 bg-orange-50 border border-orange-200 rounded-full pl-2.5 pr-1.5 py-1">
-                            <button onClick={() => onExpandirGrupo?.(g.id)} title="Expandir grupo no kanban" className="hover:underline flex items-center gap-1"><FolderOpen size={12} /> {g.nome}</button>
-                            {g.status !== 'aberto' && <span className="text-[9px] uppercase text-black">({g.status})</span>}
-                            {podeEditar && (
-                              <button onClick={() => alterarGrupoReq(g.id, 'remove')} title="Remover deste grupo" className="ml-0.5 w-4 h-4 flex items-center justify-center rounded-full text-orange-400 hover:bg-orange-200 hover:text-orange-700"><X size={11} /></button>
-                            )}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {podeEditar && gruposDisponiveis.length > 0 ? (
-                      <div className="flex items-center gap-2">
-                        <select value={grupoParaAdd} onChange={e => setGrupoParaAdd(e.target.value)} className="text-[13px] bg-white border border-zinc-200 rounded-lg px-2 py-1.5 outline-none focus:border-orange-400 flex-1 max-w-[240px]">
-                          <option value="">Adicionar a um grupo...</option>
-                          {gruposDisponiveis.map((g: any) => <option key={g.id} value={g.id}>{g.nome}</option>)}
-                        </select>
-                        <button onClick={() => grupoParaAdd && alterarGrupoReq(Number(grupoParaAdd), 'add')} disabled={!grupoParaAdd}
-                          className="text-[12px] font-bold text-white bg-orange-600 px-3 py-1.5 rounded-lg hover:bg-orange-700 disabled:opacity-40 flex items-center gap-1"><Plus size={13} /> Adicionar</button>
-                      </div>
-                    ) : gruposDaReq.length === 0 && (
-                      <span className="text-[12px] text-black italic">esta requisição não está em nenhum grupo</span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* ── TICKETS que apontam pra esta requisição (tickets_vinculos) ── */}
-              {/* Só leitura aqui; o vínculo é feito de dentro do ticket. */}
-              {temAcesso('tickets') && <TicketsDaReq reqId={req.id} ativo={modalAberto} />}
-
-              {/* ── custo de evento/campanha do Marketing (24/11/2026) — só aparece pra quem tem o módulo ── */}
-              <CustoDeEventoReq reqId={req.id} ativo={modalAberto} />
-
-              {/* ── cobrada do técnico (desconto lançado com a comissão no Centro do Pós-Vendas) ── */}
-              <DescontoTecnicoReq reqId={req.id} ativo={modalAberto} />
-
-
               {/* ── AUTORIZAÇÃO DO DIRETOR (R$ 200+) ── */}
               {autSt && <AutorizacaoReq req={req} onUpdate={onUpdate} avisar={avisoAut} onFecharAviso={() => { setAvisoAut(false); setSaindo(false); }} aoSair={saindo ? fecharDeVez : undefined} />}
 
@@ -1161,7 +1120,8 @@ export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, a
                 )
               )}
 
-              {/* ── DADOS ── */}
+              {/* ── PEDIDO ── */}
+              <span className={`${sectionTitle} text-black !mb-0`}><ClipboardList size={12}/> Pedido</span>
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px] gap-4">
                 <div>
                   <label className={labelBase}><Tag size={11}/> Título</label>
@@ -1752,6 +1712,105 @@ export default function CardReq({ req, onUpdate, onPrint, dadosCompartilhados, a
                 )}
               </div>
 
+
+              {/* ── VÍNCULOS (07/12/2026): grupos, tickets, custo de evento, desconto do técnico e o link — recolhido ── */}
+              <div className="border-t border-zinc-200" />
+              <details className="rounded-xl border border-zinc-200 bg-white [&[open]>summary_.seta]:rotate-180">
+                <summary className="flex items-center gap-2 px-4 py-3 cursor-pointer list-none select-none">
+                  <Link2 size={14} className="text-zinc-600 shrink-0" />
+                  <span className="text-[13px] font-bold uppercase tracking-wider text-black">Vínculos</span>
+                  <span className="text-[12px] text-zinc-600 truncate">
+                    {gruposDaReq.length === 0 ? 'grupos, tickets, evento, link' : `${gruposDaReq.length === 1 ? gruposDaReq[0].nome : gruposDaReq.length + ' grupos'} · tickets, evento, link`}
+                  </span>
+                  <ChevronDown size={16} className="seta ml-auto text-zinc-500 transition-transform shrink-0" />
+                </summary>
+                <div className="px-4 pb-4 space-y-4">
+                  {/* ── LINK DIRETO ── */}
+                  {/* Cada requisição tem o próprio endereço; copiar aqui pra colar no
+                      chat/WhatsApp e a pessoa cair direto neste card. */}
+                  <div className="flex items-center gap-3 bg-white border border-zinc-200 rounded-xl px-4 py-2.5">
+                    <Link2 size={15} className="text-black shrink-0" />
+                    <span className="text-[13px] text-black font-mono truncate flex-1" title={linkDaReq}>
+                      /requisicoes?req={req.id}
+                    </span>
+                    <button onClick={copiarLink}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold transition-all shrink-0 ${
+                        linkCopiado ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-black hover:bg-orange-600 hover:text-white'
+                      }`}>
+                      {linkCopiado ? <><Check size={14} /> Copiado!</> : <><Link2 size={14} /> Copiar link</>}
+                    </button>
+                  </div>
+
+                  {/* ── OUTRAS REQUISIÇÕES DO MESMO GRUPO — sempre à vista quando a req está num grupo ── */}
+                  {gruposDaReq.map((g: any) => (
+                    <div key={`ver-${g.id}`} className="bg-orange-50/60 border border-orange-200 rounded-xl px-4 py-3">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Layers size={14} className="text-orange-600 shrink-0" />
+                        <span className="text-[13px] font-bold text-black">Requisições do grupo {g.nome}</span>
+                        {g.status !== 'aberto' && <span className="text-[10px] uppercase text-black">({g.status})</span>}
+                      </div>
+                      <ReqsDoGrupo membros={g.membros || []} reqAtual={Number(req.id)} />
+                    </div>
+                  ))}
+
+                  {/* ── GRUPOS (coletivos) — dropdown pra não poluir ── */}
+                  {/* Fechado mostra só o resumo (quantos grupos). Abre ao clicar. */}
+                  <div className="bg-zinc-50 border border-zinc-200 rounded-xl">
+                    <button type="button" onClick={() => setGruposAberto(o => !o)}
+                      className="w-full flex items-center gap-2 px-4 py-3 text-left">
+                      <FolderOpen size={14} className="text-orange-600 shrink-0" />
+                      <span className="text-[13px] font-bold text-black">Grupos</span>
+                      <span className="text-[12px] text-black">
+                        {gruposDaReq.length === 0 ? 'nenhum grupo' : gruposDaReq.length === 1 ? gruposDaReq[0].nome : `${gruposDaReq.length} grupos`}
+                      </span>
+                      {gruposDaReq.length > 0 && (() => {
+                        const outras = new Set(gruposDaReq.flatMap((g: any) => (g.membros || []).map(Number)).filter((n: number) => n !== Number(req.id))).size;
+                        return outras > 0 ? <span className="text-[12px] font-semibold text-orange-700">· {outras} {outras === 1 ? 'outra requisição' : 'outras requisições'}</span> : null;
+                      })()}
+                      <ChevronDown size={16} className={`ml-auto text-black transition-transform ${gruposAberto ? 'rotate-180' : ''}`} />
+                    </button>
+                    {gruposAberto && (
+                      <div className="px-4 pb-3 -mt-1">
+                        {gruposDaReq.length > 0 && (
+                          <div className="flex flex-wrap gap-2 mb-2">
+                            {gruposDaReq.map((g: any) => (
+                              <span key={g.id} className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-orange-700 bg-orange-50 border border-orange-200 rounded-full pl-2.5 pr-1.5 py-1">
+                                <button onClick={() => onExpandirGrupo?.(g.id)} title="Expandir grupo no kanban" className="hover:underline flex items-center gap-1"><FolderOpen size={12} /> {g.nome}</button>
+                                {g.status !== 'aberto' && <span className="text-[9px] uppercase text-black">({g.status})</span>}
+                                {podeEditar && (
+                                  <button onClick={() => alterarGrupoReq(g.id, 'remove')} title="Remover deste grupo" className="ml-0.5 w-4 h-4 flex items-center justify-center rounded-full text-orange-400 hover:bg-orange-200 hover:text-orange-700"><X size={11} /></button>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {podeEditar && gruposDisponiveis.length > 0 ? (
+                          <div className="flex items-center gap-2">
+                            <select value={grupoParaAdd} onChange={e => setGrupoParaAdd(e.target.value)} className="text-[13px] bg-white border border-zinc-200 rounded-lg px-2 py-1.5 outline-none focus:border-orange-400 flex-1 max-w-[240px]">
+                              <option value="">Adicionar a um grupo...</option>
+                              {gruposDisponiveis.map((g: any) => <option key={g.id} value={g.id}>{g.nome}</option>)}
+                            </select>
+                            <button onClick={() => grupoParaAdd && alterarGrupoReq(Number(grupoParaAdd), 'add')} disabled={!grupoParaAdd}
+                              className="text-[12px] font-bold text-white bg-orange-600 px-3 py-1.5 rounded-lg hover:bg-orange-700 disabled:opacity-40 flex items-center gap-1"><Plus size={13} /> Adicionar</button>
+                          </div>
+                        ) : gruposDaReq.length === 0 && (
+                          <span className="text-[12px] text-black italic">esta requisição não está em nenhum grupo</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ── TICKETS que apontam pra esta requisição (tickets_vinculos) ── */}
+                  {/* Só leitura aqui; o vínculo é feito de dentro do ticket. */}
+                  {temAcesso('tickets') && <TicketsDaReq reqId={req.id} ativo={modalAberto} />}
+
+                  {/* ── custo de evento/campanha do Marketing (24/11/2026) — só aparece pra quem tem o módulo ── */}
+                  <CustoDeEventoReq reqId={req.id} ativo={modalAberto} />
+
+                  {/* ── cobrada do técnico (desconto lançado com a comissão no Centro do Pós-Vendas) ── */}
+                  <DescontoTecnicoReq reqId={req.id} ativo={modalAberto} />
+                </div>
+              </details>
             </div>
           </div>
         </div>

@@ -185,6 +185,7 @@ export default function CardCapaReq({ req, onUpdate, onPrint, dadosCompartilhado
           onFechar={() => { setModalAberto(false); onCardFechado?.(req.id); }}
           podeEditar={podeEditar}
           podeExcluir={podeExcluir}
+          podeMoverFase={podeMoverFase}
           grupos={grupos}
           usuarioAtual={usuarioAtual}
           onGruposChange={onGruposChange}

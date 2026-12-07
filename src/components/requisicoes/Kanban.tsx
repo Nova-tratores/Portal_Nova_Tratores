@@ -925,6 +925,7 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
           onFechar={() => { const id = reqAbertaLista.id; setReqAbertaLista(null); onCardFechado?.(id); }}
           podeEditar={podeEditar}
           podeExcluir={podeExcluir}
+          podeMoverFase={podeMoverFase}
           grupos={grupos}
           usuarioAtual={usuarioAtual}
           onGruposChange={recarregarGrupos}
