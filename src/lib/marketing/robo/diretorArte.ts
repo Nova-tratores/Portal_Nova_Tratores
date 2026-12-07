@@ -17,7 +17,7 @@ import { caiNaReserva, jsonPelaReserva } from './reserva'
 import { clichesNoTexto } from './guiaVoz'
 
 const NOTA_MIN = () => Number(process.env.MARKETING_DIRETOR_NOTA) || 8
-const TENTATIVAS = () => Math.max(1, Math.min(5, Number(process.env.MARKETING_DIRETOR_TENTATIVAS) || 3))
+const TENTATIVAS = () => Math.max(1, Math.min(5, Number(process.env.MARKETING_DIRETOR_TENTATIVAS) || 2))   // 07/12/2026: 3 → 2 (gasto)
 const CRITERIOS = ['produto', 'leitura', 'composicao', 'variedade', 'texto', 'coerencia'] as const
 type Criterio = typeof CRITERIOS[number]
 
@@ -116,7 +116,7 @@ async function avaliar(arte: Buffer, c: Camadas, o: { formato: 'feed' | 'story';
   const b64 = arte.toString('base64')
   try {
     const r = await ia().messages.create({
-      model: process.env.MARKETING_IA_MODELO || 'claude-opus-5-5', max_tokens: 3000, system: SISTEMA,
+      model: process.env.MARKETING_IA_MODELO_DIRETOR || 'claude-sonnet-5-5', max_tokens: 3000, system: SISTEMA,   /* 07/12/2026 (José: gasto): conferência objetiva = Sonnet */
       output_config: { format: { type: 'json_schema', schema: MOLDE as unknown as Record<string, unknown> } },
       messages: [{ role: 'user', content: [
         { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },

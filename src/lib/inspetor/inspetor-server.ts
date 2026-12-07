@@ -10,7 +10,7 @@ import { semDesativados } from '@/lib/auth/ativo'
 import { frentesComOutros, limparAchados, proximaFrente, ESFORCOS, GRAVIDADES, TIPOS, type Frente } from './frentes'
 import { coletar, lerDoc, pastasDoPortal, planejarCodigo, type Pedaco, type Plano } from './coletar-server'
 
-export const MODELO_INSPETOR = process.env.INSPETOR_IA_MODELO || 'claude-opus-5-5'
+export const MODELO_INSPETOR = process.env.INSPETOR_IA_MODELO || 'claude-sonnet-5-5'   // 07/12/2026: Opus → Sonnet (gasto)
 const LINK = '/agendamentos?maquina=inspetor-portal'
 
 const ESQUEMA = {

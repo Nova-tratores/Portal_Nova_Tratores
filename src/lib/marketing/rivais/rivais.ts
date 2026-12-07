@@ -284,7 +284,7 @@ export async function analisarRivais(): Promise<{ resumo: string }> {
 
   const ia = new Anthropic()
   const r = await ia.messages.create({
-    model: process.env.MARKETING_IA_MODELO || 'claude-opus-5-5',
+    model: process.env.MARKETING_IA_MODELO_ANALISE || 'claude-sonnet-5-5',   // 07/12/2026: análise do radar = Sonnet (gasto)
     max_tokens: 8000,
     output_config: { effort: 'medium', format: { type: 'json_schema', schema: MOLDE as unknown as Record<string, unknown> } },
     system: `Você é analista de marketing digital da Nova Tratores, concessionária Mahindra em Piraju/SP (interior, produtor rural pequeno e médio).
