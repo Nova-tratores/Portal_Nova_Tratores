@@ -122,7 +122,7 @@ export async function listarMaquinas(): Promise<{ maquinas: MaquinaEstoque[]; at
 /** Gera o story de um modelo (botão do cartão). Devolve o id do post.
  *  02/12/2026 (José: "tudo que é variável, como produto em estoque, divulgação de evento, eu quero mais para o stories;
  *  o feed vou deixar mais para os tratores Mahindra"): máquina do estoque não vai mais para o feed. */
-export async function gerarPostMaquina(m: MaquinaEstoque, visual?: Visual, semCena = false, etapa?: (e: Etapa) => unknown, quando: { dia: string; hora: string; formato: 'story' | 'feed' } | null = null): Promise<string> {
+export async function gerarPostMaquina(m: MaquinaEstoque, visual?: Visual, semCena = process.env.MARKETING_CENA_IA !== 'on' /* 07/12/2026: foto real por padrão */, etapa?: (e: Etapa) => unknown, quando: { dia: string; hora: string; formato: 'story' | 'feed' } | null = null): Promise<string> {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error('IA de texto não configurada (ANTHROPIC_API_KEY)')
   if (!imagemPronta()) throw new Error('IA de imagem não configurada (OPENAI_API_KEY)')
   // 04/12/2026: usa a melhor foto do Banco do modelo (conferida na regra nova, a menos usada); senão a do estoque
@@ -142,7 +142,7 @@ export async function gerarPostMaquina(m: MaquinaEstoque, visual?: Visual, semCe
 
 /** Faz um post de máquina (feed ou story) e anota no caderno do robô. Devolve o id do post. */
 async function montarPeca(m: MaquinaEstoque, o: {
-  chave: string; foto: { url: string; id?: string }; formato: 'feed' | 'story'; redes: RedeId[]; quando: string | null; status: 'ideia' | 'rascunho' | 'pronto'
+  chave: string; foto: { url: string; id?: string }; formato: 'feed' | 'story'; redes: RedeId[]; quando: string | null; status: 'ideia' | 'pronto'
   tema?: TemaMaquina; angulo?: string; visual?: Visual
   /** 03/12/2026 (Fase 1, "Fazer só com texto"): sem IA de imagem; a foto real entra num quadro sobre fundo de cor */
   semCena?: boolean
@@ -261,7 +261,8 @@ export async function storiesDoEstoque(dia = somarDias(hojeSP(), 1), quantos = M
     const foto = fotos[n % fotos.length] || { url: m.foto! }
     try {
       await montarPeca(m, {
-        chave: `${PREFIXO_STORY}${m.chave}:${dia}${hora ? `:${Date.now()}` : ''}`, foto, formato: 'story', redes: [], status: 'rascunho',   // 07/12/2026 (José, plano do gerador, Fase 0): nada do estoque sai sozinho; alguém marca Pronto
+        chave: `${PREFIXO_STORY}${m.chave}:${dia}${hora ? `:${Date.now()}` : ''}`, foto, formato: 'story', redes: [], status: 'ideia', semCena: process.env.MARKETING_CENA_IA !== 'on',   // 07/12/2026: foto real (sem cena da IA)
+          // 07/12/2026 (José, plano do gerador, Fase 0): nada do estoque sai sozinho; alguém marca Pronto ('ideia' com data = Rascunho na tela; o banco não aceita 'rascunho')
         quando: new Date(`${dia}T${horasLivres[i] || '18:00'}:00-03:00`).toISOString(),
         tema: TEMAS_RODA[n % TEMAS_RODA.length], angulo: ANGULOS_MAQUINA[n % ANGULOS_MAQUINA.length], visual: visuais[i % visuais.length],
       })

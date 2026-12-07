@@ -10,6 +10,7 @@
 // Para cada vaga: ideia (Claude) → foto de trator do banco → cena (OpenAI, trator real) → arte → post "ideia".
 // Variação: a ideia recebe os assuntos recentes; a foto do trator alterna (menos usada, diferente das últimas).
 // =============================================================================
+import sharp from 'sharp'
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { DATAS_AGRO, type DataAgro } from '../redes/datasAgro'
 import type { RedeId } from '../redes/redes'
@@ -102,6 +103,14 @@ async function tecnicos(): Promise<string[]> {
   return ((data || []) as { nome: string }[]).map((u) => u.nome.trim()).filter((n) => n && !/teste/i.test(n))
 }
 
+/** Quanto do vermelho Mahindra da foto inteira ficou no recorte (0 a 1). Mesma escala de altura nas duas. */
+async function vermelhoMantido(inteira: Buffer, recorte: Buffer): Promise<number> {
+  const conta = async (b: Buffer) => { const { data } = await sharp(b).resize({ height: 270 }).removeAlpha().raw().toBuffer({ resolveWithObject: true }); let n = 0
+    for (let i = 0; i < data.length; i += 3) { const r = data[i], g = data[i + 1], bl = data[i + 2]; if (r > 120 && r > g * 1.7 && r > bl * 1.7) n++ } return n }
+  const tudo = await conta(inteira)
+  return tudo < 50 ? 0 : (await conta(recorte)) / tudo
+}
+
 /** Foto de trator para a cena: combina com as etiquetas da ideia, é pouco usada e não saiu nos últimos posts. */
 async function escolherFoto(ideia: Ideia, evitar: string[]): Promise<Foto | null> {
   const { data } = await sb.from('mkt_fotos').select('id, url, etiquetas, usada_em, nota').contains('etiquetas', ['trator']).eq('ia_status', 'ok').limit(300)
@@ -142,14 +151,27 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
   const base = Buffer.from(await (await fetch(foto.url, { signal: AbortSignal.timeout(30_000) })).arrayBuffer())
   // camadas (José, 26/11): a cena fica guardada à parte; texto, cor e posição podem ser editados no Marketing
   await o.etapa?.('cena')
+  // 07/12/2026 (plano do gerador, Fase 2: "cara de IA" vinha da cena inventada): por padrão a FOTO REAL entra como está.
+  // A cena gerada pela OpenAI só volta com MARKETING_CENA_IA=on. Foto deitada no estilo 'cena' (foto inteira na tela): corte
+  // inteligente 4:5 (sharp 'attention' acha o trator) antes de guardar, para o post em pé não cortar a máquina.
+  const cenaIA = process.env.MARKETING_CENA_IA === 'on'
+  const meta = await sharp(base).metadata()
+  const deitada = (meta.width || 0) > (meta.height || 0)
+  let estiloFinal = ctx.visual.estilo, fundo: Buffer = base
+  if (!cenaIA && deitada && estiloFinal === 'cena') {
+    const corte = await sharp(base).resize({ width: Math.round((meta.height || 1080) * 0.8), height: meta.height || 1080, fit: 'cover', position: sharp.strategy.attention }).jpeg({ quality: 92 }).toBuffer()
+    // o corte manteve o trator? (o vermelho Mahindra da foto inteira tem que continuar no recorte; foto aérea com trator
+    // pequeno fazia o corte ficar só com a lavoura). Se perdeu, vai de 'faixa' com a foto inteira.
+    if (await vermelhoMantido(base, corte) >= 0.7) fundo = corte; else estiloFinal = 'faixa'
+  }
   const camadas: Camadas = {
-    cena: await guardarCena(await montarCena(base, ideia.cena, ctx.visual.estilo === 'cena' ? ctx.visual.posicao : 'alto')),
+    cena: await guardarCena(cenaIA ? await montarCena(base, ideia.cena, ctx.visual.estilo === 'cena' ? ctx.visual.posicao : 'alto') : fundo),
     data: vaga.data ? { nome: vaga.data.nome.replace(/\s*\(.*\)$/, ''), dia: vaga.dia.slice(8, 10) + '/' + vaga.dia.slice(5, 7) }
       // campanha: a linha de cima da arte mostra o dia em que ela começa + o nome
       : vaga.acao ? { nome: vaga.acao.nome.slice(0, 40), dia: vaga.acao.data_inicio.slice(8, 10) + '/' + vaga.acao.data_inicio.slice(5, 7) } : null,
     titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
-    paleta: ctx.visual.paleta, posicao: ctx.visual.posicao, estilo: ctx.visual.estilo, foto_id: foto.id, cena_pedido: ideia.cena.slice(0, 1000),
-    sorteio,
+    paleta: ctx.visual.paleta, posicao: ctx.visual.posicao, estilo: estiloFinal, foto_id: foto.id, cena_pedido: cenaIA ? ideia.cena.slice(0, 1000) : undefined,
+    sorteio, ...(!cenaIA && estiloFinal !== 'cena' ? { encaixe: 'inteira' as const } : {}),
   }
   // todas as redes (José, 26/11): feed 1080×1350, em pé 1080×1920 e vídeo em pé (TikTok e Shorts só aceitam vídeo)
   await o.etapa?.('conferindo')

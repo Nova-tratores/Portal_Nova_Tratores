@@ -1035,7 +1035,7 @@ export default function CalendarioRedes() {
       const res = await fetchAuth('/api/marketing/posts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         titulo: urls.length > 1 ? `Story pronto ${i + 1}/${urls.length}` : 'Story pronto', legenda: '', redes: [], formato: 'story',
         midia: { vertical: url, stories: 'instagram,facebook' }, quando: `${dia}T${hhmm(Math.min(23 * 60 + 59, inicio + i * 3))}:00-03:00`,
-        status: 'rascunho', etiqueta_tipo: 'maquina', gancho: 'outro', gente_real: false,
+        status: 'ideia', etiqueta_tipo: 'maquina', gancho: 'outro', gente_real: false,   // 'ideia' com data = Rascunho na tela
         notas: urls.length > 1 ? `Sequência de ${urls.length} stories com arte pronta (sai nesta ordem).` : 'Story com arte pronta.',
       }) });
       const j = await res.json().catch(() => ({}));
