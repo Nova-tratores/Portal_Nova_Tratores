@@ -1282,6 +1282,18 @@ export default function CalendarioRedes() {
                 ))}
               </div>
             )}
+            {/* 07/12/2026 (plano do gerador, Fase 2: "Aprovar amanhã"): atalho para a lista de amanhã quando tem post esperando */}
+            {(() => {
+              const amanha = somaDias(hoje(), 1);
+              const pend = (porDia.get(amanha) || []).filter((p) => p.status === 'ideia' || (p.status === 'pronto' && p.aprovacoes !== undefined && faltamDoPost(p) > 0));
+              if (!podeEditar || !pend.length || (vistaDia && !rota.ano && diaVisto === amanha)) return null;
+              return (
+                <button type="button" onClick={() => { setVistaDia(true); ir({ ano: false }); setDiaVisto(amanha); setAbertoHoje(null); }}
+                  style={{ ...bt(ATENCAO), justifyContent: 'flex-start', width: '100%', marginBottom: 10, borderStyle: 'dashed' }}>
+                  {ic('fa-list-check')}<b>Amanhã: {pend.length} post{pend.length > 1 ? 's' : ''} para aprovar</b><span style={{ marginLeft: 'auto', fontSize: 13 }}>Ver amanhã {ic('fa-chevron-right')}</span>
+                </button>
+              );
+            })()}
             {posts === null ? <p>Carregando…</p> : rota.ano ? anoTodo() : vistaDia ? hojePorHora() : largo
               // 27/11/2026 (José): calendário único em faixas (datas do agro, campanhas, promoções e posts), arrasta para mudar a data
               ? <CalendarioFaixas inicio={semana} posts={posts.filter((p) => !(p.status === 'ideia' && p.quando && diaDe(p.quando) < hoje()))} podeEditar={podeEditar}
