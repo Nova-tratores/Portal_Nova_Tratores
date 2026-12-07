@@ -40,4 +40,6 @@ export type Camadas = {
   encaixe?: 'inteira'            // 04/12: foto real (estoque/equipe) sempre inteira no quadro/faixa, nunca cortada
   /** 04/12: nota do diretor de arte (robo/diretorArte.ts); aprovado=false → fica em Rascunho com "Falta: revisão da arte" */
   revisao?: { nota: number; aprovado: boolean; problemas: string[]; dicas?: string[]; em: string }
+  /** 07/12/2026: moldes novos (robo/molde.tsx). Com isto, desenhar() usa o molde; sem, o desenho antigo. */
+  molde?: { tipo: 'dica' | 'oferta' | 'story' | 'evento'; chapeu?: string; selo?: string; ficha?: { valor: string; rotulo: string }[]; fundoStory?: 'grafite' | 'vermelho' | 'claro'; fino?: string; forte?: string; tag?: string; caixa?: { x: number; y: number; w: number; h: number } | null }
 }

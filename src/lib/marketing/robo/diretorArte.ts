@@ -195,7 +195,13 @@ export async function pecasRevisadas(c0: Camadas, o: { formato: 'feed' | 'story'
     if (!melhor || (r.aprovado && !melhor.r.aprovado) || (r.aprovado === melhor.r.aprovado && r.nota > melhor.r.nota)) melhor = { c, r }
     if (r.aprovado) break
     let prox = aplicarTexto(c, p)
-    if (p.trocar_visual || (p.notas.variedade < 8) || (p.notas.composicao < 8) || prox === c) prox = outroVisual(prox, estilos, [...recentes.slice(0, 2), { estilo: c.estilo, paleta: c.paleta }])
+    if (c.molde) {
+      // 07/12/2026 (moldes novos): estilo/paleta não mudam o molde; no story troca o fundo de marca, senão só o texto conta
+      if (c.molde.tipo === 'story' && (p.trocar_visual || prox === c)) {
+        const fundos = ['grafite', 'vermelho', 'claro'] as const
+        prox = { ...prox, molde: { ...c.molde, fundoStory: fundos[(fundos.indexOf(c.molde.fundoStory || 'grafite') + 1) % 3] } }
+      }
+    } else if (p.trocar_visual || (p.notas.variedade < 8) || (p.notas.composicao < 8) || prox === c) prox = outroVisual(prox, estilos, [...recentes.slice(0, 2), { estilo: c.estilo, paleta: c.paleta }])
     if (prox === c) break   // nada mais para trocar aqui (o problema é a foto ou a cena)
     c = prox
   }

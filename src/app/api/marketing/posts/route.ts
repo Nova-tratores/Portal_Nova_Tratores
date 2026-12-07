@@ -189,6 +189,11 @@ export async function PATCH(req: Request) {
     if (!temAprov) return NextResponse.json({ ok: false, erro: 'Aprovações não ativadas: rode sql/marketing-aprovacoes.sql no projeto do portal.' }, { status: 400 })
     if (!eu) return NextResponse.json({ ok: false, erro: `Só ${APROVADORES.map((x) => x.nome).join(', ')} aprovam post.` }, { status: 403 })
     l.v.aprovacoes = aplicarAprovacao(a.aprovacoes, eu, b.aprovacao)
+    // 07/12/2026 (furo do fluxo: aprovado continuava Rascunho e o postador só pega "Pronto"): a aprovação que completa
+    // as 2 manda o rascunho com dia e arte para "Pronto"; ele sai sozinho no horário.
+    const midiaFinal = ((('midia' in l.v ? l.v.midia : a.midia) || {}) as Record<string, string>)
+    if (b.aprovacao === 'aprovar' && a.status === 'ideia' && a.quando && (midiaFinal.feed || midiaFinal.vertical || midiaFinal.video)
+      && faltamDoPost({ aprovacoes: l.v.aprovacoes, origem_ref: a.origem_ref }) === 0) l.v.status = 'pronto'
   } else if (temAprov && quemAprovou(a.aprovacoes).length) {
     // mudou o que vai para as redes depois de aprovado: as aprovações caem
     const mexeu = CAMPOS_APROVADOS.some((k) => k in l.v && JSON.stringify(l.v[k] ?? null) !== JSON.stringify(a[k] ?? null))

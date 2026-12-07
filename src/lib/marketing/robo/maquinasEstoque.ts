@@ -19,7 +19,7 @@ import { recalcular } from '@/lib/empresa/painel-gravado'
 import { CUSTO_IDEIA_USD, ideiaParaMaquina, type TemaMaquina } from './ideia'
 import { marcarUsado, pontosDaMaquina, proximoAssunto } from './pontosFortes'
 import { ANGULOS_MAQUINA, CUSTO_CENA_USD, imagemPronta, montarCenaMaquina } from './cena'
-import { gerarPecas, guardarCena, type Camadas } from './camadas'
+import { caixaDaMaquina, gerarPecas, guardarCena, type Camadas } from './camadas'
 import { notaDaRevisao, pecasRevisadas } from './diretorArte'
 import { filaDeVisuais, type Visual } from './robo'
 import type { RedeId } from '../redes/redes'
@@ -179,6 +179,16 @@ async function montarPeca(m: MaquinaEstoque, o: {
       titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
       paleta: visual.paleta, posicao: o.semCena ? 'alto' : visual.posicao, estilo: o.semCena ? 'quadro' : visual.estilo, foto_url: o.foto.url, foto_id: o.foto.id || null, cena_pedido: ideia.cena.slice(0, 1000),
       ...(o.semCena ? { encaixe: 'inteira' as const } : {}),
+    }
+    // 07/12/2026 (moldes novos aprovados pelo José): story = foto grande recortada em volta da máquina + fundo de marca
+    // que alterna (grafite / vermelho / claro) + selo "pronta entrega". MARKETING_MOLDES=off volta ao desenho antigo.
+    if (o.semCena && process.env.MARKETING_MOLDES !== 'off') {
+      const fundos = ['grafite', 'vermelho', 'claro'] as const
+      const giro = [...m.chave].reduce((s, ch) => s + ch.charCodeAt(0), 0) + new Date().getDate()
+      camadas.molde = o.formato === 'story'
+        ? { tipo: 'story', selo: 'Pronta entrega', fundoStory: fundos[giro % 3] }
+        : { tipo: 'dica', chapeu: 'Pronta entrega na Nova' }
+      camadas.molde.caixa = await caixaDaMaquina(base)
     }
     await o.etapa?.('conferindo')
     // 04/12/2026: diretor de arte; foto real (sem cena da IA) só nos modelos com quadro/faixa, sempre inteira

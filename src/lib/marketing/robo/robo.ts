@@ -17,11 +17,11 @@ import type { RedeId } from '../redes/redes'
 import { CUSTO_IDEIA_USD, ETAPAS_CAMPANHA, TEMAS_DIA, ideiaParaCampanha, ideiaParaData, ideiaParaDia, type CampanhaDoPost, type EtapaCampanha, type Ideia } from './ideia'
 import { CUSTO_CENA_USD, fotoInteira, imagemPronta, montarCena } from './cena'
 import { PALETAS_EM_ORDEM, type Paleta } from './arte'
-import { guardarCena, type Camadas } from './camadas'
+import { caixaDaMaquina, guardarCena, type Camadas } from './camadas'
 import { notaDaRevisao, pecasRevisadas } from './diretorArte'
 import { ESTILOS_EM_ORDEM, type Estilo, type Posicao } from './paletas'
 import { TIPOS, blocoDoSorteio, postsRecentes, sortearPost, type Recente, type TipoPost } from './sorteio'
-import { listarFichas, type Ponto } from './pontosFortes'
+import { fichaDoModelo, listarFichas, type Ponto } from './pontosFortes'
 
 /** 03/12/2026: tipo sorteado → etiqueta do post (para medir depois qual tipo traz mais contato). */
 const ETIQUETA_DO_TIPO: Record<TipoPost, string> = {
@@ -176,7 +176,8 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
   // (coluna pauta); a arte é feita perto da data por arteDasPautas(). Sem a coluna (SQL não rodou), faz o post completo.
   if (o.soPauta) {
     const pauta: Pauta = { arte_titulo: ideia.arte_titulo, arte_frase: ideia.arte_frase, arte_destaque: ideia.arte_destaque || '', fotos: ideia.fotos, cena: ideia.cena.slice(0, 1000), sorteio,
-      vaga: { dia: vaga.dia, tipo: vaga.tipo, data: vaga.data ? { nome: vaga.data.nome } : null, acao: vaga.acao ? { nome: vaga.acao.nome, data_inicio: vaga.acao.data_inicio } : null }, story }
+      vaga: { dia: vaga.dia, tipo: vaga.tipo, data: vaga.data ? { nome: vaga.data.nome } : null, acao: vaga.acao ? { nome: vaga.acao.nome, data_inicio: vaga.acao.data_inicio } : null }, story,
+      ...(oferta ? { oferta: oferta.modelo } : {}) }
     const r = await sb.from('site_posts').insert({
       titulo: ideia.titulo.slice(0, 120), legenda: `${ideia.legenda.trim()}\n\n${ideia.hashtags.join(' ')}`.slice(0, 5000),
       redes: story ? [] : o.redes || SOCIAIS, formato: story ? 'story' : 'feed', midia: story ? { stories: 'instagram,facebook' } : {},
@@ -188,7 +189,8 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
     if (!/pauta/.test(r.error.message)) throw new Error(`criar a pauta: ${r.error.message}`)
   }
   const a = await montarArte({ titulo: ideia.titulo, legenda: ideia.legenda, cena: ideia.cena, fotos: ideia.fotos, arte_titulo: ideia.arte_titulo, arte_frase: ideia.arte_frase, arte_destaque: ideia.arte_destaque || '',
-    sorteio, vaga: { dia: vaga.dia, data: vaga.data ? { nome: vaga.data.nome } : null, acao: vaga.acao ? { nome: vaga.acao.nome, data_inicio: vaga.acao.data_inicio } : null }, story },
+    sorteio, vaga: { dia: vaga.dia, data: vaga.data ? { nome: vaga.data.nome } : null, acao: vaga.acao ? { nome: vaga.acao.nome, data_inicio: vaga.acao.data_inicio } : null }, story,
+    ...(oferta ? { oferta: oferta.modelo } : {}) },
   { visual: ctx.visual, fotosRecentes: ctx.fotosRecentes }, o.etapa)
   const { camadas, midia, rev, foto } = a
 
@@ -217,6 +219,7 @@ async function fazerVaga(vaga: Vaga, ctx: { tecnicos: string[]; recentes: string
 
 /** O que a pauta guarda para a arte ser feita depois (site_posts.pauta, sql/marketing-pauta.sql). */
 type Pauta = { arte_titulo: string; arte_frase: string; arte_destaque: string; fotos: string[]; cena: string; sorteio?: Camadas['sorteio']; story: boolean
+  oferta?: string   // 07/12/2026: quarta = oferta do Mahindra da semana (molde de oferta com a ficha)
   vaga: { dia: string; tipo?: string; data: { nome: string } | null; acao: { nome: string; data_inicio: string } | null } }
 const ARTE_ANTES = 2   // dias antes da data em que a arte da pauta é feita
 
@@ -251,6 +254,17 @@ async function montarArte(p: Omit<Pauta, 'vaga'> & { titulo: string; legenda: st
     titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
     paleta: ctx.visual.paleta, posicao: ctx.visual.posicao, estilo: estiloFinal, foto_id: foto.id, cena_pedido: cenaIA ? ideia.cena.slice(0, 1000) : undefined,
     sorteio, ...(!cenaIA && estiloFinal !== 'cena' ? { encaixe: 'inteira' as const } : {}),
+  }
+  // 07/12/2026 (moldes novos aprovados pelo José; MARKETING_MOLDES=off volta ao desenho antigo): um molde por tipo de post
+  if (!cenaIA && process.env.MARKETING_MOLDES !== 'off') {
+    const fundos = ['grafite', 'vermelho', 'claro'] as const
+    camadas.molde = story
+      ? { tipo: 'story', fundoStory: fundos[Number(vaga.dia.slice(8, 10)) % 3], chapeu: vaga.acao?.nome }
+      : p.oferta
+        ? { tipo: 'oferta', chapeu: p.oferta, ficha: await fichaDoModelo(p.oferta) }
+        : { tipo: 'dica', chapeu: vaga.data ? undefined : vaga.acao ? vaga.acao.nome : 'Dica da oficina Nova' }
+    camadas.cena = await guardarCena(base)   // o molde faz o próprio corte (em volta da máquina); guarda a foto inteira
+    camadas.molde.caixa = await caixaDaMaquina(base)
   }
   // todas as redes (José, 26/11): feed 1080×1350, em pé 1080×1920 e vídeo em pé (TikTok e Shorts só aceitam vídeo)
   await etapa?.('conferindo')

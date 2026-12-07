@@ -120,3 +120,20 @@ export async function mexerNaFila(id: string, acao: 'subir' | 'descer' | 'tirar'
   await sb.from('mkt_fila_assuntos').update({ ordem: fila[j].ordem }).eq('id', fila[i].id)
   await sb.from('mkt_fila_assuntos').update({ ordem: fila[i].ordem }).eq('id', fila[j].id)
 }
+
+/** 07/12/2026 (molde de oferta): até 3 números da ficha do modelo para a faixa da arte (potência, câmbio, levante/torque). */
+export async function fichaDoModelo(modelo: string): Promise<{ valor: string; rotulo: string }[]> {
+  const { data } = await sb.from('mkt_pontos_fortes').select('numeros').eq('modelo', modelo).maybeSingle()
+  const n = ((data as { numeros?: Record<string, unknown> } | null)?.numeros || {}) as Record<string, unknown>
+  const num = (v: unknown) => Number(String(v ?? '').replace(',', '.').match(/[\d.]+/)?.[0] || NaN)
+  const br = (v: number, casas = 0) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })
+  const out: { valor: string; rotulo: string }[] = []
+  const cv = num(n.potencia_cv)
+  if (cv) out.push({ valor: `${br(cv, cv % 1 ? 1 : 0)} cv`, rotulo: 'Potência' })
+  const cambio = String(n.cambio || '').match(/(\d+)\s*F\s*[+x×]\s*(\d+)\s*R/i)
+  if (cambio) out.push({ valor: `${cambio[1]}F+${cambio[2]}R`, rotulo: 'Câmbio' })
+  const lev = num(n.levante_kg)
+  if (lev) out.push({ valor: `${br(lev)} kg`, rotulo: 'Levante' })
+  else { const tq = num(n.torque_nm); if (tq) out.push({ valor: `${br(tq)} Nm`, rotulo: 'Torque' }) }
+  return out.slice(0, 3)
+}
