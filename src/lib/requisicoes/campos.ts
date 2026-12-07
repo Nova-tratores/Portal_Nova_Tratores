@@ -41,3 +41,12 @@ export function formatarHodometro(v: string | number | null | undefined): string
   if (!digitos) return '';
   return Number(digitos).toLocaleString('pt-BR');
 }
+
+// Listas ÚNICAS de Tipo e Setor (07/12/2026): criar (FormReq) e editar (CardReq) usam estas,
+// na mesma ordem. Antes cada tela tinha a sua e a ordem do Tipo era diferente.
+export const TIPOS_REQ = [
+  'Peças', 'Alimentação', 'Serviço de Terceiros', 'Almoxarifado', 'Ferramenta', 'Insumo Infra',
+  'Veicular Abastecimento', 'Veicular Manutenção', 'Trator Abastecimento', 'Quadri Abastecimento',
+  'Hospedagem', 'Pedágio', 'Remuneração',
+] as const;
+export const SETORES_REQ = ['Trator-Loja', 'Trator-Cliente', 'Oficina', 'Comercial'] as const;

@@ -927,9 +927,12 @@ function RequisicoesPageInner() {
         @media (max-width: 760px) { .req-vn { padding-bottom: 96px; } }
         @media (hover: none) { .req-vn .rq-req-acoes button { width: 38px; height: 38px; } }`}</style>
 
-      {/* FAB - Nova Requisição */}
+      {/* FAB - Nova Requisição. Some com o formulário aberto (07/12/2026: cobria campos e o "Criar";
+          fechar agora é o X do formulário, com confirmação se tiver algo preenchido) */}
+      {abaAtiva !== 'form' && (
       <button
-        onClick={() => setAbaAtiva(abaAtiva === 'form' ? 'kanban' : 'form')}
+        onClick={() => setAbaAtiva('form')}
+        title="Nova requisição"
         {...gateBtn(podeCriar)}
         style={{
           position: 'fixed', bottom: '32px', right: '32px',
@@ -946,12 +949,13 @@ function RequisicoesPageInner() {
       >
         <Plus size={24} />
       </button>
+      )}
 
       {/* Form Modal */}
       {podeCriar && abaAtiva === 'form' && (
         <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-[100] flex items-center justify-center p-2 md:p-4 print:hidden">
           <div className="w-full max-w-5xl bg-white rounded-2xl border border-zinc-200 overflow-y-auto max-h-[90vh] shadow-xl">
-            <FormReq osInicial={searchParams.get('os')} historico={requisicoes} onSave={async (nova: Record<string, unknown>) => {
+            <FormReq osInicial={searchParams.get('os')} historico={requisicoes} onCancelar={() => setAbaAtiva('kanban')} onSave={async (nova: Record<string, unknown>) => {
               nova.criado_por = userName;
               // Grupos escolhidos na criação (não é coluna — remove antes do insert)
               const gruposEscolhidos: number[] = Array.isArray(nova._grupos) ? (nova._grupos as number[]) : [];

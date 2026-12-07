@@ -28,7 +28,7 @@ import RecorteAnexo from './RecorteAnexo';
 import DialogoImprimirReq from './DialogoImprimirReq';
 import LeituraNota from './LeituraNota';
 import { anexosNoDrive as anexosNoDriveDe, getUrlAnexo, CAMPOS_NF } from '@/lib/requisicoes/anexos';
-import { formatarLitros, formatarHodometro, mascaraDinheiro } from '@/lib/requisicoes/campos';
+import { formatarLitros, formatarHodometro, mascaraDinheiro, SETORES_REQ, TIPOS_REQ } from '@/lib/requisicoes/campos';
 import { prontaParaFinanceiro, presaNaAutorizacao, CAMPOS_COMPROVANTE } from '@/lib/requisicoes/lembretes';
 import AutorizacaoReq from './AutorizacaoReq';
 import { buscarContaDaReq, criarContaDaRequisicao, type ContaExistente } from '@/lib/financeiro/conta-da-requisicao';
@@ -43,8 +43,8 @@ import { useAuditLog } from '@/hooks/useAuditLog';
 import { removerCotacaoShift, precisaMarcarComprada, linkSeguro, erroColunaFaltando, semColunasNovas, type Cotacao } from '@/lib/requisicoes/cotacoes';
 
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxyIatVqhjdeBeo4PYNWr992vCsPpvEEjOxabWB7mz5JRJ7BroxnvR8CRIcXIgTfLSm/exec';
-const DEPARTAMENTOS = ["Trator-Loja", "Trator-Cliente", "Oficina", "Comercial"];
-const TIPOS_REQ = ["Peças", "Alimentação", "Ferramenta", "Serviço de Terceiros", "Almoxarifado", "Insumo Infra", "Veicular Abastecimento", "Veicular Manutenção", "Trator Abastecimento", "Quadri Abastecimento", "Hospedagem", "Pedágio", "Remuneração"];
+// Tipo e Setor: mesma lista e ordem do criar (lib/requisicoes/campos, 07/12/2026)
+const DEPARTAMENTOS = SETORES_REQ;
 
 const formatarMoeda = mascaraDinheiro; // máscara de dinheiro enquanto digita (lib/requisicoes/campos.ts)
 

@@ -1,9 +1,10 @@
 'use client';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { formatarPlaca } from '@/lib/frota/placa';
-import { formatarLitros, formatarHodometro, mascaraDinheiro } from '@/lib/requisicoes/campos';
-import { FolderOpen, ChevronDown } from 'lucide-react';
+import { formatarLitros, formatarHodometro, mascaraDinheiro, SETORES_REQ, TIPOS_REQ } from '@/lib/requisicoes/campos';
+import { FolderOpen, ChevronDown, X } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { useRascunho } from '@/lib/rascunho/useRascunho';
 import AvisoRascunho from '@/components/rascunho/AvisoRascunho';
 import { fetchAuth } from '@/lib/auth/client';
@@ -24,8 +25,10 @@ const EMPRESAS = {
   CASTRO: { nome: "CASTRO MÁQUINAS E PEÇAS AGRÍCOLAS LTDA", endereco: "RUA DOUTOR FARTURA, 140 | FARTURA - SP" }
 };
 
-export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRascunho = RASCUNHO_NOVA_REQ, historico = [] }: {
+export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRascunho = RASCUNHO_NOVA_REQ, historico = [], onCancelar }: {
   onSave: (data: any) => void; osInicial?: string | null;
+  /** fechar sem criar (07/12/2026): com algo preenchido, pergunta antes de descartar */
+  onCancelar?: () => void;
   /** requisições já carregadas na tela: dão a sugestão de fornecedor/valor e o aviso de parecida */
   historico?: any[];
   /** POS: já vem o técnico principal da OS como solicitante (casado pelo nome com o usuário do portal) */
@@ -95,14 +98,29 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
     setGruposSel(d?.gruposSel || []);
     setOsBusca(d?.osBusca || ''); setSolBusca(d?.solBusca || ''); setProjBusca(d?.projBusca || ''); setCliBusca(d?.cliBusca || '');
   };
+  const rascunhoVazio = (d: DadosRascunho) => {
+    const ignorar = new Set(['data', 'empresa', 'endereco_empr', 'status']);
+    const mudou = Object.entries(d.formData || {}).some(([k, v]) => !ignorar.has(k) && String(v ?? '') !== String((formInicial.current as Record<string, unknown>)[k] ?? ''));
+    return !mudou && !(d.gruposSel || []).length;
+  };
   const rascunho = useRascunho<DadosRascunho>(chaveRascunho, dadosRascunho, {
-    vazio: (d) => {
-      const ignorar = new Set(['data', 'empresa', 'endereco_empr', 'status']);
-      const mudou = Object.entries(d.formData || {}).some(([k, v]) => !ignorar.has(k) && String(v ?? '') !== String((formInicial.current as Record<string, unknown>)[k] ?? ''));
-      return !mudou && !(d.gruposSel || []).length;
-    },
+    vazio: rascunhoVazio,
     restaurar: aplicarRascunho,
   });
+
+  // Solicitante já vem com quem está logado (editável) — 07/12/2026. Não vale quando vem da OS
+  // (lá é o técnico da OS). Entra também no "form inicial", para não contar como rascunho.
+  const { userProfile } = useAuth();
+  const solicitantePadrao = useRef(false);
+  useEffect(() => {
+    if (solicitantePadrao.current || osInicial || solicitanteInicial || !userProfile?.nome || usuarios.length === 0) return;
+    solicitantePadrao.current = true;
+    const sem = (t: string) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    const eu = usuarios.find(u => u.id === userProfile.id) || usuarios.find(u => sem(u.nome) === sem(userProfile.nome));
+    if (!eu?.nome) return;
+    formInicial.current = { ...formInicial.current, solicitante: eu.nome };
+    setFormData(p => (p.solicitante ? p : { ...p, solicitante: eu.nome }));
+  }, [osInicial, solicitanteInicial, userProfile?.id, userProfile?.nome, usuarios]);
 
   // Trator/Quadri rodam a diesel — sugere sozinho (editável no select).
   useEffect(() => {
@@ -234,6 +252,24 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
     } catch { /* sem dados do técnico — segue manual */ }
   };
 
+  // Fechar: com algo preenchido pergunta antes; "OK" apaga o rascunho e fecha, "Cancelar" continua aqui
+  const temAlgoPreenchido = !rascunhoVazio(dadosRascunho) || !!valorNovo.trim() || !!anexoRem;
+  const fechar = useCallback(() => {
+    if (!onCancelar) return;
+    if (temAlgoPreenchido) {
+      if (!confirm('Descartar o rascunho desta requisição?\n\nO que foi preenchido será apagado.')) return;
+      rascunho.limpar();
+    }
+    onCancelar();
+  }, [onCancelar, temAlgoPreenchido, rascunho]);
+  const algumMenuAberto = solDropdownOpen || osDropdownOpen || projDropdownOpen || cliDropdownOpen || gruposFormAberto;
+  useEffect(() => {
+    if (!onCancelar) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !algumMenuAberto) fechar(); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [onCancelar, fechar, algumMenuAberto]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // Fornecedor só do cadastro (02/12/2026): nome digitado, sugerido pelo histórico ou lido do link
@@ -327,6 +363,12 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
             <h2 className="text-[22px] text-black" style={{ fontWeight: 500, letterSpacing: '-.01em' }}>Nova requisição</h2>
             <p className="text-[13.5px] text-zinc-500 mt-0.5">O que precisa, para quê e para quem. Fornecedor e valor podem ficar para depois.</p>
           </div>
+          {onCancelar && (
+            <button type="button" onClick={fechar} title="Fechar (Esc)"
+              className="ml-auto self-start w-10 h-10 shrink-0 flex items-center justify-center rounded-lg border border-zinc-200 text-black hover:bg-orange-500 hover:text-white hover:border-orange-500 transition-all">
+              <X size={18} />
+            </button>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -344,9 +386,9 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
               <label className={labelStyle}>Tipo</label>
-              <select required onChange={e => setFormData({...formData, tipo: e.target.value})} className={inputStyle}>
+              <select required value={formData.tipo} onChange={e => setFormData({...formData, tipo: e.target.value})} className={inputStyle}>
                 <option value="" className="bg-white">Selecione...</option>
-                {["Peças", "Alimentação", "Serviço de Terceiros", "Almoxarifado", "Ferramenta", "Insumo Infra", "Veicular Abastecimento", "Veicular Manutenção", "Trator Abastecimento", "Quadri Abastecimento", "Hospedagem", "Pedágio", "Remuneração"].map(t => <option key={t} value={t} className="bg-white">{t}</option>)}
+                {TIPOS_REQ.map(t => <option key={t} value={t} className="bg-white">{t}</option>)}
               </select>
             </div>
             <div ref={solRef} className="relative">
@@ -415,9 +457,9 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
             </div>
             <div>
               <label className={labelStyle}>Setor destino</label>
-              <select required onChange={e => setFormData({...formData, setor: e.target.value})} className={inputStyle}>
+              <select required value={formData.setor} onChange={e => setFormData({...formData, setor: e.target.value})} className={inputStyle}>
                 <option value="" className="bg-white">Selecione...</option>
-                {["Trator-Loja", "Trator-Cliente", "Oficina", "Comercial"].map(s => <option key={s} value={s} className="bg-white">{s}</option>)}
+                {SETORES_REQ.map(s => <option key={s} value={s} className="bg-white">{s}</option>)}
               </select>
             </div>
           </div>
