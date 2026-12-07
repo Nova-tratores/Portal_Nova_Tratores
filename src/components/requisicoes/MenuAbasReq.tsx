@@ -7,7 +7,8 @@ import { useCallback, useState } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 import CamadaFechar from './CamadaFechar';
 
-export type AbaReq = { id: string; label: string; icone: string; cor: string; conta?: number };
+// grupo: título da seção no menu (07/12/2026: Fornecedores e Lixeira ficavam escondidos no meio das "visões")
+export type AbaReq = { id: string; label: string; icone: string; cor: string; conta?: number; grupo?: string; desc?: string };
 
 export default function MenuAbasReq({ abas, ativa, onTrocar }: { abas: AbaReq[]; ativa: string; onTrocar: (id: string) => void }) {
   const [aberto, setAberto] = useState(false);
@@ -31,20 +32,28 @@ export default function MenuAbasReq({ abas, ativa, onTrocar }: { abas: AbaReq[];
 
       {aberto && <CamadaFechar onFechar={fechar} />}
       {aberto && (
-        <div role="menu" className="absolute right-0 top-full mt-1.5 z-[60] w-[min(280px,calc(100vw-24px))] rounded-xl border border-zinc-200 bg-white shadow-xl p-1.5">
-          <div className="px-2 pt-1 pb-1.5 text-[12px] text-zinc-500">Visão</div>
-          {abas.map((a) => {
+        <div role="menu" className="absolute right-0 top-full mt-1.5 z-[60] w-[min(300px,calc(100vw-24px))] max-h-[80vh] overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-xl p-1.5">
+          {abas.map((a, i) => {
             const on = a.id === atual.id;
+            const titulo = a.grupo && a.grupo !== abas[i - 1]?.grupo ? a.grupo : null;
             return (
-              <button key={a.id} type="button" role="menuitem" onClick={() => { onTrocar(a.id); setAberto(false); }}
-                className={`w-full flex items-center gap-3 min-h-[44px] px-2 rounded-lg text-left transition-colors ${on ? 'bg-orange-50' : 'hover:bg-zinc-50'}`}>
+              <div key={a.id}>
+              {titulo && (
+                <div className={`px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 ${i > 0 ? 'pt-2.5 mt-1 border-t border-zinc-100' : 'pt-1'}`}>{titulo}</div>
+              )}
+              <button type="button" role="menuitem" onClick={() => { onTrocar(a.id); setAberto(false); }}
+                className={`w-full flex items-center gap-3 min-h-[44px] px-2 py-1 rounded-lg text-left transition-colors ${on ? 'bg-orange-50' : 'hover:bg-zinc-50'}`}>
                 <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${a.cor}1A`, color: a.cor }}>
                   <i className={`fa-solid ${a.icone}`} />
                 </span>
-                <span className="flex-1 text-[14px] text-zinc-800">{a.label}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[14px] text-zinc-800">{a.label}</span>
+                  {a.desc && <span className="block text-[12px] text-zinc-500 leading-tight">{a.desc}</span>}
+                </span>
                 {a.conta ? <span className="text-[12px] text-zinc-500">{a.conta}</span> : null}
                 {on && <Check size={15} className="text-orange-600" />}
               </button>
+              </div>
             );
           })}
         </div>

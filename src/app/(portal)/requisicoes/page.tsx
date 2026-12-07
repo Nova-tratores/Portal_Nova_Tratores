@@ -490,13 +490,14 @@ function RequisicoesPageInner() {
     ? { qtd: sugestoesNota.length, ids: [...reqsComNota], onAbrir: () => { setFocoNota(null); setVerNotas(true); } }
     : null), [podeEditar, sugestoesNota.length, reqsComNota]);
   const tabs = [
-    { id: 'kanban', label: 'Quadro', icone: 'fa-table-columns', cor: '#EA580C', conta: abertasCount },
-    { id: 'lista', label: 'Lista', icone: 'fa-list', cor: '#EA580C' },
-    { id: 'painel', label: 'Painel', icone: 'fa-chart-pie', cor: '#7C3AED' },
-    podeFornecedor && { id: 'fornecedores', label: 'Fornecedores', icone: 'fa-store', cor: '#2563EB' },
-    { id: 'relatorio', label: 'Relatório', icone: 'fa-file-lines', cor: '#0891B2' },
-    podeExcluir && { id: 'lixeira', label: 'Lixeira', icone: 'fa-trash-can', cor: '#64748B', conta: lixeiraCount || undefined },
-  ].filter(Boolean) as { id: string; label: string; icone: string; cor: string; conta?: number }[];
+    // Menu em seções (07/12/2026, José: "o mais fácil possível para achar a lixeira e o fornecedor")
+    { id: 'kanban', label: 'Quadro', desc: 'colunas por fase', icone: 'fa-table-columns', cor: '#EA580C', conta: abertasCount, grupo: 'Ver requisições' },
+    { id: 'lista', label: 'Lista', desc: 'todas numa tabela', icone: 'fa-list', cor: '#EA580C', grupo: 'Ver requisições' },
+    { id: 'painel', label: 'Painel', desc: 'quanto se gastou', icone: 'fa-chart-pie', cor: '#7C3AED', grupo: 'Ver requisições' },
+    { id: 'relatorio', label: 'Relatório', desc: 'abertas, para imprimir', icone: 'fa-file-lines', cor: '#0891B2', grupo: 'Ver requisições' },
+    podeFornecedor && { id: 'fornecedores', label: 'Fornecedores', desc: 'cadastrar e editar fornecedor', icone: 'fa-store', cor: '#2563EB', grupo: 'Cadastros e lixeira' },
+    podeExcluir && { id: 'lixeira', label: 'Lixeira', desc: 'apagadas: ver e restaurar', icone: 'fa-trash-can', cor: '#64748B', conta: lixeiraCount || undefined, grupo: 'Cadastros e lixeira' },
+  ].filter(Boolean) as { id: string; label: string; icone: string; cor: string; conta?: number; grupo?: string; desc?: string }[];
   const nomeDe = useCallback((s: string) => {
     const v = String(s || '').trim();
     if (!v.includes('@')) return v;
