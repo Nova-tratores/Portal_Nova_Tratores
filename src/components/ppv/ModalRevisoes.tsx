@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { fetchAuth } from "@/lib/auth/client";
 
-interface Produto { codigo: string; quantidade: number }
+// quantidade pode ser texto enquanto a pessoa digita ("0," "0.5"); vira número só ao salvar
+interface Produto { codigo: string; quantidade: number | string }
 interface Revisao {
   id: number; Trator: string; Cod_Trator: string; Horas: string;
   tipo: string; produtos: Produto[];
@@ -37,6 +38,14 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
 
   useEffect(() => { if (open) carregar(); }, [open, carregar]);
 
+  // Fecha com Esc
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   const abrirEdicao = (rev: Revisao) => {
     setSelected(rev); setEditTrator(rev.Trator); setEditCodTrator(rev.Cod_Trator);
     setEditHoras(rev.Horas); setEditTipo(rev.tipo || "revisao");
@@ -59,6 +68,7 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
     const novo = cloneNome.trim();
     if (!novo) { setMsg("Informe o nome do novo trator"); return; }
     if (novo.toLowerCase() === clonarDe.toLowerCase()) { setMsg("O novo trator tem que ter um nome diferente"); return; }
+    if (revisoes.some(r => r.Trator.toLowerCase() === novo.toLowerCase())) { setMsg(`Já existe um trator "${novo}". Escolha outro nome.`); return; }
     const kits = revisoes.filter(r => r.Trator === clonarDe);
     if (kits.length === 0) { setMsg("O trator de origem não tem kits"); return; }
     setCloning(true); setMsg("");
@@ -85,8 +95,12 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
   const salvar = async () => {
     const horasFinal = editTipo === "quadriciclo" ? (editHoras.trim() || "Revisão") : editHoras.trim();
     if (!editTrator.trim() || !horasFinal) { setMsg("Modelo e Nome/Horas são obrigatórios"); return; }
-    const produtosLimpos = editProdutos.filter(p => p.codigo.trim());
+    const produtosLimpos = editProdutos
+      .filter(p => p.codigo.trim())
+      .map(p => ({ codigo: p.codigo.trim(), quantidade: Number(String(p.quantidade).replace(",", ".")) }));
     if (produtosLimpos.length === 0) { setMsg("Adicione pelo menos um produto"); return; }
+    const qtdRuim = produtosLimpos.find(p => !(p.quantidade > 0));
+    if (qtdRuim) { setMsg(`Quantidade inválida no produto ${qtdRuim.codigo}`); return; }
     setSaving(true); setMsg("");
     try {
       const body: any = { Trator: editTrator.trim(), Cod_Trator: editCodTrator.trim(), Horas: horasFinal, tipo: editTipo, produtos: produtosLimpos };
@@ -101,9 +115,11 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
 
   const excluir = async (id: number) => {
     if (!confirm("Excluir este kit?")) return;
-    try { await fetchAuth("/api/ppv/revisoes/gerenciar", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    try {
+      const res = await fetchAuth("/api/ppv/revisoes/gerenciar", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+      if (!res.ok) { const d = await res.json().catch(() => ({})); alert(d.error || "Não foi possível excluir o kit"); return; }
       if (selected?.id === id) { setSelected(null); setCriando(false); } await carregar(); onSaved?.();
-    } catch { /* */ }
+    } catch { alert("Erro ao excluir o kit"); }
   };
 
   if (!open) return null;
@@ -118,7 +134,7 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
   return (
     <div onClick={e => { if (e.target === e.currentTarget) onClose(); }}
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", backdropFilter: "blur(6px)", zIndex: 60000, display: "flex", alignItems: "stretch", justifyContent: "center", padding: 20 }}>
-      <div style={{ background: "#fff", borderRadius: 20, width: "100%", maxWidth: 1200, display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 25px 60px rgba(0,0,0,0.25)", margin: "auto 0" }}>
+      <div style={{ background: "#fff", borderRadius: 20, width: "100%", maxWidth: 1200, height: "100%", maxHeight: "calc(100vh - 40px)", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 25px 60px rgba(0,0,0,0.25)" }}>
 
         {/* Header */}
         <div style={{ padding: "18px 28px", borderBottom: "1px solid #E2E8F0", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 16, background: "#FAFBFC" }}>
@@ -164,7 +180,7 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
 
         <div style={{ display: "flex", flex: 1, overflow: "hidden", minHeight: 0 }}>
           {/* Sidebar com cascata */}
-          <div style={{ width: 320, borderRight: "1px solid #E2E8F0", overflow: "auto", background: "#F8FAFC", flexShrink: 0 }}>
+          <div style={{ width: 320, borderRight: "1px solid #E2E8F0", overflowY: "auto", minHeight: 0, background: "#F8FAFC", flexShrink: 0 }}>
             {loading ? (
               <div style={{ padding: 60, textAlign: "center", color: "#94A3B8", fontSize: 13 }}>Carregando...</div>
             ) : tratores.length === 0 ? (
@@ -198,7 +214,7 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
                         <i className="fas fa-copy" style={{ fontSize: 12 }} />
                       </button>
                     </div>
-                    <div style={{ maxHeight: isOpen ? 1000 : 0, overflow: "hidden", transition: "max-height .3s ease-in-out" }}>
+                    {isOpen && <div>
                       {revsDoTrator.map(rev => {
                         const isManut = rev.tipo === "manutencao";
                         const isQuad = rev.tipo === "quadriciclo";
@@ -225,7 +241,7 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
                           </div>
                         );
                       })}
-                    </div>
+                    </div>}
                   </div>
                 );
               })
@@ -233,7 +249,7 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
           </div>
 
           {/* Painel de edição */}
-          <div style={{ flex: 1, overflow: "auto", padding: 28 }}>
+          <div style={{ flex: 1, overflowY: "auto", minHeight: 0, padding: 28 }}>
             {clonarDe ? (
               <div>
                 <div style={{ marginBottom: 20, padding: "12px 16px", background: "#EFF6FF", borderRadius: 10, fontSize: 13, color: "#1E3A8A", lineHeight: 1.5 }}>
@@ -269,6 +285,11 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
             ) : !isEditing ? (
               <div style={{ textAlign: "center", padding: 80, color: "#CBD5E1" }}>
                 <i className="fas fa-tools" style={{ fontSize: 48, marginBottom: 16, display: "block", opacity: 0.2 }} />
+                {msg === "Salvo!" && (
+                  <div style={{ display: "inline-block", marginBottom: 12, padding: "8px 16px", borderRadius: 8, background: "#F0FDF4", color: "#047857", fontSize: 13, fontWeight: 700 }}>
+                    <i className="fas fa-check" style={{ marginRight: 6 }} /> Kit salvo!
+                  </div>
+                )}
                 <p style={{ fontSize: 15, color: "#94A3B8" }}>Selecione um kit ou crie um novo</p>
                 <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 20 }}>
                   <button onClick={() => abrirNova("revisao")}
@@ -289,13 +310,13 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
               <div>
                 {/* Tipo badge */}
                 <div style={{ marginBottom: 20, display: "flex", gap: 8 }}>
-                  <button onClick={() => setEditTipo("revisao")}
+                  <button onClick={() => { if (editTipo === "quadriciclo" && editHoras === "Revisão") setEditHoras(""); setEditTipo("revisao"); }}
                     style={{ padding: "8px 18px", borderRadius: 8, border: editTipo === "revisao" ? "2px solid #dc2626" : "2px solid #E2E8F0",
                       background: editTipo === "revisao" ? "#FEF2F2" : "#fff", color: editTipo === "revisao" ? "#dc2626" : "#64748B",
                       fontSize: 13, fontWeight: 700, cursor: "pointer", transition: "all .15s" }}>
                     <i className="fas fa-clock" style={{ marginRight: 6 }} /> Revisão (por horas)
                   </button>
-                  <button onClick={() => setEditTipo("manutencao")}
+                  <button onClick={() => { if (editTipo === "quadriciclo" && editHoras === "Revisão") setEditHoras(""); setEditTipo("manutencao"); }}
                     style={{ padding: "8px 18px", borderRadius: 8, border: editTipo === "manutencao" ? "2px solid #7C3AED" : "2px solid #E2E8F0",
                       background: editTipo === "manutencao" ? "#F5F3FF" : "#fff", color: editTipo === "manutencao" ? "#7C3AED" : "#64748B",
                       fontSize: 13, fontWeight: 700, cursor: "pointer", transition: "all .15s" }}>
@@ -346,13 +367,13 @@ export default function ModalRevisoes({ open, onClose, onSaved }: Props) {
                   </button>
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "calc(100vh - 480px)", overflow: "auto", paddingRight: 4 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   {editProdutos.map((p, i) => (
                     <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "#F8FAFC", borderRadius: 8 }}>
                       <span style={{ fontSize: 12, color: "#CBD5E1", fontWeight: 800, width: 24, textAlign: "center" }}>{i + 1}</span>
                       <input value={p.codigo} onChange={e => updateProduto(i, "codigo", e.target.value)} placeholder="Código do produto"
                         style={{ flex: 1, padding: "9px 12px", borderRadius: 6, border: "1px solid #E2E8F0", fontSize: 13, fontFamily: "monospace" }} />
-                      <input type="number" value={p.quantidade} onChange={e => updateProduto(i, "quantidade", parseFloat(e.target.value) || 1)}
+                      <input inputMode="decimal" value={p.quantidade} onChange={e => updateProduto(i, "quantidade", e.target.value)}
                         style={{ width: 70, padding: "9px 12px", borderRadius: 6, border: "1px solid #E2E8F0", fontSize: 13, textAlign: "center" }} />
                       <button onClick={() => removeProduto(i)}
                         style={{ width: 30, height: 30, borderRadius: 6, border: "none", background: "#FEF2F2", cursor: "pointer", color: "#DC2626", display: "flex", alignItems: "center", justifyContent: "center" }}>
