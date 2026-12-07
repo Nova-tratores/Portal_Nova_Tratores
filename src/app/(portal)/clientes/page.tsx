@@ -165,6 +165,17 @@ function ClientesPageInner() {
   const [maquinasCarregou, setMaquinasCarregou] = useState(false)
   const [buscaMaq, setBuscaMaq] = useState('')
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null)
+  // E-mail num lugar só (07/12/2026): o e-mail de envio do boleto (Financeiro) tem prioridade sobre o do cadastro
+  const [emailBoleto, setEmailBoleto] = useState<string | null>(null)
+  useEffect(() => {
+    const doc = selectedCliente?.cnpj_cpf
+    setEmailBoleto(null)
+    if (!doc) return
+    let ativo = true
+    supabase.from('EnvioBoleto').select('email').eq('cnpj_cpf', doc).maybeSingle()
+      .then(({ data }) => { if (ativo) setEmailBoleto((data?.email as string) || null) })
+    return () => { ativo = false }
+  }, [selectedCliente?.cnpj_cpf])
   // Monitor de uso: avisa a jornada qual cliente está aberto (só hashes ficam no navegador).
   useMarcarCaso(selectedCliente ? { cliente: selectedCliente.cod_cli, doc: selectedCliente.cnpj_cpf, textoChassi: (selectedCliente.projetos || []).join(' ') } : null)
   const [ordens, setOrdens] = useState<OrdemServico[]>([])
@@ -874,7 +885,7 @@ function ClientesPageInner() {
                   { l: 'CNPJ / CPF', v: cli.cnpj_cpf ? formatCNPJ(cli.cnpj_cpf) : '-', icon: Hash },
                   { l: 'Cidade', v: cli.cidade ? `${cli.cidade}/${cli.estado}` : '-', icon: MapPin },
                   { l: 'Telefone', v: cli.telefone || '-', icon: User },
-                  { l: 'Email', v: cli.email || '-', icon: Mail },
+                  { l: 'Email', v: emailBoleto || cli.email || '-', icon: Mail },
                 ].map((f, i) => (
                   <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '9px 18px' }}>
                     <f.icon size={15} color="#9CA3AF" style={{ marginTop: 2, flexShrink: 0 }} />
@@ -888,7 +899,7 @@ function ClientesPageInner() {
               {cli.cnpj_cpf && (
                 <div style={{ padding: '0 18px 14px' }}>
                   <EditarClienteOmie doc={cli.cnpj_cpf} cod={cli.cod_cli} empresa={cli.empresa} rotulo="Editar cadastro no Omie" estilo={{ width: '100%', height: 36 }}
-                    onSalvo={(r) => { const f = r.form; setSelectedCliente(p => p ? { ...p, razao_social: f.razao_social, nome_fantasia: f.nome_fantasia || p.nome_fantasia, email: f.email || '', telefone: f.telefone || '', cidade: f.cidade || '', estado: f.estado || '', endereco: f.endereco, bairro: f.bairro } : p) }} />
+                    onSalvo={(r) => { const f = r.form; if (f.email?.trim()) setEmailBoleto(f.email.trim()); setSelectedCliente(p => p ? { ...p, razao_social: f.razao_social, nome_fantasia: f.nome_fantasia || p.nome_fantasia, email: f.email || '', telefone: f.telefone || '', cidade: f.cidade || '', estado: f.estado || '', endereco: f.endereco, bairro: f.bairro } : p) }} />
                 </div>
               )}
             </div>

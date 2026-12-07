@@ -12,6 +12,7 @@ import {
   EMPRESAS_CLIENTE, soDigitos, mascararDocumento, validarNovoCliente, paramAlterarCliente, mensagemErroOmie, formDoCadastroOmie, alertaCepGeral, type FormNovoCliente,
 } from "@/lib/clientes/novo-cliente";
 import { camposEnderecoExtra, faltaColunaExtra } from "@/lib/clientes/cadastro-colunas";
+import { separarEmails, gravarEmailBoleto, lerEmailBoleto } from "@/lib/clientes/email-unico";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,6 +49,10 @@ export async function GET(req: NextRequest) {
       }
       if (cad) {
         const form = formDoCadastroOmie(cad, empresa);
+        // E-mail num lugar só: o do boleto (Financeiro) tem prioridade sobre o do Omie
+        const docCad = soDigitos(String(cad.cnpj_cpf || doc));
+        const emailBoleto = docCad ? await lerEmailBoleto(supabase, docCad).catch(() => null) : null;
+        if (emailBoleto) form.email = separarEmails(emailBoleto).join(", ");
         return NextResponse.json({ ok: true, form, empresa, cod_cli: cad.codigo_cliente_omie, alertaCep: alertaCepGeral(form.cep) });
       }
     } catch { /* tenta a outra empresa */ }
@@ -97,6 +102,10 @@ export async function PATCH(req: NextRequest) {
   }
   if (!resultado.length) return NextResponse.json({ error: "Não achei este CNPJ/CPF no Omie (Nova nem Castro)." }, { status: 404 });
   const ok = resultado.some((r) => r.ok);
+  // E-mail num lugar só: o que foi salvo no cadastro vira o e-mail de envio do boleto.
+  // Vazio não apaga o do Financeiro (ele é o principal).
+  const emailsNovos = separarEmails(form.email);
+  if (ok && emailsNovos.length) await gravarEmailBoleto(supabase, doc, emailsNovos, { nome: form.razao_social, userId: acesso.user?.id }).then(() => {}, () => {});
   await logAndNotify({
     userName: usuario, sistema: "clientes", acao: ok ? "editar_cliente_omie" : "editar_cliente_omie_falhou",
     entidade: "cliente", entidadeId: mascararDocumento(doc), entidadeLabel: String(form.razao_social || doc),

@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { usePermissoes } from '@/hooks/usePermissoes'
 import { useAuditLog } from '@/hooks/useAuditLog'
 import { notificarAdminsClient } from '@/hooks/useNotificarAdmins'
-import { autoEnviarENotificar } from '@/lib/financeiro/envioBoleto'
+import { autoEnviarENotificar, resolverCnpj } from '@/lib/financeiro/envioBoleto'
 import ConfigEmailEnvioModal from '@/components/financeiro/ConfigEmailEnvioModal'
 import { formatarDataBR, formatarMoeda, calcTempo } from '@/lib/financeiro/utils'
 import { STATUS_CONFIG_NF as STATUS_CONFIG, exigeComprovantePago, temComprovantePago } from '@/lib/financeiro/constants'
@@ -16,7 +16,7 @@ import {
   X, PlusCircle, FileText, Download,
   CheckCircle, Upload, Send,
   Calendar, CreditCard, ArrowLeft,
-  CheckCheck, Eye, ClipboardList, Search, Trash2, RefreshCw, AlertCircle, Lock, DollarSign, Barcode, Check, Clock, Link2, ChevronLeft, ChevronRight
+  CheckCheck, Eye, ClipboardList, Search, Trash2, RefreshCw, AlertCircle, Lock, DollarSign, Barcode, Check, Clock, Link2, ChevronLeft, ChevronRight, Mail
 } from 'lucide-react'
 import { authHeaders } from '@/lib/auth/client'
 import FinanceiroNav from '@/components/financeiro/FinanceiroNav'
@@ -238,6 +238,64 @@ const carregarCardLogs = async (id) => {
   setCardLogs((logs || []).map(l => ({ ...l, nome: l.user_nome || nomes[l.user_id] || 'Usuário' })));
 };
 useEffect(() => { carregarCardLogs(tarefaSelecionada?.id); }, [tarefaSelecionada?.id]);
+
+// Para onde o boleto deste cliente é enviado (tabela EnvioBoleto) — mostrado em todas as fases
+const [envioPref, setEnvioPref] = useState(null); // null = carregando | { doc, metodo, email, whatsapp, vazio? }
+const [envioEdit, setEnvioEdit] = useState(null); // null = só mostrando | { metodo, email, whatsapp } = editando
+const [envioSalvando, setEnvioSalvando] = useState(false);
+useEffect(() => {
+  const card = tarefaSelecionada;
+  setEnvioEdit(null);
+  if (!card?.id) { setEnvioPref(null); return; }
+  let ativo = true;
+  setEnvioPref(null);
+  (async () => {
+    const doc = await resolverCnpj(card);
+    if (!doc) { if (ativo) setEnvioPref({ doc: '', vazio: true }); return; }
+    const { data } = await supabase.from('EnvioBoleto').select('metodo, email, whatsapp').eq('cnpj_cpf', doc).maybeSingle();
+    let sugestao = '';
+    if (!data?.email) {
+      // Sem e-mail de boleto: sugere o e-mail do cadastro do cliente (Pasta/Omie) para só confirmar.
+      // Ignora e-mail da própria Nova (às vezes cadastrado no lugar do cliente).
+      const { data: cads } = await supabase.from('portal_nt_clientes_cadastro_omie').select('email').eq('cnpj_cpf', doc).not('email', 'is', null).limit(2);
+      sugestao = String((cads || []).map(c => c.email).find(e => e && !/novatratores/i.test(e)) || '');
+    }
+    if (ativo) setEnvioPref(data ? { doc, ...data, sugestao } : { doc, vazio: true, sugestao });
+  })();
+  return () => { ativo = false; };
+}, [tarefaSelecionada?.id]);
+
+// Grava o e-mail/WhatsApp de envio do cliente (mesma tabela e mesmo formato da tela de preferência)
+const salvarEnvioPref = async () => {
+  const card = tarefaSelecionada;
+  if (!envioEdit || !envioPref?.doc) return;
+  const emails = String(envioEdit.email || '').split(/[,;\s]+/).map(e => e.trim()).filter(Boolean);
+  const whats = String(envioEdit.whatsapp || '').trim();
+  const invalido = emails.find(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+  if (invalido) { alert(`E-mail inválido: ${invalido}`); return; }
+  if (envioEdit.metodo === 'email' && !emails.length) { alert('Informe ao menos um e-mail.'); return; }
+  if (envioEdit.metodo === 'whatsapp' && !whats) { alert('Informe o número de WhatsApp.'); return; }
+  setEnvioSalvando(true);
+  // A rota grava no EnvioBoleto (principal) e leva o e-mail para o cadastro do Omie / Pasta do Cliente
+  let out = {};
+  try {
+    const res = await fetch('/api/financeiro/email-boleto', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+      body: JSON.stringify({ cnpj: envioPref.doc, metodo: envioEdit.metodo, email: emails.join(', '), whatsapp: whats, nome: card?.nom_cliente || '' }),
+    });
+    out = await res.json().catch(() => ({}));
+    if (!res.ok) { setEnvioSalvando(false); alert(out.error || 'Erro ao salvar o e-mail de envio.'); return; }
+  } catch { setEnvioSalvando(false); alert('Sem conexão. O e-mail não foi salvo.'); return; }
+  setEnvioSalvando(false);
+  const row = out.row || {};
+  setEnvioPref({ doc: envioPref.doc, metodo: row.metodo, email: row.email, whatsapp: row.whatsapp });
+  setEnvioEdit(null);
+  const falhasOmie = (out.omie || []).filter(r => !r.ok);
+  if (falhasOmie.length) alert(`E-mail do boleto salvo, mas o cadastro do Omie não foi atualizado:\n${falhasOmie.map(f => `${f.empresa}: ${f.erro}`).join('\n')}`);
+  await auditLog({ sistema: 'financeiro', acao: 'editar', entidade: 'Chamado_NF', entidade_id: String(card.id), entidade_label: `NF #${card.id} - ${card.nom_cliente || ''}`, detalhes: { campo: 'envio_boleto', antes: { metodo: envioPref.metodo || null, email: envioPref.email || null, whatsapp: envioPref.whatsapp || null }, depois: { metodo: row.metodo, email: row.email, whatsapp: row.whatsapp }, omie: out.omie || [] } });
+  carregarCardLogs(card.id);
+};
 
 const handleUpdateField = async (id, field, value) => {
       if (tarefaSelecionada?.status === 'concluido') return;
@@ -645,17 +703,17 @@ return (
             const cfg = STATUS_CONFIG[tarefaSelecionada.status] || { label: tarefaSelecionada.status, bg: 'var(--portal-bg-secondary)', color: 'var(--portal-text-secondary)', border: 'var(--portal-border)' };
             return (
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '36px', flexWrap: 'wrap' }}>
-                <div style={{ padding: '8px 20px', background: cfg.bg, color: cfg.color, border: `1.5px solid ${cfg.border}`, fontSize: '11px', fontWeight: '800', letterSpacing: '3px', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ padding: '8px 20px', background: cfg.bg, color: cfg.color, border: `1.5px solid ${cfg.border}`, borderRadius: '999px', fontSize: '11px', fontWeight: '800', letterSpacing: '3px', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <div style={{ width: '7px', height: '7px', borderRadius: '50%', background: cfg.color, flexShrink: 0 }} />
                   FASE: {cfg.label}
                 </div>
                 {tarefaSelecionada.created_at && (
-                  <span style={{ fontSize: '12px', color: 'var(--portal-text-secondary)', display: 'flex', alignItems: 'center', gap: '5px', border: '1px solid var(--portal-border)', padding: '6px 14px' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--portal-text-secondary)', display: 'flex', alignItems: 'center', gap: '5px', border: '1px solid var(--portal-border)', borderRadius: '999px', padding: '6px 14px' }}>
                     <Clock size={12} /> Criado ha {calcTempo(tarefaSelecionada.created_at)}
                   </span>
                 )}
                 {tarefaSelecionada.status_changed_at && (
-                  <span style={{ fontSize: '12px', color: '#4f46e5', display: 'flex', alignItems: 'center', gap: '5px', border: '1px solid #c7d2fe', padding: '6px 14px', background: '#eff6ff', fontWeight: '600' }}>
+                  <span style={{ fontSize: '12px', color: '#4f46e5', display: 'flex', alignItems: 'center', gap: '5px', border: '1px solid #c7d2fe', borderRadius: '999px', padding: '6px 14px', background: '#eff6ff', fontWeight: '600' }}>
                     <Clock size={12} /> Nesta fase ha {calcTempo(tarefaSelecionada.status_changed_at)}
                   </span>
                 )}
@@ -687,12 +745,23 @@ return (
             </div>
             <div style={fieldBoxModal}>
               <label style={labelModalStyle}>Valor Total</label>
-              <input
-                  type="number"
-                  style={{...inputStyleModal, border: 'none', background: 'transparent', padding: '0', fontSize: '32px', fontWeight: '400'}}
-                  defaultValue={tarefaSelecionada.valor_servico}
-                  onBlur={e => handleUpdateField(tarefaSelecionada.id, 'valor_servico', e.target.value)}
-              />
+              <div style={{ display:'flex', alignItems:'baseline', gap:'8px' }}>
+                <span style={{ fontSize:'20px', color:'var(--portal-text-secondary)' }}>R$</span>
+                <input
+                    key={`valor-${tarefaSelecionada.id}-${tarefaSelecionada.valor_servico}`}
+                    type="text"
+                    inputMode="decimal"
+                    style={{...inputStyleModal, border: 'none', background: 'transparent', padding: '0', fontSize: '32px', fontWeight: '400'}}
+                    defaultValue={moedaBR(tarefaSelecionada.valor_servico)}
+                    disabled={tarefaSelecionada.status === 'concluido'}
+                    onBlur={e => {
+                      const n = lerMoedaBR(e.target.value);
+                      if (n === null) { e.target.value = moedaBR(tarefaSelecionada.valor_servico); return; }
+                      e.target.value = moedaBR(n);
+                      handleUpdateField(tarefaSelecionada.id, 'valor_servico', n);
+                    }}
+                />
+              </div>
             </div>
 
             {tarefaSelecionada.forma_pagamento !== 'Boleto Parcelado' && (
@@ -710,7 +779,7 @@ return (
 
           {/* --- SEÇÃO BOLETO PARCELADO --- */}
           {isBoletoParcelado && (
-            <div className="fin-k-box-lg" style={{ display:'flex', flexDirection:'column', gap:'16px', marginBottom:'50px', background:'var(--portal-bg-secondary)', padding:'40px', border:'1px solid var(--portal-border)' }}>
+            <div className="fin-k-box-lg" style={{ display:'flex', flexDirection:'column', gap:'16px', marginBottom:'50px', background:'var(--portal-bg-secondary)', padding:'40px', border:'1px solid var(--portal-border)', borderRadius:'16px' }}>
               <div className="fin-k-parc-head" style={{ display:'flex', gap:'30px', borderBottom:'1px solid var(--portal-border)', paddingBottom:'20px' }}>
                 <div style={{ flex: 1 }}>
                   <label style={labelModalStyle}>Qtd. Parcelas</label>
@@ -804,7 +873,7 @@ return (
 
           {/* --- SEÇÃO CARTÃO PARCELADO --- */}
           {isCartaoParcelado && (
-            <div className="fin-k-box-lg fin-k-parc-head" style={{ display:'flex', gap:'30px', marginBottom:'50px', background:'var(--portal-bg-secondary)', padding:'40px', border:'1px solid var(--portal-border)' }}>
+            <div className="fin-k-box-lg fin-k-parc-head" style={{ display:'flex', gap:'30px', marginBottom:'50px', background:'var(--portal-bg-secondary)', padding:'40px', border:'1px solid var(--portal-border)', borderRadius:'16px' }}>
               <div style={{ flex: 1 }}>
                 <label style={labelModalStyle}>Qtd. Parcelas no Cartão</label>
                 <select
@@ -829,7 +898,7 @@ return (
           <div className="fin-k-grid2" style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'20px' }}>
 
             {/* NF + OBS */}
-            <div style={{ background:'var(--portal-bg-secondary)', border:'1px solid var(--portal-border)', padding:'24px', display:'flex', flexDirection:'column', gap:'16px' }}>
+            <div style={{ background:'var(--portal-bg-secondary)', border:'1px solid var(--portal-border)', borderRadius:'16px', padding:'24px', display:'flex', flexDirection:'column', gap:'16px' }}>
               <label style={{...labelModalStyle, margin:0, fontSize:'13px', display:'flex', alignItems:'center', gap:'8px'}}><FileText size={16} color="var(--portal-text-secondary)"/> NOTAS FISCAIS</label>
               {(tarefaSelecionada.num_nf_servico || !tarefaSelecionada.num_nf_peca) && (
                 <div>
@@ -858,7 +927,7 @@ return (
 
             {/* BOLETOS — só mostra se NÃO for Pix/Cartão à vista e NÃO for sem_boleto */}
             {!isPixOuCartaoVista && tarefaSelecionada.status !== 'sem_boleto' && (
-            <div style={{ background:'rgba(14, 165, 233, 0.03)', border:'1px solid #bfdbfe', padding:'24px', display:'flex', flexDirection:'column', gap:'12px' }}>
+            <div style={{ background:'rgba(14, 165, 233, 0.03)', border:'1px solid #bfdbfe', borderRadius:'16px', padding:'24px', display:'flex', flexDirection:'column', gap:'12px' }}>
               <label style={{...labelModalStyle, margin:0, fontSize:'13px', color:'#3b82f6', display:'flex', alignItems:'center', gap:'8px'}}><Barcode size={16}/> BOLETOS GERADOS</label>
               {(() => {
                 const urls = [];
@@ -902,7 +971,7 @@ return (
                       }} />
                     )}
                     {urls.length === 0 && !isDisabled && (
-                      <div style={{ display:'flex', alignItems:'center', justifyContent:'center', padding:'20px', border:'2px dashed #bfdbfe', color:'#3b82f6', fontSize:'12px', letterSpacing:'1px', textTransform:'uppercase' }}>
+                      <div style={{ display:'flex', alignItems:'center', justifyContent:'center', padding:'20px', border:'2px dashed #bfdbfe', borderRadius:'12px', color:'#3b82f6', fontSize:'12px', letterSpacing:'1px', textTransform:'uppercase' }}>
                         Anexe o primeiro boleto acima
                       </div>
                     )}
@@ -910,6 +979,87 @@ return (
                 );
               })()}
             </div>
+            )}
+          </div>
+
+          {/* ENVIO DO BOLETO — e-mail/WhatsApp gravado para este cliente (EnvioBoleto), em todas as fases */}
+          <div style={{ marginTop:'20px', background:'var(--portal-bg-secondary)', border:'1px solid var(--portal-border)', borderRadius:'16px', padding:'20px 24px', display:'flex', alignItems:'center', gap:'14px', flexWrap:'wrap' }}>
+            <label style={{ ...labelModalStyle, margin:0, fontSize:'13px', display:'flex', alignItems:'center', gap:'8px' }}>
+              <Mail size={15}/> Envio do boleto
+            </label>
+            {envioPref === null ? (
+              <span style={{ fontSize:'14px', color:'var(--portal-text-secondary)' }}>Carregando...</span>
+            ) : envioEdit ? (
+              /* --- EDITANDO --- */
+              <div style={{ width:'100%', display:'flex', flexDirection:'column', gap:'12px' }}>
+                <div style={{ display:'flex', gap:'8px' }}>
+                  {[['email', 'E-mail'], ['whatsapp', 'WhatsApp']].map(([v, txt]) => (
+                    <button key={v} type="button" onClick={() => setEnvioEdit({ ...envioEdit, metodo: v })}
+                      style={{ padding:'7px 16px', borderRadius:'999px', fontSize:'13px', fontWeight:'600', cursor:'pointer',
+                        border: envioEdit.metodo === v ? '1px solid #2563eb' : '1px solid var(--portal-border)',
+                        background: envioEdit.metodo === v ? '#eff6ff' : 'var(--portal-bg-card)',
+                        color: envioEdit.metodo === v ? '#1d4ed8' : 'var(--portal-text-secondary)' }}>
+                      Enviar por {txt}
+                    </button>
+                  ))}
+                </div>
+                <div>
+                  <div style={{ fontSize:'12px', color:'var(--portal-text-secondary)', marginBottom:'6px' }}>E-mails (separe por vírgula se for mais de um)</div>
+                  <input type="text" value={envioEdit.email} onChange={e => setEnvioEdit({ ...envioEdit, email: e.target.value })}
+                    placeholder="cliente@empresa.com.br, financeiro@empresa.com.br"
+                    style={{ ...inputStyleModal, padding:'12px 14px', fontSize:'15px', borderRadius:'10px' }} />
+                  <div style={{ fontSize:'11.5px', color:'var(--portal-text-secondary)', marginTop:'6px' }}>Ao salvar, o e-mail também é trocado no cadastro do cliente (Omie e Pasta do Cliente).</div>
+                </div>
+                <div>
+                  <div style={{ fontSize:'12px', color:'var(--portal-text-secondary)', marginBottom:'6px' }}>WhatsApp</div>
+                  <input type="text" inputMode="tel" value={envioEdit.whatsapp} onChange={e => setEnvioEdit({ ...envioEdit, whatsapp: e.target.value })}
+                    placeholder="(14) 99999-9999"
+                    style={{ ...inputStyleModal, padding:'12px 14px', fontSize:'15px', borderRadius:'10px' }} />
+                </div>
+                <div style={{ display:'flex', gap:'8px', justifyContent:'flex-end' }}>
+                  <button type="button" onClick={() => setEnvioEdit(null)} disabled={envioSalvando}
+                    style={{ padding:'9px 18px', borderRadius:'10px', border:'1px solid var(--portal-border)', background:'var(--portal-bg-card)', color:'var(--portal-text-secondary)', fontSize:'13px', fontWeight:'600', cursor:'pointer' }}>
+                    Cancelar
+                  </button>
+                  <button type="button" onClick={salvarEnvioPref} disabled={envioSalvando}
+                    style={{ padding:'9px 18px', borderRadius:'10px', border:'none', background:'#2563eb', color:'#fff', fontSize:'13px', fontWeight:'600', cursor: envioSalvando ? 'wait' : 'pointer', display:'flex', alignItems:'center', gap:'6px' }}>
+                    <Check size={15}/> {envioSalvando ? 'Salvando...' : 'Salvar'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* --- MOSTRANDO --- */
+              <>
+                {(envioPref.vazio || (!envioPref.email && !envioPref.whatsapp)) && envioPref.sugestao ? (
+                  <div style={{ display:'flex', gap:'8px', flexWrap:'wrap', alignItems:'center' }}>
+                    <span style={{ fontSize:'13px', color:'#b45309', fontWeight:'600' }}>Sem e-mail de boleto. No cadastro do cliente está:</span>
+                    <span style={{ background:'var(--portal-bg-card)', border:'1px dashed #f59e0b', color:'#92400e', borderRadius:'999px', padding:'6px 14px', fontSize:'14px', fontWeight:'500' }}>{envioPref.sugestao}</span>
+                  </div>
+                ) : envioPref.vazio || (!envioPref.email && !envioPref.whatsapp) ? (
+                  <span style={{ fontSize:'14px', color:'#b45309', fontWeight:'600' }}>Nenhum e-mail cadastrado para este cliente</span>
+                ) : (
+                  <div style={{ display:'flex', gap:'8px', flexWrap:'wrap', alignItems:'center' }}>
+                    {String(envioPref.email || '').split(/[,;\s]+/).filter(Boolean).map(em => (
+                      <span key={em} style={{ background:'var(--portal-bg-card)', border:'1px solid #bfdbfe', color:'#1d4ed8', borderRadius:'999px', padding:'6px 14px', fontSize:'14px', fontWeight:'500' }}>{em}</span>
+                    ))}
+                    {envioPref.whatsapp && (
+                      <span style={{ background:'var(--portal-bg-card)', border:'1px solid #bbf7d0', color:'#15803d', borderRadius:'999px', padding:'6px 14px', fontSize:'14px', fontWeight:'500' }}>WhatsApp: {envioPref.whatsapp}</span>
+                    )}
+                    <span style={{ fontSize:'12px', color:'var(--portal-text-secondary)' }}>
+                      {envioPref.metodo === 'whatsapp' ? '(preferência: WhatsApp)' : envioPref.metodo === 'email' ? '(preferência: e-mail)' : ''}
+                    </span>
+                  </div>
+                )}
+                {envioPref.doc ? (
+                  <button type="button"
+                    onClick={() => setEnvioEdit({ metodo: envioPref.metodo || 'email', email: envioPref.email || envioPref.sugestao || '', whatsapp: envioPref.whatsapp || '' })}
+                    style={{ marginLeft:'auto', padding:'7px 14px', borderRadius:'10px', border:'1px solid var(--portal-border)', background:'var(--portal-bg-card)', color:'var(--portal-text)', fontSize:'13px', fontWeight:'600', cursor:'pointer' }}>
+                    {!envioPref.email && envioPref.sugestao ? 'Usar este e-mail' : envioPref.vazio ? '+ Cadastrar' : 'Editar'}
+                  </button>
+                ) : (
+                  <span style={{ marginLeft:'auto', fontSize:'12px', color:'var(--portal-text-secondary)' }}>Card sem CNPJ/CPF do cliente: não dá para gravar</span>
+                )}
+              </>
             )}
           </div>
 
@@ -1131,7 +1281,7 @@ return (
               )}
 
               {tarefaSelecionada.status === 'concluido' && (
-                <div style={{flex: 1, background:'rgba(39, 174, 96, 0.05)', padding:'30px', borderRadius:'0px', border:'1px solid #27ae60', textAlign:'center'}}>
+                <div style={{flex: 1, background:'rgba(39, 174, 96, 0.05)', padding:'30px', borderRadius:'16px', border:'1px solid #27ae60', textAlign:'center'}}>
                     <span style={{color:'#27ae60', fontSize:'15px', display:'flex', alignItems:'center', justifyContent:'center', gap:'12px', textTransform:'uppercase', letterSpacing:'3px'}}><Lock size={18}/> Processo Finalizado</span>
                 </div>
               )}
@@ -1155,7 +1305,7 @@ return (
     <style jsx global>{`
       .kanban-card { background: var(--portal-bg-card); border: 1px solid var(--portal-border); border-radius: 8px; transition: 0.3s ease; overflow: hidden; margin-bottom: 12px; flex-shrink: 0; }
       .kanban-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(47, 54, 64, 0.06); border-color: var(--portal-text-secondary); }
-      .btn-back { background: transparent; color: var(--portal-text-secondary); border: 1px solid var(--portal-border); padding: 12px 28px; border-radius: 0px; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size:12px; transition: 0.2s; text-transform: none; letter-spacing: 1px; }
+      .btn-back { background: transparent; color: var(--portal-text-secondary); border: 1px solid var(--portal-border); padding: 12px 28px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size:12px; transition: 0.2s; text-transform: none; letter-spacing: 1px; }
       .btn-back:hover { background: var(--portal-text); color: var(--portal-bg-secondary); }
 
       ::-webkit-scrollbar { width: 6px; height: 10px; }
@@ -1170,7 +1320,7 @@ return (
 function AttachmentTag({ icon, label, fileUrl, onUpload, disabled = false, onRemove }) {
       const fileInputRef = useRef(null);
       return (
-          <div style={{ display: 'flex', alignItems: 'center', background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', borderRadius: '0px', overflow: 'hidden', minWidth:'280px', marginBottom: '5px' }} className="fin-k-attach">
+          <div style={{ display: 'flex', alignItems: 'center', background: 'var(--portal-bg-secondary)', border: '1px solid var(--portal-border)', borderRadius: '12px', overflow: 'hidden', minWidth:'280px', marginBottom: '5px' }} className="fin-k-attach">
               <div style={{ padding: '0 15px', color: 'var(--portal-text)' }}>{icon}</div>
               <span style={{ padding: '12px 20px', fontSize: '13px', color: fileUrl ? '#27ae60' : 'var(--portal-text-secondary)', borderRight: '1px solid var(--portal-border)', flex: 1, textTransform:'uppercase', letterSpacing:'1px', fontWeight: '600', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
               <div style={{ display: 'flex', background: 'var(--portal-bg-card)' }}>
@@ -1191,13 +1341,29 @@ function AttachmentTag({ icon, label, fileUrl, onUpload, disabled = false, onRem
       );
 }
 
+// Valor em reais com vírgula: 900 → "900,00" ; 1234.5 → "1.234,50"
+const moedaBR = (v) => {
+  const n = Number(v);
+  if (v === null || v === undefined || v === '' || !isFinite(n)) return '';
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+// Lê o que a pessoa digitou ("1.234,50", "900", "900,5") e devolve número (ou null se inválido)
+const lerMoedaBR = (txt) => {
+  let s = String(txt || '').replace(/[^\d.,-]/g, '');
+  if (!s) return null;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');      // padrão BR: ponto = milhar
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');     // "1.234" sem vírgula = mil
+  const n = Number(s);
+  return isFinite(n) ? Math.round(n * 100) / 100 : null;
+};
+
 // --- ESTILOS AUXILIARES ---
 const colWrapperStyle = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '0px', overflowY: 'auto', padding: '0' };
 const colTitleStyle = { textAlign: 'center', fontSize: '13px', color:'var(--portal-text-secondary)', fontWeight:'600', marginBottom:'16px', textTransform:'uppercase', letterSpacing:'1.5px', padding: '12px 8px', borderBottom: '1px solid var(--portal-border)' };
-const btnActionRed = { flex: 1, background: 'transparent', color: '#c0392b', border: '1px solid #c0392b', padding: '22px', borderRadius: '0px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' , gap: '15px', fontSize: '15px', textTransform:'uppercase', letterSpacing:'2px' };
-const btnActionGreen = { flex: 1, background: 'transparent', color: '#27ae60', border: '1px solid #27ae60', padding: '22px', borderRadius: '0px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '15px', fontSize: '15px', textTransform:'uppercase', letterSpacing:'2px' };
-const btnActionBlue = { flex: 1, background: 'transparent', color: '#2980b9', border: '1px solid #2980b9', padding: '22px', borderRadius: '0px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '15px', fontSize: '15px', textTransform:'uppercase', letterSpacing:'2px' };
-const inputFilterStyle = { padding: '15px 15px 15px 50px', width: '100%', borderRadius: '0px', border: '1px solid var(--portal-border)', outline: 'none', background:'var(--portal-bg-card)', color:'var(--portal-text)', fontSize: '15px', boxSizing: 'border-box' };
+const btnActionRed = { flex: 1, background: 'transparent', color: '#c0392b', border: '1px solid #c0392b', padding: '22px', borderRadius: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' , gap: '15px', fontSize: '15px', textTransform:'uppercase', letterSpacing:'2px' };
+const btnActionGreen = { flex: 1, background: 'transparent', color: '#27ae60', border: '1px solid #27ae60', padding: '22px', borderRadius: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '15px', fontSize: '15px', textTransform:'uppercase', letterSpacing:'2px' };
+const btnActionBlue = { flex: 1, background: 'transparent', color: '#2980b9', border: '1px solid #2980b9', padding: '22px', borderRadius: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '15px', fontSize: '15px', textTransform:'uppercase', letterSpacing:'2px' };
+const inputFilterStyle = { padding: '15px 15px 15px 50px', width: '100%', borderRadius: '12px', border: '1px solid var(--portal-border)', outline: 'none', background:'var(--portal-bg-card)', color:'var(--portal-text)', fontSize: '15px', boxSizing: 'border-box' };
 const iconFilterStyle = { position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: 'var(--portal-text-secondary)', zIndex: 10 };
 const highlightIdStyle = { fontSize: '11px', color: 'var(--portal-text-secondary)', border: '1px solid var(--portal-border)', padding: '3px 10px', borderRadius: '4px', display: 'inline-block', marginTop: '6px', letterSpacing:'0.5px' };
 const cardInfoStyle = { display:'flex', alignItems:'center', gap:'8px', color:'var(--portal-text-secondary)', fontSize:'13px', marginBottom:'6px', letterSpacing: '0.3px' };
@@ -1206,9 +1372,9 @@ const fichaCorStatus = (s) => s === 'vencido' ? '#dc2626' : s === 'sem_boleto' ?
 const fichaLabelStatus = (s) => ({ gerar_boleto: 'GERAR BOLETO', validar_pix: 'VALIDAR PIX', enviar_cliente: 'ENVIAR PARA CLIENTE', aguardando_vencimento: 'AGUARDANDO CLIENTE', sem_boleto: 'CLIENTE SEM BOLETO', pago: 'PAGO', vencido: 'VENCIDO', concluido: 'CONCLUÍDO' }[s] || String(s || '').replace(/_/g, ' ').toUpperCase());
 const fichaTdLab = { padding:'4px 10px 4px 0', fontSize:'10.5px', fontWeight:'500', letterSpacing:'0.6px', textTransform:'uppercase', color:'#8a9479', width:'34%', borderBottom:'1px solid var(--portal-border)', whiteSpace:'nowrap' };
 const fichaTdVal = { padding:'4px 0', fontSize:'13px', color:'var(--portal-text)', fontWeight:'400', borderBottom:'1px solid var(--portal-border)', fontVariantNumeric:'tabular-nums' };
-const inputStyleModal = { width: '100%', padding: '22px', border: '1px solid var(--portal-border)', borderRadius: '0px', outline: 'none', background:'var(--portal-bg-card)', color:'var(--portal-text)', fontSize: '20px', boxSizing: 'border-box' };
+const inputStyleModal = { width: '100%', padding: '22px', border: '1px solid var(--portal-border)', borderRadius: '12px', outline: 'none', background:'var(--portal-bg-card)', color:'var(--portal-text)', fontSize: '20px', boxSizing: 'border-box' };
 const labelModalStyle = { fontSize:'15px', color:'var(--portal-text-secondary)', letterSpacing:'3px', textTransform:'uppercase', marginBottom:'15px', display:'block' };
-const fieldBoxModal = { border: '1px solid var(--portal-border)', padding: '30px', borderRadius: '0px', background: 'var(--portal-bg-secondary)', flex: 1 };
+const fieldBoxModal = { border: '1px solid var(--portal-border)', padding: '30px', borderRadius: '12px', background: 'var(--portal-bg-secondary)', flex: 1 };
 const fieldBoxInner = { padding: '10px', background: 'transparent' };
 const miniActionBtn = { background: 'transparent', border: 'none', padding: '10px 15px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '8px', hover: { background: 'var(--portal-bg-secondary)' } };
 
