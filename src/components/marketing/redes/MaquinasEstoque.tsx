@@ -24,6 +24,7 @@ type Ger = { id: string; origem: string; referencia_id: string | null; etapa: st
 const ETAPAS: [string, string][] = [['texto', 'Escrevendo o texto'], ['foto', 'Pegando a foto'], ['cena', 'Montando e conferindo a cena'], ['conferindo', 'Fazendo a arte']];
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
+const AZUL_SIT = '#0284c7';
 export default function MaquinasEstoque({ podeEditar, onAbrir, onGerado, onCriar }: { podeEditar: boolean; onAbrir: (id: string) => void; onGerado: () => void; onCriar?: (chave: string) => void }) {
   const [lista, setLista] = useState<Maq[] | null>(null);
   const [erro, setErro] = useState('');
@@ -124,34 +125,31 @@ export default function MaquinasEstoque({ podeEditar, onAbrir, onGerado, onCriar
         {mostrar.map((m) => {
           const ger = gerando[m.chave], vai = !!ger;
           const semLavoura = !m.compat?.confirmado;
-          const img = m.post?.arte || m.foto;
+          // 07/12/2026 (José: "isso aqui tá uma confusão"): cartão limpo = foto real, nome, UMA situação e UM botão;
+          // o resto (trocar foto, lavoura, refazer, erro) fica em "mais opções".
+          const fotoRuim = m.fotoOk === false || !m.foto;
+          const dataPost = m.post?.quando ? `${m.post.quando.slice(8, 10)}/${m.post.quando.slice(5, 7)}` : '';
+          const sit = vai ? { txt: 'Fazendo o story…', cor: AZUL_SIT, ic: 'fa-spinner fa-spin' }
+            : m.erro ? { txt: 'Não conseguiu fazer', cor: 'var(--nt-marca, #D7262C)', ic: 'fa-circle-exclamation' }
+            : fotoRuim ? { txt: 'Falta foto boa', cor: ATENCAO, ic: 'fa-image' }
+            : m.post ? { txt: dataPost ? `Tem story em ${dataPost}` : 'Tem story (sem dia)', cor: BOM, ic: 'fa-circle-check' }
+            : { txt: 'Pronta para story', cor: AZUL_SIT, ic: 'fa-wand-magic-sparkles' };
+          const principal = !podeEditar || vai ? null
+            : m.erro ? { txt: 'Tentar de novo', ic: 'fa-rotate', fazer: () => gerar(m, true) }
+            : fotoRuim ? { txt: 'Trocar foto', ic: 'fa-image', fazer: () => setTrocando(m) }
+            : m.post ? { txt: 'Ver story', ic: 'fa-eye', fazer: () => onAbrir(m.post!.id) }
+            : { txt: 'Fazer story', ic: 'fa-wand-magic-sparkles', fazer: () => (onCriar ? onCriar(m.chave) : gerar(m, true)) };
           return (
-            <div key={m.chave} className="np-sobe" style={{ display: 'flex', flexDirection: 'column', borderRadius: 16, border: `1px solid ${m.fotoOk === false ? 'color-mix(in srgb, var(--nt-atencao, #B7791F) 45%, var(--border))' : BORDA}`, background: FUNDO, overflow: 'hidden' }}>
-              <div style={{ position: 'relative', aspectRatio: '4 / 3', background: FUNDO, borderBottom: `1px solid ${BORDA}` }}>
+            <div key={m.chave} className="np-sobe" style={{ display: 'flex', flexDirection: 'column', borderRadius: 16, border: `1px solid ${BORDA}`, background: FUNDO, overflow: 'hidden' }}>
+              <div style={{ position: 'relative', aspectRatio: '4 / 3', background: '#F4F4F5', borderBottom: `1px solid ${BORDA}` }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {img ? <img src={img} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: m.post?.arte ? 'cover' : 'contain', objectPosition: 'top', opacity: m.fotoOk === false && !m.post ? .35 : 1 }} />
+                {m.foto ? <img src={m.foto} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain', opacity: fotoRuim ? .35 : 1 }} />
                   : <span style={{ display: 'grid', placeItems: 'center', height: '100%', color: T2 }}>{ic('fa-image')}</span>}
-                <span style={{ position: 'absolute', left: 8, top: 8, fontSize: 12, fontWeight: 600, padding: '2px 9px', borderRadius: 999, background: '#FFFFFF', color: m.dias > 365 ? 'var(--nt-marca, #D7262C)' : T1, boxShadow: '0 1px 3px rgba(17,17,19,.15)' }}>
-                  {m.dias} dias parada
-                </span>
-                {!m.post && m.fotoOk === false && (
-                  <span style={{ position: 'absolute', inset: 'auto 8px 8px 8px', fontSize: 12.5, fontWeight: 600, padding: '6px 10px', borderRadius: 10, background: '#FFFFFF', color: ATENCAO, boxShadow: '0 1px 3px rgba(17,17,19,.15)' }}>
-                    {ic('fa-triangle-exclamation')} Foto errada{m.fotoMotivo ? `: ${m.fotoMotivo}` : ''}
-                  </span>
-                )}
-                {!m.post && m.fotoOk === true && <span title="A IA conferiu: é esta máquina" style={{ position: 'absolute', right: 8, top: 8, fontSize: 12, padding: '2px 8px', borderRadius: 999, background: '#FFFFFF', color: BOM }}>{ic('fa-circle-check')} foto certa</span>}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, flex: 1 }}>
                 <span style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.3 }}>{m.nome}</span>
-                <span style={{ fontSize: 12.5, color: T1 }}>{m.familia}{m.usada ? ' · seminova' : ''}{m.qtd > 1 ? ` · ${m.qtd} unidades` : ''}</span>
-                {/* 03/12/2026 (trava de cultura): onde ela trabalha; sem confirmação não gera */}
-                {m.compat?.confirmado && (
-                  <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap', fontSize: 11.5 }}>
-                    {m.compat.culturas_ok.length > 0 && <span style={{ padding: '2px 8px', borderRadius: 999, background: 'color-mix(in srgb, #16a34a 12%, transparent)', color: '#166534' }}>{ic('fa-seedling')} Combina com: {m.compat.culturas_ok.join(' · ')}</span>}
-                    {m.compat.cenario.length > 0 && <span style={{ padding: '2px 8px', borderRadius: 999, background: 'color-mix(in srgb, #A16207 12%, transparent)', color: '#854D0E' }}>{ic('fa-mountain-sun')} Cenário: {m.compat.cenario.join(' · ')}</span>}
-                    {podeEditar && <button type="button" onClick={() => setLavoura(m)} style={{ border: 0, background: 'none', color: T1, fontSize: 11.5, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>mudar</button>}
-                  </span>
-                )}
+                <span style={{ fontSize: 12, color: T2 }}>{m.familia}{m.usada ? ' · seminova' : ''}{m.qtd > 1 ? ` · ${m.qtd} un.` : ''} · {m.dias} dias no estoque</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, width: 'fit-content', fontSize: 12.5, fontWeight: 600, padding: '3px 10px', borderRadius: 999, color: sit.cor, background: `color-mix(in srgb, ${sit.cor} 11%, transparent)` }}>{ic(sit.ic)}{sit.txt}</span>
                 {vai && (
                   <div style={{ display: 'grid', gap: 3, padding: 8, borderRadius: 10, background: 'color-mix(in srgb, #0284c7 8%, transparent)' }}>
                     {ETAPAS.map(([k, nome], i) => {
@@ -163,41 +161,20 @@ export default function MaquinasEstoque({ podeEditar, onAbrir, onGerado, onCriar
                   </div>
                 )}
                 <div style={{ marginTop: 'auto', display: 'grid', gap: 6 }}>
-                  {m.post && (
-                    <button type="button" style={{ ...bt(BOM, true), justifyContent: 'center' }} onClick={() => onAbrir(m.post!.id)}>
-                      {ic('fa-circle-check')}{m.post.quando ? `Já tem post em ${m.post.quando.slice(8, 10)}/${m.post.quando.slice(5, 7)}` : 'Já tem post (ideia)'} · Ver post
-                    </button>
-                  )}
-                  {m.erro && !vai && (() => {
-                    const e = erroAmigavel(m.erro);
-                    return (
-                      <div style={{ display: 'grid', gap: 6, padding: 8, borderRadius: 10, background: 'var(--nt-marca-suave, #FDECEC)' }}>
-                        <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--nt-marca-texto, #A11A1F)' }}>{ic('fa-circle-exclamation')} {e.texto}</span>
-                        {podeEditar && (
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {e.trocarFoto && <button type="button" style={{ ...bt(ATENCAO), minHeight: 32, fontSize: 12.5 }} onClick={() => setTrocando(m)}>{ic('fa-image')}Trocar foto</button>}
-                            {!semLavoura && <button type="button" style={{ ...bt(T1), minHeight: 32, fontSize: 12.5 }} onClick={() => gerar(m)}>{ic('fa-rotate')}Tentar de novo</button>}
-                            {semLavoura && <button type="button" style={{ ...bt(ATENCAO, true), minHeight: 32, fontSize: 12.5 }} onClick={() => setLavoura(m)}>{ic('fa-seedling')}Confirmar lavoura</button>}
-                            {e.soTexto && !semLavoura && <button type="button" style={{ ...bt(T1), minHeight: 32, fontSize: 12.5 }} onClick={() => gerar(m, true)} title="Usa a foto real num quadro, sem montar cena">{ic('fa-font')}Fazer só com texto</button>}
-                          </div>
-                        )}
-                        <details style={{ fontSize: 11.5, color: T1 }}><summary style={{ cursor: 'pointer' }}>ver detalhes</summary><span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.erro}</span></details>
+                  {principal && <button type="button" style={{ ...bt(T1, true), justifyContent: 'center' }} onClick={principal.fazer}>{ic(principal.ic)}{principal.txt}</button>}
+                  {podeEditar && !vai && (
+                    <details style={{ fontSize: 12.5, color: T1 }}>
+                      <summary style={{ cursor: 'pointer', color: T2 }}>mais opções</summary>
+                      <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+                        {m.erro && <span style={{ fontSize: 12, color: 'var(--nt-marca-texto, #A11A1F)' }}>{erroAmigavel(m.erro).texto}</span>}
+                        {m.fotoOk === false && m.fotoMotivo && <span style={{ fontSize: 12, color: ATENCAO }}>Foto: {m.fotoMotivo}</span>}
+                        {!fotoRuim && <button type="button" style={{ ...bt(T1), minHeight: 32, fontSize: 12.5 }} onClick={() => setTrocando(m)}>{ic('fa-image')}Trocar foto</button>}
+                        {m.post && !fotoRuim && <button type="button" style={{ ...bt(T1), minHeight: 32, fontSize: 12.5 }} onClick={() => gerar(m, true)}>{ic('fa-rotate')}Fazer outro story</button>}
+                        <button type="button" style={{ ...bt(T1), minHeight: 32, fontSize: 12.5 }} onClick={() => setLavoura(m)}>{ic('fa-seedling')}{m.compat?.confirmado ? 'Mudar lavoura' : 'Confirmar lavoura'}</button>
+                        {m.compat?.confirmado && m.compat.culturas_ok.length > 0 && <span style={{ fontSize: 11.5, color: T2 }}>Lavoura: {m.compat.culturas_ok.join(' · ')}</span>}
                       </div>
-                    );
-                  })()}
-                  {m.situacao === 'descartado' && !m.erro && <span style={{ fontSize: 12, color: T1 }}>O story foi apagado.</span>}
-                  {podeEditar && semLavoura && !vai && (
-                    <button type="button" onClick={() => setLavoura(m)} style={{ ...bt(ATENCAO, true), justifyContent: 'center' }} title="Sem isso a IA não gera: evita mostrar a máquina na lavoura errada">
-                      {ic('fa-seedling')}Confirmar lavoura
-                    </button>
+                    </details>
                   )}
-                  {podeEditar && !semLavoura && (!m.erro || vai) && (
-                    <button type="button" disabled={vai || m.fotoOk === false || !m.foto} onClick={() => (onCriar ? onCriar(m.chave) : gerar(m))} title={m.fotoOk === false ? 'Troque a foto primeiro' : ''}
-                      style={{ ...bt(T1, !m.post), justifyContent: 'center', ...(m.post ? { minHeight: 34, fontSize: 13 } : {}) }}>
-                      {ic(vai ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles')}{vai ? 'Gerando…' : m.post ? 'Fazer outro' : 'Fazer story'}
-                    </button>
-                  )}
-                  {podeEditar && <button type="button" style={{ ...bt(m.fotoOk === false ? ATENCAO : T1, m.fotoOk === false), justifyContent: 'center', minHeight: 36 }} onClick={() => setTrocando(m)}>{ic('fa-image')}Trocar foto</button>}
                 </div>
               </div>
             </div>

@@ -2,7 +2,7 @@
 // Aparecem nos dias do calendário como sugestão; tocar cria o post já com o tema. Feiras: confirmar 30 dias antes.
 // prior: 3 = obrigatória (planejar 2–3 semanas antes), 2 = boa, 1 = opcional (só stories).
 
-export type DataAgro = { d: string; ate?: string; nome: string; prior: 1 | 2 | 3; ideia: string; formato: 'feed' | 'reels' | 'story'; confirmar?: boolean };
+export type DataAgro = { d: string; ate?: string; nome: string; prior: 1 | 2 | 3; ideia: string; formato: 'feed' | 'reels' | 'story'; confirmar?: boolean; /** 07/12/2026: veio de uma Ação do Marketing (feira, evento) */ evento?: boolean };
 export type TemporadaAgro = { mes: string; ate?: string; nome: string; prior: 1 | 2 | 3; ideia: string };
 
 const D = (d: string, nome: string, prior: 1 | 2 | 3, ideia: string, formato: DataAgro['formato'], extra: Partial<DataAgro> = {}): DataAgro => ({ d, nome, prior, ideia, formato, ...extra });

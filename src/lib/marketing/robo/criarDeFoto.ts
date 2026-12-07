@@ -7,12 +7,22 @@ import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { ideiaParaFoto } from './ideia'
 import { jsonPelaReserva } from './reserva'
 import { guardarCena, type Camadas } from './camadas'
+import { clarearFoto } from './cena'
+import sharp from 'sharp'
 import { notaDaRevisao, pecasRevisadas } from './diretorArte'
 import { PALETAS_EM_ORDEM } from './paletas'
 import { TIPOS_POST } from '../redes/etiquetas'
 import type { RedeId } from '../redes/redes'
 
 type Etapa = 'texto' | 'foto' | 'cena' | 'conferindo'
+
+/** 07/12/2026 (José: "tirar uma foto dos mecânicos, subir e a IA editá-la"): tratamento de fotógrafo, sem inventar nada
+ *  (gente e lugar continuam os mesmos): endireita pelo EXIF, clareia se estiver escura e dá um leve realce de cor e nitidez. */
+async function tratarFoto(bytes: Buffer): Promise<Buffer> {
+  const reta = await sharp(bytes, { failOn: 'none' }).rotate().toBuffer()
+  const clara = await clarearFoto(reta).catch(() => reta)
+  return sharp(clara).modulate({ saturation: 1.07 }).sharpen({ sigma: 0.6 }).jpeg({ quality: 92 }).toBuffer()
+}
 
 export async function gerarPostDeFoto(o: { foto: string; tema?: string; dia: string; hora: string; formato: 'story' | 'feed' | 'reels'; etapa?: (e: Etapa) => unknown }): Promise<string> {
   if (!/^https:\/\//.test(o.foto)) throw new Error('Mande a foto primeiro.')
@@ -32,7 +42,7 @@ export async function gerarPostDeFoto(o: { foto: string; tema?: string; dia: str
   const ideia = await ideiaParaFoto(o.foto, (o.tema || '').trim().slice(0, 400), formato)
   await o.etapa?.('cena')
   const camadas: Camadas = {
-    cena: await guardarCena(bytes), data: null, titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
+    cena: await guardarCena(await tratarFoto(bytes)), data: null, titulo: ideia.arte_titulo, frase: ideia.arte_frase, destaque: ideia.arte_destaque || '',
     paleta: PALETAS_EM_ORDEM[Math.floor(Math.random() * PALETAS_EM_ORDEM.length)], posicao: 'alto', estilo: 'faixa', foto_url: o.foto, encaixe: 'inteira',
   }
   await o.etapa?.('conferindo')

@@ -94,8 +94,12 @@ export default function CriarPost({ inicio, vazios, datas, onFechar, onAbrirPost
   async function gerar() {
     setErro('');
     const referencia_id = origem === 'estoque' ? maquina : origem === 'data' && data ? `${data.d}|${data.nome}` : null;
-    const pedido = { formato, dia, hora, tema: origem === 'data' ? [data?.ideia, tema].filter(Boolean).join(' · ') : tema, foto };
-    const r = await fetchAuth('/api/marketing/gerar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ origem, referencia_id, pedido }) }).catch(() => null);
+    // 07/12/2026 (José: "quero tirar uma foto dos mecânicos, subir e a IA editá-la"): data COM foto = caminho da foto real
+    // (a foto entra como está e a IA escreve em cima), levando o nome e a ideia da data no tema
+    const comFotoDaData = origem === 'data' && !!data && !!foto;
+    const temaData = origem === 'data' ? [data ? `${data.nome}: ${data.ideia}` : '', tema].filter(Boolean).join(' · ') : tema;
+    const pedido = { formato, dia, hora, tema: temaData, foto };
+    const r = await fetchAuth('/api/marketing/gerar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ origem: comFotoDaData ? 'foto' : origem, referencia_id: comFotoDaData ? null : referencia_id, pedido }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok || !j.ok) { setErro(j.erro || 'Não consegui começar.'); return; }
     setGer({ id: j.id, etapa: 'fila', status: 'fila', erro_amigavel: null, erro_tecnico: null, post_id: null }); setPasso(2);
@@ -207,8 +211,9 @@ export default function CriarPost({ inicio, vazios, datas, onFechar, onAbrirPost
             </label>
           )}
 
-          {origem === 'foto' && (
+          {(origem === 'foto' || origem === 'data') && (
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              {origem === 'data' && <span style={{ fontSize: 13, color: T1, width: '100%' }}>{ic('fa-camera')} Tem foto real para esta data (a equipe, a oficina, uma entrega)? Mande que a IA faz o post em cima dela. Sem foto, usa o Banco de fotos.</span>}
               <label style={{ ...bt(T1, true), cursor: subindo ? 'wait' : 'pointer' }}>
                 {ic(subindo ? 'fa-spinner fa-spin' : 'fa-camera')}{subindo ? 'Mandando…' : foto ? 'Trocar a foto' : 'Mandar foto'}
                 <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) mandarFoto(f); }} />

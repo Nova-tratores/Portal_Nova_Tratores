@@ -112,6 +112,20 @@ export default function CalendarioRedes() {
   const [ideias, setIdeias] = useState<Post[]>([]);
   // 03/12/2026 (guia do Conteúdo, Fase 2): painel "Criar post" com a IA (null = fechado)
   const [criar, setCriar] = useState<InicioCriar | null>(null);
+  const [eventos, setEventos] = useState<DataAgro[]>([]);
+  const [detalhe, setDetalhe] = useState<DataAgro | null>(null);
+  useEffect(() => {
+    fetchAuth('/api/marketing/acoes').then((x) => x.json()).then((j) => {
+      const tipoNome: Record<string, string> = { feira: 'Feira', dia_de_campo: 'Dia de campo', acao_loja: 'Ação na loja', evento_interno: 'Evento da equipe', patrocinio: 'Patrocínio' };
+      setEventos(((j.acoes || []) as { nome: string; tipo: string; status: string; data_inicio: string | null; data_fim: string | null; descricao: string | null; objetivo: string | null; cidade: string | null }[])
+        .filter((a) => a.data_inicio && a.nome && a.status !== 'cancelada' && a.status !== 'realizada' && a.tipo !== 'campanha' && a.tipo !== 'midia' && a.tipo !== 'brinde')
+        .map((a) => {
+          const d = a.data_inicio!.slice(0, 10), fim = a.data_fim?.slice(0, 10);
+          const ideia = [tipoNome[a.tipo], a.cidade, a.descricao || a.objetivo].filter(Boolean).join(' · ') || 'Evento da Nova';
+          return { d, ate: fim && fim > d ? fim : undefined, nome: a.nome, prior: 3 as const, ideia, formato: 'feed' as const, evento: true };
+        }));
+    }).catch(() => {});
+  }, []);
   const [contas, setContas] = useState<Conta[]>([]);
   const [podeEditar, setPodeEditar] = useState(false);
   const [erro, setErro] = useState('');
@@ -349,24 +363,34 @@ export default function CalendarioRedes() {
   const vazios = prox30.filter((d) => !porDia.get(d)?.length);
 
   // datas do agro importantes (obrigatória e boa) dos próximos 60 dias (as sem post viram o cartão "Próxima data do agro")
-  const proximasAgro = DATAS_AGRO.filter((x) => x.prior >= 2 && (x.ate || x.d) >= hoje() && x.d <= somaDias(hoje(), 60));
+  // 07/12/2026 (José): evento criado em Ações já aparece aqui para mandar as fotos; some quando acaba ("já foram")
+  const proximasAgro = [
+    ...DATAS_AGRO.filter((x) => x.prior >= 2 && (x.ate || x.d) >= hoje() && x.d <= somaDias(hoje(), 60)),
+    ...eventos.filter((x) => (x.ate || x.d) >= hoje() && x.d <= somaDias(hoje(), 60)),
+  ].sort((a, b) => a.d.localeCompare(b.d));
 
   // ---------------------------------------------------------------- peças
   /** Ideias da data (arquivo do José, seção 8): o que fazer, o que as marcas fizeram e o que preparar antes. */
   const guia = (x: DataAgro) => {
     const g = guiaDe(x);
     if (!g) return null;
-    const lista = (titulo: string, itens: string[], icone: string) => itens.length > 0 && (
-      <div style={{ display: 'grid', gap: 3 }}>
-        <span style={{ fontSize: 12.5, color: T3 }}>{titulo}</span>
-        {itens.map((t, i) => <span key={i} style={{ display: 'flex', gap: 8, fontSize: 13, color: T1, lineHeight: 1.4 }}><span style={{ color: T3, flexShrink: 0 }}>{ic(icone)}</span>{t}</span>)}
+    // 07/12/2026 (José: "cores ruins, muita coisa em pouco espaço"): título pequeno em maiúscula, texto escuro, pontinho, mais respiro
+    const lista = (titulo: string, itens: string[]) => itens.length > 0 && (
+      <div style={{ display: 'grid', gap: 6 }}>
+        <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: T2 }}>{titulo}</span>
+        {itens.map((t, i) => <span key={i} style={{ display: 'flex', gap: 8, fontSize: 13, color: T1, lineHeight: 1.5 }}><span style={{ flex: 'none', width: 5, height: 5, marginTop: 8, borderRadius: 99, background: 'var(--border-strong, #C4C4C8)' }} />{t}</span>)}
       </div>
     );
     return (
-      <div style={{ display: 'grid', gap: 8, paddingTop: 4 }}>
-        {lista('Ideias para a Nova Tratores', g.ideias, 'fa-lightbulb')}
-        {lista('O que as marcas fizeram', g.fizeram, 'fa-eye')}
-        {g.preparar && <span style={{ fontSize: 13, color: ATENCAO }}>{ic('fa-clipboard-list')} Preparar: {g.preparar}</span>}
+      <div style={{ display: 'grid', gap: 14 }}>
+        {lista('Ideias para a Nova', g.ideias)}
+        {lista('O que as marcas fizeram', g.fizeram)}
+        {g.preparar && (
+          <div style={{ display: 'grid', gap: 4, padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #F6F6F7)' }}>
+            <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: T2 }}>Preparar antes</span>
+            <span style={{ fontSize: 13, color: T1, lineHeight: 1.5 }}>{g.preparar}</span>
+          </div>
+        )}
       </div>
     );
   };
@@ -1327,9 +1351,8 @@ export default function CalendarioRedes() {
 
           <Secao icone="fa-wheat-awn" cor="var(--nt-marca, #D7262C)" titulo={proximasAgro.length ? `${proximasAgro.filter((x) => !porDia.get(x.d)?.length).length} das ${proximasAgro.length} datas do agro dos próximos 60 dias ainda sem post` : 'Nenhuma data importante nos próximos 60 dias'}
             sub="Obrigatórias: planejar 2 a 3 semanas antes, de preferência com vídeo ou foto própria">
-            {/* 25/11/2026: cada data vira um cartão com contagem regressiva, lado a lado */}
-            {/* 01/12/2026 (José: "deixa mais bonito"): cartão limpo tipo folha de calendário, todos da mesma altura,
-                botão sempre no pé; só a data mais urgente sem post leva o botão vermelho cheio */}
+            {/* 07/12/2026 (José: "esse aqui também" está confuso): cartão limpo = data, nome, UMA situação e UM botão;
+                ideias, marcas e "confirmar data" ficam em "mais detalhes". Foto real: o botão abre o Criar post, que aceita foto. */}
             <div style={{ ...grade(250), alignItems: 'stretch' }}>
               {(() => {
                 const urgente = proximasAgro.find((y) => !(porDia.get(y.d) || []).length)?.d;
@@ -1340,45 +1363,38 @@ export default function CalendarioRedes() {
                 const [, mes, dia] = x.d.split('-');
                 const mesNome = new Date(Number(x.d.slice(0, 4)), Number(mes) - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '').toUpperCase();
                 const destaque = x.d === urgente;
+                const quando = faltam > 1 ? `faltam ${faltam} dias` : faltam === 1 ? 'é amanhã' : faltam === 0 ? 'é hoje' : 'acontecendo agora';
+                const sit = tem.length ? { txt: 'Tem post', cor: BOM, ic: 'fa-circle-check' }
+                  : faltam <= 21 ? { txt: `Sem post · ${quando}`, cor, ic: 'fa-clock' }
+                  : { txt: `Sem post · ${quando}`, cor: T2, ic: 'fa-clock' };
                 return (
                   <div key={x.d + x.nome} className="np-entra np-sobe"
-                    style={{ ...cartaoNP, display: 'flex', flexDirection: 'column', gap: 12, padding: 16, borderRadius: 16, animationDelay: `${Math.min(i, 8) * 60}ms`,
+                    style={{ ...cartaoNP, display: 'flex', flexDirection: 'column', gap: 10, padding: 16, borderRadius: 16, animationDelay: `${Math.min(i, 8) * 60}ms`,
                       borderColor: destaque ? `color-mix(in srgb, ${cor} 45%, var(--border))` : 'var(--border)', boxShadow: '0 1px 2px rgba(17,17,19,.04), 0 6px 18px rgba(17,17,19,.05)' }}>
-                    <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                      {/* folha de calendário: mês em cima, dia grande */}
-                      <span style={{ width: 56, flex: 'none', borderRadius: 12, overflow: 'hidden', textAlign: 'center', border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                      <span style={{ width: 52, flex: 'none', borderRadius: 12, overflow: 'hidden', textAlign: 'center', border: '1px solid var(--border)', background: 'var(--surface)' }}>
                         <span style={{ display: 'block', fontSize: 10.5, fontWeight: 600, letterSpacing: 0.6, padding: '3px 0', color: '#FFFFFF', background: tem.length ? BOM : cor }}>{mesNome}</span>
-                        <span style={{ display: 'block', fontSize: 24, fontWeight: 600, lineHeight: 1, padding: '7px 0 8px', color: T1 }}>{dia}</span>
+                        <span style={{ display: 'block', fontSize: 22, fontWeight: 600, lineHeight: 1, padding: '6px 0 7px', color: T1 }}>{dia}</span>
                       </span>
-                      <span style={{ display: 'grid', gap: 4, minWidth: 0 }}>
-                        <span style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 }}>{x.nome}</span>
-                        <span style={{ fontSize: 12.5, color: T2 }}>
-                          {nomeDia(x.d, { weekday: 'long' })}{x.ate ? ` até ${nomeDia(x.ate, { day: '2-digit', month: '2-digit' })}` : ''}
-                          {' · '}<b style={{ fontWeight: 500, color: tem.length ? T2 : faltam <= 21 ? cor : T1 }}>{faltam > 1 ? `faltam ${faltam} dias` : faltam === 1 ? 'é amanhã' : 'é hoje'}</b>
-                        </span>
-                        <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 11.5, padding: '2px 8px', borderRadius: 999, color: cor, background: `color-mix(in srgb, ${cor} 10%, transparent)` }}>{NOME_PRIOR[x.prior]}</span>
-                          {x.confirmar && <span style={{ fontSize: 11.5, padding: '2px 8px', borderRadius: 999, color: ATENCAO, background: 'color-mix(in srgb, var(--nt-atencao, #B7791F) 10%, transparent)' }}>confirmar a data</span>}
-                          {tem.length > 0 && <span style={{ fontSize: 11.5, padding: '2px 8px', borderRadius: 999, color: BOM, background: 'color-mix(in srgb, var(--nt-bom, #2E7D4F) 10%, transparent)' }}>{ic('fa-check')} tem post</span>}
-                        </span>
+                      <span style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+                        <span style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 }}>{x.nome}{x.evento && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 999, color: AZUL, background: 'color-mix(in srgb, #2563eb 10%, transparent)', verticalAlign: 'middle' }}>Evento</span>}</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, width: 'fit-content', fontSize: 12.5, fontWeight: 600, padding: '3px 10px', borderRadius: 999, color: sit.cor, background: `color-mix(in srgb, ${sit.cor} 11%, transparent)` }}>{ic(sit.ic)}{sit.txt}</span>
                       </span>
-                    </div>
-                    <span style={{ fontSize: 13.5, color: T2, lineHeight: 1.5 }}>{x.ideia}</span>
-                    <div style={{ display: 'flex', gap: '4px 14px', flexWrap: 'wrap', alignItems: 'center' }}>
-                      {guiaDe(x) && (
-                        <details style={{ flexBasis: '100%' }}>
-                          <summary style={{ fontSize: 13, color: AZUL, cursor: 'pointer', width: 'fit-content', listStyle: 'none' }}>{ic('fa-lightbulb')} Ideias e o que preparar</summary>
-                          <div style={{ paddingTop: 6 }}>{guia(x)}</div>
-                        </details>
-                      )}
-                      {/* 30/11/2026 (José): o que as marcas do radar postaram nessa data no ano passado, para usar de referência */}
-                      <ReferenciasDaData dia={x.d} nome={x.nome} podeEditar={podeEditar} discreto />
                     </div>
 
-                    <div style={{ marginTop: 'auto', display: 'grid', gap: 6, paddingTop: 4 }}>
+                    <div style={{ marginTop: 'auto', display: 'grid', gap: 6, paddingTop: 2 }}>
                       {tem.length ? tem.map((p) => chipPost(p, true))
-                        : podeEditar && <button type="button" onClick={() => setCriar({ origem: 'data', data: x })}
-                            style={{ ...bt(destaque ? MARCA : NEUTRO, destaque), justifyContent: 'center', minHeight: 42, borderRadius: 12 }}>{ic('fa-plus')}Criar o post</button>}
+                        : podeEditar && (
+                          <>
+                            <button type="button" onClick={() => setCriar({ origem: 'data', data: x })}
+                              style={{ ...bt(destaque ? MARCA : NEUTRO, destaque), justifyContent: 'center', minHeight: 42, borderRadius: 12 }}>{ic('fa-plus')}Criar o post</button>
+                          </>
+                        )}
+                      {/* 07/12/2026 (José: "para de esticar, abre um modal"): detalhes numa janela; foto sempre à mão, mesmo com post */}
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        {podeEditar && <button type="button" onClick={() => setCriar({ origem: 'data', data: x })} style={{ ...bt(T1), flex: 1, justifyContent: 'center', minHeight: 34, fontSize: 12.5 }}>{ic('fa-camera')}Mandar foto</button>}
+                        <button type="button" onClick={() => setDetalhe(x)} style={{ ...bt(T1), flex: 1, justifyContent: 'center', minHeight: 34, fontSize: 12.5 }}>{ic('fa-circle-info')}Detalhes</button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -1406,6 +1422,33 @@ export default function CalendarioRedes() {
           </Secao>
         </>
       )}
+      {detalhe && (() => {
+        const x = detalhe;
+        const rotulo = { fontSize: 11, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase' as const, color: T2 };
+        return (
+          <div role="dialog" aria-modal="true" onClick={() => setDetalhe(null)} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(17,17,19,.45)', display: 'grid', placeItems: 'center', padding: 16 }}>
+            <div onClick={(e) => e.stopPropagation()} className="np-entra"
+              style={{ width: 'min(560px, 100%)', maxHeight: '88vh', overflowY: 'auto', background: 'var(--nt-superficie, #FFFFFF)', color: T1, borderRadius: 18, padding: 22, display: 'grid', gap: 18, boxShadow: '0 8px 28px rgba(17,17,19,.2)' }}>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                <div style={{ display: 'grid', gap: 4, flex: 1 }}>
+                  <span style={rotulo}>{nomeDia(x.d, { weekday: 'long', day: '2-digit', month: 'long' })}{x.ate ? ` até ${nomeDia(x.ate, { day: '2-digit', month: '2-digit' })}` : ''} · {x.evento ? 'Evento' : NOME_PRIOR[x.prior]}{x.confirmar ? ' · confirmar a data' : ''}</span>
+                  <span style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.25 }}>{x.nome}</span>
+                </div>
+                <button type="button" aria-label="Fechar" onClick={() => setDetalhe(null)} style={{ ...bt(T2), minHeight: 34, padding: '0 10px' }}>{ic('fa-xmark')}</button>
+              </div>
+              <span style={{ fontSize: 14.5, lineHeight: 1.55 }}>{x.ideia}</span>
+              {guiaDe(x) && guia(x)}
+              {!x.evento && <ReferenciasDaData dia={x.d} nome={x.nome} podeEditar={podeEditar} discreto />}
+              {podeEditar && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 4 }}>
+                  <button type="button" onClick={() => { setDetalhe(null); setCriar({ origem: 'data', data: x }); }} style={{ ...bt(MARCA, true), flex: 1, justifyContent: 'center', minHeight: 42 }}>{ic('fa-camera')}Mandar foto</button>
+                  <button type="button" onClick={() => { setDetalhe(null); setCriar({ origem: 'data', data: x }); }} style={{ ...bt(T1), flex: 1, justifyContent: 'center', minHeight: 42 }}>{ic('fa-wand-magic-sparkles')}Criar sem foto</button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
       {criar && <CriarPost inicio={criar} vazios={vazios} datas={proximasAgro} onFechar={() => setCriar(null)} onMudou={carregar}
         onAbrirPost={(id) => { const p = [...(posts || []), ...ideias].find((x) => x.id === id); if (p) abrirPost(p); else ir({ post: id, novo: null, promo: null }); }} />}
     </div>
