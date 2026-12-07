@@ -13,7 +13,8 @@ type ItemFila = { id: string; ordem: number; modelo: string; ponto_id: string; f
 const COR_SIT = { aprovado: BOM, rascunho: ATENCAO, fora: NEUTRO } as const;
 const NOME_SIT = { aprovado: 'Aprovado', rascunho: 'Para conferir', fora: 'Fora' } as const;
 const pequeno = (cor: string, cheio = false) => ({ ...bt(cor, cheio), minHeight: 30, padding: '3px 10px', fontSize: 12.5, gap: 5, borderRadius: 8 });
-const chip = (txt: string, cor: string) => <span style={{ fontSize: 11.5, padding: '2px 8px', borderRadius: 999, color: cor, background: `color-mix(in srgb, ${cor} 11%, transparent)`, whiteSpace: 'nowrap' }}>{txt}</span>;
+// 07/12/2026 (José: "cores ruins para ler"): letra do selo escurecida, fundo um pouco mais forte
+const chip = (txt: string, cor: string) => <span style={{ fontSize: 11.5, fontWeight: 600, padding: '2px 9px', borderRadius: 999, color: `color-mix(in srgb, ${cor} 70%, #111)`, background: `color-mix(in srgb, ${cor} 14%, transparent)`, whiteSpace: 'nowrap' }}>{txt}</span>;
 
 export default function BibliotecaPontos({ podeEditar }: { podeEditar: boolean }) {
   const [fichas, setFichas] = useState<Ficha[]>([]);
@@ -118,7 +119,12 @@ export default function BibliotecaPontos({ podeEditar }: { podeEditar: boolean }
               </button>
               {ab && (
                 <div style={{ display: 'grid', gap: 8, padding: '0 12px 12px' }}>
-                  {f.observacao && <span style={{ fontSize: 12.5, color: ATENCAO }}>{ic('fa-triangle-exclamation')} {f.observacao}</span>}
+                  {f.observacao && (
+                    <div style={{ display: 'grid', gap: 3, padding: '8px 12px', borderRadius: 10, background: 'var(--nt-superficie-2, #F6F6F7)', borderLeft: `3px solid ${ATENCAO}` }}>
+                      <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: T2 }}><span style={{ color: ATENCAO }}>{ic('fa-triangle-exclamation')}</span> Atenção</span>
+                      <span style={{ fontSize: 13, color: T1, lineHeight: 1.5 }}>{f.observacao}</span>
+                    </div>
+                  )}
                   {podeEditar && nRas > 0 && <button type="button" style={{ ...pequeno(BOM), width: 'fit-content' }} disabled={!!fazendo} onClick={() => aprovarTodos(f)}>{ic('fa-check-double')}Aprovar os {nRas} desta máquina</button>}
                   {f.pontos.map((p) => {
                     const ed = editando?.modelo === f.modelo && editando.id === p.id, ocupado = fazendo === `${f.modelo}|${p.id}`;
@@ -140,8 +146,8 @@ export default function BibliotecaPontos({ podeEditar }: { podeEditar: boolean }
                               {p.numero && chip(p.numero, AZUL)}
                               {chip(NOME_SIT[p.situacao], COR_SIT[p.situacao])}
                             </span>
-                            <span style={{ fontSize: 13.5, color: T2, lineHeight: 1.35 }}>{p.texto}</span>
-                            <span style={{ fontSize: 11.5, color: T3 }}>{ic(p.origem === 'manual' ? 'fa-book' : 'fa-file-pdf')} {p.fonte}{p.pagina ? `, pág. ${p.pagina}` : ''}</span>
+                            <span style={{ fontSize: 13.5, color: T1, lineHeight: 1.5 }}>{p.texto}</span>
+                            <span style={{ fontSize: 11.5, color: T2 }}>{ic(p.origem === 'manual' ? 'fa-book' : 'fa-file-pdf')} {p.fonte}{p.pagina ? `, pág. ${p.pagina}` : ''}</span>
                           </>
                         )}
                         {podeEditar && !ed && (
