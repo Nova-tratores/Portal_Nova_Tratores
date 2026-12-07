@@ -17,6 +17,7 @@ import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { buscarOpcoesFoto, guardarFoto, termoFoto } from '@/lib/empresa/maquinas'
 import { recalcular } from '@/lib/empresa/painel-gravado'
 import { CUSTO_IDEIA_USD, ideiaParaMaquina, type TemaMaquina } from './ideia'
+import { marcarUsado, pontosDaMaquina, proximoAssunto } from './pontosFortes'
 import { ANGULOS_MAQUINA, CUSTO_CENA_USD, imagemPronta, montarCenaMaquina } from './cena'
 import { gerarPecas, guardarCena, type Camadas } from './camadas'
 import { notaDaRevisao, pecasRevisadas } from './diretorArte'
@@ -157,7 +158,11 @@ async function montarPeca(m: MaquinaEstoque, o: {
     })
     const { data: tit } = await sb.from('site_posts').select('titulo').eq('maquina', m.nome.slice(0, 120)).order('criado_em', { ascending: false }).limit(12)
     await o.etapa?.('texto')
-    const ideia = await ideiaParaMaquina({ nome: m.nome, descricao: m.descricao, familia: m.familia, marca: m.marca, qtd: m.qtd, usada: m.usada },
+    // 07/12/2026 (José: biblioteca de pontos fortes + fila de assuntos): pontos APROVADOS da máquina e o assunto da vez
+    const { ficha, pontos } = await pontosDaMaquina(m.descricao, m.marca).catch(() => ({ ficha: null, pontos: [] }))
+    const assunto = ficha ? await proximoAssunto(ficha.modelo).catch(() => null) : null
+    const ideia = await ideiaParaMaquina({ nome: m.nome, descricao: m.descricao, familia: m.familia, marca: m.marca, qtd: m.qtd, usada: m.usada,
+      pontos: pontos.map((x) => ({ titulo: x.titulo, texto: x.texto, numero: x.numero })), foco: assunto ? { titulo: assunto.ponto.titulo, texto: assunto.ponto.texto, numero: assunto.ponto.numero } : null },
       { recentes: ((tit || []) as { titulo: string }[]).map((t) => t.titulo), cultura: regra.texto }, o.tema, o.formato)
     await o.etapa?.('foto')
     const r = await fetch(o.foto.url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30_000) })
@@ -184,6 +189,7 @@ async function montarPeca(m: MaquinaEstoque, o: {
     const midia: Record<string, string> = { feed: pecas.feed, vertical: pecas.vertical, ...(pecas.video && o.formato === 'feed' ? { video: pecas.video } : {}), stories: 'instagram,facebook' }
     const notas = [
       notaDaRevisao(rev.revisao),
+      assunto ? `Assunto da fila: "${assunto.ponto.titulo}" (fonte: ${assunto.ponto.fonte}${assunto.ponto.pagina ? `, pág. ${assunto.ponto.pagina}` : ''}).` : '',
       `Criado pelo robô das máquinas do estoque (${m.nome}, ${m.qtd} un., ${m.dias} dias no estoque)${o.tema ? `, tema: ${o.tema}` : ''}.${status === 'pronto' ? ' Sai sozinho na hora marcada; apague ou edite se algo estiver errado.' : ' Confira antes de marcar Pronto.'}`,
       // 03/12/2026: aviso de época (fora da janela de uso) só avisa, não bloqueia
       [regra.avisoEpoca, ...ideia.confirmar].filter(Boolean).length ? `Conferir:\n${[regra.avisoEpoca, ...ideia.confirmar].filter(Boolean).map((c) => `- ${c}`).join('\n')}` : '',
@@ -194,6 +200,7 @@ async function montarPeca(m: MaquinaEstoque, o: {
       arte: camadas, etiqueta_tipo: 'maquina', gente_real: false, gancho: 'outro', maquina: m.nome.slice(0, 120), criado_por: 'Robô de posts', atualizado_por: 'Robô de posts',
     }).select('id').single()
     if (error) throw new Error(`criar o post: ${error.message}`)
+    if (assunto) await marcarUsado(assunto.item.id, String(p.id)).catch(() => {})
     if (o.foto.id) { const { data: f } = await sb.from('mkt_fotos').select('usada_em').eq('id', o.foto.id).maybeSingle(); await sb.from('mkt_fotos').update({ usada_em: ((f?.usada_em as number) || 0) + 1 }).eq('id', o.foto.id) }
     // mkt_robo.tipo só aceita 'data'/'dia' (check do SQL): entra como 'data'; a chave "maquina:"/"story:" diferencia
     await sb.from('mkt_robo').upsert({ chave: o.chave, dia: o.quando ? o.quando.slice(0, 10) : hojeSP(), tipo: 'data', tema: o.tema || ideia.tema, post_id: p.id, foto_id: o.foto.id || null, cena: ideia.cena.slice(0, 1000), status: 'feito', erro: null, custo_usd: CUSTO_IDEIA_USD + CUSTO_CENA_USD })

@@ -248,7 +248,9 @@ export function ideiaParaDia(dia: string, temaSugerido: string, c: Contexto = {}
 /** 02/12/2026 (José: "conectar o estoque aqui, pra gente sempre conseguir gerar post de cada máquina em estoque";
  *  "sem preço"): post de uma máquina/implemento que está no estoque da Nova, pronta entrega. A foto é a da própria
  *  máquina; a cena descreve só o lugar em volta DELA (não de um trator). */
-export type MaquinaDoPost = { nome: string; descricao: string; familia: string; marca: string; qtd: number; usada: boolean }
+type PontoForte = { titulo: string; texto: string; numero: string | null }
+/** 07/12/2026: pontos = os APROVADOS da biblioteca (folder/manual do fabricante); foco = o assunto da vez na fila. */
+export type MaquinaDoPost = { nome: string; descricao: string; familia: string; marca: string; qtd: number; usada: boolean; pontos?: PontoForte[]; foco?: PontoForte | null }
 /** 02/12/2026 (José: "posts por problemas que elas solucionam, vantagens, o que é bom para ela fazer"): o tema gira
  *  a cada post da mesma máquina. */
 export const TEMAS_MAQUINA = {
@@ -266,7 +268,9 @@ export function ideiaParaMaquina(m: MaquinaDoPost, c: Contexto = {}, tema?: Tema
     m.usada ? 'É SEMINOVA/USADA: diga "seminova" e coloque em "confirmar" o estado e o ano para a equipe conferir.' : 'É NOVA.',
     m.qtd > 1 ? `Há ${m.qtd} unidades.` : '',
     'Objetivo: mostrar a máquina, para que ela serve na lavoura da região e chamar no WhatsApp. NÃO fale preço nem condição (nada de [preço]).',
-    'NÃO invente especificação técnica que não esteja na descrição; se precisar, ponha entre colchetes e em "confirmar".',
+    m.foco ? `ASSUNTO DESTE POST (fila aprovada pela equipe): "${m.foco.titulo}": ${m.foco.texto}${m.foco.numero ? ` (${m.foco.numero})` : ''}. O post fala SÓ disso; arte_titulo e arte_frase giram em torno deste ponto.` : '',
+    m.pontos?.length ? `PONTOS FORTES APROVADOS desta máquina (do folder/manual do fabricante; pode citar estes números como estão):\n${m.pontos.map((p) => `- ${p.titulo}: ${p.texto}${p.numero ? ` [${p.numero}]` : ''}`).join('\n')}` : '',
+    m.pontos?.length ? 'NÃO invente especificação além da descrição e dos pontos aprovados acima; se precisar de outra, ponha entre colchetes e em "confirmar".' : 'NÃO invente especificação técnica que não esteja na descrição; se precisar, ponha entre colchetes e em "confirmar".',
     'cena: em INGLÊS, o lugar em volta DESTA máquina (não é um trator): a foto real dela será mantida igual. Ex.: roçadeira = pasture with tall grass partly mowed; pulverizador = young soybean rows in bright morning sun; adubadeira = field ready for planting. Se o pedido trouxer a REGRA DE CULTURA, use SÓ a cultura e o cenário permitidos, e o texto não pode citar cultura proibida nem prometer trabalho que a máquina não faz.',
     'arte_titulo: o nome comercial curto da máquina (até 5 palavras). arte_frase: o benefício + "pronta entrega".',
     `fotos: deixe vazio. Formato: ${formato}.`,

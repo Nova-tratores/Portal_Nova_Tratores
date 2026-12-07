@@ -20,8 +20,8 @@ async function diminuir(arq: File): Promise<Blob> {
   return new Promise((ok) => c.toBlob((b) => ok(b || arq), tipo, 0.86));
 }
 
-export default function EnviarFoto({ pasta, varias = false, rotulo = 'Enviar foto', onEnviada, cor = '#d97706', icone = 'fa-camera' }: {
-  pasta: string; varias?: boolean; rotulo?: string; onEnviada: (urls: string[]) => void; cor?: string; icone?: string;
+export default function EnviarFoto({ pasta, varias = false, rotulo = 'Enviar foto', onEnviada, cor = '#d97706', icone = 'fa-camera', estilo }: {
+  pasta: string; varias?: boolean; rotulo?: string; onEnviada: (urls: string[]) => void; cor?: string; icone?: string; estilo?: React.CSSProperties;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(0);
@@ -50,7 +50,7 @@ export default function EnviarFoto({ pasta, varias = false, rotulo = 'Enviar fot
   return (
     <span style={{ display: 'inline-grid', gap: 4 }}>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple={varias} hidden onChange={(e) => enviar(e.target.files)} />
-      <button type="button" style={botao(cor, false)} disabled={enviando > 0} onClick={() => input.current?.click()}>
+      <button type="button" style={{ ...botao(cor, false), ...estilo }} disabled={enviando > 0} onClick={() => input.current?.click()}>
         <i className={`fa-solid ${icone}`} style={{ fontWeight: 900 }} />{enviando ? `Enviando${enviando > 1 ? ` (${enviando})` : ''}…` : rotulo}
       </button>
       {erro && <span style={{ fontSize: 12, color: '#dc2626' }}>{erro}</span>}

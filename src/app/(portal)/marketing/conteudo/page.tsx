@@ -17,6 +17,7 @@ import ReferenciasDaData from '@/components/marketing/redes/ReferenciasDaData';
 import MaquinasEstoque from '@/components/marketing/redes/MaquinasEstoque';
 import Aprovacoes from '@/components/marketing/redes/Aprovacoes';
 import EnviarFoto from '@/components/marketing/redes/EnviarFoto';
+import BibliotecaPontos from '@/components/marketing/redes/BibliotecaPontos';
 import RevisaoDesigner from '@/components/marketing/redes/RevisaoDesigner';
 import { MIN_APROVACOES, dispensaAprovacao, faltamDoPost, quemAprovou } from '@/lib/marketing/redes/aprovacao';
 import CriarPost, { type InicioCriar } from '@/components/marketing/redes/CriarPost';
@@ -1042,6 +1043,8 @@ export default function CalendarioRedes() {
     await carregar();
     if (primeiro) { setMesAberto(false); abriuAqui.current = true; ir({ post: primeiro, novo: null, promo: null }); window.scrollTo({ top: 0 }); }
   }
+  // 07/12/2026 (José: "pode deixar esses botões menores"): versão compacta para o topo da lista do dia
+  const btP = (cor: string, cheio = false): React.CSSProperties => ({ ...bt(cor, cheio), minHeight: 34, padding: '4px 12px', fontSize: 13.5, gap: 6, borderRadius: 9 });
   function hojePorHora() {
     const dia = diaVisto, ehHoje = dia === hoje(), jaFoi = dia < hoje();
     const doDia = (porDia.get(dia) || []).filter((p) => p.quando).sort((a, b) => a.quando!.localeCompare(b.quando!));
@@ -1069,15 +1072,15 @@ export default function CalendarioRedes() {
         <span style={{ fontSize: 13, color: T2 }}>{`Feed: ${nFeed} (meta ${META_FEED.length}) · Stories: ${nStory} (meta ${META_STORIES.length}). Toque num post para ver mais`}</span>
         </span>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button type="button" style={bt(NEUTRO)} onClick={() => { setDiaVisto(somaDias(dia, -1)); setAbertoHoje(null); }}>{ic('fa-chevron-left')}{ehHoje ? 'Ontem' : 'Dia anterior'}</button>
-          {!ehHoje && <button type="button" style={bt(MARCA, true)} onClick={() => { setDiaVisto(hoje()); setAbertoHoje(null); }}>{ic('fa-location-crosshairs')}Hoje</button>}
-          <button type="button" style={bt(NEUTRO)} onClick={() => { setDiaVisto(somaDias(dia, 1)); setAbertoHoje(null); }}>{ehHoje ? 'Amanhã' : 'Próximo dia'}{ic('fa-chevron-right')}</button>
-          {podeEditar && !jaFoi && <EnviarFoto pasta="posts" varias rotulo="Story pronto" icone="fa-plus" cor={MARCA} onEnviada={(urls) => storiesProntos(dia, urls)} />}
+          <button type="button" style={btP(NEUTRO)} onClick={() => { setDiaVisto(somaDias(dia, -1)); setAbertoHoje(null); }}>{ic('fa-chevron-left')}{ehHoje ? 'Ontem' : 'Dia anterior'}</button>
+          {!ehHoje && <button type="button" style={btP(MARCA, true)} onClick={() => { setDiaVisto(hoje()); setAbertoHoje(null); }}>{ic('fa-location-crosshairs')}Hoje</button>}
+          <button type="button" style={btP(NEUTRO)} onClick={() => { setDiaVisto(somaDias(dia, 1)); setAbertoHoje(null); }}>{ehHoje ? 'Amanhã' : 'Próximo dia'}{ic('fa-chevron-right')}</button>
+          {podeEditar && !jaFoi && <EnviarFoto pasta="posts" varias rotulo="Story pronto" icone="fa-plus" cor={MARCA} estilo={btP(NEUTRO)} onEnviada={(urls) => storiesProntos(dia, urls)} />}
           {podeEditar && !jaFoi && (() => {
             const daPraRegerar = doDia.filter((p) => !['publicado', 'parcial'].includes(p.status) && !regerando[p.id] && (!ehHoje || horaDe(p.quando!) > agoraReal));
             const n = Object.keys(regerando).filter((id) => doDia.some((p) => p.id === id)).length;
             return (
-              <button type="button" style={bt(AZUL, n > 0)} disabled={!daPraRegerar.length && !n} title="Refaz os posts do dia que ainda não saíram: mesmo assunto, texto e imagem novos (2 por vez)"
+              <button type="button" style={btP(AZUL, n > 0)} disabled={!daPraRegerar.length && !n} title="Refaz os posts do dia que ainda não saíram: mesmo assunto, texto e imagem novos (2 por vez)"
                 onClick={() => { if (daPraRegerar.length && confirm(`Regerar ${daPraRegerar.length} post${daPraRegerar.length === 1 ? '' : 's'} deste dia? Cada um fica pronto em 2 a 4 min; o antigo só sai quando o novo estiver pronto.`)) regerar(daPraRegerar); }}>
                 {ic(n ? 'fa-spinner fa-spin' : 'fa-rotate')}{n ? `Regerando ${n}…` : 'Regerar todos'}
               </button>
@@ -1370,6 +1373,11 @@ export default function CalendarioRedes() {
           <Secao icone="fa-tractor" cor="var(--nt-marca, #D7262C)" titulo="Máquinas em estoque" sub="Um post para cada modelo, sem preço. O story feito vai para Ideias: escolha o dia e marque Pronto">
             <MaquinasEstoque podeEditar={podeEditar} onGerado={carregar} onCriar={(chave) => setCriar({ origem: 'estoque', maquina: chave })}
               onAbrir={(id) => { const p = [...(posts || []), ...ideias].find((x) => x.id === id); if (p) abrirPost(p); else ir({ post: id, novo: null, promo: null }); }} />
+          </Secao>
+
+          {/* 07/12/2026 (José): biblioteca de pontos fortes de cada máquina (dos folders e manuais) + fila de assuntos */}
+          <Secao icone="fa-book-open" cor="var(--nt-marca, #D7262C)" titulo="Pontos fortes das máquinas" sub="Tirados dos folders, fichas técnicas e manuais (com a página). Aprove o que pode ir para anúncio; o robô só usa o aprovado">
+            <BibliotecaPontos podeEditar={podeEditar} />
           </Secao>
 
           <Secao icone="fa-lightbulb" cor="var(--nt-texto-2, #6B5547)" titulo={`Ideias (${ideias.length})`} sub="Posts sem dia marcado, guardados para quando faltar assunto. Abra e escolha o dia">
