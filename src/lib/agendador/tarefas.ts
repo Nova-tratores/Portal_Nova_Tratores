@@ -221,6 +221,16 @@ export const TAREFAS: Record<string, Tarefa> = {
   },
 
   // Marketing (02/12/2026): 5 stories por dia das máquinas do estoque, em roda (prepara os de amanhã).
+  // 07/12/2026 (José): todo dia testa se OpenAI e Claude têm crédito; se não, avisa só o T.I.
+  'ti-saude-ia': async () => {
+    const { saudeIA } = await import('@/lib/ti/saudeIA');
+    return saudeIA();
+  },
+  // 07/12/2026 (José): toda sexta, tarefa para ele tirar fotos novas dos implementos que mais precisam
+  'marketing-fotos-da-semana': async () => {
+    const { tarefaFotosDaSemana } = await import('@/lib/marketing/robo/fotosDaSemana');
+    return tarefaFotosDaSemana();
+  },
   'marketing-stories-estoque': async () => {
     if (desligada('MARKETING_STORIES_ESTOQUE')) return { pular: 'desligado (MARKETING_STORIES_ESTOQUE=off)' };
     // 02/12/2026: prepara o dia seguinte inteiro: 5 stories do estoque + o feed Mahindra das 09:00 (animado seg/qua/sex)

@@ -307,7 +307,8 @@ const baixarImagem = (u: string) => fetch(u, { headers: { 'User-Agent': UA }, si
  *  A busca de imagem do Bing que o portal usava devolvia capa de filme e cartão do Canva para "motobomba"/"plantadeira".
  *  O link pode estar errado ou morto: quem decide é o download + a conferência (fotoEDaMaquina). */
 async function fotosNaWeb(m: Pick<MaquinaEstoque, 'nome' | 'descricao' | 'marca'>): Promise<{ original: string; pagina: string }[]> {
-  if (!process.env.OPENAI_API_KEY) return []
+  // 07/12/2026 (José: "precisamos economizar"): busca na web (OpenAI, de hora em hora) desligada; liga com MARKETING_FOTOS_WEB=on
+  if (!process.env.OPENAI_API_KEY || process.env.MARKETING_FOTOS_WEB !== 'on') return []
   const modelo = process.env.MARKETING_IA_RESERVA && process.env.MARKETING_IA_RESERVA !== 'off' ? process.env.MARKETING_IA_RESERVA : 'gpt-5.5'
   const pedido = [
     `Equipamento agrícola no estoque de uma revenda autorizada: "${m.nome}". Descrição no sistema (abreviada): ${m.descricao.slice(0, 200)}.${m.marca ? ` Marca no cadastro: ${m.marca}.` : ''}`,
@@ -466,7 +467,7 @@ export async function fotoEDaMaquina(urlOuBytes: string | Buffer, nome: string, 
   let r: R
   try {
     const resp = await ia().messages.create({
-      model: process.env.MARKETING_IA_MODELO || 'claude-opus-5-5', max_tokens: 500,
+      model: process.env.MARKETING_IA_MODELO_SIMPLES || 'claude-sonnet-5-5', max_tokens: 500,   /* 07/12: conferir foto = tarefa simples */
       output_config: { format: { type: 'json_schema', schema: MOLDE_FOTO as unknown as Record<string, unknown> } },
       messages: [{ role: 'user', content: [{ type: 'image', source: fonte }, { type: 'text', text: texto }] }],
     })

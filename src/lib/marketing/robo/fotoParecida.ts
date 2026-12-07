@@ -12,7 +12,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import sharp from 'sharp'
 
-const MODELO = process.env.MARKETING_IA_MODELO || 'claude-opus-5-5'
+const MODELO = process.env.MARKETING_IA_MODELO_SIMPLES || 'claude-sonnet-5-5'   // 07/12/2026: comparar fotos = tarefa simples (economia)
 let cliente: Anthropic | null = null
 const ia = () => (cliente ??= new Anthropic())
 

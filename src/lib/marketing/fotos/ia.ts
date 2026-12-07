@@ -5,7 +5,7 @@
 // =============================================================================
 import Anthropic from '@anthropic-ai/sdk'
 
-const MODELO = process.env.MARKETING_IA_MODELO || 'claude-opus-5-5'
+const MODELO = process.env.MARKETING_IA_MODELO_SIMPLES || 'claude-sonnet-5-5'   // 07/12/2026: etiquetar foto = tarefa simples (economia)
 
 /** Etiquetas que a IA pode usar (e a tela mostra como filtro). Mudar aqui muda a lista toda. */
 export const ETIQUETAS = [
