@@ -10,7 +10,7 @@ export interface UsuarioOpcao { id: string; nome: string; avatar_url: string | n
 interface Familia { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string; maquina: boolean; produtos: number; comSaldo: number }
 interface ProdutoSel { conta: 'NOVA' | 'CASTRO'; codigo_produto: number; codigo: string | null; descricao: string | null }
 export interface ProgramaEdicao {
-  id: string; nome: string; instrucoes: string | null; escopo: { familias?: { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string }[]; produtos?: ProdutoSel[]; so_com_saldo?: boolean };
+  id: string; nome: string; instrucoes: string | null; escopo: { familias?: { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string }[]; produtos?: ProdutoSel[]; so_com_saldo?: boolean; foto_plaqueta?: boolean };
   responsavel_id: string; aprovador1_id: string; aprovador2_id: string; recorrencia: Recorrencia; proxima_em: string | null; prazo_dias: number;
 }
 
@@ -26,12 +26,13 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
   const [instrucoes, setInstrucoes] = useState(editando?.instrucoes || '');
   const [familias, setFamilias] = useState<Familia[] | null>(null);
   const [selFam, setSelFam] = useState<Set<string>>(new Set((editando?.escopo.familias || []).map((f) => `${f.conta}:${f.codigo}`)));
-  const [contaFam, setContaFam] = useState<'NOVA' | 'CASTRO'>('NOVA');
+  const [contaFam, setContaFam] = useState<'NOVA' | 'CASTRO' | 'AMBAS'>('AMBAS');
   const [buscaFam, setBuscaFam] = useState('');
   const [produtos, setProdutos] = useState<ProdutoSel[]>(editando?.escopo.produtos || []);
   const [buscaProd, setBuscaProd] = useState('');
   const [achados, setAchados] = useState<(ProdutoSel & { estoque: number })[]>([]);
   const [soComSaldo, setSoComSaldo] = useState(editando?.escopo.so_com_saldo ?? true);
+  const [fotoPlaqueta, setFotoPlaqueta] = useState(editando?.escopo.foto_plaqueta ?? true);
   const [responsavel, setResponsavel] = useState(editando?.responsavel_id || '');
   const [chefe, setChefe] = useState(editando?.aprovador1_id || '');
   const [sistema, setSistema] = useState(editando?.aprovador2_id || sistemaPadrao || '');
@@ -59,6 +60,7 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
     familias: (familias || []).filter((f) => selFam.has(`${f.conta}:${f.codigo}`)).map((f) => ({ conta: f.conta, codigo: f.codigo, nome: f.nome })),
     produtos, so_com_saldo: soComSaldo,
   }), [familias, selFam, produtos, soComSaldo]);
+  const escopoSalvar = { ...escopo, foto_plaqueta: fotoPlaqueta };
 
   // prévia do tamanho
   useEffect(() => {
@@ -82,8 +84,11 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
     return () => clearTimeout(t);
   }, [buscaProd]);
 
-  const famVisiveis = (familias || []).filter((f) => f.conta === contaFam
-    && (!buscaFam.trim() || f.nome.toLowerCase().includes(buscaFam.trim().toLowerCase())));
+  const famVisiveis = (familias || []).filter((f) => (contaFam === 'AMBAS' || f.conta === contaFam)
+    && (!buscaFam.trim() || f.nome.toLowerCase().includes(buscaFam.trim().toLowerCase())))
+    .sort((a, b) => contaFam === 'AMBAS' ? a.nome.localeCompare(b.nome, 'pt-BR') || a.conta.localeCompare(b.conta) : 0);
+  const selPorConta = { NOVA: 0, CASTRO: 0 } as Record<'NOVA' | 'CASTRO', number>;
+  for (const k of selFam) { const c = k.split(':')[0] as 'NOVA' | 'CASTRO'; if (c in selPorConta) selPorConta[c]++; }
   const alternar = (f: Familia) => setSelFam((s) => {
     const n = new Set(s); const k = `${f.conta}:${f.codigo}`;
     if (n.has(k)) n.delete(k); else n.add(k);
@@ -91,7 +96,7 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
   });
   const marcarMaquinas = () => setSelFam((s) => {
     const n = new Set(s);
-    for (const f of familias || []) if (f.conta === contaFam && f.maquina) n.add(`${f.conta}:${f.codigo}`);
+    for (const f of familias || []) if ((contaFam === 'AMBAS' || f.conta === contaFam) && f.maquina) n.add(`${f.conta}:${f.codigo}`);
     return n;
   });
 
@@ -101,7 +106,7 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
     if (!escopo.familias.length && !escopo.produtos.length) return setErro('Escolha ao menos uma família ou um produto.');
     if (!responsavel || !chefe || !sistema) return setErro('Escolha quem conta e os dois aprovadores.');
     setSalvando(true);
-    const corpo = { nome, instrucoes, escopo, responsavel_id: responsavel, aprovador1_id: chefe, aprovador2_id: sistema, recorrencia, inicio, prazo_dias: Number(prazo) || 7 };
+    const corpo = { nome, instrucoes, escopo: escopoSalvar, responsavel_id: responsavel, aprovador1_id: chefe, aprovador2_id: sistema, recorrencia, inicio, prazo_dias: Number(prazo) || 7 };
     try {
       if (editando) {
         await apiMetodo(`/api/ajustes/inventario/programas/${editando.id}`, 'PATCH', corpo);
@@ -142,11 +147,13 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
           <section className="nt-campo">
             <span className="nt-rotulo">O que contar</span>
             <div className="inv-linha">
-              {(['NOVA', 'CASTRO'] as const).map((c) => (
-                <button key={c} type="button" className={`inv-chip${contaFam === c ? ' inv-chip--ativo' : ''}`} onClick={() => setContaFam(c)}>{c}</button>
+              {(['AMBAS', 'NOVA', 'CASTRO'] as const).map((c) => (
+                <button key={c} type="button" className={`inv-chip${contaFam === c ? ' inv-chip--ativo' : ''}`} onClick={() => setContaFam(c)}>
+                  {c === 'AMBAS' ? 'As duas empresas' : c}{c !== 'AMBAS' && selPorConta[c] ? ` (${selPorConta[c]})` : ''}
+                </button>
               ))}
               <input className="nt-input" style={{ flex: '1 1 12rem' }} placeholder="Filtrar famílias…" value={buscaFam} onChange={(e) => setBuscaFam(e.target.value)} />
-              <button type="button" className="nt-btn nt-btn--secundario nt-btn--sm" onClick={marcarMaquinas}><Tractor size="1em" /> Marcar as de máquina</button>
+              <button type="button" className="nt-btn nt-btn--secundario nt-btn--sm" onClick={marcarMaquinas}><Tractor size="1em" /> {contaFam === 'AMBAS' ? 'Marcar as de máquina das duas' : `Marcar as de máquina da ${contaFam}`}</button>
             </div>
             <div className="inv-familias">
               {!familias && <span className="inv-muted">Carregando famílias…</span>}
@@ -154,7 +161,7 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
               {famVisiveis.map((f) => (
                 <label key={`${f.conta}:${f.codigo}`} className="inv-familia">
                   <input type="checkbox" checked={selFam.has(`${f.conta}:${f.codigo}`)} onChange={() => alternar(f)} />
-                  <span>{f.nome} <span className="inv-xs">· {f.comSaldo} com saldo de {f.produtos}</span></span>
+                  <span>{contaFam === 'AMBAS' && <b className="inv-xs">{f.conta} · </b>}{f.nome} <span className="inv-xs">· {f.comSaldo} com saldo de {f.produtos}</span></span>
                 </label>
               ))}
             </div>
@@ -196,6 +203,11 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
               {previa ? <>Vai contar <b>{previa.produtos}</b> produto(s) · {previa.comSaldo} com saldo · {fmtBRL(previa.valor)} em estoque</> : 'Escolha famílias ou produtos para ver o tamanho do inventário.'}
             </span>
           </section>
+
+          <label className="inv-familia">
+            <input type="checkbox" checked={fotoPlaqueta} onChange={(e) => setFotoPlaqueta(e.target.checked)} />
+            <span><b>Obrigatório fotografar a plaqueta</b> de cada item contado (só envia para aprovação com a foto anexada ao item)</span>
+          </label>
 
           <section className="inv-form2">
             {selectPessoa(responsavel, setResponsavel, 'Quem conta', 'Registra as quantidades, explica as diferenças e anexa documentos.')}

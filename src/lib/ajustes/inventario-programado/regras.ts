@@ -140,15 +140,27 @@ export function obsPreenchida(i: ItemRegra): boolean {
 }
 
 /** Pode mandar para o chefe? Tudo contado e toda divergência explicada. */
-export function validarEnvio(itens: ItemRegra[]): { ok: boolean; semContagem: number; semExplicacao: number; mensagem: string } {
+/** Item que precisa de foto da plaqueta: contado com quantidade > 0 (o que não existe não tem plaqueta). */
+export function precisaFoto(i: ItemRegra): boolean {
+  return contado(i) && Number(i.qtd_contada) > 0;
+}
+
+export function validarEnvio(
+  itens: ItemRegra[],
+  opcoes: { fotoObrigatoria?: boolean; fotosPorItem?: Record<string, number> } = {},
+): { ok: boolean; semContagem: number; semExplicacao: number; semFoto: number; mensagem: string } {
   const semContagem = itens.filter((i) => !contado(i)).length;
   const semExplicacao = itens.filter((i) => divergente(i) && !obsPreenchida(i)).length;
+  const fotos = opcoes.fotosPorItem || {};
+  const semFoto = opcoes.fotoObrigatoria
+    ? itens.filter((i) => precisaFoto(i) && !(fotos[String(i.id)] > 0)).length : 0;
   const faltas: string[] = [];
   if (semContagem) faltas.push(`${semContagem} ${semContagem === 1 ? 'item sem contagem' : 'itens sem contagem'}`);
   if (semExplicacao) faltas.push(`${semExplicacao} ${semExplicacao === 1 ? 'diferença sem explicação' : 'diferenças sem explicação'}`);
+  if (semFoto) faltas.push(`${semFoto} ${semFoto === 1 ? 'item sem foto da plaqueta' : 'itens sem foto da plaqueta'}`);
   return {
     ok: itens.length > 0 && !faltas.length,
-    semContagem, semExplicacao,
+    semContagem, semExplicacao, semFoto,
     mensagem: !itens.length ? 'O inventário não tem itens.' : faltas.length ? `Falta: ${faltas.join(' e ')}.` : '',
   };
 }

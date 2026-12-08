@@ -4,6 +4,7 @@
 // folha antes de imprimir (a barra de cima some na impressão).
 
 export interface DadosComunicado {
+  codigo?: string | null; // RH-100 (lib/avisos/categorias)
   titulo: string;
   conteudo: string;
   prioridade?: string | null;
@@ -125,7 +126,7 @@ export function htmlComunicado(d: DadosComunicado): string {
     <img src="${escaparHtml(d.logoUrl)}" alt="Nova Tratores">
     <div class="dep"><b contenteditable="true">${escaparHtml(setor)}</b><small>Documento Interno</small></div>
   </div>
-  <div class="kicker">${kicker}</div>
+  <div class="kicker">${kicker}${d.codigo ? ` · Nº ${escaparHtml(d.codigo)}` : ''}</div>
   <h1 contenteditable="true">${escaparHtml(d.titulo)}</h1>
   <hr class="sep">
   <div class="corpo" contenteditable="true">

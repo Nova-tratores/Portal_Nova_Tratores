@@ -20,14 +20,16 @@
       "WebFetch(domain:ajuda.omie.com.br)",
       "WebFetch(domain:developer.omie.com.br)",
       "Bash(grep -n \"} from 'lucide-react'\\\\|const \\\\[tarefaSelecionada\\\\|^  \\)\\\\s*$\\\\|^}\" src/app/\\\\\\(portal\\\\\\)/financeiro/home-posvendas/page.js)",
-      "Bash(grep -n \"} from 'lucide-react'\\\\|useState\\(null\\)\\\\|^  \\)\\\\s*$\\\\|^}\" src/app/\\\\\\(portal\\\\\\)/financeiro/kanban/page.js)"
+      "Bash(grep -n \"} from 'lucide-react'\\\\|useState\\(null\\)\\\\|^  \\)\\\\s*$\\\\|^}\" src/app/\\\\\\(portal\\\\\\)/financeiro/kanban/page.js)",
+      "PowerShell(npx tsc --noEmit 2>&1)"
     ],
     "additionalDirectories": [
       "C:\\projetos\\vendas-pwa\\src\\pages",
       "C:\\projetos\\vendas-pwa\\src\\hooks",
       "c:\\projetos\\mecanicos\\src\\app\\(tecnico)\\opa",
       "c:\\projetos\\mecanicos\\src\\app\\(tecnico)",
-      "c:\\projetos\\mecanicos\\src\\hooks"
+      "c:\\projetos\\mecanicos\\src\\hooks",
+      "C:\\Users\\hhenr\\Projetos\\Github\\Appnovat\\_nt-sort\\src\\app\\(portal)\\estoque\\cruzamento-familia"
     ]
   }
 }

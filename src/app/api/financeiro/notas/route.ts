@@ -1,5 +1,5 @@
 // Lista unificada de notas fiscais (entrada + saída) do cache + cobertura + TOTAL dos filtros.
-// Permissão: financeiro:notas (ou módulo financeiro inteiro / admin).
+// Permissão: financeiro:notas (ou módulo financeiro inteiro / admin). O TOTAL só com financeiro:notas-total.
 // Filtros: abas/período/busca (`q` + `campo`) + filtros do cabeçalho (f_cat, f_num, f_parte,
 // f_ped, f_maq, f_vmin, f_vmax, situacao) — regras em lib/notas/filtros-relatorios.ts.
 // Migrations opcionais (vínculos, categoria, numero_n) ausentes: a consulta cai para o que existe.
@@ -41,9 +41,12 @@ export async function GET(req: NextRequest) {
     const total = res.count || 0;
 
     // Total dos filtros (todas as páginas): soma o valor de cada nota do filtro.
+    // Só para quem tem financeiro:notas-total (explícita, 04/12/2026) — sem ela nem é calculado.
+    const podeTotal = permite(guarda.user.modulos, guarda.user.isAdmin, 'financeiro', 'notas-total');
     let soma = null;
     let somaErro: string | null = null;
-    if (total <= TETO_SOMA) {
+    if (!podeTotal) { /* sem permissão: não calcula nem manda */ }
+    else if (total <= TETO_SOMA) {
       try {
         const todas = total <= POR_PAGINA && pagina === 1
           ? { linhas: (res.data || []) as LinhaSoma[] }
@@ -69,6 +72,7 @@ export async function GET(req: NextRequest) {
       ultimaRodada: rodada,
       podeIndexar: guarda.user.isAdmin,
       podeEntrada,
+      podeTotal,
       podeRelatorios: permite(guarda.user.modulos, guarda.user.isAdmin, 'financeiro', 'notas-relatorios'),
       campo: p.campo,
       ordem: p.ordem,

@@ -1,173 +1,264 @@
-// Sincroniza o LIVRO-RAZÃO de estoque da Omie (MovimentoEstoque) para a tabela
-// `estoque_movimentos`. Cada movimento carrega CMC antes/depois, então o efeito no
-// VALOR do estoque é exato e a soma FECHA a variação, decomposta por tipo (bucket).
-// É a fonte da aba Reconciliação (substitui o snapshot, que não fechava).
+// Sincroniza o LIVRO-RAZÃO de estoque da Omie para `estoque_movimentos`, por PERÍODO.
 //
-// A chamada MovimentoEstoque NÃO aceita paginação (nPagina é rejeitado) e devolve o
-// período inteiro numa resposta — validado com >150 movimentos num único retorno.
-// Por isso NÃO usamos obterMovimentosProduto/paginarOmie aqui.
-import { createHash } from 'node:crypto';
+// Desde 04/12/2026 usa ListarMovimentoEstoque (/estoque/consulta/): todos os produtos de um
+// período, páginas de 100. Antes era MovimentoEstoque, uma chamada POR PRODUTO (~11.700).
+// Testado na CASTRO: novembro/2026 = 216 movimentos em 3 páginas, 215 iguais ao que já
+// tínhamos (as diferenças eram desatualizações do método antigo).
+//
+// ⚠️ A Omie CORTA a janela em ~2 meses a partir da data inicial SEM AVISAR (o total
+// anunciado já vem cortado). Toda janela é quebrada em meses (`mesesDaJanela`).
+//
+// Cada mês baixado SUBSTITUI o mês no banco (função estoque_mov_substituir_janela:
+// upsert do que mudou + apaga o que não veio + refaz CMC anterior/efeito), com a trava
+// `travaJanela` contra resposta incompleta. Regras puras em movimentos-regras.ts.
 import { supabase } from './supabase';
-import { omieRequest } from './omie';
+import { omieRequest, OmieBloqueioError } from './omie';
 import { type Conta } from './conta';
+import {
+  classificarBucket, linhaDoListar, mesesDaJanela, travaJanela, hojeBR, somarDiasISO,
+  ehRespostaSemMovimento, type LinhaListar,
+} from './movimentos-regras';
 
-const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-const contaLow = (c: Conta): string => String(c).toLowerCase();
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export { classificarBucket };
 
+const contaLow = (c: Conta | string): string => String(c).toLowerCase();
 const TBL = 'estoque_movimentos';
-const TBL_SYNC = 'estoque_movimentos_sync';
+const TBL_ESTADO = 'estoque_movimentos_estado';
+const POR_PAGINA = 100;
 
-// ---- Taxonomia de origem → bucket auditável da Reconciliação -----------------
-// Vistos no razão de peças NOVA: COM(compra) VEN(venda) AJU(ajuste manual)
-// REM(remessa/demonstração) CTR(frete) DVP(devolução venda) DCP(devolução compra)
-// RRE(nota de entrada). Fallback por descrição + 'outro'.
-export function classificarBucket(cod: string, des: string): string {
-  const c = String(cod || '').toUpperCase();
-  const mapa: Record<string, string> = {
-    COM: 'compra', VEN: 'venda', AJU: 'ajuste', REM: 'remessa', CTR: 'frete',
-    DVP: 'devolucao_venda', DCP: 'devolucao_compra', RRE: 'entrada_nf',
-  };
-  if (mapa[c]) return mapa[c];
-  const d = String(des || '').toLowerCase();
-  if (/devolu/.test(d)) return /fornecedor|compra/.test(d) ? 'devolucao_compra' : 'devolucao_venda';
-  if (/compra/.test(d)) return 'compra';
-  if (/venda/.test(d)) return 'venda';
-  if (/remessa|demonstra|consigna/.test(d)) return 'remessa';
-  if (/transporte|frete|conhecimento/.test(d)) return 'frete';
-  if (/ajuste|manual|invent/.test(d)) return 'ajuste';
-  if (/entrada/.test(d)) return 'entrada_nf';
-  return 'outro';
+export class MigracaoFaltandoError extends Error {
+  constructor() { super('falta aplicar sql/estoque-movimentos-completo.sql'); }
 }
+const faltaMigration = (msg: string) => /estoque_mov_substituir_janela|estoque_movimentos_estado|column|schema cache|does not exist|PGRST20/i.test(msg);
 
-// Extrai os 4 estados do movPeriodo (anterior/entrada/saída/atual). Igual ao
-// parseMovPeriodo de ajustes/omie.ts, mas local (sem depender da paginação de lá).
-function parseMovPeriodo(arr: unknown): { cmcAnterior: number; qtdeAnterior: number; entradaCMC: number; qtdeEntrada: number; qtdeSaida: number; cmcAtual: number; qtdeAtual: number } {
-  const o = { cmcAnterior: 0, qtdeAnterior: 0, entradaCMC: 0, qtdeEntrada: 0, qtdeSaida: 0, cmcAtual: 0, qtdeAtual: 0 };
-  if (!Array.isArray(arr)) return o;
-  for (const e of arr as Array<Record<string, unknown>>) {
-    const t = String((e && e.tipo) || '').toLowerCase();
-    const c = num(e && e.cmcUnitario), q = num(e && e.qtde);
-    if (t.includes('anterior')) { o.cmcAnterior = c; o.qtdeAnterior = q; }
-    else if (t.includes('entrada')) { o.entradaCMC = c; o.qtdeEntrada = q; }
-    else if (t.includes('sa') && (t.includes('da') || t.includes('ída') || t.includes('ida'))) { o.qtdeSaida = q; }
-    else if (t.includes('atual')) { o.cmcAtual = c; o.qtdeAtual = q; }
-  }
-  return o;
-}
+const isoParaBR = (iso: string) => iso.split('-').reverse().join('/');
 
-function parseDataBR(d: string): { iso: string; ano: number; mes: number } | null {
-  const m = String(d || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
-  if (!m) return null;
-  return { iso: `${m[3]}-${m[2]}-${m[1]}`, ano: +m[3], mes: +m[2] };
-}
-
-interface RazaoRow { mov_hash: string; conta_omie: string; codigo_produto: number; familia: string | null; grupo: string; data: string; ano: number; mes: number; cod_origem: string; des_origem: string; num_doc: string; qtde_anterior: number; cmc_anterior: number; qtde_atual: number; cmc_atual: number; qtde_entrada: number; qtde_saida: number; efeito: number; bucket: string; cancelado: boolean }
-
-/** Puxa o razão de UM produto na janela e faz upsert em estoque_movimentos. */
-export async function sincronizarMovimentosProduto(
-  conta: Conta, codigoProduto: number, familia: string | null, grupo: string, dataDeBR: string, dataAteBR: string,
-): Promise<number> {
-  let data: Record<string, unknown>;
-  try {
-    data = await omieRequest<Record<string, unknown>>('/estoque/consulta/', 'MovimentoEstoque',
-      { id_prod: Number(codigoProduto), dataInicial: dataDeBR, dataFinal: dataAteBR }, { conta, retries: 3, maxWaitMs: 60_000 });
-  } catch (e) {
-    const msg = String((e as Error).message || '');
-    if (/n[aã]o existem movimenta|sem movimenta|registros/i.test(msg)) data = { movProduto: [] };
-    else throw e;
-  }
-  const lista = (data.movProduto || data.movimentos || data.movEstoque || data.lista || []) as Array<Record<string, unknown>>;
-  const rows: RazaoRow[] = [];
-  for (const m of lista) {
-    const dt = parseDataBR(String(m.dtMov || m.data || ''));
-    if (!dt) continue;
-    const mp = parseMovPeriodo(m.movPeriodo);
-    const cod = String(m.codOrigem || m.cCodOrigem || '').toUpperCase();
-    const des = String(m.desOrigem || m.cDesOrigem || m.descricao || '');
-    const numDoc = String(m.numDoc || m.cNumDoc || m.docFiscal || '');
-    const cancelado = m.cancelamento === 'S';
-    const efeito = mp.qtdeAtual * mp.cmcAtual - mp.qtdeAnterior * mp.cmcAnterior;
-    const mov_hash = createHash('sha1')
-      .update([contaLow(conta), codigoProduto, dt.iso, cod, numDoc, mp.qtdeEntrada, mp.qtdeSaida, mp.cmcAnterior, mp.cmcAtual, mp.qtdeAnterior, mp.qtdeAtual].join('|'))
-      .digest('hex');
-    rows.push({
-      mov_hash, conta_omie: contaLow(conta), codigo_produto: Number(codigoProduto), familia, grupo,
-      data: dt.iso, ano: dt.ano, mes: dt.mes, cod_origem: cod, des_origem: des, num_doc: numDoc,
-      qtde_anterior: mp.qtdeAnterior, cmc_anterior: mp.cmcAnterior, qtde_atual: mp.qtdeAtual, cmc_atual: mp.cmcAtual,
-      qtde_entrada: mp.qtdeEntrada, qtde_saida: mp.qtdeSaida, efeito, bucket: classificarBucket(cod, des), cancelado,
-    });
-  }
-  if (rows.length) {
-    for (let i = 0; i < rows.length; i += 500) {
-      const { error } = await supabase.from(TBL).upsert(rows.slice(i, i + 500), { onConflict: 'mov_hash' });
-      if (error) throw new Error(error.message);
-    }
-  }
-  await supabase.from(TBL_SYNC).upsert(
-    { conta_omie: contaLow(conta), codigo_produto: Number(codigoProduto), ultima_data: parseDataBR(dataAteBR)?.iso ?? null, movimentos: rows.length, sincronizado_em: new Date().toISOString() },
-    { onConflict: 'conta_omie,codigo_produto' });
-  return rows.length;
-}
-
-/** Lista produtos de um grupo (por família) da conta, com paginação do PostgREST.
- *  Peça = família contém "peça"; Máquina = as demais (fora #N/D/Kit/Ativo). */
-async function listarProdutos(conta: Conta, grupo: 'peca' | 'maquina'): Promise<Array<{ codigo_produto: number; familia: string }>> {
-  const out: Array<{ codigo_produto: number; familia: string }> = [];
-  let offset = 0;
-  for (;;) {
-    let q = supabase.from('produtos').select('codigo_produto,familia_nome').eq('conta_omie', contaLow(conta));
-    q = grupo === 'peca' ? q.ilike('familia_nome', '%peça%') : q.not('familia_nome', 'ilike', '%peça%');
-    const { data, error } = await q.range(offset, offset + 999);
-    if (error) throw new Error(error.message);
-    const lote = (data || []) as Array<{ codigo_produto: number; familia_nome: string }>;
-    for (const p of lote) out.push({ codigo_produto: Number(p.codigo_produto), familia: p.familia_nome });
-    if (lote.length < 1000) break;
-    offset += 1000;
+/** Família de cada produto da conta (uma leitura por rodada). */
+async function mapaFamilias(conta: Conta): Promise<Map<number, string | null>> {
+  const out = new Map<number, string | null>();
+  for (let off = 0; ; off += 1000) {
+    const { data, error } = await supabase.from('produtos').select('codigo_produto,familia_nome')
+      .eq('conta_omie', contaLow(conta)).order('codigo_produto').range(off, off + 999);
+    if (error) throw new Error(`produtos: ${error.message}`);
+    for (const p of (data || []) as Array<{ codigo_produto: number; familia_nome: string | null }>) out.set(Number(p.codigo_produto), p.familia_nome);
+    if (!data || data.length < 1000) break;
   }
   return out;
 }
 
-/**
- * Sincroniza um LOTE de produtos de um grupo ainda não sincronizados (backfill
- * resumível via estoque_movimentos_sync). Retorna progresso p/ o chamador loopar.
- */
-export async function sincronizarLote(
-  conta: Conta, opts: { grupo: 'peca' | 'maquina'; dataDeBR: string; dataAteBR: string; batch?: number; sleepMs?: number },
-): Promise<{ feitos: number; restantes: number; totalGrupo: number; movimentos: number }> {
-  const batch = opts.batch ?? 60;
-  const sleepMs = opts.sleepMs ?? 900;
-  const produtos = await listarProdutos(conta, opts.grupo);
-  // já sincronizados
-  const feitosSet = new Set<number>();
-  {
-    let offset = 0;
-    for (;;) {
-      const { data } = await supabase.from(TBL_SYNC).select('codigo_produto').eq('conta_omie', contaLow(conta)).range(offset, offset + 999);
-      const lote = (data || []) as Array<{ codigo_produto: number }>;
-      lote.forEach((r) => feitosSet.add(Number(r.codigo_produto)));
-      if (lote.length < 1000) break;
-      offset += 1000;
+/** Baixa UM mês (ou pedaço de mês) da conta, todas as páginas. */
+export async function baixarMes(conta: Conta, deISO: string, ateISO: string): Promise<{ lista: Array<Record<string, unknown>>; total: number }> {
+  const lista: Array<Record<string, unknown>> = [];
+  let total = 0;
+  for (let pagina = 1; ; pagina++) {
+    let data: Record<string, unknown>;
+    try {
+      data = await omieRequest<Record<string, unknown>>('/estoque/consulta/', 'ListarMovimentoEstoque', {
+        nPagina: pagina, nRegPorPagina: POR_PAGINA,
+        dDtInicial: isoParaBR(deISO), dDtFinal: isoParaBR(ateISO), lista_local_estoque: 'TODOS',
+      }, { conta, retries: 2, maxWaitMs: 60_000, prioridade: 'pesado' });
+    } catch (e) {
+      // "Não existem registros para a página [1]" = mês sem movimento
+      if (pagina === 1 && ehRespostaSemMovimento(String((e as Error).message || ''))) return { lista: [], total: 0 };
+      throw e;
+    }
+    if (data.faultstring) {
+      if (pagina === 1 && ehRespostaSemMovimento(String(data.faultstring))) return { lista: [], total: 0 };
+      throw new Error(String(data.faultstring));
+    }
+    const itens = (data.movProdutoListar || []) as Array<Record<string, unknown>>;
+    lista.push(...itens);
+    total = Number(data.nTotRegistros) || lista.length;
+    const paginas = Number(data.nTotPaginas) || 1;
+    if (pagina >= paginas || itens.length === 0) break;
+  }
+  return { lista, total };
+}
+
+async function contarNoBanco(conta: Conta, deISO: string, ateISO: string): Promise<number> {
+  const { count, error } = await supabase.from(TBL).select('mov_hash', { count: 'exact', head: true })
+    .eq('conta_omie', contaLow(conta)).gte('data', deISO).lte('data', ateISO);
+  if (error) throw new Error(error.message);
+  return count || 0;
+}
+
+export interface ResultadoMes {
+  de: string; ate: string; recebidos: number; inseridos: number; atualizados: number; apagados: number;
+  recusado?: string;
+}
+
+/** Baixa um mês e substitui no banco. `gravar:false` = só simula (não escreve nada). */
+export async function sincronizarMes(
+  conta: Conta, deISO: string, ateISO: string,
+  opts: { familias?: Map<number, string | null>; gravar?: boolean; ignorarTrava?: boolean } = {},
+): Promise<ResultadoMes & { linhas?: LinhaListar[] }> {
+  const familias = opts.familias ?? await mapaFamilias(conta);
+  const { lista, total } = await baixarMes(conta, deISO, ateISO);
+  const linhas = lista.map((m) => linhaDoListar(String(conta), m, (id) => familias.get(id) ?? null)).filter((x): x is LinhaListar => !!x);
+  const noBanco = await contarNoBanco(conta, deISO, ateISO);
+  const recusa = opts.ignorarTrava ? null : travaJanela({ baixados: lista.length, totalOmie: total, noBanco, novos: linhas.length });
+  const base = { de: deISO, ate: ateISO, recebidos: linhas.length, inseridos: 0, atualizados: 0, apagados: 0 };
+  if (recusa) {
+    if (opts.gravar !== false) await registrarSuspeita(conta, `${deISO}..${ateISO}: ${recusa}`);
+    return { ...base, recusado: recusa, linhas: opts.gravar === false ? linhas : undefined };
+  }
+  if (opts.gravar === false) return { ...base, linhas };
+  const { data, error } = await supabase.rpc('estoque_mov_substituir_janela', {
+    p_conta: contaLow(conta), p_de: deISO, p_ate: ateISO, p_linhas: linhas,
+  });
+  if (error) {
+    if (faltaMigration(error.message)) throw new MigracaoFaltandoError();
+    throw new Error(error.message);
+  }
+  const r = (data || {}) as { inseridos?: number; atualizados?: number; apagados?: number };
+  return { ...base, inseridos: r.inseridos || 0, atualizados: r.atualizados || 0, apagados: r.apagados || 0 };
+}
+
+export interface ResultadoJanela {
+  conta: Conta; meses: number; recebidos: number; inseridos: number; atualizados: number; apagados: number;
+  recusados: string[]; parouEm?: string; erro?: string;
+}
+
+/** Sincroniza [de, ate] da conta, mês a mês (mais recente primeiro). Erro da Omie para a rodada. */
+export async function sincronizarJanela(
+  conta: Conta, deISO: string, ateISO: string, opts: { maxMs?: number; gravar?: boolean; ordemDesc?: boolean } = {},
+): Promise<ResultadoJanela> {
+  const t0 = Date.now();
+  const familias = await mapaFamilias(conta);
+  const meses = mesesDaJanela(deISO, ateISO);
+  if (opts.ordemDesc !== false) meses.reverse();
+  const out: ResultadoJanela = { conta, meses: 0, recebidos: 0, inseridos: 0, atualizados: 0, apagados: 0, recusados: [] };
+  for (const m of meses) {
+    if (opts.maxMs && Date.now() - t0 > opts.maxMs) { out.parouEm = m.de; break; }
+    try {
+      const r = await sincronizarMes(conta, m.de, m.ate, { familias, gravar: opts.gravar });
+      out.meses++; out.recebidos += r.recebidos; out.inseridos += r.inseridos; out.atualizados += r.atualizados; out.apagados += r.apagados;
+      if (r.recusado) out.recusados.push(`${m.de.slice(0, 7)}: ${r.recusado}`);
+    } catch (e) {
+      if (e instanceof MigracaoFaltandoError) throw e;
+      out.erro = (e instanceof OmieBloqueioError ? 'Omie bloqueada: ' : '') + (e as Error).message;
+      out.parouEm = m.de;
+      if (opts.gravar !== false) await marcarEstado(conta, { ultimo_erro: `${m.de}: ${out.erro}`.slice(0, 400) }).catch(() => null);
+      break; // Omie com problema: não insiste nos outros meses nesta rodada
     }
   }
-  const faltam = produtos.filter((p) => !feitosSet.has(p.codigo_produto));
-  const alvo = faltam.slice(0, batch);
-  let movimentos = 0;
-  for (const p of alvo) {
-    try { movimentos += await sincronizarMovimentosProduto(conta, p.codigo_produto, p.familia, opts.grupo, opts.dataDeBR, opts.dataAteBR); }
-    catch (e) { console.error(`[mov-sync ${conta} ${p.codigo_produto}] ${(e as Error).message}`); }
-    await sleep(sleepMs);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Estado por conta
+// ---------------------------------------------------------------------------
+export interface EstadoMovimentos {
+  recente_em: string | null; noite_em: string | null; completo_inicio: string | null;
+  completo_mes: string | null; completo_em: string | null; ultimo_erro: string | null;
+}
+
+export async function lerEstado(conta: Conta | string): Promise<EstadoMovimentos | null> {
+  const { data, error } = await supabase.from(TBL_ESTADO)
+    .select('recente_em,noite_em,completo_inicio,completo_mes,completo_em,ultimo_erro')
+    .eq('conta_omie', contaLow(conta)).maybeSingle();
+  if (error) {
+    if (faltaMigration(error.message)) throw new MigracaoFaltandoError();
+    throw new Error(error.message);
   }
-  return { feitos: alvo.length, restantes: faltam.length - alvo.length, totalGrupo: produtos.length, movimentos };
+  return (data as EstadoMovimentos | null) ?? null;
 }
 
-function dataBR(d: Date): string {
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+async function marcarEstado(conta: Conta, campos: Record<string, unknown>): Promise<void> {
+  const { error } = await supabase.from(TBL_ESTADO).upsert(
+    { conta_omie: contaLow(conta), ...campos, atualizado_em: new Date().toISOString() }, { onConflict: 'conta_omie' });
+  if (error && faltaMigration(error.message)) throw new MigracaoFaltandoError();
 }
 
-/** Meses (no horário de Brasília) que a janela dos últimos `dias` toca, do mais recente ao mais antigo.
- *  O servidor roda em UTC: às 21:00 de Brasília do dia 31 ele já está no dia 1º — olhar só o
- *  "mês corrente" deixava de fora o fim do mês anterior (01/11/2026: 0 peças por 3 noites). */
+async function registrarSuspeita(conta: Conta, texto: string): Promise<void> {
+  try {
+    const { data } = await supabase.from(TBL_ESTADO).select('suspeitas').eq('conta_omie', contaLow(conta)).maybeSingle();
+    const atual = (data as { suspeitas?: unknown } | null)?.suspeitas;
+    const lista = Array.isArray(atual) ? atual : [];
+    await marcarEstado(conta, { suspeitas: [{ em: new Date().toISOString(), texto }, ...lista].slice(0, 30) });
+  } catch { /* só registro */ }
+}
+
+// ---------------------------------------------------------------------------
+// Os três ritmos
+// ---------------------------------------------------------------------------
+
+/** Últimos `dias` (padrão 3): a cada 15 min e ao chegar aviso da Omie. */
+export async function sincronizarRecentes(conta: Conta, dias = 3): Promise<ResultadoJanela> {
+  const ate = hojeBR();
+  const r = await sincronizarJanela(conta, somarDiasISO(ate, -(dias - 1)), ate);
+  if (!r.erro && !r.recusados.length) await marcarEstado(conta, { recente_em: new Date().toISOString(), ultimo_erro: null });
+  return r;
+}
+
+/** Últimos `dias` (padrão 120), mês a mês: retroativos, exclusões, CMC recalculado. */
+export async function sincronizarNoite(conta: Conta, dias = 120, maxMs?: number): Promise<ResultadoJanela> {
+  const ate = hojeBR();
+  const r = await sincronizarJanela(conta, somarDiasISO(ate, -dias), ate, { maxMs });
+  if (!r.erro && !r.parouEm) {
+    const agora = new Date().toISOString();
+    await marcarEstado(conta, { noite_em: agora, recente_em: agora, ultimo_erro: null });
+  }
+  return r;
+}
+
+/** 1º dia do mês seguinte ao de `iso`. */
+function mesSeguinte(iso: string): string {
+  const [y, m] = iso.slice(0, 7).split('-').map(Number);
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+}
+
+/**
+ * Histórico inteiro desde `desdeISO`, do mês mais ANTIGO para o mais novo, retomável:
+ * `completo_mes` guarda o último mês feito na passada em curso.
+ */
+export async function sincronizarCompleto(conta: Conta, desdeISO: string, maxMs: number): Promise<ResultadoJanela & { terminou: boolean; proximoMes: string | null }> {
+  const est = await lerEstado(conta);
+  const emCurso = !!est?.completo_inicio && (!est.completo_em || est.completo_inicio > est.completo_em);
+  if (!emCurso) await marcarEstado(conta, { completo_inicio: new Date().toISOString(), completo_mes: null });
+  const ate = hojeBR();
+  let desde = emCurso && est?.completo_mes ? mesSeguinte(est.completo_mes) : desdeISO;
+  if (desde > ate) desde = ate;
+  const t0 = Date.now();
+  const familias = await mapaFamilias(conta);
+  const out: ResultadoJanela & { terminou: boolean; proximoMes: string | null } = {
+    conta, meses: 0, recebidos: 0, inseridos: 0, atualizados: 0, apagados: 0, recusados: [], terminou: false, proximoMes: null,
+  };
+  for (const m of mesesDaJanela(desde, ate)) {
+    if (Date.now() - t0 > maxMs) { out.proximoMes = m.de; break; }
+    try {
+      const r = await sincronizarMes(conta, m.de, m.ate, { familias });
+      out.meses++; out.recebidos += r.recebidos; out.inseridos += r.inseridos; out.atualizados += r.atualizados; out.apagados += r.apagados;
+      if (r.recusado) out.recusados.push(`${m.de.slice(0, 7)}: ${r.recusado}`);
+      await marcarEstado(conta, { completo_mes: m.de.slice(0, 8) + '01' });
+    } catch (e) {
+      if (e instanceof MigracaoFaltandoError) throw e;
+      out.erro = (e as Error).message; out.proximoMes = m.de;
+      await marcarEstado(conta, { ultimo_erro: `${m.de}: ${out.erro}`.slice(0, 400) }).catch(() => null);
+      break;
+    }
+  }
+  if (!out.erro && !out.proximoMes) {
+    out.terminou = true;
+    await marcarEstado(conta, { completo_em: new Date().toISOString(), ultimo_erro: null });
+  }
+  return out;
+}
+
+export function resumoJanela(r: ResultadoJanela): string {
+  const partes = [`${r.meses} mês(es)`, `${r.recebidos} movimentos`];
+  const mud = [r.inseridos && `+${r.inseridos}`, r.atualizados && `~${r.atualizados}`, r.apagados && `−${r.apagados}`].filter(Boolean);
+  partes.push(mud.length ? mud.join(' ') : 'sem mudança');
+  if (r.recusados.length) partes.push(`${r.recusados.length} recusado(s): ${r.recusados[0]}`);
+  if (r.erro) partes.push(`erro: ${r.erro}`);
+  return `${r.conta} ${partes.join(' · ')}`;
+}
+
+// ---------------------------------------------------------------------------
+// Compatibilidade (rotas antigas /api/estoque/movimentos/cron e /sync)
+// ---------------------------------------------------------------------------
+
+/** Meses (no horário de Brasília) que a janela dos últimos `dias` toca, do mais recente ao mais antigo. */
 export function mesesRecentes(agora: Date, dias = 7): Array<{ mes: number; ano: number }> {
   const out: Array<{ mes: number; ano: number }> = [];
   const brt = agora.getTime() - 3 * 3600_000;
@@ -179,75 +270,22 @@ export function mesesRecentes(agora: Date, dias = 7): Array<{ mes: number; ano: 
   return out;
 }
 
-/** Produtos (peça) com movimento nos meses que os últimos 7 dias tocam — o conjunto que muda no dia a dia:
- *  vendidos (vendas_itens) ∪ comprados (notas_entrada) ∪ já com movimento no razão. */
-async function ativosRecentes(conta: Conta, grupo: 'peca' | 'maquina'): Promise<Set<number>> {
-  const grupoSet = new Set((await listarProdutos(conta, grupo)).map((p) => p.codigo_produto));
-  const ativos = new Set<number>();
-  const add = (c: unknown) => { const n = Number(c); if (grupoSet.has(n)) ativos.add(n); };
-  for (const { mes, ano } of mesesRecentes(new Date())) {
-    // vendas do mês (ATENÇÃO: vendas_itens/notas_entrada usam conta_omie MAIÚSCULO,
-    // ao contrário de produtos/estoque_movimentos que usam minúsculo).
-    for (let off = 0; ; off += 1000) {
-      const { data } = await supabase.from('vendas_itens').select('codigo_produto').eq('conta_omie', String(conta)).eq('ano', ano).eq('mes', mes).range(off, off + 999);
-      const lote = (data || []) as Array<{ codigo_produto: unknown }>;
-      lote.forEach((r) => add(r.codigo_produto));
-      if (lote.length < 1000) break;
-    }
-    // compras do mês (notas_entrada: itens[].nfProdInt.nCodProd)
-    for (let off = 0; ; off += 500) {
-      const { data } = await supabase.from('notas_entrada').select('itens').eq('conta_omie', String(conta)).eq('mes', mes).eq('ano', ano).range(off, off + 499);
-      const lote = (data || []) as Array<{ itens: unknown }>;
-      for (const n of lote) {
-        const itens = Array.isArray(n.itens) ? (n.itens as Array<Record<string, unknown>>) : [];
-        for (const it of itens) add((it.nfProdInt as Record<string, unknown> | undefined)?.nCodProd);
-      }
-      if (lote.length < 500) break;
-    }
-    // já com movimento no razão neste mês
-    for (let off = 0; ; off += 1000) {
-      const { data } = await supabase.from(TBL).select('codigo_produto').eq('conta_omie', contaLow(conta)).eq('grupo', grupo).eq('ano', ano).eq('mes', mes).range(off, off + 999);
-      const lote = (data || []) as Array<{ codigo_produto: unknown }>;
-      lote.forEach((r) => ativos.add(Number(r.codigo_produto)));
-      if (lote.length < 1000) break;
-    }
-  }
-  return ativos;
+/** Antes: produto a produto. Agora: a janela recente da conta (mesmo papel da rota de reserva). */
+export async function sincronizarIncremental(
+  conta: Conta, opts: { janelaDias?: number; maxMs?: number; grupo?: string } = {},
+): Promise<{ conta: Conta; grupo: string; candidatos: number; feitos: number; movimentos: number; restantes: number; segundos: number }> {
+  const t0 = Date.now();
+  const r = await sincronizarNoite(conta, opts.janelaDias ?? 60, opts.maxMs);
+  if (r.erro) throw new Error(r.erro);
+  return { conta, grupo: 'todos', candidatos: r.meses, feitos: r.meses, movimentos: r.recebidos, restantes: r.parouEm ? 1 : 0, segundos: Math.round((Date.now() - t0) / 1000) };
 }
 
-/**
- * Sync INCREMENTAL (cron diário): re-puxa a janela recente dos produtos com movimento
- * no mês (e no anterior, na 1ª semana), dos mais DESATUALIZADOS primeiro (round-robin via sincronizado_em), até o
- * tempo acabar. Idempotente (upsert por mov_hash). Se não terminar num dia, o próximo
- * continua de onde parou.
- */
-export async function sincronizarIncremental(
-  conta: Conta, opts: { grupo?: 'peca' | 'maquina'; janelaDias?: number; maxMs?: number } = {},
-): Promise<{ conta: Conta; grupo: string; candidatos: number; feitos: number; movimentos: number; restantes: number; segundos: number }> {
-  const grupo = opts.grupo ?? 'peca';
-  const janelaDias = opts.janelaDias ?? 60;
-  const maxMs = opts.maxMs ?? 13 * 60 * 1000;
-  const t0 = Date.now();
-  const hoje = new Date();
-  const desde = new Date(hoje.getTime() - janelaDias * 86400_000);
-  const ativos = [...await ativosRecentes(conta, grupo)];
-  // família por código (p/ gravar) e ordem por desatualizado (sincronizado_em asc).
-  const famPor = new Map((await listarProdutos(conta, grupo)).map((p) => [p.codigo_produto, p.familia]));
-  const staleMap = new Map<number, string>();
-  for (let off = 0; ; off += 1000) {
-    const { data } = await supabase.from(TBL_SYNC).select('codigo_produto,sincronizado_em').eq('conta_omie', contaLow(conta)).range(off, off + 999);
-    const lote = (data || []) as Array<{ codigo_produto: number; sincronizado_em: string }>;
-    lote.forEach((r) => staleMap.set(Number(r.codigo_produto), r.sincronizado_em));
-    if (lote.length < 1000) break;
-  }
-  ativos.sort((a, b) => (staleMap.get(a) || '').localeCompare(staleMap.get(b) || '')); // vazio (novo) primeiro
-  let feitos = 0, movimentos = 0;
-  for (const cod of ativos) {
-    if (Date.now() - t0 > maxMs) break;
-    try { movimentos += await sincronizarMovimentosProduto(conta, cod, famPor.get(cod) ?? null, grupo, dataBR(desde), dataBR(hoje)); }
-    catch (e) { console.error(`[mov-incremental ${conta} ${cod}] ${(e as Error).message}`); }
-    feitos++;
-    await sleep(900);
-  }
-  return { conta, grupo, candidatos: ativos.length, feitos, movimentos, restantes: ativos.length - feitos, segundos: Math.round((Date.now() - t0) / 1000) };
+/** Backfill manual (rota /api/estoque/movimentos/sync): a janela pedida, mês a mês. */
+export async function sincronizarLote(
+  conta: Conta, opts: { dataDeBR: string; dataAteBR: string; grupo?: string; batch?: number },
+): Promise<{ feitos: number; restantes: number; totalGrupo: number; movimentos: number }> {
+  const iso = (br: string) => br.split('/').reverse().join('-');
+  const r = await sincronizarJanela(conta, iso(opts.dataDeBR), iso(opts.dataAteBR), { maxMs: 4 * 60_000, ordemDesc: false });
+  if (r.erro) throw new Error(r.erro);
+  return { feitos: r.meses, restantes: r.parouEm ? 1 : 0, totalGrupo: mesesDaJanela(iso(opts.dataDeBR), iso(opts.dataAteBR)).length, movimentos: r.recebidos };
 }

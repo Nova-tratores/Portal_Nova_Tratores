@@ -133,3 +133,7 @@ a.inv-card:hover, button.inv-card:hover { box-shadow: var(--shadow-1); transform
   .inv-card, .inv-barra > i, .inv-guia { transition: none; }
 }
 .inv-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* foto da plaqueta obrigatória */
+.inv-falta-foto { font-size: var(--fs-xs); color: var(--c-danger); font-weight: 600; white-space: nowrap; }
+@media (max-width: 760px) { .inv-so-pc-inline { display: none; } }

@@ -76,7 +76,7 @@ export default function ProgramadosTela() {
   const carregar = useCallback(async () => {
     setErro('');
     try {
-      const m = await api<{ rodadas: RodadaLista[]; pessoas: PessoasMapa }>('/api/ajustes/inventario/rodadas?minhas=1');
+      const m = await api<{ rodadas: RodadaLista[]; pessoas: PessoasMapa }>('/api/ajustes/inventario/rodadas?participo=1');
       setMinhas(m.rodadas); setPessoasMinhas(m.pessoas);
       if (gestor) {
         const [p, r] = await Promise.all([
@@ -103,6 +103,9 @@ export default function ProgramadosTela() {
     } catch (e) { setErro((e as Error).message); }
   }
 
+  const ABERTAS = ['contando', 'com_chefe', 'com_sistema', 'aplicando', 'aplicada_parcial'];
+  const minhaVez = minhas.filter((r) => r.daVez === eu);
+  const acompanhando = minhas.filter((r) => r.daVez !== eu && ABERTAS.includes(r.etapa));
   const visiveis = rodadas.filter((r) => filtro === 'todas' ? true
     : filtro === 'abertas' ? ['contando', 'com_chefe', 'com_sistema', 'aplicando', 'aplicada_parcial'].includes(r.etapa)
       : r.etapa === filtro);
@@ -139,10 +142,17 @@ export default function ProgramadosTela() {
           <>
             <section className="inv-pagina" style={{ padding: 0 }}>
               <h2 className="inv-secao-titulo"><CalendarClock size="1em" /> Para você agora</h2>
-              {minhas.length ? (
-                <div className="inv-grade">{minhas.map((r) => <CartaoRodada key={r.id} r={r} pessoas={pessoasMinhas} eu={eu} />)}</div>
+              {minhaVez.length ? (
+                <div className="inv-grade">{minhaVez.map((r) => <CartaoRodada key={r.id} r={r} pessoas={pessoasMinhas} eu={eu} />)}</div>
               ) : <div className="nt-vazio">Nenhum inventário esperando por você.</div>}
             </section>
+
+            {acompanhando.length > 0 && (
+              <section className="inv-pagina" style={{ padding: 0 }}>
+                <h2 className="inv-secao-titulo">Acompanhando (com outra pessoa agora)</h2>
+                <div className="inv-grade">{acompanhando.map((r) => <CartaoRodada key={r.id} r={r} pessoas={pessoasMinhas} eu={eu} />)}</div>
+              </section>
+            )}
 
             {gestor && (
               <>

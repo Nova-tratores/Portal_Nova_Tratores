@@ -13,6 +13,7 @@ import {
   Calendar, Building2, Globe, Wrench, UserCheck, Printer
 } from 'lucide-react'
 import { htmlComunicado } from '@/lib/avisos/impressao'
+import { CATEGORIAS_AVISO, categoriaAviso, previaCodigo, erroColunaFaltando } from '@/lib/avisos/categorias'
 import { SETORES, montarDestino, lerDestino, rotuloDestino, podeVerAviso as podeVerAvisoRegra } from '@/lib/avisos/destino'
 
 // Público-alvo: 'todos' + as categorias de portal_permissoes + 'tecnicos'
@@ -33,6 +34,8 @@ interface Aviso {
   titulo: string
   conteudo: string
   prioridade: string
+  categoria?: string | null
+  codigo?: string | null
   criado_por: string
   criado_por_nome: string
   ativo: boolean
@@ -80,6 +83,7 @@ export default function AvisosPage() {
   const [titulo, setTitulo] = useState('')
   const [conteudo, setConteudo] = useState('')
   const [prioridade, setPrioridade] = useState('normal')
+  const [categoria, setCategoria] = useState('')          // sigla (RH, FIN…) → código RH-100
   const [destino, setDestino] = useState('todos')        // setor escolhido
   const [soGestor, setSoGestor] = useState(false)        // só o gestor do(s) setor(es)
   const [meusSetoresGestor, setMeusSetoresGestor] = useState<string[]>([])
@@ -215,6 +219,7 @@ export default function AvisosPage() {
   const enviarAviso = async () => {
     if (!podeCriar) return
     if (!titulo.trim() || !conteudo.trim() || !userProfile) return
+    if (!categoria) { alert('Escolha a categoria do aviso.'); return }
     setEnviando(true)
 
     // Agendado? valida a data (tem que ser no futuro).
@@ -226,7 +231,9 @@ export default function AvisosPage() {
     }
 
     // 1) Cria o aviso. Agendado nasce publicado=false (escondido até o cron soltar).
-    const { data: aviso, error } = await supabase.from('portal_avisos').insert({
+    // O código (RH-100…) nasce no banco pelo trigger de sql/avisos-categoria-codigo.sql.
+    const linha: Record<string, unknown> = {
+      categoria,
       titulo: titulo.trim(),
       conteudo: conteudo.trim(),
       prioridade,
@@ -235,9 +242,18 @@ export default function AvisosPage() {
       publicado: !agendado,
       criado_por: userProfile.id,
       criado_por_nome: userProfile.nome || 'Admin',
-    }).select().single()
+    }
+    let { data: aviso, error } = await supabase.from('portal_avisos').insert(linha).select().single()
+    if (error && erroColunaFaltando(error)) {
+      // Migration ainda não aplicada: cria sem categoria/código.
+      delete linha.categoria
+      ;({ data: aviso, error } = await supabase.from('portal_avisos').insert(linha).select().single())
+    }
 
-    if (error || !aviso) { setEnviando(false); return }
+    if (error || !aviso) {
+      alert('Não foi possível criar o aviso' + (error?.message ? `: ${error.message}` : '.'))
+      setEnviando(false); return
+    }
 
     // 2) Upload de anexos
     for (const file of arquivos) {
@@ -266,10 +282,10 @@ export default function AvisosPage() {
     }
 
     // Reset
-    setTitulo(''); setConteudo(''); setPrioridade('normal'); setDestino('todos'); setSoGestor(false)
+    setTitulo(''); setConteudo(''); setPrioridade('normal'); setCategoria(''); setDestino('todos'); setSoGestor(false)
     setAgendar(false); setAgendarData('')
     setArquivos([]); setShowModal(false); setEnviando(false)
-    if (agendado) alert(`Aviso agendado para ${quando!.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Você será avisado quando ele sair.`)
+    if (agendado) alert(`Aviso ${aviso.codigo ? aviso.codigo + ' ' : ''}agendado para ${quando!.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Você será avisado quando ele sair.`)
     carregar()
   }
 
@@ -285,7 +301,17 @@ export default function AvisosPage() {
   const excluirAviso = async (id: string) => {
     if (!podeExcluir) return
     if (!confirm('Tem certeza que deseja excluir este aviso?')) return
-    await supabase.from('portal_avisos').delete().eq('id', id)
+    await excluirNoServidor(id)
+  }
+
+  // Exclui pela rota (service role): portal_avisos não tem política de DELETE,
+  // então apagar direto pelo navegador era recusado calado.
+  const excluirNoServidor = async (id: string) => {
+    const r = await fetchAuth(`/api/avisos/${id}`, { method: 'DELETE' }).catch(() => null)
+    if (!r || !r.ok) {
+      const j = r ? await r.json().catch(() => null) : null
+      alert('Não foi possível excluir o aviso' + (j?.erro ? `: ${j.erro}` : '.'))
+    }
     carregar()
   }
 
@@ -293,7 +319,7 @@ export default function AvisosPage() {
   const imprimirAviso = (a: Aviso) => {
     const { setor } = lerDestino(a.destino)
     const html = htmlComunicado({
-      titulo: a.titulo, conteudo: a.conteudo, prioridade: a.prioridade,
+      codigo: a.codigo, titulo: a.titulo, conteudo: a.conteudo, prioridade: a.prioridade,
       setor: setor === 'todos' || setor === 'tecnicos' ? 'Administração' : destinoLabel(setor),
       data: new Date(a.created_at),
       logoUrl: `${window.location.origin}/Logo_Nova.png`,
@@ -309,8 +335,7 @@ export default function AvisosPage() {
 
   const cancelarAgendado = async (id: string) => {
     if (!confirm('Cancelar este aviso agendado? Ele não será publicado.')) return
-    await supabase.from('portal_avisos').delete().eq('id', id)
-    carregar()
+    await excluirNoServidor(id)
   }
   const fmtQuando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
@@ -453,6 +478,15 @@ export default function AvisosPage() {
 
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5, flexWrap: 'wrap' }}>
+                      {(() => {
+                        const cat = categoriaAviso(aviso.categoria)
+                        if (!cat && !aviso.codigo) return null
+                        return (
+                          <span title={cat ? `Categoria: ${cat.label}` : undefined} style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: cat?.fundo || '#F4F4F5', color: cat?.cor || '#3F3F46', flexShrink: 0, letterSpacing: 0.3, fontVariantNumeric: 'tabular-nums' }}>
+                            {aviso.codigo || cat?.sigla}
+                          </span>
+                        )
+                      })()}
                       <span style={{ fontSize: 15.5, fontWeight: 700, color: '#111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
                         {aviso.titulo}
                       </span>
@@ -600,6 +634,31 @@ export default function AvisosPage() {
               <button onClick={() => setShowModal(false)} style={{ background: '#F0F0F0', border: 'none', cursor: 'pointer', width: 36, height: 36, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <X size={16} color="#555" />
               </button>
+            </div>
+
+            {/* Categoria → código por categoria (RH-100, RH-101…) */}
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ fontSize: 13, fontWeight: 700, color: '#333', display: 'block', marginBottom: 6 }}>
+                Categoria <span style={{ color: '#dc2626' }}>*</span>
+                {categoria && <span style={{ fontWeight: 600, color: '#737373', marginLeft: 8 }}>código: {previaCodigo(categoria)}</span>}
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {CATEGORIAS_AVISO.map(c => {
+                  const on = categoria === c.sigla
+                  return (
+                    <button key={c.sigla} type="button" onClick={() => setCategoria(c.sigla)} aria-pressed={on} style={{
+                      display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', minHeight: 40, borderRadius: 9, fontSize: 13, fontWeight: 600,
+                      border: `1.5px solid ${on ? c.cor : '#E4E4E7'}`, background: on ? c.fundo : '#fff',
+                      color: on ? c.cor : '#666', cursor: 'pointer', transition: 'all .15s',
+                    }}>
+                      <span style={{ fontSize: 11, fontWeight: 800 }}>{c.sigla}</span> {c.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <div style={{ fontSize: 11.5, color: '#737373', marginTop: 6 }}>
+                O número sai na hora de publicar: cada categoria começa em 100 e segue a sequência.
+              </div>
             </div>
 
             {/* Titulo (corretor de ortografia do navegador ligado: spellCheck + lang pt-BR) */}
@@ -758,10 +817,10 @@ export default function AvisosPage() {
               }}>
                 Cancelar
               </button>
-              <button onClick={enviarAviso} disabled={enviando || !titulo.trim() || !conteudo.trim() || (agendar && !agendarData)} style={{
+              <button onClick={enviarAviso} disabled={enviando || !categoria || !titulo.trim() || !conteudo.trim() || (agendar && !agendarData)} style={{
                 flex: 1, padding: 12, borderRadius: 10, fontSize: 14, fontWeight: 700,
                 background: '#111', color: '#fff', border: 'none', cursor: 'pointer',
-                opacity: (enviando || !titulo.trim() || !conteudo.trim() || (agendar && !agendarData)) ? 0.5 : 1,
+                opacity: (enviando || !categoria || !titulo.trim() || !conteudo.trim() || (agendar && !agendarData)) ? 0.5 : 1,
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               }}>
                 {agendar ? <Calendar size={16} /> : <Send size={16} />} {enviando ? 'Salvando...' : agendar ? 'Agendar Aviso' : 'Publicar Aviso'}

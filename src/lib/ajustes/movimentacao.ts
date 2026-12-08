@@ -15,6 +15,8 @@ import type { Conta } from './conta';
 import { supabase } from './supabase';
 import * as cache from './cache';
 import { obterMovimentosProduto } from './omie';
+import { sincronizarJanela, lerEstado, MigracaoFaltandoError } from '../estoque/movimentos-sync';
+import { movimentoDaLinha, ordenarLinhas, parseDataBR, mesesDaJanela, hojeBR, somarDiasISO } from '../estoque/movimentos-regras';
 import { buscarVendasLista } from '../estoque/produtos';
 import { marcarTransferencias, type TransferenciaRef } from './transferencias';
 
@@ -111,7 +113,11 @@ export interface MovimentacaoPayload {
   resumo: ResumoMovimentacao;
   geradoEm: string;
   duracaoMs: number;
-  fonte?: 'cache' | 'live';
+  fonte?: 'cache' | 'live' | 'banco';
+  /** Até quando o banco tem a movimentação deste produto (ISO) e quando foi puxada pela última vez. */
+  banco?: { atualizadoEm: string | null; historicoCompleto: boolean } | null;
+  /** Ex.: "A Omie não respondeu — mostrando o que está guardado." */
+  aviso?: string | null;
 }
 
 // "000051072" / "Operação nº 000000000006428" -> "51072" / "6428" (só dígitos, sem zeros à esquerda)
@@ -164,6 +170,86 @@ const ORIG_VENDA = new Set(['VEN', 'NFV', 'NFS', 'VND', 'RSD']);
 const ORIG_COMPRA = new Set(['COM', 'NFC', 'RRE', 'RDE', 'RDV']);
 const ORIG_REMESSA = new Set(['REM']);
 
+const COLS_BANCO = 'mov_hash,id_mov,data,cod_origem,des_origem,num_doc,num_pedido,id_doc,id_recebimento,id_ajuste,devolucao,entrada_cmc,operacao,qtde_anterior,cmc_anterior,qtde_atual,cmc_atual,qtde_entrada,qtde_saida,cancelado,raw';
+
+/** Quanto a tela espera a Omie (botão Atualizar / período nunca baixado) antes de mostrar o guardado. */
+const ESPERA_OMIE_MS = 25_000;
+/** O Atualizar baixa no máximo estes meses (cada mês = 1–17 páginas da conta inteira). */
+const MAX_MESES_ATUALIZAR = 12;
+
+function comTempo<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('a Omie não respondeu a tempo')), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
+/** Movimentos do banco na janela, no formato do obterMovimentosProduto. null = banco sem as colunas novas. */
+async function lerDoBanco(conta: Conta, idProd: number, deISO: string, ateISO: string): Promise<any[] | null> {
+  const linhas: any[] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data, error } = await supabase.from('estoque_movimentos').select(COLS_BANCO)
+      .eq('conta_omie', conta.toLowerCase()).eq('codigo_produto', idProd)
+      .gte('data', deISO).lte('data', ateISO).order('data').order('id_mov', { nullsFirst: true }).range(off, off + 999);
+    if (error) return null;
+    linhas.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return ordenarLinhas(linhas as Array<{ data: string; id_mov: number | null }>).map((r) => movimentoDaLinha(r as any));
+}
+
+/**
+ * Movimentos do produto: sempre do BANCO (estoque_movimentos, mantido pela sync por período).
+ * Com `atualizar` (botão) — ou se o histórico completo ainda não passou e o período é antigo —
+ * baixa antes da Omie os meses do período (no máximo 12, os mais recentes). Omie fora não
+ * derruba a tela: mostra o guardado com aviso. Sem a migration nova, segue 100 % ao vivo.
+ */
+async function lerMovimentos(conta: Conta, idProd: number, dataDeBR: string, dataAteBR: string, atualizar: boolean) {
+  const deISO = parseDataBR(dataDeBR)?.iso;
+  const ateISO = parseDataBR(dataAteBR)?.iso;
+  const aoVivo = async () => ({ movs: await obterMovimentosProduto(conta, idProd, dataDeBR, dataAteBR), fonte: 'live' as const, banco: null, aviso: null });
+  if (!deISO || !ateISO) return aoVivo();
+
+  let estado;
+  try { estado = await lerEstado(conta); } catch (e) {
+    if (e instanceof MigracaoFaltandoError) return aoVivo();
+    throw e;
+  }
+  const historicoCompleto = !!estado?.completo_em;
+  // Antes da 1ª passada completa, o banco pode não ter meses antigos: baixa o período pedido
+  // (a noite já cobre os últimos 120 dias).
+  const precisaBaixar = atualizar || (!historicoCompleto && deISO < somarDiasISO(hojeBR(), -120));
+
+  let aviso: string | null = null;
+  let fonte: 'banco' | 'live' = 'banco';
+  let atualizadoEm = estado?.recente_em ?? null;
+  if (precisaBaixar) {
+    const meses = mesesDaJanela(deISO, ateISO);
+    const de = meses.length > MAX_MESES_ATUALIZAR ? meses[meses.length - MAX_MESES_ATUALIZAR].de : deISO;
+    try {
+      const r = await comTempo(sincronizarJanela(conta, de, ateISO), ESPERA_OMIE_MS);
+      if (r.erro) throw new Error(r.erro);
+      if (r.parouEm) throw new Error(`parou em ${r.parouEm}`);
+      fonte = 'live';
+      atualizadoEm = new Date().toISOString();
+      if (de > deISO) aviso = `Baixei da Omie só os últimos ${MAX_MESES_ATUALIZAR} meses do período; antes de ${isoBR(de)} é o que estava guardado.`;
+      if (r.recusados.length) aviso = `A Omie devolveu algum mês incompleto (${r.recusados[0]}); esse mês ficou como estava.`;
+    } catch (e) {
+      const msg = String((e as Error).message || e).slice(0, 160);
+      aviso = `A Omie não respondeu (${msg}). Mostrando a movimentação guardada no portal${atualizadoEm ? `, atualizada ${isoBRHora(atualizadoEm)}` : ''}.`;
+    }
+  }
+  const movs = await lerDoBanco(conta, idProd, deISO, ateISO);
+  if (movs === null) return aoVivo();
+  return { movs, fonte, banco: { atualizadoEm, historicoCompleto }, aviso };
+}
+
+function isoBR(iso: string): string { return iso.slice(0, 10).split('-').reverse().join('/'); }
+function isoBRHora(iso: string): string {
+  const d = new Date(new Date(iso).getTime() - 3 * 3600_000);
+  return `em ${isoBR(d.toISOString())} às ${d.toISOString().slice(11, 16)}`;
+}
+
 export async function obterMovimentacaoProduto(
   conta: Conta,
   idProd: number,
@@ -178,13 +264,14 @@ export async function obterMovimentacaoProduto(
   }
   const t0 = Date.now();
 
-  const [movs, vendas, prodRow] = await Promise.all([
-    obterMovimentosProduto(conta, idProd, dataDeBR, dataAteBR),
+  const prodRow = await supabase.from('produtos').select('codigo,descricao')
+    .eq('conta_omie', conta.toLowerCase()).eq('codigo_produto', String(idProd))
+    .limit(1).then((r) => (r.data || [])[0] || null);
+  const [lidos, vendas] = await Promise.all([
+    lerMovimentos(conta, idProd, dataDeBR, dataAteBR, force),
     buscarVendasLista(idProd, conta, 200).catch(() => []),
-    supabase.from('produtos').select('codigo,descricao')
-      .eq('conta_omie', conta.toLowerCase()).eq('codigo_produto', String(idProd))
-      .limit(1).then((r) => (r.data || [])[0] || null),
   ]);
+  const movs = lidos.movs;
 
   // Fornecedores: só das NFs de compra que aparecem nos movimentos (query dirigida).
   const nfsCompra = [...new Set(
@@ -352,9 +439,12 @@ export async function obterMovimentacaoProduto(
     movimentos, resumo,
     geradoEm: new Date().toISOString(),
     duracaoMs: Date.now() - t0,
+    banco: lidos.banco,
+    aviso: lidos.aviso,
   };
-  cache.set(chave, payload, 120); // 2min: alivia F5 sem esconder movimento novo por muito tempo
-  return { ...payload, fonte: 'live' };
+  // aviso (Omie fora) não vai para o cache: o próximo F5 tenta de novo
+  if (!lidos.aviso) cache.set(chave, payload, 120);
+  return { ...payload, fonte: lidos.fonte };
 }
 
 // ============================================================================

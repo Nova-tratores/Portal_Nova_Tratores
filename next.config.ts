@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { redirectsCentral, rewritesCentral } from "./src/lib/trabalho/rotas-central";
 import { redirectsSetores, rewritesSetores } from "./src/lib/rotas/setores-url";
+import { redirectsAtalhos } from "./src/lib/rotas/atalhos";
 
 // Domínio do Chatwoot que pode embutir a página /chatwoot-app num iframe.
 const CHATWOOT_ORIGIN =
@@ -59,6 +60,8 @@ const nextConfig: NextConfig = {
       ...redirectsCentral(),
       // Setor na frente de tudo (01/12/2026): /ppv → /pecas/ppv, /pos → /pos-vendas/os… (lib/rotas/setores-url.ts)
       ...redirectsSetores(),
+      // Atalhos curtos (08/12/2026): /notas → /financeiro/notas… (lib/rotas/atalhos.ts)
+      ...redirectsAtalhos(),
     ];
   },
   async rewrites() {

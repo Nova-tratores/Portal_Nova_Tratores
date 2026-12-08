@@ -152,7 +152,7 @@ export default function MeuPainelPage() {
   const [ordensSemana, setOrdensSemana] = useState<OrdemServico[]>([])
   const [agendaAberta, setAgendaAberta] = useState(false)
   const [secaoAtiva, setSecaoAtiva] = useState<string | null>(null)
-  const [avisosAtivos, setAvisosAtivos] = useState<{ id: string; titulo: string; conteudo: string; prioridade: string; created_at: string; criado_por_nome: string; anexos: { id: string; nome_arquivo: string; url: string }[] }[]>([])
+  const [avisosAtivos, setAvisosAtivos] = useState<{ id: string; codigo?: string | null; titulo: string; conteudo: string; prioridade: string; created_at: string; criado_por_nome: string; anexos: { id: string; nome_arquivo: string; url: string }[] }[]>([])
   const [avisosExpandido, setAvisosExpandido] = useState<string | null>(null)
 
   const hoje = new Date().toISOString().split('T')[0]
@@ -227,7 +227,7 @@ export default function MeuPainelPage() {
     const carregarAvisos = async () => {
       const { data } = await supabase
         .from('portal_avisos')
-        .select('id, titulo, conteudo, prioridade, created_at, criado_por_nome, destino')
+        .select('*') // '*' p/ não quebrar sem a coluna codigo
         .eq('ativo', true)
         .not('destino', 'like', 'gestores%') // aviso só para o gestor não aparece no painel do técnico
         .order('created_at', { ascending: false })
@@ -526,7 +526,7 @@ export default function MeuPainelPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: isOpen ? 8 : 0 }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 14, fontWeight: 700, color: '#1E293B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {aviso.titulo}
+                          {aviso.codigo ? `${aviso.codigo} · ` : ''}{aviso.titulo}
                         </div>
                         {!isOpen && (
                           <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 2 }}>

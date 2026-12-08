@@ -30,7 +30,7 @@ interface Resp {
   notas: LinhaDoc[]; total: number; pagina: number; porPagina: number; totalPaginas: number;
   cobertura: Cobertura; ultimaRodada: { iniciado_em: string; status: string | null; detalhe: unknown } | null;
   podeIndexar: boolean; podeEntrada?: boolean; vinculosFaltando?: boolean; numeroComoTexto?: boolean; erro?: string; migracaoFaltando?: boolean;
-  soma?: Soma | null; somaErro?: string | null; podeRelatorios?: boolean; categoriaFaltando?: boolean;
+  soma?: Soma | null; somaErro?: string | null; podeRelatorios?: boolean; podeTotal?: boolean; categoriaFaltando?: boolean;
 }
 
 /** Cabeçalho da tabela: `col` = ordenável clicando (A→Z / Z→A). */
@@ -377,7 +377,8 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
 
       {resp && (
         <>
-          {/* Total dos filtros (todas as páginas) */}
+          {/* Total dos filtros (todas as páginas) — só com financeiro:notas-total */}
+          {resp.podeTotal && (
           <div className="nf-total" style={cartao}>
             <div className="nf-total-main">
               <span>Total dos filtros{carregando ? ' · atualizando…' : ''}</span>
@@ -406,6 +407,7 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
               </div>
             )}
           </div>
+          )}
           {resp.categoriaFaltando && (
             <div style={{ fontSize: 15, color: '#92400e', background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 12, padding: '8px 14px' }}>
               Separação da NF-e em Peças / Máquinas ainda não instalada no banco (aplicar <code>sql/notas-fiscais-categoria.sql</code>). Por enquanto o tipo é só NF-e, NFS-e ou Entrada.

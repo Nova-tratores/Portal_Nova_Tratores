@@ -116,7 +116,7 @@ export async function sugerirChefe(userId: string): Promise<string | null> {
 // ---------------------------------------------------------------------------
 export interface FamiliaEscopo { conta: Conta; codigo: number; nome: string }
 export interface ProdutoEscopo { conta: Conta; codigo_produto: number; codigo?: string | null; descricao?: string | null }
-export interface Escopo { familias: FamiliaEscopo[]; produtos: ProdutoEscopo[]; so_com_saldo: boolean }
+export interface Escopo { familias: FamiliaEscopo[]; produtos: ProdutoEscopo[]; so_com_saldo: boolean; foto_plaqueta: boolean }
 
 const CONTAS_VALIDAS: Conta[] = ['NOVA', 'CASTRO'];
 function normConta(c: unknown): Conta | null {
@@ -137,7 +137,7 @@ export function normalizarEscopo(raw: any): Escopo {
     const id = Number(p?.codigo_produto);
     if (conta && id) produtos.push({ conta, codigo_produto: id, codigo: p?.codigo || null, descricao: p?.descricao || null });
   }
-  return { familias, produtos, so_com_saldo: raw?.so_com_saldo === true };
+  return { familias, produtos, so_com_saldo: raw?.so_com_saldo === true, foto_plaqueta: raw?.foto_plaqueta === true };
 }
 
 /** Famílias de cada conta com quantos produtos ativos (e com saldo) há em cada. Cache 10 min. */
@@ -318,10 +318,10 @@ export async function abrirRodada(programaId: string, autor: Usuario | null) {
 // ---------------------------------------------------------------------------
 // Rodadas: leitura
 // ---------------------------------------------------------------------------
-export async function listarRodadas(opts: { userId: string; minhas?: boolean; etapa?: string | null }) {
+export async function listarRodadas(opts: { userId: string; minhas?: boolean; participo?: boolean; etapa?: string | null }) {
   let query = sb.from('inv_rodadas').select('*, inv_programas(nome, recorrencia)').order('criado_em', { ascending: false }).limit(200);
   if (opts.etapa) query = query.eq('etapa', opts.etapa);
-  if (opts.minhas) query = query.or(`responsavel_id.eq.${opts.userId},aprovador1_id.eq.${opts.userId},aprovador2_id.eq.${opts.userId}`);
+  if (opts.minhas || opts.participo) query = query.or(`responsavel_id.eq.${opts.userId},aprovador1_id.eq.${opts.userId},aprovador2_id.eq.${opts.userId}`);
   const rodadas = await q(query);
   const ids = (rodadas || []).map((r: any) => r.id);
   const cont = new Map<string, { total: number; contados: number; divergentes: number }>();
@@ -429,11 +429,22 @@ export async function atualizarSaldos(rodadaId: string, u: Usuario, isAdmin: boo
   return { atualizados: ok, erros, restantes: Math.max(0, (await lerItens(rodadaId)).filter((i) => i.qtd_contada == null).length - ok) };
 }
 
+/** Foto da plaqueta obrigatória (opção do inventário) + quantas fotos cada item já tem. */
+async function opcoesDeEnvio(r: any) {
+  const prog = await q(sb.from('inv_programas').select('escopo').eq('id', r.programa_id).maybeSingle());
+  if (prog?.escopo?.foto_plaqueta !== true) return { fotoObrigatoria: false };
+  const anexos = await q(sb.from('inv_anexos').select('item_id, tipo').eq('rodada_id', r.id).not('item_id', 'is', null));
+  const fotosPorItem: Record<string, number> = {};
+  for (const a of anexos || []) if (String(a.tipo || '').startsWith('image/')) fotosPorItem[a.item_id] = (fotosPorItem[a.item_id] || 0) + 1;
+  return { fotoObrigatoria: true, fotosPorItem };
+}
+
 export async function enviar(rodadaId: string, u: Usuario, isAdmin: boolean) {
   const r = await lerRodada(rodadaId);
   exigir('enviar', r, u, isAdmin);
   const itens = await lerItens(rodadaId);
-  const v = validarEnvio(itens);
+  const opcoes = await opcoesDeEnvio(r);
+  const v = validarEnvio(itens, opcoes);
   if (!v.ok) falhar(400, v.mensagem);
   await mudarEtapa(r, 'com_chefe', { enviada_em: new Date().toISOString() });
   const res = resumo(itens);

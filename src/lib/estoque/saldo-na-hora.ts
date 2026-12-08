@@ -75,6 +75,11 @@ async function rodarSaldos(contas: Conta[]) {
           await capturarSnapshotTipoMensal(conta).catch(() => null);
         }
         partes.push(`${conta} ${r.atualizados} mudaram${r.zerados ? ` (${r.zerados} zeradas)` : ''}`);
+        // Movimentação dos últimos dias (tela de movimentação de produto em dia na hora)
+        if (process.env.ESTOQUE_MOVIMENTOS !== 'off') {
+          const { sincronizarRecentes } = await import('./movimentos-sync');
+          await sincronizarRecentes(conta, 2).catch(() => null);
+        }
       } catch (e) {
         erros.push(`${conta}: ${(e as Error).message}`);
       }

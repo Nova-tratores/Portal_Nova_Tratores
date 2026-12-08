@@ -37,6 +37,26 @@ interface MovPayload {
   conta?: string; produto?: { codigoProduto: number; codigo: string | null; descricao: string | null };
   dataDeBR?: string; dataAteBR?: string; movimentos?: Movimento[]; resumo?: Resumo;
   duracaoMs?: number; fonte?: string; erro?: string;
+  banco?: { atualizadoEm: string | null; historicoCompleto: boolean } | null;
+  aviso?: string | null;
+}
+
+/** "há 5 min", "há 3 h", "há 2 dias" */
+function haQuanto(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (min < 1) return 'agora';
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `há ${h} h`;
+  return `há ${Math.round(h / 24)} dias`;
+}
+
+function textoFonte(d: MovPayload): string {
+  if (d.fonte === 'cache') return ' (cache)';
+  if (d.fonte === 'banco') return ` · guardado no portal${d.banco?.atualizadoEm ? ', atualizado da Omie ' + haQuanto(d.banco.atualizadoEm) : ''}`;
+  if (d.fonte === 'live') return ' · acabou de vir da Omie';
+  return '';
 }
 
 // ---------- helpers ----------
@@ -164,7 +184,7 @@ export default function MovimentacaoProdutoPage() {
   const buscar = useCallback(async (prod: ProdutoSugestao | null, force = false) => {
     if (!conta || !prod) return;
     setSnapInfo(null); limparSnapshotDaURL(); // consulta ao vivo sai do modo snapshot
-    setCarregando(true); setErro(''); setStatusMsg('buscando movimentos na Omie...');
+    setCarregando(true); setErro(''); setStatusMsg(force ? 'atualizando da Omie...' : 'buscando movimentos...');
     try {
       let qs = contaParam.replace(/^&/, '') + `&idProd=${prod.codigoProduto}`;
       if (de) qs += '&de=' + encodeURIComponent(de);
@@ -175,7 +195,7 @@ export default function MovimentacaoProdutoPage() {
       if (d.erro) { setErro(d.erro); setStatusMsg(''); setDados(null); return; }
       setDados(d); setOutra(null);
       const n = (d.movimentos || []).length;
-      setStatusMsg(`${fmtNum(n)} movimento(s)${d.fonte === 'cache' ? ' (cache)' : ''}${d.duracaoMs ? ' · ' + (d.duracaoMs / 1000).toFixed(1) + 's' : ''}`);
+      setStatusMsg(`${fmtNum(n)} movimento(s)${textoFonte(d)}${d.duracaoMs ? ' · ' + (d.duracaoMs / 1000).toFixed(1) + 's' : ''}`);
     } catch (ex) {
       setErro('erro de rede: ' + (ex as Error).message); setStatusMsg('');
     } finally { setCarregando(false); }
@@ -446,7 +466,7 @@ export default function MovimentacaoProdutoPage() {
           <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: '6px 8px', fontSize: '.82rem' }} />
         </div>
         <button onClick={() => buscar(produtoSel)} disabled={carregando || !conta || !produtoSel} style={{ padding: '7px 14px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 6, fontSize: '.82rem', cursor: 'pointer', opacity: carregando || !conta || !produtoSel ? 0.5 : 1 }}>Buscar</button>
-        <button onClick={() => buscar(produtoSel, true)} disabled={carregando || !conta || !produtoSel} title="Refaz a busca ignorando o cache" style={{ padding: '7px 14px', background: '#e2e8f0', color: '#334155', border: 'none', borderRadius: 6, fontSize: '.82rem', cursor: 'pointer', opacity: carregando || !conta || !produtoSel ? 0.5 : 1 }}>Atualizar</button>
+        <button onClick={() => buscar(produtoSel, true)} disabled={carregando || !conta || !produtoSel} title="Baixa da Omie agora a movimentação do período (até 12 meses) e guarda no portal" style={{ padding: '7px 14px', background: '#e2e8f0', color: '#334155', border: 'none', borderRadius: 6, fontSize: '.82rem', cursor: 'pointer', opacity: carregando || !conta || !produtoSel ? 0.5 : 1 }}>Atualizar</button>
         <button onClick={exportarCSV} disabled={!dados || movsView.length === 0} style={{ padding: '7px 12px', background: '#f1f5f9', color: '#334155', border: 'none', borderRadius: 6, fontSize: '.82rem', cursor: 'pointer', opacity: !dados || movsView.length === 0 ? 0.5 : 1 }}>CSV</button>
         <button onClick={abrirPDF} disabled={!dados || !produtoSel || !!snapInfo} title={snapInfo ? 'PDF gera dados ao vivo — clique em "Atualizar ao vivo" primeiro' : 'Abre o relatório em PDF para impressão'} style={{ padding: '7px 12px', background: '#f1f5f9', color: '#334155', border: 'none', borderRadius: 6, fontSize: '.82rem', cursor: 'pointer', opacity: !dados || !produtoSel || !!snapInfo ? 0.5 : 1 }}>PDF</button>
         <button onClick={compartilhar} disabled={!dados || !produtoSel || compartilhando} title="Gera um link do retrato desta consulta para mandar a outro usuário do portal (vale 30 dias)" style={{ padding: '7px 12px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: 6, fontSize: '.82rem', cursor: compartilhando ? 'wait' : 'pointer', opacity: !dados || !produtoSel || compartilhando ? 0.5 : 1 }}>Compartilhar</button>
@@ -460,6 +480,12 @@ export default function MovimentacaoProdutoPage() {
         </label>
         <span style={{ marginLeft: 'auto', color: '#64748b' }}>{carregando ? 'Carregando…' : statusMsg}</span>
       </div>
+
+      {dados?.aviso && !snapInfo && (
+        <div role="status" style={{ background: 'var(--c-warning-bg)', border: '1px solid var(--c-warning)', color: 'var(--c-warning-fg)', borderRadius: 8, padding: '10px 14px', marginBottom: 12, fontSize: 'var(--fs-sm)' }}>
+          ⚠ {dados.aviso}
+        </div>
+      )}
 
       {erro && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', borderRadius: 8, padding: '10px 14px', marginBottom: 12, fontSize: '.82rem' }}>{erro}</div>}
 

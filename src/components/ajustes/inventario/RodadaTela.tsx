@@ -9,7 +9,7 @@ import {
   ArrowLeft, Camera, Paperclip, Send, Check, X, RotateCcw, RefreshCw, Eye, Ban, Trash2, FileText, Search,
 } from 'lucide-react';
 import {
-  diferenca, divergente, valorDiferenca, validarEnvio, pendentesDeDecisao, numeroRodada, rotuloRecorrencia,
+  diferenca, divergente, valorDiferenca, validarEnvio, precisaFoto, pendentesDeDecisao, numeroRodada, rotuloRecorrencia,
   type Decisao, type Etapa, type ItemRegra,
 } from '@/lib/ajustes/inventario-programado/regras';
 import TabelaFiltravel, { useListaFiltrada, type ColunaTabela } from '@/components/opa/pecas/TabelaFiltravel';
@@ -29,7 +29,7 @@ interface Dados {
     responsavel_id: string; aprovador1_id: string; aprovador2_id: string; daVez: string | null; cancelada_motivo: string | null;
     resultado: { aplicados?: number; falhas?: { item: string; erro: string }[] } | null;
   };
-  programa: { instrucoes: string | null; recorrencia: string } | null;
+  programa: { instrucoes: string | null; recorrencia: string; escopo?: { foto_plaqueta?: boolean } | null } | null;
   itens: Item[]; anexos: Anexo[]; eventos: Evento[];
   resumo: { total: number; contados: number; divergentes: number; valorSobra: number; valorFalta: number; valorLiquido: number; aplicados: number };
   pessoas: Record<string, { nome: string; avatar_url: string | null }>;
@@ -136,7 +136,14 @@ export default function RodadaTela({ id }: { id: string }) {
     return m;
   }, [d]);
   const pendentes = useMemo(() => new Set(pendentesDeDecisao(itens, etapa).map((i) => (i as Item).id)), [itens, etapa]);
-  const envio = useMemo(() => validarEnvio(itens), [itens]);
+  const fotoObrigatoria = d?.programa?.escopo?.foto_plaqueta === true;
+  const fotosPorItem = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const a of d?.anexos || []) if (a.item_id && a.tipo.startsWith('image/')) m[a.item_id] = (m[a.item_id] || 0) + 1;
+    return m;
+  }, [d?.anexos]);
+  const faltaFoto = (i: Item) => fotoObrigatoria && precisaFoto(i) && !(fotosPorItem[i.id] > 0);
+  const envio = useMemo(() => validarEnvio(itens, { fotoObrigatoria, fotosPorItem }), [itens, fotoObrigatoria, fotosPorItem]);
 
   const visiveis = itens.filter((i) => {
     if (filtro === 'diferencas' && !divergente(i)) return false;
@@ -243,6 +250,8 @@ export default function RodadaTela({ id }: { id: string }) {
       <span className="inv-linha">
         {lista.map((a) => <a key={a.id} href={a.url || '#'} target="_blank" rel="noreferrer" title={a.nome}><FileText size="1.1em" aria-label={a.nome} /></a>)}
         {pode.anexar && <button type="button" className="nt-btn nt-btn--fantasma nt-btn--sm" onClick={() => escolherArquivo(i.id)} title="Anexar a este item" aria-label="Anexar a este item"><Paperclip size="1em" /></button>}
+        {pode.anexar && fotoObrigatoria && <button type="button" className="nt-btn nt-btn--fantasma nt-btn--sm inv-so-pc-inline" onClick={() => escolherArquivo(i.id, true)} title="Fotografar a plaqueta" aria-label="Fotografar a plaqueta"><Camera size="1em" /></button>}
+        {faltaFoto(i) && <span className="inv-falta-foto">Falta foto da plaqueta</span>}
       </span>
     );
   };
@@ -325,6 +334,12 @@ export default function RodadaTela({ id }: { id: string }) {
         </ComoLer>
 
         {d.programa?.instrucoes && <div className="inv-aviso inv-aviso--atencao"><b>Instruções:</b> {d.programa.instrucoes}</div>}
+        {fotoObrigatoria && (
+          <div className="inv-aviso inv-aviso--atencao">
+            <span><Camera size="1em" style={{ verticalAlign: '-0.15em' }} aria-hidden /> <b>Foto da plaqueta obrigatória:</b> cada item contado precisa de uma foto anexada a ele (botão de câmera na linha) para enviar à aprovação.
+            {envio.semFoto > 0 && <> Faltam <b>{envio.semFoto}</b>.</>}</span>
+          </div>
+        )}
         {r.cancelada_motivo && <div className="inv-aviso inv-aviso--erro">Cancelado: {r.cancelada_motivo}</div>}
         {msg && <div className="inv-aviso inv-aviso--ok" role="status">{msg}</div>}
         {erro && <div className="inv-aviso inv-aviso--erro" role="alert">{erro}</div>}
@@ -449,7 +464,7 @@ export default function RodadaTela({ id }: { id: string }) {
                   {(pode.contar || i.observacao) && <div className="nt-campo"><span className="nt-rotulo">Explicação</span>{celObs(i)}</div>}
                   <div className="inv-linha" style={{ justifyContent: 'space-between' }}>
                     {celAnexos(i)}
-                    {pode.anexar && <button type="button" className="nt-btn nt-btn--secundario nt-btn--sm" onClick={() => escolherArquivo(i.id, true)}><Camera size="1em" /> Foto</button>}
+                    {pode.anexar && <button type="button" className="nt-btn nt-btn--secundario nt-btn--sm" onClick={() => escolherArquivo(i.id, true)}><Camera size="1em" /> {fotoObrigatoria ? 'Foto da plaqueta' : 'Foto'}</button>}
                   </div>
                   {celDecisao(i)}
                 </div>

@@ -48,6 +48,14 @@ describe('envio para aprovação', () => {
     expect(validarEnvio([item({ qtd_contada: 1, observacao: 'vendida sem nota' })]).ok).toBe(true);
     expect(validarEnvio([]).ok).toBe(false);
   });
+  it('foto da plaqueta obrigatória: item contado > 0 precisa de foto; contado 0 não', () => {
+    const itens = [item({ id: 'a', qtd_contada: 2 }), item({ id: 'b', qtd_contada: 0, observacao: 'não está no pátio' })];
+    expect(validarEnvio(itens).ok).toBe(true);
+    const sem = validarEnvio(itens, { fotoObrigatoria: true, fotosPorItem: {} });
+    expect(sem).toMatchObject({ ok: false, semFoto: 1 });
+    expect(sem.mensagem).toMatch(/foto da plaqueta/);
+    expect(validarEnvio(itens, { fotoObrigatoria: true, fotosPorItem: { a: 1 } }).ok).toBe(true);
+  });
 });
 
 describe('aprovação por item', () => {
