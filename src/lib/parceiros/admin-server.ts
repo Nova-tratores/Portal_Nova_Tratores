@@ -131,3 +131,11 @@ export async function buscarClientePorCnpj(cnpj: string) {
     inativo: c.inativo === true || c.inativo === 'S',
   }));
 }
+
+// =============================================================================
+// F1 (08/12/2026): peças sem preço (o parceiro só consulta e monta o carrinho para exportar)
+// =============================================================================
+
+/** Copia as peças (família "Peças": só código, descrição, unidade) para o schema parceiros. Roda DENTRO do banco. */
+export const sincronizarProdutosParceiros = () =>
+  ponte<{ novos: number; mudados: number; desativados: number; retidos: number; ativos: number }>('par_admin_sync_produtos');

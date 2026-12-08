@@ -92,3 +92,67 @@
 .par .em-breve { padding: 8px 0; }
 .par .em-breve p { color: var(--tinta-70); }
 .par .em-breve .etapa { display: inline-block; padding: 4px 10px; border-radius: 99px; background: rgb(224 165 38 / 0.18); color: var(--tinta); font-size: 0.85rem; font-weight: 600; }
+
+/* ---------- F1: peças, carrinho e pedidos ---------- */
+.par h2 { font-size: 1.1rem; margin: 22px 0 8px; }
+.par .busca-fixa { position: sticky; top: 69px; z-index: 5; background: var(--papel); padding: 4px 0 10px; }
+.par .campo-busca, .par .campo, .par .qtd {
+  font: inherit; padding: 12px 14px; border: 1.5px solid var(--tinta-15); border-radius: 10px;
+  background: var(--papel); color: var(--tinta); width: 100%;
+}
+.par .campo-busca { font-size: 1.05rem; }
+.par .campo-busca:focus, .par .campo:focus, .par .qtd:focus { outline: none; border-color: var(--rio); box-shadow: 0 0 0 3px rgb(31 111 139 / 0.18); }
+.par textarea.campo { resize: vertical; font-family: var(--mono); font-size: 0.95rem; }
+.par .qtd { width: 76px; text-align: center; padding: 10px 6px; }
+.par .lista-pecas, .par .lista-pedidos, .par .previa, .par .linha-tempo { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.par .peca { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px; border-radius: var(--raio); background: var(--papel-2); }
+.par .peca-sem-codigo { background: rgb(224 165 38 / 0.12); }
+.par .peca-info { display: grid; gap: 3px; min-width: 0; }
+.par .peca-acao { display: flex; gap: 8px; align-items: center; flex: none; }
+.par .codigo { font-family: var(--mono); font-size: 1.05rem; font-weight: 700; letter-spacing: 0.02em; background: none; border: 0; padding: 0; color: var(--tinta); text-align: left; cursor: copy; }
+.par .un, .par .sub-linha, .par .quando { font-size: 0.85rem; color: var(--tinta-70); }
+.par .botao-mais, .par .botao-x {
+  width: 44px; height: 44px; border-radius: 12px; border: 0; font-size: 1.5rem; font-weight: 700; cursor: pointer; flex: none;
+}
+.par .botao-mais { background: var(--mahindra); color: #fff; }
+.par .botao-x { background: transparent; color: var(--tinta-70); font-size: 1.6rem; }
+.par .botao-grande { width: 100%; margin: 16px 0 4px; font-size: 1.05rem; padding: 15px; }
+.par .botao-linha { display: inline-block; background: transparent; color: var(--mahindra); border: 1.5px solid var(--mahindra); text-decoration: none; padding: 11px 16px; }
+.par .vazio { padding: 24px 16px; text-align: center; border-radius: var(--raio); background: var(--papel-2); display: grid; gap: 8px; justify-items: center; }
+.par .vazio p { margin: 0; }
+.par .aviso-ok-linha { color: var(--campo); font-weight: 600; margin: 0 0 8px; }
+.par .caixa { margin: 14px 0; padding: 14px; border: 1px solid var(--tinta-15); border-radius: var(--raio); }
+.par .caixa p { margin: 0 0 6px; }
+.par .caixa summary { font-weight: 700; cursor: pointer; color: var(--rio); }
+.par .caixa-envio { border-color: var(--mahindra); }
+.par .caixa-envio h2 { margin-top: 0; }
+.par .linha-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.par .linha-form .campo { flex: 1 1 200px; }
+.par .grade-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin: 12px 0; }
+.par .grade-form label, .par .caixa-envio > label { display: grid; gap: 6px; font-weight: 600; font-size: 0.9rem; }
+.par .urgente { padding: 12px; border-radius: 10px; background: rgb(200 16 46 / 0.07); }
+.par .selo-ambar, .par .selo-urgente { display: inline-block; font-size: 0.78rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+.par .selo-ambar { background: rgb(224 165 38 / 0.25); color: var(--tinta); }
+.par .selo-urgente { background: var(--mahindra); color: #fff; margin-left: 6px; }
+.par .previa li { display: flex; gap: 8px; font-size: 0.9rem; }
+.par .previa li.ok span:first-child { color: var(--campo); font-weight: 700; }
+.par .previa li.nao_encontrado span:first-child { color: var(--colheita); font-weight: 700; }
+.par .carrinho { position: relative; }
+.par .contador { position: absolute; top: 2px; right: 0; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--mahindra); color: #fff; font-size: 0.72rem; font-weight: 700; display: grid; place-items: center; }
+.par .pedido { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px; border-radius: var(--raio); background: var(--papel-2); text-decoration: none; }
+.par .status { flex: none; font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: rgb(31 111 139 / 0.12); color: var(--rio); }
+.par .status-aguardando_parceiro { background: rgb(224 165 38 / 0.22); color: var(--tinta); }
+.par .status-pedido_confirmado, .par .status-orcamento_enviado, .par .status-faturada { background: rgb(47 125 79 / 0.14); color: var(--campo); }
+.par .status-cancelada, .par .status-recusada { background: rgb(19 33 60 / 0.08); color: var(--tinta-70); }
+.par .cabeca-pedido { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.par .voltar { color: var(--rio); text-decoration: none; font-weight: 600; display: inline-block; margin-bottom: 10px; }
+.par .qtd-fixa { font-weight: 700; min-width: 36px; text-align: right; }
+.par .item-status { font-size: 0.78rem; font-weight: 600; color: var(--tinta-70); }
+.par .item-atendido { color: var(--campo); }
+.par .item-indisponivel, .par .item-cancelado { color: var(--mahindra); }
+.par .linha-tempo li { display: grid; gap: 2px; padding-left: 14px; border-left: 3px solid var(--tinta-15); }
+.par .linha-tempo .mensagem { font-style: italic; }
+.par code { font-family: var(--mono); background: var(--papel-2); padding: 1px 5px; border-radius: 4px; }
+.par .botoes-exportar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 10px 0 6px; }
+.par .botoes-exportar .botao { text-align: center; text-decoration: none; }
+.par .botao-whats { background: #1f8f4e; color: #fff; }

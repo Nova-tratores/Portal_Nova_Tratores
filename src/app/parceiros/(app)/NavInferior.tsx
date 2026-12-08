@@ -6,9 +6,9 @@ import { usePathname } from 'next/navigation'
 const ABAS = [
   { href: '/parceiros/inicio', rotulo: 'Início', icone: 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z' },
   { href: '/parceiros/pecas', rotulo: 'Peças', icone: 'M11 4a7 7 0 105.3 11.6L21 20M11 4a7 7 0 010 14' },
+  { href: '/parceiros/carrinho', rotulo: 'Carrinho', icone: 'M3 4h2l2.4 11.2a1 1 0 001 .8h9.2a1 1 0 001-.8L20 8H6M9 20h.01M17 20h.01' },
   { href: '/parceiros/kits', rotulo: 'Kits', icone: 'M4 7h16v13H4zM9 7V4h6v3M4 12h16' },
   { href: '/parceiros/midias', rotulo: 'Mídias', icone: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4' },
-  { href: '/parceiros/pedidos', rotulo: 'Pedidos', icone: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' },
 ]
 
 export function NavInferior() {

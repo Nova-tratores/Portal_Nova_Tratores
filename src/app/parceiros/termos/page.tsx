@@ -16,7 +16,7 @@ export default async function PaginaTermos() {
           servem só para o relacionamento com a Nova Tratores e a Castro Peças.
         </li>
         <li>O portal não mostra preço. Orçamentos e condições comerciais chegam pelo vendedor responsável.</li>
-        <li>Solicitações feitas aqui são pedidos de orçamento; o pedido só vale depois de confirmado pela Nova Tratores.</li>
+        <li>O portal serve para consultar peças e montar listas. Orçamento e pedido são feitos com o seu vendedor da Nova Tratores.</li>
         <li>
           Registramos acessos (data, hora, IP e ações) para segurança. Seus dados pessoais (nome, e-mail, telefone) são
           usados só para o atendimento, conforme a LGPD.

@@ -2,10 +2,10 @@ import Link from 'next/link'
 import { exigirSessao } from '@/lib/parceiros-app/auth/sessao'
 
 const ATALHOS = [
-  { href: '/parceiros/pecas', titulo: 'Pedir peças', texto: 'Busque pelo código e monte o carrinho' },
+  { href: '/parceiros/pecas', titulo: 'Consultar peças', texto: 'Busque pelo código ou pela descrição' },
   { href: '/parceiros/kits', titulo: 'Kits de revisão', texto: 'Por modelo e horímetro' },
   { href: '/parceiros/midias', titulo: 'Mídias', texto: 'Artes para suas redes' },
-  { href: '/parceiros/pedidos', titulo: 'Meus pedidos', texto: 'Status das solicitações' },
+  { href: '/parceiros/carrinho', titulo: 'Meu carrinho', texto: 'Monte a lista e exporte para o vendedor' },
 ]
 
 export default async function Inicio() {

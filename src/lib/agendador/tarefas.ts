@@ -286,6 +286,15 @@ export const TAREFAS: Record<string, Tarefa> = {
   // aqui só para não dar erro se o agendamento ainda estiver ativo no banco.
   'reunioes-gravacoes-limpar': async () => ({ pular: 'gravações das reuniões ficam para sempre (02/12/2026)' }),
 
+  // Portal de Parceiros (08/12/2026): copia as peças (só código/descrição/unidade, SEM preço) para o
+  // schema parceiros. Roda dentro do banco (função par_admin_sync_produtos); leva segundos.
+  'parceiros-sync-produtos': async () => {
+    if (desligada('PARCEIROS_SYNC_PRODUTOS')) return { pular: 'desligado (PARCEIROS_SYNC_PRODUTOS=off)' };
+    const { sincronizarProdutosParceiros } = await import('@/lib/parceiros/admin-server');
+    const r = await sincronizarProdutosParceiros();
+    return { resumo: `${r.ativos} peças no portal · ${r.novos} novas · ${r.mudados} mudaram · ${r.desativados} saíram · ${r.retidos} retidas` };
+  },
+
   'ppv-precos-sync': async () => {
     if (desligada('PPV_PRECOS_SYNC')) return { pular: 'desligado (PPV_PRECOS_SYNC=off)' };
     const { sincronizarPrecosAlterados } = await import('@/lib/ppv/precos-sync');
