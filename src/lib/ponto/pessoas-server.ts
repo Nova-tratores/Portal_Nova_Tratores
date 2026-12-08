@@ -2,7 +2,8 @@
 // Ponto: robô noturno do espelho de pessoas (D1 + D5 de docs/ponto/DECISOES.md).
 //   1. copia os funcionários do RH para `ponto_pessoa` (só cadastro, sem salário);
 //   2. liga a jornada padrão da empresa em quem ainda não tem nenhuma;
-//   3. cria/atualiza os dias dos últimos 7 dias (é isso que faz a FALTA aparecer).
+//   3. liga as batidas sem dono do AFD cujo CPF o RH acabou de cadastrar;
+//   4. cria/atualiza os dias dos últimos 7 dias (é isso que faz a FALTA aparecer).
 // Só servidor (service role). Chamado pelo agendador interno (tarefa ponto-pessoas em
 // src/lib/agendador/tarefas.ts), que já registra a rodada em cron_runs e tem "rodar agora".
 // ============================================================================
@@ -19,6 +20,7 @@ export interface ResumoPessoas {
   sem_setor: string[]       // ativos sem setor da lista (o RH resolve)
   sem_cpf: string[]         // ativos sem CPF válido (a batida do AFD não casa)
   jornadas_ligadas: number
+  orfas_ligadas: number     // batidas do AFD sem dono que casaram com um CPF novo do RH
   dias_calculados: number
 }
 
@@ -70,7 +72,11 @@ export async function sincronizarPessoasPonto(): Promise<ResumoPessoas> {
     if (error) throw new Error('ponto_jornada_atribuicao: ' + error.message)
   }
 
-  // 3. Últimos 7 dias até ontem (o motor pula o que não mudou).
+  // 3. Batidas sem dono que agora têm CPF no espelho (sql/ponto-05-importar-afd.sql).
+  const { data: ligadas, error: eO } = await supabaseAdmin.rpc('ponto_ligar_orfas')
+  if (eO) throw new Error('ponto_ligar_orfas: ' + eO.message)
+
+  // 4. Últimos 7 dias até ontem (o motor pula o que não mudou).
   const ontem = somaDias(hojeSP(), -1)
   const de = [somaDias(ontem, -6), INICIO_PONTO].sort()[1]
   let dias = 0
@@ -88,6 +94,7 @@ export async function sincronizarPessoasPonto(): Promise<ResumoPessoas> {
     sem_setor: ativos.filter((p) => !p.setor).map((p) => p.nome),
     sem_cpf: ativos.filter((p) => !p.cpf).map((p) => p.nome),
     jornadas_ligadas: novas.length,
+    orfas_ligadas: Number(ligadas) || 0,
     dias_calculados: dias,
   }
 }

@@ -51,6 +51,7 @@ export const MAPA_SETORES: [string, string, boolean?][] = [
   ['/administrativo/patrimonio', '/opa/patrimonio'],
   ['/administrativo/curriculos', '/admin/curriculos'],
   ['/administrativo/ocorrencias', '/ocorrencias-empresa'],
+  ['/administrativo/ponto', '/ponto'],
   // ── Dia a dia (Central, Agenda, Sala e Reuniões já estão em /central)
   ['/dia-a-dia/requisicoes', '/requisicoes'],
   ['/dia-a-dia/avisos', '/avisos'],

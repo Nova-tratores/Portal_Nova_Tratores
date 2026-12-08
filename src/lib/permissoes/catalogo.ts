@@ -49,7 +49,7 @@ const GRUPO_POR_MODULO: Record<string, string> = {
   // Outros
   // Opa Peças fica colado no Opa (antes estava em "Peças" e ninguém achava): cadastrar é de todos;
   // este módulo dá editar qualquer informação, verificar, separar e excluir.
-  opa: 'Outros', 'opa-pecas': 'Outros', patrimonio: 'Outros', 'ocorrencias-empresa': 'Outros', avisos: 'Outros', tarefas: 'Outros', 'dashboard-agro': 'Outros', tratorilson: 'Outros',
+  opa: 'Outros', 'opa-pecas': 'Outros', patrimonio: 'Outros', 'ocorrencias-empresa': 'Outros', ponto: 'Outros', avisos: 'Outros', tarefas: 'Outros', 'dashboard-agro': 'Outros', tratorilson: 'Outros',
   tickets: 'Outros', 'war-room': 'Financeiro',
   // Planta Viva: a empresa vista de cima; o financeiro dentro dela é só admin (corte na rota).
   planta: 'Outros',

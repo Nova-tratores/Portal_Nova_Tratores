@@ -14,7 +14,7 @@ import {
   BarChart3, Users, Package, ClipboardCheck, Map, Calculator, Eye, Camera, Wheat, Megaphone,
   TrendingUp, Server, MapPin, ShieldCheck, Building, LayoutGrid, AlertCircle, Headset,
   Truck, UserPlus, Tractor, BookOpen, CalendarClock, CalendarDays, Radar, GraduationCap, SlidersHorizontal,
-  Landmark, Sun, LifeBuoy, Warehouse, PackageX, Armchair, UserSearch, Gauge, AlertOctagon,
+  Landmark, Sun, LifeBuoy, Warehouse, PackageX, Armchair, UserSearch, Gauge, AlertOctagon, Fingerprint,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -108,6 +108,8 @@ export const MODULOS: ModuloDash[] = [
   { id: 'curriculos', nome: 'Currículos', nomeAntigo: 'Trabalhe conosco', frase: 'Candidatos que mandaram currículo pelo site', href: '/admin/curriculos', icon: UserSearch, setor: 'administrativo', modulo: 'curriculos' },
   // Ocorrências de todos os funcionários por mês/ano + liga de cada um (José, 08/12/2026)
   { id: 'ocorrencias-empresa', nome: 'Ocorrências', frase: 'Ocorrências de todos, por mês, e a liga de cada um', href: '/ocorrencias-empresa', icon: AlertOctagon, setor: 'administrativo', modulo: 'ocorrencias-empresa' },
+  // Ponto (Pontotel → portal, 08/12/2026): por enquanto o RH envia o AFD; as telas do dia/semana vêm nas Etapas 1.4/1.5
+  { id: 'ponto', nome: 'Ponto', frase: 'Enviar o arquivo do Pontotel e ver as batidas', href: '/ponto', icon: Fingerprint, setor: 'administrativo', modulo: 'ponto' },
 
   // ── Dia a dia (servem a todos os setores)
   { id: 'tarefas', nome: 'Central de Trabalho', frase: 'Tarefas e tickets de todos', href: '/fila', icon: ClipboardCheck, setor: 'diadia', modulo: 'tickets', alternativas: ['tarefas', 'cronograma'] },

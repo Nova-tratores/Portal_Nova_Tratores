@@ -40,6 +40,22 @@ Registro das respostas do José (08/12/2026) ao GATE 0. Ver `RECON.md`.
 - **D16. Flag `ajuste_pendente`** (info): o dia mostra "Aguardando ajuste no Pontotel: incluir 12:50" enquanto houver pedido aguardando.
 - **D17. Segundos são ignorados nos cálculos** (minuto cheio). O dedup usa os segundos (≤ 120 s).
 
+## Achados do primeiro AFD (CASTRO, 08/12)
+
+- Layout **Portaria 671 (REP-P)**, assinado (`.p7s`). Linhas: tipo 1 = cabeçalho (302), 5 = empregado no REP (118), 7 = batida (137), A = assinatura. Tipo 7: NSR 1–9, data/hora 11–34 (`-0300`), CPF 35–46 (12 dígitos), gravação 47–70, coletor 71–72, online 73 (0 = offline), hash 74–137.
+- 135 batidas, 11 CPFs, **todos casaram com o RH**.
+- **D18. A empresa da batida vem do arquivo (CNPJ do cabeçalho), não do cadastro.** 7 pessoas da NOVA bateram no REP da CASTRO de 01 a 03/12 e foram excluídas desse REP em 03/12. O importador casa a pessoa **só pelo CPF**. `ponto_pessoa.empresa_ponto` serve só para regra, feriado e jornada.
+- O RH precisa conferir: o CPF do João Vitor de Oliveira está vazio no RH; uma das 2 pessoas da LEONARDO não bateu ponto.
+
+## Etapa 1.3 — importação do AFD (08/12)
+
+- **D19. Só AFD, sem API (D5).** Saem desta etapa o cliente Pontotel, o sync de 15 em 15 min, os workflows e o "Atualizar agora". Não há "substituída pela API": a duplicidade de batida fica com o dedup do motor (≤ 120 s).
+- **D20. O RH envia o .zip do Pontotel do jeito que vem** (E05 → Extrair 671). Ele traz um AFD por empresa; cada um vira uma importação. O `.txt` solto também é aceito. A assinatura `.p7s` é ignorada por enquanto.
+- **D21. A chave da batida é `AFD:<cnpj>:<nsr sem zeros>`.** Mandar o mesmo período de novo não duplica nada (0 novas). Linha diferente com o mesmo NSR vira versão 2.
+- **D22. Batida sem dono** (CPF que não está no RH): entra com `funcionario_id` vazio e abre o aviso `orfa_sem_vinculo` para o RH. A tela mostra o **nome que está no relógio** (registro tipo 5) e o CPF mascarado. O robô das 05:50 liga a batida quando o RH cadastra o CPF e resolve o aviso sozinho.
+- **D23. Recalcula só os dias com jornada ligada, até hoje**, mais o dia seguinte (por causa da interjornada). Batida antes de 01/12 fica guardada, mas não gera dia.
+- **Atalho:** Administrativo → **Ponto** (`/ponto`, também `/administrativo/ponto`), módulo de permissão `ponto`. Admin já vê; o RH precisa receber o módulo na Administração.
+
 ## Pendentes
 
 - **Setores e líderes:** o portal e o RH têm **duas listas fixas diferentes**:
