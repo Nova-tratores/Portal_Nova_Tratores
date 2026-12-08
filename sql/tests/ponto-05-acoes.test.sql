@@ -86,7 +86,8 @@ begin
   from unnest(array['07:30','11:30','12:50']) h;
   perform public.ponto_calcular_dia(c1, '2026-12-04');
   v := public.ponto_pedido_ajuste_criar(c1, '2026-12-04', 'incluir', '2026-12-04 17:30-03', null, 'esqueceu de bater a saída', lid);
-  if not ('ajuste_pendente' = any((select flags from public.ponto_dia where funcionario_id = c1 and data = '2026-12-04'))) then
+  if not exists (select 1 from public.ponto_dia where funcionario_id = c1 and data = '2026-12-04'
+                 and 'ajuste_pendente'::text = any(flags)) then
     raise exception 'FALHOU 6: dia sem a flag ajuste_pendente';
   end if;
   insert into public.ponto_marcacao (empresa_ponto, fonte, chave_origem, funcionario_id, data_hora, data_ref, payload, hash, importado_em)
