@@ -98,6 +98,12 @@ export interface ItemRegra {
   decisao_chefe?: Decisao | null;
   decisao_sistema?: Decisao | null;
   ajuste_codigo?: string | null;
+  /** 'demo' = máquina em demonstração no cliente (saldo esperado 1 = "está no cliente"); nunca vai à Omie. */
+  origem?: string | null;
+}
+
+export function ehDemo(i: ItemRegra): boolean {
+  return i.origem === 'demo';
 }
 
 function num(v: unknown): number | null {
@@ -180,7 +186,8 @@ export function decisaoDaEtapa(i: ItemRegra, etapa: Etapa): Decisao | null {
 
 /** Itens que vão para a Omie: diferença aprovada pelos dois e ainda não aplicada. */
 export function aplicaveis(itens: ItemRegra[]): ItemRegra[] {
-  return itens.filter((i) => divergente(i) && i.decisao_chefe === 'aprovado' && i.decisao_sistema === 'aprovado' && !i.ajuste_codigo);
+  // máquina em demonstração nunca corrige a Omie (o saldo 0 lá está certo enquanto ela está fora)
+  return itens.filter((i) => !ehDemo(i) && divergente(i) && i.decisao_chefe === 'aprovado' && i.decisao_sistema === 'aprovado' && !i.ajuste_codigo);
 }
 
 /**
@@ -209,14 +216,18 @@ export interface Resumo {
   sobras: number; faltas: number;
   valorSobra: number; valorFalta: number; valorLiquido: number;
   aprovados: number; recusados: number; aplicados: number;
+  /** máquinas em demonstração no inventário / quantas não estavam no cliente */
+  demos: number; demosForaDoCliente: number;
 }
 export function resumo(itens: ItemRegra[]): Resumo {
-  const r: Resumo = { total: itens.length, contados: 0, divergentes: 0, sobras: 0, faltas: 0, valorSobra: 0, valorFalta: 0, valorLiquido: 0, aprovados: 0, recusados: 0, aplicados: 0 };
+  const r: Resumo = { total: itens.length, contados: 0, divergentes: 0, sobras: 0, faltas: 0, valorSobra: 0, valorFalta: 0, valorLiquido: 0, aprovados: 0, recusados: 0, aplicados: 0, demos: 0, demosForaDoCliente: 0 };
   for (const i of itens) {
+    if (ehDemo(i)) r.demos++;
     if (contado(i)) r.contados++;
     const d = diferenca(i);
     if (d != null && d !== 0) {
       r.divergentes++;
+      if (ehDemo(i)) { r.demosForaDoCliente++; continue; } // não é sobra/falta de estoque
       const v = valorDiferenca(i);
       if (d > 0) { r.sobras++; r.valorSobra += v; } else { r.faltas++; r.valorFalta += v; }
       r.valorLiquido += v;

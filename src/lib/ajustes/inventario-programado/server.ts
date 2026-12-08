@@ -10,6 +10,8 @@ import { filtrarDestinatarios, type PrefsDestinatario } from '@/lib/notif/prefs'
 import { registrarAuditLog } from '@/lib/server/audit-notify';
 import { ehMaquina } from '@/lib/estoque/familias-maquina';
 import { gestorDe } from '@/lib/requisicoes/lembretes';
+import { lerLista as lerRemessas } from '@/lib/remessas/server';
+import { SITUACOES_QUE_SEGURAM, SITUACOES } from '@/lib/remessas/regras';
 import { posicaoPorLocal, localSugerido, ajustarEstoque, type ItemAjusteBody } from '../ajuste-estoque';
 import { listarFamilias } from '../familias';
 import { numeroBR } from '../ajuste-estoque-regras';
@@ -23,6 +25,8 @@ import {
 export const BUCKET = 'inventario-anexos';
 export const MSG_MIGRATION =
   'O banco dos inventários programados ainda não foi preparado: rode sql/inventario-programado.sql no SQL Editor do Supabase.';
+export const MSG_MIGRATION_DEMOS =
+  'Para incluir as máquinas em demonstração falta rodar sql/inventario-programado-demos.sql no SQL Editor do Supabase.';
 const LINK = (id: string) => `/ajustes/inventario/programados/${id}`;
 const sb = supabaseAdmin as any;
 
@@ -116,7 +120,7 @@ export async function sugerirChefe(userId: string): Promise<string | null> {
 // ---------------------------------------------------------------------------
 export interface FamiliaEscopo { conta: Conta; codigo: number; nome: string }
 export interface ProdutoEscopo { conta: Conta; codigo_produto: number; codigo?: string | null; descricao?: string | null }
-export interface Escopo { familias: FamiliaEscopo[]; produtos: ProdutoEscopo[]; so_com_saldo: boolean; foto_plaqueta: boolean }
+export interface Escopo { familias: FamiliaEscopo[]; produtos: ProdutoEscopo[]; so_com_saldo: boolean; foto_plaqueta: boolean; incluir_demos: boolean }
 
 const CONTAS_VALIDAS: Conta[] = ['NOVA', 'CASTRO'];
 function normConta(c: unknown): Conta | null {
@@ -137,7 +141,7 @@ export function normalizarEscopo(raw: any): Escopo {
     const id = Number(p?.codigo_produto);
     if (conta && id) produtos.push({ conta, codigo_produto: id, codigo: p?.codigo || null, descricao: p?.descricao || null });
   }
-  return { familias, produtos, so_com_saldo: raw?.so_com_saldo === true, foto_plaqueta: raw?.foto_plaqueta === true };
+  return { familias, produtos, so_com_saldo: raw?.so_com_saldo === true, foto_plaqueta: raw?.foto_plaqueta === true, incluir_demos: raw?.incluir_demos === true };
 }
 
 /** Famílias de cada conta com quantos produtos ativos (e com saldo) há em cada. Cache 10 min. */
@@ -201,9 +205,60 @@ export async function produtosDoEscopo(escopoRaw: any): Promise<LinhaProduto[]> 
     (a.familia || '').localeCompare(b.familia || '') || (a.codigo || '').localeCompare(b.codigo || '', 'pt-BR', { numeric: true }));
 }
 
+export interface DemoInfo { id_remessa: number; numero: string; destinatario: string; emissao: string | null; prazo: string | null; situacao: string; situacao_rotulo: string }
+interface LinhaDemo extends LinhaProduto { demo: DemoInfo }
+
+/**
+ * Máquinas em DEMONSTRAÇÃO aberta (NF 5.912/6.912 emitida e sem volta, mesma regra do /remessas),
+ * das duas empresas. A remessa tira a máquina do estoque da Omie, por isso ela não vem pelas famílias.
+ */
+export async function demosDoEscopo(escopoRaw: any): Promise<LinhaDemo[]> {
+  const escopo = normalizarEscopo(escopoRaw);
+  if (!escopo.incluir_demos) return [];
+  const { linhas } = await lerRemessas();
+  const abertas = linhas.filter((l) => l.tipo === 'demonstracao' && SITUACOES_QUE_SEGURAM.includes(l.situacao));
+  if (!abertas.length) return [];
+  const out = new Map<string, LinhaDemo>();
+  for (const conta of CONTAS_VALIDAS) {
+    const daConta = abertas.filter((l) => l.conta === conta.toLowerCase());
+    if (!daConta.length) continue;
+    const esp = await q(sb.from('remessas').select('id_remessa, itens').eq('conta_omie', conta.toLowerCase())
+      .in('id_remessa', daConta.map((l) => l.idRemessa)));
+    const itensPor = new Map<number, any[]>();
+    for (const e of esp || []) {
+      let it = e.itens;
+      if (typeof it === 'string') { try { it = JSON.parse(it); } catch { it = []; } }
+      itensPor.set(Number(e.id_remessa), Array.isArray(it) ? it : []);
+    }
+    const ids = [...new Set(daConta.flatMap((l) => (itensPor.get(l.idRemessa) || []).map((i) => Number(i.nCodProduto)).filter(Boolean)))];
+    const cad = new Map<number, any>();
+    for (const lote of lotes(ids, 300)) {
+      const data = await q(sb.from('produtos').select('codigo_produto, codigo, descricao, familia_nome, cmc').eq('conta_omie', conta.toLowerCase()).in('codigo_produto', lote));
+      for (const p of data || []) cad.set(Number(p.codigo_produto), p);
+    }
+    for (const l of daConta) {
+      for (const i of itensPor.get(l.idRemessa) || []) {
+        const id = Number(i.nCodProduto);
+        if (!id) continue;
+        const p = cad.get(id);
+        out.set(`${conta}:${id}`, {
+          conta, codigo_produto: id, codigo: p?.codigo || null, descricao: p?.descricao || String(i.cDescricao || '') || null,
+          familia: p?.familia_nome || 'Em demonstração', estoque: 0, cmc: Number(p?.cmc || 0) || Number(i.nValUnit || 0),
+          demo: {
+            id_remessa: l.idRemessa, numero: l.numero, destinatario: l.destinatario, emissao: l.emissao, prazo: l.prazoAte,
+            situacao: l.situacao, situacao_rotulo: SITUACOES[l.situacao]?.rotulo || l.situacao,
+          },
+        });
+      }
+    }
+  }
+  return [...out.values()].sort((a, b) => a.conta.localeCompare(b.conta) || (a.descricao || '').localeCompare(b.descricao || ''));
+}
+
 export async function previaEscopo(escopoRaw: any) {
-  const prods = await produtosDoEscopo(escopoRaw);
+  const [prods, demos] = await Promise.all([produtosDoEscopo(escopoRaw), demosDoEscopo(escopoRaw)]);
   return {
+    demos: demos.length,
     produtos: prods.length,
     comSaldo: prods.filter((p) => p.estoque !== 0).length,
     valor: prods.reduce((s, p) => s + Math.max(0, p.estoque) * p.cmc, 0),
@@ -220,7 +275,7 @@ function validarPrograma(body: any) {
   const nome = String(body?.nome || '').trim();
   if (nome.length < 3) falhar(400, 'Dê um nome ao inventário (pelo menos 3 letras).');
   const escopo = normalizarEscopo(body?.escopo);
-  if (!escopo.familias.length && !escopo.produtos.length) falhar(400, 'Escolha ao menos uma família ou um produto para contar.');
+  if (!escopo.familias.length && !escopo.produtos.length && !escopo.incluir_demos) falhar(400, 'Escolha ao menos uma família, um produto ou as máquinas em demonstração.');
   for (const k of ['responsavel_id', 'aprovador1_id', 'aprovador2_id']) if (!body?.[k]) falhar(400, 'Escolha quem conta e os dois aprovadores.');
   if (body.aprovador1_id === body.aprovador2_id) falhar(400, 'O chefe do setor e o responsável pelo sistema precisam ser pessoas diferentes.');
   if (body.responsavel_id === body.aprovador1_id || body.responsavel_id === body.aprovador2_id) {
@@ -231,7 +286,7 @@ function validarPrograma(body: any) {
   const inicio = String(body?.inicio || hojeBR()).slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio)) falhar(400, 'Data de início inválida.');
   const prazo = Math.max(1, Math.min(90, Number(body?.prazo_dias) || 7));
-  const contas = [...new Set([...escopo.familias.map((f) => f.conta), ...escopo.produtos.map((p) => p.conta)])];
+  const contas = escopo.incluir_demos ? [...CONTAS_VALIDAS] : [...new Set([...escopo.familias.map((f) => f.conta), ...escopo.produtos.map((p) => p.conta)])];
   return { nome: nome.slice(0, 120), instrucoes: String(body?.instrucoes || '').trim().slice(0, 2000) || null, escopo, recorrencia, inicio, prazo, contas };
 }
 
@@ -290,9 +345,12 @@ export async function abrirRodada(programaId: string, autor: Usuario | null) {
   if (!prog) falhar(404, 'Inventário não encontrado.');
   const aberta = await q(sb.from('inv_rodadas').select('id, numero').eq('programa_id', programaId).in('etapa', ETAPAS_ABERTAS).maybeSingle());
   if (aberta) falhar(409, `Já existe uma rodada aberta deste inventário (${numeroRodada(aberta.numero)}).`);
-  const prods = await produtosDoEscopo(prog.escopo);
-  if (!prods.length) falhar(400, 'O escopo não tem nenhum produto ativo agora.');
-  if (prods.length > LIMITE_ITENS) falhar(400, `O escopo tem ${prods.length} produtos; o limite por rodada é ${LIMITE_ITENS}. Divida em inventários menores.`);
+  const [prods0, demos] = await Promise.all([produtosDoEscopo(prog.escopo), demosDoEscopo(prog.escopo)]);
+  // produto que está em demonstração entra como demonstração (não como item de estoque)
+  const emDemo = new Set(demos.map((d) => `${d.conta}:${d.codigo_produto}`));
+  const prods = prods0.filter((p) => !emDemo.has(`${p.conta}:${p.codigo_produto}`));
+  if (!prods.length && !demos.length) falhar(400, 'O escopo não tem nenhum produto ativo nem máquina em demonstração agora.');
+  if (prods.length + demos.length > LIMITE_ITENS) falhar(400, `O escopo tem ${prods.length} produtos; o limite por rodada é ${LIMITE_ITENS}. Divida em inventários menores.`);
   const hoje = hojeBR();
   const rod = await q(sb.from('inv_rodadas').insert({
     programa_id: programaId, etapa: 'contando', responsavel_id: prog.responsavel_id,
@@ -302,16 +360,26 @@ export async function abrirRodada(programaId: string, autor: Usuario | null) {
     rodada_id: rod.id, conta: p.conta, codigo_produto: p.codigo_produto, codigo: p.codigo, descricao: p.descricao,
     familia: p.familia, saldo_abertura: p.estoque, cmc: p.cmc, ordem: i,
   }));
-  for (const lote of lotes(linhas, 500)) {
+  // demonstração: saldo esperado 1 = "está no cliente"; quem conta confirma (1) ou não (0)
+  const linhasDemo = demos.map((d, i) => ({
+    rodada_id: rod.id, conta: d.conta, codigo_produto: d.codigo_produto, codigo: d.codigo, descricao: d.descricao,
+    familia: d.familia, saldo_abertura: 1, saldo_na_contagem: 1, cmc: d.cmc, ordem: linhas.length + i,
+    local_nome: `Em demonstração · ${d.demo.destinatario}`, origem: 'demo', demo: d.demo,
+  }));
+  for (const lote of lotes<any>([...linhas, ...linhasDemo], 500)) {
     const { error } = await sb.from('inv_rodada_itens').insert(lote);
-    if (error) { await sb.from('inv_rodadas').delete().eq('id', rod.id); erroBanco(error); }
+    if (error) {
+      await sb.from('inv_rodadas').delete().eq('id', rod.id);
+      if (linhasDemo.length && /origem|demo/.test(String(error.message || ''))) falhar(503, MSG_MIGRATION_DEMOS);
+      erroBanco(error);
+    }
   }
   // próxima abertura (recorrente) ou nada (única)
   const base = prog.proxima_em && prog.proxima_em <= hoje ? prog.proxima_em : hoje;
   await sb.from('inv_programas').update({ proxima_em: proximaDataDepoisDe(prog.recorrencia, base, hoje) }).eq('id', programaId);
-  await evento({ rodadaId: rod.id, programaId, tipo: 'rodada_aberta', descricao: `Abriu ${numeroRodada(rod.numero)} com ${linhas.length} itens`, autor });
+  await evento({ rodadaId: rod.id, programaId, tipo: 'rodada_aberta', descricao: `Abriu ${numeroRodada(rod.numero)} com ${linhas.length + linhasDemo.length} itens${linhasDemo.length ? ` (${linhasDemo.length} em demonstração)` : ''}`, autor });
   await notificar([prog.responsavel_id], autor?.id || null, `Inventário para contar: ${prog.nome}`,
-    `${numeroRodada(rod.numero)} · ${linhas.length} itens · prazo ${rod.prazo.split('-').reverse().join('/')}`, LINK(rod.id));
+    `${numeroRodada(rod.numero)} · ${linhas.length + linhasDemo.length} itens · prazo ${rod.prazo.split('-').reverse().join('/')}`, LINK(rod.id));
   return rod;
 }
 
@@ -402,6 +470,13 @@ export async function contarItem(rodadaId: string, body: any, u: Usuario, isAdmi
     } else {
       const qtd = numeroBR(bruto); // "12,5" e "12.5" valem; "1.234,5" também
       if (qtd == null || qtd < 0) falhar(400, 'Quantidade inválida.');
+      if (item.origem === 'demo') {
+        // demonstração: 1 = está no cliente, 0 = não está (não relê a Omie: lá o saldo é 0 de propósito)
+        if (qtd !== 0 && qtd !== 1) falhar(400, 'Máquina em demonstração: marque se está ou não no cliente.');
+        Object.assign(patch, { qtd_contada: qtd, saldo_na_contagem: 1, contado_por: u.nome, contado_em: new Date().toISOString() });
+        const novoDemo = await q(sb.from('inv_rodada_itens').update({ ...patch }).eq('id', item.id).select('*').single());
+        return { item: novoDemo };
+      }
       const s = await saldoAoVivo(item.conta, Number(item.codigo_produto), item.cod_local ? Number(item.cod_local) : null);
       Object.assign(patch, {
         qtd_contada: qtd as number, saldo_na_contagem: s.saldo, cod_local: s.codLocal, local_nome: s.localNome, cmc: s.cmc || item.cmc,
@@ -417,7 +492,7 @@ export async function contarItem(rodadaId: string, body: any, u: Usuario, isAdmi
 export async function atualizarSaldos(rodadaId: string, u: Usuario, isAdmin: boolean) {
   const r = await lerRodada(rodadaId);
   exigir('atualizar_saldos', r, u, isAdmin);
-  const itens = (await lerItens(rodadaId)).filter((i) => i.qtd_contada == null).slice(0, 40);
+  const itens = (await lerItens(rodadaId)).filter((i) => i.qtd_contada == null && i.origem !== 'demo').slice(0, 40);
   let ok = 0; const erros: string[] = [];
   for (const i of itens) {
     try {
@@ -426,7 +501,7 @@ export async function atualizarSaldos(rodadaId: string, u: Usuario, isAdmin: boo
       ok++;
     } catch (e: any) { erros.push(`${i.codigo || i.codigo_produto}: ${e.message}`); }
   }
-  return { atualizados: ok, erros, restantes: Math.max(0, (await lerItens(rodadaId)).filter((i) => i.qtd_contada == null).length - ok) };
+  return { atualizados: ok, erros, restantes: Math.max(0, (await lerItens(rodadaId)).filter((i) => i.qtd_contada == null && i.origem !== 'demo').length - ok) };
 }
 
 /** Foto da plaqueta obrigatória (opção do inventário) + quantas fotos cada item já tem. */
@@ -517,7 +592,7 @@ export async function concluirEtapa(rodadaId: string, u: Usuario, isAdmin: boole
 
 /** Itens candidatos à Omie na prévia (aprovados pelo chefe e não recusados pelo sistema). */
 function candidatosOmie(itens: any[]) {
-  return itens.filter((i) => divergente(i) && i.decisao_chefe === 'aprovado'
+  return itens.filter((i) => i.origem !== 'demo' && divergente(i) && i.decisao_chefe === 'aprovado'
     && i.decisao_sistema !== 'recusado' && i.decisao_sistema !== 'recontar' && !i.ajuste_codigo);
 }
 

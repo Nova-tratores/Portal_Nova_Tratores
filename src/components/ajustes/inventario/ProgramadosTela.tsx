@@ -173,6 +173,7 @@ export default function ProgramadosTela() {
                             {fams.length ? `${fams.length} família(s): ${fams.slice(0, 3).map((f) => f.nome).join(', ')}${fams.length > 3 ? '…' : ''}` : ''}
                             {fams.length && prods.length ? ' + ' : ''}
                             {prods.length ? `${prods.length} produto(s) avulso(s)` : ''}
+                            {p.escopo.incluir_demos ? `${fams.length || prods.length ? ' + ' : ''}máquinas em demonstração` : ''}
                           </span>
                           <span className="inv-xs">{rotuloRecorrencia(p.recorrencia)}{p.proxima_em ? ` · próxima ${fmtData(p.proxima_em)}` : ''} · prazo {p.prazo_dias} dia(s)</span>
                           <div className="inv-linha">

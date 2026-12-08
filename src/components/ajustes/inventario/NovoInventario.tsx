@@ -10,7 +10,7 @@ export interface UsuarioOpcao { id: string; nome: string; avatar_url: string | n
 interface Familia { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string; maquina: boolean; produtos: number; comSaldo: number }
 interface ProdutoSel { conta: 'NOVA' | 'CASTRO'; codigo_produto: number; codigo: string | null; descricao: string | null }
 export interface ProgramaEdicao {
-  id: string; nome: string; instrucoes: string | null; escopo: { familias?: { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string }[]; produtos?: ProdutoSel[]; so_com_saldo?: boolean; foto_plaqueta?: boolean };
+  id: string; nome: string; instrucoes: string | null; escopo: { familias?: { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string }[]; produtos?: ProdutoSel[]; so_com_saldo?: boolean; foto_plaqueta?: boolean; incluir_demos?: boolean };
   responsavel_id: string; aprovador1_id: string; aprovador2_id: string; recorrencia: Recorrencia; proxima_em: string | null; prazo_dias: number;
 }
 
@@ -33,13 +33,14 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
   const [achados, setAchados] = useState<(ProdutoSel & { estoque: number })[]>([]);
   const [soComSaldo, setSoComSaldo] = useState(editando?.escopo.so_com_saldo ?? true);
   const [fotoPlaqueta, setFotoPlaqueta] = useState(editando?.escopo.foto_plaqueta ?? true);
+  const [incluirDemos, setIncluirDemos] = useState(editando?.escopo.incluir_demos ?? false);
   const [responsavel, setResponsavel] = useState(editando?.responsavel_id || '');
   const [chefe, setChefe] = useState(editando?.aprovador1_id || '');
   const [sistema, setSistema] = useState(editando?.aprovador2_id || sistemaPadrao || '');
   const [recorrencia, setRecorrencia] = useState<Recorrencia>(editando?.recorrencia || 'unica');
   const [inicio, setInicio] = useState(editando?.proxima_em || hoje());
   const [prazo, setPrazo] = useState(String(editando?.prazo_dias || prazoPadrao || 7));
-  const [previa, setPrevia] = useState<{ produtos: number; comSaldo: number; valor: number } | null>(null);
+  const [previa, setPrevia] = useState<{ produtos: number; comSaldo: number; valor: number; demos?: number } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const chefeMexido = useRef(!!editando);
@@ -58,15 +59,15 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
 
   const escopo = useMemo(() => ({
     familias: (familias || []).filter((f) => selFam.has(`${f.conta}:${f.codigo}`)).map((f) => ({ conta: f.conta, codigo: f.codigo, nome: f.nome })),
-    produtos, so_com_saldo: soComSaldo,
-  }), [familias, selFam, produtos, soComSaldo]);
+    produtos, so_com_saldo: soComSaldo, incluir_demos: incluirDemos,
+  }), [familias, selFam, produtos, soComSaldo, incluirDemos]);
   const escopoSalvar = { ...escopo, foto_plaqueta: fotoPlaqueta };
 
   // prévia do tamanho
   useEffect(() => {
-    if (!escopo.familias.length && !escopo.produtos.length) { setPrevia(null); return; }
+    if (!escopo.familias.length && !escopo.produtos.length && !escopo.incluir_demos) { setPrevia(null); return; }
     const t = setTimeout(() => {
-      api<{ previa: { produtos: number; comSaldo: number; valor: number } }>(`/api/ajustes/inventario/programas?previa=${encodeURIComponent(JSON.stringify(escopo))}`)
+      api<{ previa: { produtos: number; comSaldo: number; valor: number; demos?: number } }>(`/api/ajustes/inventario/programas?previa=${encodeURIComponent(JSON.stringify(escopo))}`)
         .then((j) => setPrevia(j.previa)).catch(() => setPrevia(null));
     }, 500);
     return () => clearTimeout(t);
@@ -103,7 +104,7 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
   async function salvar() {
     setErro('');
     if (nome.trim().length < 3) return setErro('Dê um nome ao inventário.');
-    if (!escopo.familias.length && !escopo.produtos.length) return setErro('Escolha ao menos uma família ou um produto.');
+    if (!escopo.familias.length && !escopo.produtos.length && !escopo.incluir_demos) return setErro('Escolha ao menos uma família, um produto ou as máquinas em demonstração.');
     if (!responsavel || !chefe || !sistema) return setErro('Escolha quem conta e os dois aprovadores.');
     setSalvando(true);
     const corpo = { nome, instrucoes, escopo: escopoSalvar, responsavel_id: responsavel, aprovador1_id: chefe, aprovador2_id: sistema, recorrencia, inicio, prazo_dias: Number(prazo) || 7 };
@@ -169,6 +170,10 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
               <input type="checkbox" checked={soComSaldo} onChange={(e) => setSoComSaldo(e.target.checked)} />
               <span>Das famílias, só os produtos com saldo na Omie (os produtos avulsos entram sempre)</span>
             </label>
+            <label className="inv-familia">
+              <input type="checkbox" checked={incluirDemos} onChange={(e) => setIncluirDemos(e.target.checked)} />
+              <span><b>Incluir as máquinas em demonstração</b> (NOVA e CASTRO): quem conta confirma se cada uma está no cliente. Não corrige a Omie; a volta se registra em Demonstrações.</span>
+            </label>
           </section>
 
           <section className="nt-campo">
@@ -200,7 +205,7 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
               </div>
             )}
             <span className="inv-aviso inv-aviso--ok" aria-live="polite">
-              {previa ? <>Vai contar <b>{previa.produtos}</b> produto(s) · {previa.comSaldo} com saldo · {fmtBRL(previa.valor)} em estoque</> : 'Escolha famílias ou produtos para ver o tamanho do inventário.'}
+              {previa ? <>Vai contar <b>{previa.produtos}</b> produto(s) · {previa.comSaldo} com saldo · {fmtBRL(previa.valor)} em estoque{incluirDemos ? <> · <b>{previa.demos ?? 0}</b> em demonstração</> : null}</> : 'Escolha famílias ou produtos para ver o tamanho do inventário.'}
             </span>
           </section>
 

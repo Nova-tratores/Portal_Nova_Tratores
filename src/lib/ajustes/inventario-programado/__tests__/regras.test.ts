@@ -91,6 +91,24 @@ describe('aprovação por item', () => {
   });
 });
 
+describe('máquina em demonstração', () => {
+  // saldo esperado 1 = "está no cliente"; 0 contado = não estava
+  const demo = (p: Partial<ItemRegra>) => item({ origem: 'demo', saldo_na_contagem: 1, ...p });
+  it('confirmada no cliente não diverge; fora do cliente pede explicação', () => {
+    expect(divergente(demo({ qtd_contada: 1 }))).toBe(false);
+    expect(validarEnvio([demo({ qtd_contada: 0 })]).semExplicacao).toBe(1);
+  });
+  it('nunca vai para a Omie, mesmo aprovada', () => {
+    const d = demo({ qtd_contada: 0, observacao: 'voltou para a loja', decisao_chefe: 'aprovado', decisao_sistema: 'aprovado' });
+    expect(aplicaveis([d])).toEqual([]);
+    expect(destinoAoConcluir([d], 'com_sistema').proxima).toBe('aplicada');
+  });
+  it('resumo separa as demonstrações da sobra/falta de estoque', () => {
+    const r = resumo([demo({ qtd_contada: 0 }), demo({ qtd_contada: 1 }), item({ qtd_contada: 1 })]);
+    expect(r).toMatchObject({ demos: 2, demosForaDoCliente: 1, divergentes: 2, faltas: 1, valorFalta: -100 });
+  });
+});
+
 describe('lotes e resumo', () => {
   it('lotes de 10', () => {
     expect(lotes(Array.from({ length: 23 }, (_, i) => i)).map((l) => l.length)).toEqual([10, 10, 3]);

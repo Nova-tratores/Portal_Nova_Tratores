@@ -9,7 +9,7 @@ import {
   ArrowLeft, Camera, Paperclip, Send, Check, X, RotateCcw, RefreshCw, Eye, Ban, Trash2, FileText, Search,
 } from 'lucide-react';
 import {
-  diferenca, divergente, valorDiferenca, validarEnvio, precisaFoto, pendentesDeDecisao, numeroRodada, rotuloRecorrencia,
+  diferenca, divergente, valorDiferenca, validarEnvio, precisaFoto, ehDemo, pendentesDeDecisao, numeroRodada, rotuloRecorrencia,
   type Decisao, type Etapa, type ItemRegra,
 } from '@/lib/ajustes/inventario-programado/regras';
 import TabelaFiltravel, { useListaFiltrada, type ColunaTabela } from '@/components/opa/pecas/TabelaFiltravel';
@@ -19,7 +19,11 @@ interface Item extends ItemRegra {
   id: string; conta: string; codigo_produto: number; codigo: string | null; descricao: string | null; familia: string | null;
   local_nome: string | null; saldo_abertura: number | null; contado_por: string | null; contado_em: string | null;
   motivo_chefe: string | null; motivo_sistema: string | null; ajuste_erro: string | null; aplicado_em: string | null;
+  demo?: { id_remessa: number; numero: string; destinatario: string; emissao: string | null; prazo: string | null; situacao: string; situacao_rotulo: string } | null;
 }
+
+/** Ficha da demonstração no módulo de remessas (Proposta Comercial › Demonstrações). */
+const linkDemo = (i: Item) => (i.demo ? `/propostas?aba=demos&ficha=${i.conta.toLowerCase()}-${i.demo.id_remessa}` : '#');
 interface Anexo { id: string; item_id: string | null; nome: string; tipo: string; url: string | null; enviado_por: string; enviado_por_id: string; criado_em: string }
 interface Evento { id: number; tipo: string; descricao: string; autor: string; criado_em: string }
 interface Dados {
@@ -31,7 +35,7 @@ interface Dados {
   };
   programa: { instrucoes: string | null; recorrencia: string; escopo?: { foto_plaqueta?: boolean } | null } | null;
   itens: Item[]; anexos: Anexo[]; eventos: Evento[];
-  resumo: { total: number; contados: number; divergentes: number; valorSobra: number; valorFalta: number; valorLiquido: number; aplicados: number };
+  resumo: { total: number; contados: number; divergentes: number; valorSobra: number; valorFalta: number; valorLiquido: number; aplicados: number; demos?: number; demosForaDoCliente?: number };
   pessoas: Record<string, { nome: string; avatar_url: string | null }>;
   pode: Record<string, boolean>;
   eu: string;
@@ -48,11 +52,25 @@ const ORDEM: Etapa[] = ['contando', 'com_chefe', 'com_sistema', 'aplicando', 'ap
 function Dif({ i }: { i: ItemRegra }) {
   const d = diferenca(i);
   if (d == null) return <span className="inv-xs">—</span>;
+  if (ehDemo(i)) return d === 0 ? <span className="inv-xs">No cliente</span> : <span className="inv-dif-menos">Não está no cliente</span>;
   if (d === 0) return <span className="inv-xs">OK</span>;
   return (
     <span className={d > 0 ? 'inv-dif-mais' : 'inv-dif-menos'}>
       {d > 0 ? '+' : ''}{fmtNum(d)} <span className="inv-xs">{fmtBRL(valorDiferenca(i))}</span>
     </span>
+  );
+}
+
+/** Linha da demonstração: cliente, NF, prazo e situação (link para a ficha da remessa). */
+function InfoDemo({ i }: { i: Item }) {
+  const dm = i.demo;
+  if (!dm) return null;
+  return (
+    <div className="inv-xs">
+      Com <b>{dm.destinatario || 'cliente'}</b> · NF {dm.numero}{dm.prazo ? ` · prazo ${fmtData(dm.prazo)}` : ''} · {dm.situacao_rotulo}
+      {' · '}<Link href={linkDemo(i)} style={{ color: 'var(--c-info)' }}>ver a demonstração</Link>
+      {i.contado_por ? ` · conferiu ${i.contado_por}` : ''}
+    </div>
   );
 }
 
@@ -68,6 +86,7 @@ const saldoDoItem = (i: Item) => (i.qtd_contada != null ? i.saldo_na_contagem : 
 function situacaoDiferenca(i: Item): string {
   const dif = diferenca(i);
   if (dif == null) return 'Sem contagem';
+  if (ehDemo(i)) return dif === 0 ? 'Demonstração: no cliente' : 'Demonstração: não está no cliente';
   return dif === 0 ? 'Sem diferença' : dif > 0 ? 'Sobra' : 'Falta';
 }
 function situacaoDecisao(i: Item): string {
@@ -225,7 +244,14 @@ export default function RodadaTela({ id }: { id: string }) {
   const idxEtapa = ORDEM.indexOf(etapa === 'aplicada_parcial' ? 'aplicando' : etapa);
   const pendentesN = pendentes.size;
 
-  const celQtd = (i: Item) => pode.contar ? (
+  const celQtd = (i: Item) => ehDemo(i) ? (
+    pode.contar ? (
+      <span className="inv-linha" role="group" aria-label={`A máquina ${i.codigo || ''} está no cliente?`}>
+        <button type="button" className={`inv-chip${i.qtd_contada === 1 ? ' inv-chip--ativo' : ''}`} onClick={() => salvarItem(i, 'qtd', '1')}>Está no cliente</button>
+        <button type="button" className={`inv-chip${i.qtd_contada === 0 ? ' inv-chip--ativo' : ''}`} onClick={() => salvarItem(i, 'qtd', '0')}>Não está</button>
+      </span>
+    ) : <b>{i.qtd_contada == null ? '—' : i.qtd_contada === 1 ? 'Está no cliente' : 'Não está'}</b>
+  ) : pode.contar ? (
     <input
       className="nt-input inv-qtd" inputMode="decimal" aria-label={`Contado de ${i.codigo}`}
       value={rascunho[i.id]?.qtd ?? (i.qtd_contada == null ? '' : String(i.qtd_contada))}
@@ -237,7 +263,7 @@ export default function RodadaTela({ id }: { id: string }) {
   const celObs = (i: Item) => pode.contar ? (
     <textarea
       className="nt-input inv-obs" aria-label={`Explicação de ${i.codigo}`}
-      placeholder={divergente(i) ? 'Explique a diferença (obrigatório)' : 'Observação (opcional)'}
+      placeholder={divergente(i) ? (ehDemo(i) ? 'Onde está a máquina? (obrigatório)' : 'Explique a diferença (obrigatório)') : 'Observação (opcional)'}
       value={rascunho[i.id]?.obs ?? (i.observacao || '')}
       onChange={(e) => setRascunho((m) => ({ ...m, [i.id]: { ...m[i.id], obs: e.target.value } }))}
       onBlur={(e) => salvarItem(i, 'observacao', e.target.value)}
@@ -281,12 +307,12 @@ export default function RodadaTela({ id }: { id: string }) {
     descricao: (i) => (
       <div style={{ minWidth: '12rem', overflowWrap: 'anywhere' }}>
         {i.descricao}
-        {(i.local_nome || i.contado_por) && <div className="inv-xs">{i.local_nome}{i.contado_por ? `${i.local_nome ? ' · ' : ''}contou ${i.contado_por}` : ''}</div>}
+        {i.demo ? <InfoDemo i={i} /> : (i.local_nome || i.contado_por) && <div className="inv-xs">{i.local_nome}{i.contado_por ? `${i.local_nome ? ' · ' : ''}contou ${i.contado_por}` : ''}</div>}
       </div>
     ),
     familia: (i) => <span className="inv-xs">{i.familia || '—'}</span>,
     conta: (i) => <span className="inv-xs">{i.conta}</span>,
-    saldo: (i) => <span className="inv-num">{fmtNum(saldoDoItem(i))}</span>,
+    saldo: (i) => ehDemo(i) ? <span className="nt-badge nt-badge--info" title="A remessa tira a máquina do estoque: na Omie o saldo é 0">Em demonstração</span> : <span className="inv-num">{fmtNum(saldoDoItem(i))}</span>,
     contado: (i) => celQtd(i),
     diferenca: (i) => <Dif i={i} />,
     explicacao: (i) => <div style={{ minWidth: '11rem' }}>{celObs(i)}</div>,
@@ -362,6 +388,7 @@ export default function RodadaTela({ id }: { id: string }) {
           <div className="inv-kpi"><span>Com diferença</span><b>{d.resumo.divergentes}</b></div>
           <div className="inv-kpi"><span>Sobra (R$)</span><b className="inv-dif-mais">{fmtBRL(d.resumo.valorSobra)}</b></div>
           <div className="inv-kpi"><span>Falta (R$)</span><b className="inv-dif-menos">{fmtBRL(d.resumo.valorFalta)}</b></div>
+          {(d.resumo.demos ?? 0) > 0 && <div className="inv-kpi"><span>Em demonstração</span><b>{d.resumo.demos}</b>{(d.resumo.demosForaDoCliente ?? 0) > 0 && <span className="inv-dif-menos">{d.resumo.demosForaDoCliente} fora do cliente</span>}</div>}
           {d.resumo.aplicados > 0 && <div className="inv-kpi"><span>Corrigidos na Omie</span><b>{d.resumo.aplicados}</b></div>}
         </div>
 
@@ -455,12 +482,13 @@ export default function RodadaTela({ id }: { id: string }) {
                     <span className="inv-xs">{i.conta}</span>
                   </div>
                   <div style={{ overflowWrap: 'anywhere' }}>{i.descricao}</div>
-                  <div className="inv-xs">{i.familia}{i.local_nome ? ` · ${i.local_nome}` : ''}</div>
+                  {i.demo ? <InfoDemo i={i} /> : <div className="inv-xs">{i.familia}{i.local_nome ? ` · ${i.local_nome}` : ''}</div>}
                   <div className="inv-linha" style={{ justifyContent: 'space-between' }}>
-                    <span>Saldo Omie: <b>{fmtNum(saldoMostrado(i))}</b></span>
+                    {ehDemo(i) ? <span className="nt-badge nt-badge--info">Em demonstração</span> : <span>Saldo Omie: <b>{fmtNum(saldoMostrado(i))}</b></span>}
                     <Dif i={i} />
                   </div>
-                  <label className="nt-campo"><span className="nt-rotulo">Contado</span>{celQtd(i)}</label>
+                  {ehDemo(i) ? <div className="nt-campo"><span className="nt-rotulo">Está no cliente?</span>{celQtd(i)}</div>
+                    : <label className="nt-campo"><span className="nt-rotulo">Contado</span>{celQtd(i)}</label>}
                   {(pode.contar || i.observacao) && <div className="nt-campo"><span className="nt-rotulo">Explicação</span>{celObs(i)}</div>}
                   <div className="inv-linha" style={{ justifyContent: 'space-between' }}>
                     {celAnexos(i)}
