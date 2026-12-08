@@ -68,9 +68,22 @@ export function pausaMinutosDoDia(diasExecucao: unknown, i: number, ini: number,
   if (!Array.isArray(json)) return 0;
   const d = json[i] as { pausaInicio?: unknown; pausaFim?: unknown; semPausa?: unknown } | undefined;
   if (!d || d.semPausa) return 0;
-  const pi = minutos(d.pausaInicio), pf = minutos(d.pausaFim);
-  // só desconta pausa que está dentro do dia (igual à regra do app)
-  return pi != null && pf != null && pi > ini && pf > pi && pf < fim ? pf - pi : 0;
+  return almocoDentroDoServico(ini, fim, minutos(d.pausaInicio), minutos(d.pausaFim));
+}
+
+/** Minutos do almoço que caíram DENTRO do serviço (José, 08/12/2026: às vezes almoça depois do serviço;
+ *  a parte fora não desconta). `ini`/`fim` em minutos do dia (`fim` passa de 1440 quando vira a meia-noite).
+ *  Volta antes da saída só vale no dia que passa da meia-noite. Mesma conta do app (NT_Mecanicos
+ *  src/lib/diasRelatorio.ts → pausaDoDia): mudar os dois juntos. */
+export function almocoDentroDoServico(ini: number, fim: number, pi: number | null, pf: number | null): number {
+  if (pi == null || pf == null) return 0;
+  const DIA = 24 * 60;
+  const dur = (pf - pi + DIA) % DIA;
+  if (dur === 0 || (pf < pi && fim <= DIA)) return 0;
+  const total = fim - ini;
+  const s = (pi - ini + DIA) % DIA; // saída contada a partir do início
+  const dentro = (a: number) => Math.max(0, Math.min(a + dur, total) - Math.max(a, 0));
+  return Math.max(dentro(s), dentro(s - DIA));
 }
 
 /** Minutos trabalhados num dia do relatório (fim − início − almoço). null sem horário válido.
@@ -79,9 +92,7 @@ export function minutosTrabalhadosDia(d: { horaInicio?: string; horaFim?: string
   const ini = minutos(d.horaInicio), fimBruto = minutos(d.horaFim);
   if (ini == null || fimBruto == null) return null;
   const fim = fimBruto <= ini ? fimBruto + 24 * 60 : fimBruto;
-  const rel = (h: unknown) => { const m = minutos(h); return m == null ? null : (m < ini ? m + 24 * 60 : m); };
-  const pi = d.semPausa ? null : rel(d.pausaInicio), pf = d.semPausa ? null : rel(d.pausaFim);
-  const pausa = pi != null && pf != null && pi > ini && pf > pi && pf < fim ? pf - pi : 0;
+  const pausa = d.semPausa ? 0 : almocoDentroDoServico(ini, fim, minutos(d.pausaInicio), minutos(d.pausaFim));
   return fim - ini - pausa;
 }
 

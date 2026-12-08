@@ -64,6 +64,13 @@ describe('pausa do almoço', () => {
   it('pausa fora do dia não desconta', () => {
     expect(minutosTrabalhadosDia({ horaInicio: '08:00', horaFim: '11:00', pausaInicio: '12:00', pausaFim: '13:00' })).toBe(180);
   });
+  it('almoço metade fora do serviço desconta só a parte de dentro', () => {
+    expect(minutosTrabalhadosDia({ horaInicio: '08:00', horaFim: '12:30', pausaInicio: '12:00', pausaFim: '13:00' })).toBe(240);
+    expect(minutosTrabalhadosDia({ horaInicio: '13:00', horaFim: '17:00', pausaInicio: '12:00', pausaFim: '13:30' })).toBe(210);
+  });
+  it('volta antes da saída (dia normal) não desconta', () => {
+    expect(minutosTrabalhadosDia({ horaInicio: '08:00', horaFim: '17:00', pausaInicio: '13:00', pausaFim: '12:00' })).toBe(540);
+  });
   it('dia que passa da meia-noite com pausa', () => {
     expect(minutosTrabalhadosDia({ horaInicio: '20:00', horaFim: '02:00', pausaInicio: '23:30', pausaFim: '00:30' })).toBe(300);
   });
