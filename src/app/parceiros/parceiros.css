@@ -156,3 +156,4 @@
 .par .botoes-exportar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 10px 0 6px; }
 .par .botoes-exportar .botao { text-align: center; text-decoration: none; }
 .par .botao-whats { background: #1f8f4e; color: #fff; }
+.par .link-equipe { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--tinta-15); font-size: 0.92rem; }

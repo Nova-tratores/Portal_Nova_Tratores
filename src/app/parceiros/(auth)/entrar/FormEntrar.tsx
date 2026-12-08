@@ -27,6 +27,9 @@ export function FormEntrar() {
       <a className="link" href="/parceiros/esqueci-senha">
         Esqueci a senha
       </a>
+      <a className="link link-equipe" href="/parceiros-equipe">
+        É da equipe Nova Tratores? Entrar com o login do portal
+      </a>
     </form>
   )
 }

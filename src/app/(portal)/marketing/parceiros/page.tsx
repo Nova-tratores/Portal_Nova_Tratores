@@ -77,6 +77,7 @@ export default function PaginaParceiros() {
           <h1 style={{ margin: 0, fontSize: 22 }}>Empresas parceiras</h1>
           <p style={{ margin: 0, color: T2 }}>Quem entra no Portal de Parceiros: peças sem preço, kits de revisão e mídias.</p>
         </div>
+        <a href="/parceiros-equipe" target="_blank" rel="noopener" style={{ ...bt(T1), textDecoration: 'none' }}>{ic('fa-eye')} Ver como parceiro</a>
         <button style={bt(MARCA, true)} onClick={() => setForm({ ...vazio })}>{ic('fa-plus')} Nova empresa</button>
       </div>
 
