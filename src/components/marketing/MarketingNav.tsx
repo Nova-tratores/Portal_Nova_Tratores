@@ -3,7 +3,7 @@ import { useRotaInterna } from '@/lib/rotas/useRotaInterna'
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
-import { ABAS_MARKETING, GRUPOS_MKT, PAGINAS_MARKETING, slugDaPagina } from '@/app/(portal)/marketing/paginas';
+import { ABAS_MARKETING, GRUPOS_MKT, PAGINAS_MARKETING, TELAS_SO_ADMIN, slugDaPagina } from '@/app/(portal)/marketing/paginas';
 import '@/components/abas-modulo.css';
 import { podeTelaMarketing, slugDaRota } from '@/lib/permissoes/marketing';
 
@@ -21,6 +21,7 @@ export default function MarketingNav() {
   const perms = permissoes?.modulos_permitidos ?? [];
   const pode = (key: string) => {
     const p = PAGINAS_MARKETING.find((x) => x.key === key);
+    if (TELAS_SO_ADMIN.has(key) && !isAdmin) return false;
     return !!p && podeTelaMarketing(perms, isAdmin, slugDaPagina(p));
   };
   // cada guia abre a primeira tela dela que a pessoa pode ver
@@ -79,7 +80,7 @@ export default function MarketingNav() {
               flex: 'none',
             }}
           >
-            <i className={grupo === 'Redes sociais' ? 'fa-solid fa-share-nodes' : 'fa-solid fa-calendar-check'} />
+            <i className={grupo === 'Redes sociais' ? 'fa-solid fa-share-nodes' : grupo === 'Parceiros' ? 'fa-solid fa-handshake' : 'fa-solid fa-calendar-check'} />
             {grupo}
           </span>,
           ...doGrupo.map((a) => {

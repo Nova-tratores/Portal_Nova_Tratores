@@ -16,7 +16,8 @@
 // ⚠️ Só liste aqui páginas que EXISTEM — a faixa renderiza um link pra cada uma.
 // =============================================================================
 
-export type GrupoMkt = 'Redes sociais' | 'Eventos';
+// 08/12/2026 (José): grupo Parceiros — cadastro das empresas do Portal de Parceiros (app separado).
+export type GrupoMkt = 'Redes sociais' | 'Eventos' | 'Parceiros';
 
 export interface PaginaMkt {
   key: string;   // 'marketing:<slug>' — o slug é o que vai pra permissão
@@ -25,7 +26,10 @@ export interface PaginaMkt {
   grupo: GrupoMkt;
 }
 
-export const GRUPOS_MKT: GrupoMkt[] = ['Redes sociais', 'Eventos'];
+export const GRUPOS_MKT: GrupoMkt[] = ['Redes sociais', 'Eventos', 'Parceiros'];
+
+/** Telas que só admin vê, mesmo para quem tem o módulo Marketing inteiro (a rota também exige admin). */
+export const TELAS_SO_ADMIN = new Set(['marketing:parceiros']);
 
 export const PAGINAS_MARKETING: PaginaMkt[] = [
   // ── Redes sociais (era o módulo Site) ──
@@ -47,6 +51,8 @@ export const PAGINAS_MARKETING: PaginaMkt[] = [
   // 24/11/2026: consórcio Mahindra no evento (Supersafra) — página do QR code, inscritos e sorteio no telão
   { key: 'marketing:consorcio',  label: 'Consórcio',           href: '/marketing/consorcio',  grupo: 'Eventos' },
   { key: 'marketing:resultados', label: 'Resultados',          href: '/marketing/resultados', grupo: 'Eventos' },
+  // ── Parceiros (08/12/2026): empresas do Portal de Parceiros — SÓ ADMIN (TELAS_SO_ADMIN) ──
+  { key: 'marketing:parceiros',  label: 'Empresas parceiras',  href: '/marketing/parceiros',  grupo: 'Parceiros' },
 ];
 
 // Guias da faixa: cada guia junta uma ou mais telas (12/11/2026, José: "pedidos do
@@ -69,6 +75,7 @@ export const ABAS_MARKETING: AbaMkt[] = [
     .filter((p) => p.key !== 'marketing:leads' && p.key !== 'marketing:consorcio')
     // a guia Campanhas fica acesa também dentro da roleta (/marketing/campanhas)
     .map((p) => ({ label: p.label, telas: p.key === 'marketing:dashboard' ? [p.key, 'marketing:campanhas'] : [p.key], grupo: 'Eventos' as GrupoMkt })),
+  { label: 'Empresas parceiras', telas: ['marketing:parceiros'], grupo: 'Parceiros' },
 ];
 
 /** 'marketing:apoios' -> 'apoios' */
