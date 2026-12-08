@@ -75,3 +75,9 @@ Registro das respostas do José (08/12/2026) ao GATE 0. Ver `RECON.md`.
   - app do RH (`rh-nova-tratores/lib/constants.ts`, desde 16/11): Pós Vendas, Comercial, Comercial Peças, Marketing, Financeiro, Administrativo, T.I., Diretoria;
   - os cadastros antigos do RH ainda estão com a grafia velha (a lista só vale para o que é salvo de novo).
 - **Apagar as tabelas `rh_ponto_*` do RH:** NÃO agora. O app do RH usa essas tabelas na tela `/ponto`, na folha (`lib/folha.ts`) e no acerto (`lib/acerto.ts`). Apagar quebraria a folha. Só depois que o ponto novo estiver rodando, trocando a tela do RH.
+
+## Pessoas do RH × portal (08/12, depois da 1ª rodada)
+
+- **D32. Quem saiu fica fora pelo status OU pela data.** No RH há demitidos e inativos sem data de saída. Sem data, a pessoa fica fora desde 01/12. Com data, fica fora a partir do dia seguinte à saída. O robô encerra a jornada e apaga os dias **sem batida** e as pendências abertas dali em diante. Dia com batida é registro real e fica.
+- **D33. Login do portal pelo nome**, quando o RH não preencheu: todas as palavras do nome do portal aparecem no nome do RH, com pelo menos 2 palavras e um único candidato. Na dúvida, não liga. Só é usado no ponto (a regra "não a si mesmo"); o cadastro do RH não muda.
+- Usuários do portal que **não existem no RH** (Amelia, Brina, Dougras, Elizabete, Henri, Lucas, Pollyane): só entram no ponto depois que o RH os cadastrar.

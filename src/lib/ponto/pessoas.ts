@@ -65,9 +65,47 @@ export function paraPessoaPonto(f: FuncionarioParaPonto): PessoaPonto | null {
   }
 }
 
-/** Desde quando a jornada padrão vale: o maior entre o início do ponto e a admissão. Saiu antes do início → null. */
-export function inicioJornada(p: Pick<PessoaPonto, 'admissao' | 'demissao'>): string | null {
+/** Status do RH que querem dizer "não trabalha mais aqui" (José, 08/12: tem demitido sem data de saída). */
+const FORA = new Set(['demitido', 'demitida', 'inativo', 'inativa', 'desligado', 'desligada'])
+export const saiuDaEmpresa = (p: Pick<PessoaPonto, 'status' | 'demissao'>) => FORA.has(p.status) || !!p.demissao
+
+function diaSeguinte(iso: string): string {
+  const d = new Date(iso + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * A partir de que dia a pessoa NÃO tem mais jornada no ponto. null = continua trabalhando.
+ * Com data de saída: o dia seguinte a ela. Demitido/inativo sem data: desde o início do ponto.
+ */
+export function foraDesde(p: Pick<PessoaPonto, 'status' | 'demissao'>): string | null {
+  if (p.demissao) return diaSeguinte(p.demissao) > INICIO_PONTO ? diaSeguinte(p.demissao) : INICIO_PONTO
+  return FORA.has(p.status) ? INICIO_PONTO : null
+}
+
+/** Desde quando a jornada padrão vale: o maior entre o início do ponto e a admissão. Já saiu → null. */
+export function inicioJornada(p: Pick<PessoaPonto, 'admissao' | 'demissao'> & Partial<Pick<PessoaPonto, 'status'>>): string | null {
   const ini = p.admissao && p.admissao > INICIO_PONTO ? p.admissao : INICIO_PONTO
-  if (p.demissao && p.demissao < ini) return null
+  const fora = foraDesde({ status: p.status ?? 'ativo', demissao: p.demissao })
+  if (fora && fora <= ini) return null
   return ini
+}
+
+const PALAVRAS_VAZIAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e'])
+const palavras = (s: string) =>
+  s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z]+/).filter((w) => w && !PALAVRAS_VAZIAS.has(w))
+
+/**
+ * Login do portal pelo nome, quando o RH não preencheu: todas as palavras do nome do portal
+ * ("Danilo Correa") aparecem no nome do RH ("DANILO CORREA DE MEDEIROS"), com pelo menos 2 palavras
+ * e UM só candidato. Na dúvida, não liga.
+ */
+export function loginPeloNome(nomeRH: string, usuarios: { id: string; nome: string | null }[]): string | null {
+  const rh = new Set(palavras(nomeRH))
+  const achados = usuarios.filter((u) => {
+    const p = palavras(u.nome || '')
+    return p.length >= 2 && p.every((w) => rh.has(w))
+  })
+  return achados.length === 1 ? achados[0].id : null
 }
