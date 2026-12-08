@@ -70,8 +70,10 @@ export const listarUsuarios = (empresaId: string) => ponte<UsuarioParceiro[]>('p
 export const mudarAtivoUsuario = (usuarioId: string, ativo: boolean) =>
   ponte<void>('par_admin_usuario_ativo', { p_usuario: usuarioId, p_ativo: ativo });
 
+/** A área do parceiro mora DENTRO do portal, em /parceiros (decisão do José, 08/12/2026). */
 export function urlPortalParceiros(): string {
-  return (process.env.PARCEIROS_SITE_URL || 'https://parceiros.novatratores.com.br').replace(/\/$/, '');
+  const portal = (process.env.NEXT_PUBLIC_SITE_URL || 'https://portal.novatratores.com').replace(/\/$/, '');
+  return (process.env.PARCEIROS_SITE_URL || `${portal}/parceiros`).replace(/\/$/, '');
 }
 
 /**

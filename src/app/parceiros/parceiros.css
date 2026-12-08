@@ -1,0 +1,94 @@
+/* =============================================================================
+   Área do parceiro (/parceiros). TUDO começa com .par — CSS no Next vale para o
+   site inteiro, então nada aqui pode vazar para as telas dos funcionários.
+   Sem cinza; base branca limpa; o tema escuro do portal não se aplica aqui.
+   ============================================================================= */
+.par {
+  --papel: #ffffff;
+  --papel-2: #f4f7fb;
+  --tinta: #13213c;
+  --tinta-70: rgb(19 33 60 / 0.7);
+  --tinta-15: rgb(19 33 60 / 0.15);
+  --mahindra: #c8102e; /* TODO: conferir o vermelho exato no manual de marca MIV */
+  --campo: #2f7d4f;
+  --colheita: #e0a526;
+  --rio: #1f6f8b;
+  --raio: 14px;
+  --mono: ui-monospace, 'SF Mono', Consolas, monospace;
+  --nav-altura: 64px;
+
+  min-height: 100dvh;
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+}
+.par *, .par *::before, .par *::after { box-sizing: border-box; }
+.par h1 { font-size: 1.5rem; margin: 0 0 4px; color: var(--tinta); }
+.par a { color: inherit; }
+.par .sub { color: var(--tinta-70); margin: 0 0 20px; }
+
+/* ---------- Entrar / convite / senha ---------- */
+.par .entrar { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.par .cartao { width: 100%; max-width: 380px; }
+.par .marca { font-weight: 800; letter-spacing: 0.12em; color: var(--mahindra); margin: 0 0 8px; font-size: 0.85rem; }
+.par .form { display: grid; gap: 14px; }
+.par .form label { display: grid; gap: 6px; font-weight: 600; font-size: 0.95rem; }
+.par .form input:not([type='checkbox']) {
+  font: inherit; padding: 12px 14px; border: 1.5px solid var(--tinta-15); border-radius: 10px;
+  background: var(--papel); color: var(--tinta); width: 100%;
+}
+.par .form input:focus { outline: none; border-color: var(--rio); box-shadow: 0 0 0 3px rgb(31 111 139 / 0.18); }
+.par .erro { color: var(--mahindra); margin: 0; font-weight: 600; }
+.par .botao {
+  font: inherit; font-weight: 700; padding: 13px; border: 0; border-radius: 10px;
+  background: var(--mahindra); color: #fff; cursor: pointer;
+}
+.par .botao:disabled { opacity: 0.6; cursor: wait; }
+.par .link { color: var(--rio); text-align: center; font-weight: 600; text-decoration: none; display: block; margin-top: 12px; }
+.par .botao-texto { font: inherit; background: none; border: 0; color: var(--rio); font-weight: 600; cursor: pointer; padding: 8px; }
+.par .dica { margin: -4px 0 0; font-size: 0.85rem; color: var(--tinta-70); }
+.par .check { display: flex !important; align-items: flex-start; gap: 10px; font-weight: 500 !important; }
+.par .check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--mahindra); }
+.par .check a, .par .sub a { color: var(--rio); font-weight: 600; }
+.par .aviso-ok { padding: 14px 16px; border-radius: var(--raio); background: rgb(47 125 79 / 0.1); margin-bottom: 16px; }
+.par .aviso-ok p { margin: 0 0 6px; }
+.par .texto-longo ol { padding-left: 20px; display: grid; gap: 10px; }
+.par .etapa-rascunho { display: inline-block; padding: 4px 10px; border-radius: 99px; background: rgb(224 165 38 / 0.18); font-size: 0.85rem; font-weight: 600; }
+
+/* ---------- Casca do app ---------- */
+.par .app { min-height: 100dvh; padding-bottom: calc(var(--nav-altura) + env(safe-area-inset-bottom)); }
+.par .topo {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 16px; background: var(--papel); border-bottom: 1px solid var(--tinta-15);
+}
+.par .topo-empresa { margin: 0; font-weight: 700; }
+.par .topo-usuario { margin: 0; font-size: 0.85rem; color: var(--tinta-70); }
+.par .topo-acoes { display: flex; align-items: center; gap: 4px; }
+.par .carrinho { display: grid; place-items: center; width: 44px; height: 44px; color: var(--tinta); }
+.par .conteudo { padding: 20px 16px; max-width: 760px; margin: 0 auto; }
+
+.par .nav-inferior {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  height: calc(var(--nav-altura) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--papel); border-top: 1px solid var(--tinta-15);
+}
+.par .aba {
+  display: grid; place-items: center; align-content: center; gap: 2px;
+  text-decoration: none; color: var(--tinta-70); font-size: 0.75rem; font-weight: 600;
+}
+.par .aba.ativa { color: var(--mahindra); }
+
+.par .atalhos { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.par .atalho { display: grid; gap: 4px; padding: 16px; background: var(--papel-2); border-radius: var(--raio); text-decoration: none; }
+.par .atalho span { color: var(--tinta-70); font-size: 0.9rem; }
+
+.par .em-breve { padding: 8px 0; }
+.par .em-breve p { color: var(--tinta-70); }
+.par .em-breve .etapa { display: inline-block; padding: 4px 10px; border-radius: 99px; background: rgb(224 165 38 / 0.18); color: var(--tinta); font-size: 0.85rem; font-weight: 600; }
