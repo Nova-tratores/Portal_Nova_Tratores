@@ -11,6 +11,7 @@ import { ESTILO_POS_ESCURO, ESTILO_POS_VN, usePosVisualNovo } from "./VisualNovo
 import { normName } from "@/lib/tecnico-utils";
 import { BTN_BARRA } from "./botoes-barra";
 import BuscaPOS from "./BuscaPOS";
+import AvisoVersoesRelatorio from "./AvisoVersoesRelatorio";
 import type { KanbanCard } from "@/lib/pos/types";
 import { fetchAuth } from "@/lib/auth/client";
 import { useRouter } from "next/navigation";
@@ -121,6 +122,7 @@ export default function Header({ searchTerm, onSearch, onNewOS, onGenerateReport
         {/* Busca na ESQUERDA + perfis dos técnicos (filtro por foto) na direita
             dela + botões na cor da faixa azul (sem o logo — pedido de 21/08) */}
         <BuscaPOS searchTerm={searchTerm} onSearch={onSearch} ordens={ordens} onAbrirOS={onAbrirOS} onFoco={onBuscaFoco} />
+        <AvisoVersoesRelatorio ordens={ordens} onAbrirOS={onAbrirOS} />
 
         {tecnicosPerfil.length > 0 && (() => {
           const sel = tecnicosPerfil.find((t) => t.nome === tecnicoFiltro) || null;

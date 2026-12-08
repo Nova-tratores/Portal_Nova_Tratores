@@ -14,7 +14,7 @@ import { valorPecasDosPPVs } from "@/lib/pos/pecas-ppv";
 import { totalExtras, type OmieEspelho } from "@/lib/pos/omie-espelho";
 import { documentosAnteriores, type DocAnterior } from "@/lib/pos/omie-anteriores";
 import { statusCobranca, type CobrancaStatus } from "@/lib/pos/cobranca-requisicoes-regras";
-import { listarPaliativos } from "@/lib/pos/paliativos";
+import { listarPaliativos, diasDoRelatorio } from "@/lib/pos/paliativos";
 import { protegerRota, autorDe } from "@/lib/ajustes/permissao-server";
 
 // GET: drawer da OS (POS) e o bloco da OS vinculada no drawer do PPV.
@@ -90,7 +90,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   // que estoura quando vem mais de uma linha. Pega o ENVIADO; senão o mais recente.
   const { data: tecRows } = await supabase
     .from("Ordem_Servico_Tecnicos")
-    .select("IdOs, Status, Data, JustificativaAtraso, TipoServico, Motivo, ServicoRealizado, Chassis, Horimetro, Garantia, TotalHora, TotalKm, NomResp, FotoHorimetro, FotoChassis, FotoFrente, FotoDireita, FotoEsquerda, FotoTraseira, FotoVolante, FotoFalha1, FotoFalha2, FotoFalha3, FotoFalha4, FotoPecaNova1, FotoPecaNova2, FotoPecaInstalada1, FotoPecaInstalada2, AssCliente, AssTecnico, PecasInfo, JustificativaPecaExtra, CartaCorrecao, AlmocosFotos, FotoAlmoco")
+    .select("IdOs, Status, Data, JustificativaAtraso, TipoServico, Motivo, ServicoRealizado, Chassis, Horimetro, Garantia, TotalHora, TotalKm, NomResp, FotoHorimetro, FotoChassis, FotoFrente, FotoDireita, FotoEsquerda, FotoTraseira, FotoVolante, FotoFalha1, FotoFalha2, FotoFalha3, FotoFalha4, FotoPecaNova1, FotoPecaNova2, FotoPecaInstalada1, FotoPecaInstalada2, AssCliente, AssTecnico, PecasInfo, JustificativaPecaExtra, CartaCorrecao, AlmocosFotos, FotoAlmoco, DiasExecucao, DataInicio, InicioHora, FinalHora, InicioKm, DataInicio2, InicioHora2, FinalHora2, InicioKm2, DataInicio3, InicioHora3, FinaHora3, InicioKm3")
     .eq("Ordem_Servico", idOs);
   const tecLista = ([...(tecRows || [])] as Record<string, unknown>[])
     .sort((a, b) => Number(b.IdOs || 0) - Number(a.IdOs || 0)); // mais recente primeiro
@@ -194,6 +194,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       garantia: tecData.Garantia,
       totalHora: tecData.TotalHora,
       totalKm: tecData.TotalKm,
+      // dias com início, almoço e fim (José, 08/12/2026)
+      dias: diasDoRelatorio(tecData),
       nomResponsavel: tecData.NomResp,
       justificativaPecaExtra: tecData.JustificativaPecaExtra,
       cartaCorrecao: tecData.CartaCorrecao || null,

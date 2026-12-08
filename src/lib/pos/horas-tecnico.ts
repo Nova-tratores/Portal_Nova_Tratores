@@ -55,9 +55,35 @@ export interface RelatorioTecnico {
   DataInicio2?: string | null; InicioHora2?: string | null; FinalHora2?: string | null;
   DataInicio3?: string | null; InicioHora3?: string | null; FinaHora3?: string | null; // "FinaHora3" é o nome real da coluna
   TotalHora?: string | number | null;
+  /** json com todos os dias; desde 08/12/2026 traz a pausa do almoço (pausaInicio/pausaFim) de cada dia */
+  DiasExecucao?: unknown;
 }
 
 export interface DiaTrabalhado { os: string; data: string; tecnico: string; horas: number }
+
+/** minutos de almoço do dia `i` (mesma ordem das colunas), lidos do DiasExecucao; 0 se não tem */
+export function pausaMinutosDoDia(diasExecucao: unknown, i: number, ini: number, fim: number): number {
+  let json = diasExecucao;
+  if (typeof json === 'string') { try { json = JSON.parse(json); } catch { return 0; } }
+  if (!Array.isArray(json)) return 0;
+  const d = json[i] as { pausaInicio?: unknown; pausaFim?: unknown; semPausa?: unknown } | undefined;
+  if (!d || d.semPausa) return 0;
+  const pi = minutos(d.pausaInicio), pf = minutos(d.pausaFim);
+  // só desconta pausa que está dentro do dia (igual à regra do app)
+  return pi != null && pf != null && pi > ini && pf > pi && pf < fim ? pf - pi : 0;
+}
+
+/** Minutos trabalhados num dia do relatório (fim − início − almoço). null sem horário válido.
+ *  Fim antes do início = passou da meia-noite (o app só deixa enviar assim com confirmação). */
+export function minutosTrabalhadosDia(d: { horaInicio?: string; horaFim?: string; pausaInicio?: string; pausaFim?: string; semPausa?: boolean }): number | null {
+  const ini = minutos(d.horaInicio), fimBruto = minutos(d.horaFim);
+  if (ini == null || fimBruto == null) return null;
+  const fim = fimBruto <= ini ? fimBruto + 24 * 60 : fimBruto;
+  const rel = (h: unknown) => { const m = minutos(h); return m == null ? null : (m < ini ? m + 24 * 60 : m); };
+  const pi = d.semPausa ? null : rel(d.pausaInicio), pf = d.semPausa ? null : rel(d.pausaFim);
+  const pausa = pi != null && pf != null && pi > ini && pf > pi && pf < fim ? pf - pi : 0;
+  return fim - ini - pausa;
+}
 
 /** Dias trabalhados de um relatório (até 3), com as horas de cada um. */
 export function diasDoRelatorio(r: RelatorioTecnico): DiaTrabalhado[] {
@@ -69,11 +95,11 @@ export function diasDoRelatorio(r: RelatorioTecnico): DiaTrabalhado[] {
   const tecnico = normalizarTecnico(r.TecResp1) || 'Sem técnico';
   const os = String(r.Ordem_Servico || '');
   const dias = slots
-    .map(([d, i, f]) => {
+    .map(([d, i, f], idx) => {
       const data = dataIso(d);
       if (!data) return null;
       const ini = minutos(i), fim = minutos(f);
-      const horas = ini != null && fim != null && fim > ini ? (fim - ini) / 60 : null;
+      const horas = ini != null && fim != null && fim > ini ? (fim - ini - pausaMinutosDoDia(r.DiasExecucao, idx, ini, fim)) / 60 : null;
       return { data, horas };
     })
     .filter((x): x is { data: string; horas: number | null } => x != null);

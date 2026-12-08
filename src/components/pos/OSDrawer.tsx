@@ -54,6 +54,8 @@ import MaquinasClienteDestaque, { esquecerMaquinasCliente } from "./MaquinasClie
 import { SeloCobranca, AcoesCobranca, AvisoCobrancaOS, temCobranca, statusCobranca, type ReqCobranca } from "./CobrancaRequisicao";
 import LembretesDaOS from "./LembretesDaOS";
 import { ModalValorLembrete, ModalMotivoDesconto, IconeMotivoDesconto, temValorPendente, tituloLembrete, valorDoLembrete, type LembreteValor } from "./ValoresLembreteOS";
+import VersoesRelatorioOS from "./VersoesRelatorioOS";
+import DiasServicoTabela from "./DiasServicoTabela";
 import { GradeServicosOmie, AbaDepartamentos, AbaInfoAdicionais, AbaParcelas, AbaEmail, ClienteOmieModal, SeletorCondicao, SeletorTecnicos, Chave, useListasOmie } from "./OSOmieAbas";
 import { espelhoPadrao, normalizarEspelho, aplicarInterna, totalExtras, type OmieEspelho } from "@/lib/pos/omie-espelho";
 import type { DocAnterior } from "@/lib/pos/omie-anteriores";
@@ -2217,6 +2219,19 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                       finalHora={dadosTecnico?.totalHora} finalKm={dadosTecnico?.totalKm} />
                   )}
 
+                  {/* ── Versões do relatório (José, 08/12/2026): o técnico corrigiu pelo app; o líder do Pós-Vendas aprova ── */}
+                  {mode === "edit" && osId && (
+                    <VersoesRelatorioOS osId={osId} cartao="os-card os-aba os-aba-relatorio"
+                      onDecidiu={() => {
+                        // aprovada: o relatório e o PDF da OS mudaram — relê só essa parte
+                        fetchAuth(`/api/pos/ordens/${osId}`).then((r) => r.json()).then((d) => {
+                          if (!d) return;
+                          setRelatorioTecnico(d.relatorioTecnico || "");
+                          setDadosTecnico(d.dadosTecnico || null);
+                        }).catch(() => {});
+                      }} />
+                  )}
+
                   {/* ── Relatório do técnico (14/10/2026): situação no app + PDF + correção + dados, num cartão só ── */}
                   {mode === "edit" && (() => {
                     const dt = dadosTecnico;
@@ -2285,6 +2300,8 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                           {tiles.map((t) => <div key={t.rot} className="rt-tile"><i className={`fas ${t.ic}`} /><div style={{ minWidth: 0 }}><span>{t.rot}</span><b>{t.v}</b></div></div>)}
                         </div>
                       )}
+                      {/* Dias: início, almoço e fim (José, 08/12/2026) */}
+                      <DiasServicoTabela dias={dt.dias} />
                       {dt.diagnostico && <div className="rt-bloco"><span>Diagnóstico</span><p>{dt.diagnostico}</p></div>}
                       {dt.servicoRealizado && <div className="rt-bloco"><span>Serviço realizado</span><p>{dt.servicoRealizado}</p></div>}
                       <div style={{ height: 12 }} />

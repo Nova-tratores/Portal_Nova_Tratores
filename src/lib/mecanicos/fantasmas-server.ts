@@ -37,7 +37,7 @@ export interface TecnicoFantasma {
 }
 export interface Fantasmas { mes: string; tecnicos: TecnicoFantasma[]; semTabela: boolean; osSemAnalise: string[]; geradoEm: string }
 
-const COLS_REL = 'IdOs, Status, Ordem_Servico, TecResp1, TecResp2, DataInicio, InicioHora, FinalHora, DataInicio2, InicioHora2, FinalHora2, DataInicio3, InicioHora3, FinaHora3, TotalHora, TotalKm'
+const COLS_REL = 'IdOs, Status, Ordem_Servico, TecResp1, TecResp2, DataInicio, InicioHora, FinalHora, DataInicio2, InicioHora2, FinalHora2, DataInicio3, InicioHora3, FinaHora3, TotalHora, TotalKm, DiasExecucao'
 
 export async function fantasmasDoMes(mes: string, forcar = false): Promise<Fantasmas> {
   const r = await comCache(`fantasmas:v1:${mes}`, 10 * 60_000, () => montar(mes), forcar)

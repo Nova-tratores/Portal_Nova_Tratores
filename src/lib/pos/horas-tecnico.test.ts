@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseHoras, dataIso, normalizarTecnico, diasDoRelatorio } from './horas-tecnico';
+import { parseHoras, dataIso, normalizarTecnico, diasDoRelatorio, minutosTrabalhadosDia, pausaMinutosDoDia } from './horas-tecnico';
 
 describe('parseHoras / dataIso / normalizarTecnico', () => {
   it('lê os formatos do relatório', () => {
@@ -49,5 +49,30 @@ describe('diasDoRelatorio', () => {
   it('sem data nenhuma → nada; sem técnico → "Sem técnico"', () => {
     expect(diasDoRelatorio({ TecResp1: 'X', DataInicio: '' })).toEqual([]);
     expect(diasDoRelatorio({ DataInicio: '2026-09-01', InicioHora: '08:00', FinalHora: '09:00' })[0].tecnico).toBe('Sem técnico');
+  });
+});
+
+// Pausa do almoço (José, 08/12/2026)
+describe('pausa do almoço', () => {
+  it('desconta o almoço: 08:00–17:00 com 12:00–13:00 = 8h', () => {
+    expect(minutosTrabalhadosDia({ horaInicio: '08:00', horaFim: '17:00', pausaInicio: '12:00', pausaFim: '13:00' })).toBe(480);
+  });
+  it('"não parou" e relatório antigo (sem pausa) contam o dia inteiro', () => {
+    expect(minutosTrabalhadosDia({ horaInicio: '08:00', horaFim: '17:00', semPausa: true })).toBe(540);
+    expect(minutosTrabalhadosDia({ horaInicio: '08:00', horaFim: '17:00' })).toBe(540);
+  });
+  it('pausa fora do dia não desconta', () => {
+    expect(minutosTrabalhadosDia({ horaInicio: '08:00', horaFim: '11:00', pausaInicio: '12:00', pausaFim: '13:00' })).toBe(180);
+  });
+  it('dia que passa da meia-noite com pausa', () => {
+    expect(minutosTrabalhadosDia({ horaInicio: '20:00', horaFim: '02:00', pausaInicio: '23:30', pausaFim: '00:30' })).toBe(300);
+  });
+  it('painéis de horas descontam o almoço pelo DiasExecucao', () => {
+    const dias = diasDoRelatorio({
+      Ordem_Servico: 'OS-1', TecResp1: 'matheus mello', DataInicio: '2026-12-08', InicioHora: '08:00', FinalHora: '17:00',
+      DiasExecucao: JSON.stringify([{ data: '2026-12-08', horaInicio: '08:00', horaFim: '17:00', pausaInicio: '12:00', pausaFim: '13:00' }]),
+    });
+    expect(dias[0].horas).toBe(8);
+    expect(pausaMinutosDoDia(null, 0, 480, 1020)).toBe(0);
   });
 });

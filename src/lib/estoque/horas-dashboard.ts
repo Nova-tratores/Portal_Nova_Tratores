@@ -70,7 +70,7 @@ async function calcularHoras(conta: ContaFiltro, incluirNaoComercial: boolean): 
   const [relatorios, ordens] = comPortal
     ? await Promise.all([
         paginar<RelatorioTecnico>((de, ate) => supabase.from('Ordem_Servico_Tecnicos')
-          .select('IdOs,Ordem_Servico,TecResp1,DataInicio,InicioHora,FinalHora,DataInicio2,InicioHora2,FinalHora2,DataInicio3,InicioHora3,FinaHora3,TotalHora')
+          .select('IdOs,Ordem_Servico,TecResp1,DataInicio,InicioHora,FinalHora,DataInicio2,InicioHora2,FinalHora2,DataInicio3,InicioHora3,FinaHora3,TotalHora,DiasExecucao')
           .order('IdOs').range(de, ate)),
         paginar<{ Id_Ordem: string; Ordem_Omie: string | null; Os_Tecnico: string | null }>((de, ate) => supabase.from('Ordem_Servico')
           .select('Id_Ordem,Ordem_Omie,Os_Tecnico').order('Id_Ordem').range(de, ate)),

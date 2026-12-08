@@ -8,7 +8,8 @@ import { parseHoras } from "@/lib/pos/horas-tecnico";
 
 export const TBL_PALIATIVOS = "Ordem_Servico_Paliativos";
 
-export interface DiaPaliativo { data: string; horaInicio: string; horaFim: string; kmTotal: string }
+/** pausaInicio/pausaFim/semPausa: almoço do dia (app do técnico, desde 08/12/2026) */
+export interface DiaPaliativo { data: string; horaInicio: string; horaFim: string; kmTotal: string; pausaInicio?: string; pausaFim?: string; semPausa?: boolean }
 
 export interface PaliativoOS {
   id: number;
@@ -39,6 +40,8 @@ export function diasDoRelatorio(r: Record<string, unknown> | null | undefined): 
   if (Array.isArray(json) && json.length) {
     return (json as Record<string, unknown>[]).map((d) => ({
       data: s(d.data), horaInicio: s(d.horaInicio), horaFim: s(d.horaFim), kmTotal: s(d.kmTotal),
+      ...(d.semPausa === true ? { semPausa: true } : {}),
+      ...(d.pausaInicio ? { pausaInicio: s(d.pausaInicio) } : {}), ...(d.pausaFim ? { pausaFim: s(d.pausaFim) } : {}),
     }));
   }
   const dias: DiaPaliativo[] = [];
