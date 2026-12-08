@@ -10,8 +10,16 @@ export interface UsuarioOpcao { id: string; nome: string; avatar_url: string | n
 interface Familia { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string; maquina: boolean; produtos: number; comSaldo: number }
 interface ProdutoSel { conta: 'NOVA' | 'CASTRO'; codigo_produto: number; codigo: string | null; descricao: string | null }
 export interface ProgramaEdicao {
-  id: string; nome: string; instrucoes: string | null; escopo: { familias?: { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string }[]; produtos?: ProdutoSel[]; so_com_saldo?: boolean; foto_plaqueta?: boolean; incluir_demos?: boolean };
+  id: string; nome: string; instrucoes: string | null; escopo: { familias?: { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string }[]; produtos?: ProdutoSel[]; so_com_saldo?: boolean; foto_plaqueta?: boolean; incluir_demos?: boolean; valor_minimo?: number | null };
   responsavel_id: string; aprovador1_id: string; aprovador2_id: string; recorrencia: Recorrencia; proxima_em: string | null; prazo_dias: number;
+}
+
+/** "5.000,50" / "5000.5" / "5000" → número; vazio ou 0 = null. */
+function valorMinNum(t: string): number | null {
+  const s = t.trim();
+  if (!s) return null;
+  const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s);
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 function hoje() {
@@ -34,6 +42,7 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
   const [soComSaldo, setSoComSaldo] = useState(editando?.escopo.so_com_saldo ?? true);
   const [fotoPlaqueta, setFotoPlaqueta] = useState(editando?.escopo.foto_plaqueta ?? true);
   const [incluirDemos, setIncluirDemos] = useState(editando?.escopo.incluir_demos ?? false);
+  const [valorMin, setValorMin] = useState(editando?.escopo.valor_minimo ? String(editando.escopo.valor_minimo).replace('.', ',') : '');
   const [responsavel, setResponsavel] = useState(editando?.responsavel_id || '');
   const [chefe, setChefe] = useState(editando?.aprovador1_id || '');
   const [sistema, setSistema] = useState(editando?.aprovador2_id || sistemaPadrao || '');
@@ -60,7 +69,8 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
   const escopo = useMemo(() => ({
     familias: (familias || []).filter((f) => selFam.has(`${f.conta}:${f.codigo}`)).map((f) => ({ conta: f.conta, codigo: f.codigo, nome: f.nome })),
     produtos, so_com_saldo: soComSaldo, incluir_demos: incluirDemos,
-  }), [familias, selFam, produtos, soComSaldo, incluirDemos]);
+    valor_minimo: valorMinNum(valorMin),
+  }), [familias, selFam, produtos, soComSaldo, incluirDemos, valorMin]);
   const escopoSalvar = { ...escopo, foto_plaqueta: fotoPlaqueta };
 
   // prévia do tamanho
@@ -169,6 +179,12 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
             <label className="inv-familia">
               <input type="checkbox" checked={soComSaldo} onChange={(e) => setSoComSaldo(e.target.checked)} />
               <span>Das famílias, só os produtos com saldo na Omie (os produtos avulsos entram sempre)</span>
+            </label>
+            <label className="inv-familia" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+              <span>Das famílias, só os produtos de valor alto: custo unitário a partir de R$</span>
+              <input className="nt-input" inputMode="decimal" style={{ width: '8rem', minHeight: '2.5rem' }} placeholder="todos"
+                value={valorMin} onChange={(e) => setValorMin(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Custo unitário mínimo em reais" />
+              <span className="inv-xs">(custo médio da Omie; vazio = todos. Ex.: 5.000 em Agricultura de Precisão deixa só GPS, pilotos e monitores)</span>
             </label>
             <label className="inv-familia">
               <input type="checkbox" checked={incluirDemos} onChange={(e) => setIncluirDemos(e.target.checked)} />

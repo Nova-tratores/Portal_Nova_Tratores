@@ -120,7 +120,9 @@ export async function sugerirChefe(userId: string): Promise<string | null> {
 // ---------------------------------------------------------------------------
 export interface FamiliaEscopo { conta: Conta; codigo: number; nome: string }
 export interface ProdutoEscopo { conta: Conta; codigo_produto: number; codigo?: string | null; descricao?: string | null }
-export interface Escopo { familias: FamiliaEscopo[]; produtos: ProdutoEscopo[]; so_com_saldo: boolean; foto_plaqueta: boolean; incluir_demos: boolean }
+export interface Escopo { familias: FamiliaEscopo[]; produtos: ProdutoEscopo[]; so_com_saldo: boolean; foto_plaqueta: boolean; incluir_demos: boolean;
+  /** Custo unitário mínimo (CMC, R$) dos produtos vindos das FAMÍLIAS; null = todos. Produto avulso entra sempre. */
+  valor_minimo: number | null }
 
 const CONTAS_VALIDAS: Conta[] = ['NOVA', 'CASTRO'];
 function normConta(c: unknown): Conta | null {
@@ -141,7 +143,9 @@ export function normalizarEscopo(raw: any): Escopo {
     const id = Number(p?.codigo_produto);
     if (conta && id) produtos.push({ conta, codigo_produto: id, codigo: p?.codigo || null, descricao: p?.descricao || null });
   }
-  return { familias, produtos, so_com_saldo: raw?.so_com_saldo === true, foto_plaqueta: raw?.foto_plaqueta === true, incluir_demos: raw?.incluir_demos === true };
+  const vm = Number(raw?.valor_minimo);
+  const valor_minimo = Number.isFinite(vm) && vm > 0 ? Math.round(vm * 100) / 100 : null;
+  return { familias, produtos, so_com_saldo: raw?.so_com_saldo === true, foto_plaqueta: raw?.foto_plaqueta === true, incluir_demos: raw?.incluir_demos === true, valor_minimo };
 }
 
 /** Famílias de cada conta com quantos produtos ativos (e com saldo) há em cada. Cache 10 min. */
@@ -192,6 +196,7 @@ export async function produtosDoEscopo(escopoRaw: any): Promise<LinhaProduto[]> 
       for (const p of data) {
         if (p.inativo === true || p.arquivado === true) continue;
         if (escopo.so_com_saldo && Number(p.estoque || 0) === 0) continue;
+        if (escopo.valor_minimo != null && Number(p.cmc || 0) < escopo.valor_minimo) continue;
         mapa.set(`${conta}:${p.codigo_produto}`, linha(conta, p));
       }
     }

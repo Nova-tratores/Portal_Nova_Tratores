@@ -8,7 +8,7 @@ import { usePermissoes } from '@/hooks/usePermissoes';
 import {
   ETAPA_INFO, numeroRodada, papelDaVez, rotuloRecorrencia, type Etapa, type Recorrencia,
 } from '@/lib/ajustes/inventario-programado/regras';
-import { api, apiMetodo, ComoLer, fmtData, InventarioAbas, Pessoa, SeloEtapa } from './comum';
+import { api, apiMetodo, ComoLer, fmtBRL, fmtData, InventarioAbas, Pessoa, SeloEtapa } from './comum';
 import NovoInventario, { type ProgramaEdicao, type UsuarioOpcao } from './NovoInventario';
 
 interface RodadaLista {
@@ -170,7 +170,7 @@ export default function ProgramadosTela() {
                             {!p.ativo && <span className="nt-badge nt-badge--neutro">Pausado</span>}
                           </div>
                           <span className="inv-muted">
-                            {fams.length ? `${fams.length} família(s): ${fams.slice(0, 3).map((f) => f.nome).join(', ')}${fams.length > 3 ? '…' : ''}` : ''}
+                            {fams.length ? `${fams.length} família(s): ${fams.slice(0, 3).map((f) => f.nome).join(', ')}${fams.length > 3 ? '…' : ''}${p.escopo.valor_minimo ? ` (custo a partir de ${fmtBRL(p.escopo.valor_minimo)})` : ''}` : ''}
                             {fams.length && prods.length ? ' + ' : ''}
                             {prods.length ? `${prods.length} produto(s) avulso(s)` : ''}
                             {p.escopo.incluir_demos ? `${fams.length || prods.length ? ' + ' : ''}máquinas em demonstração` : ''}
