@@ -11,7 +11,7 @@ import {
 } from '@/lib/parceiros-app/pecas'
 
 // Toda ação confere a sessão de novo (o layout não protege chamadas diretas).
-type Resp<T = undefined> = { ok: true; dados?: T } | { ok: false; erro: string }
+type Resp<T = void> = { ok: true; dados?: T } | { ok: false; erro: string }
 
 async function tentar<T>(fn: () => Promise<T>): Promise<Resp<T>> {
   try {
