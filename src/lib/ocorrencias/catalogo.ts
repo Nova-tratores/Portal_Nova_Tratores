@@ -12,7 +12,9 @@
 // e fallback local) — mudar pontos/labels aqui não exige redeploy do app.
 // =============================================================================
 
-export type CategoriaOcorrencia = 'os' | 'pv' | 'rh' | 'frota'
+// 'req' (08/12/2026): ocorrência aberta no cartão da requisição, para QUALQUER usuário do portal (não só técnico).
+// Não entra em CATEGORIAS (o formulário dos técnicos e o app continuam com as 4); só o botão da requisição usa.
+export type CategoriaOcorrencia = 'os' | 'pv' | 'rh' | 'frota' | 'req'
 
 export interface SubcategoriaOcorrencia {
   slug: string
@@ -91,6 +93,21 @@ export const CATALOGO_OCORRENCIAS: Record<CategoriaOcorrencia, CategoriaInfo> = 
       { slug: 'excesso_velocidade', label: 'Excesso de velocidade', pontos: 6, auto: true, ajuda: 'Automática: 115+ km/h sustentado no rastreador' },
       { slug: 'consumo_anormal', label: 'Consumo de combustível anormal', pontos: 5, auto: true },
       { slug: 'requisicao_abastecimento', label: 'Requisição p/ abastecimento', pontos: 5, auto: true, ajuda: 'Abasteceu por requisição em vez do cartão' },
+    ],
+  },
+  req: {
+    label: 'Requisição',
+    cor: '#e11d48',
+    icone: 'Receipt',
+    subcategorias: [
+      { slug: 'comprou_sem_requisicao', label: 'Comprou sem requisição', pontos: 10, ajuda: 'Comprou ou pediu serviço antes de abrir a requisição' },
+      { slug: 'requisicao_incompleta', label: 'Requisição sem informação', pontos: 3, ajuda: 'Faltou fornecedor, OS, cliente, motivo…' },
+      { slug: 'nf_nao_entregue', label: 'Nota fiscal não entregue', pontos: 5, ajuda: 'Não trouxe/anexou a nota ou o comprovante' },
+      { slug: 'valor_divergente', label: 'Valor diferente do combinado', pontos: 5, ajuda: 'Pagou ou pediu valor diferente do autorizado' },
+      { slug: 'em_cima_da_hora', label: 'Pediu em cima da hora', pontos: 2, ajuda: 'Abriu a requisição sem tempo de cotar' },
+      { slug: 'sem_cotacao', label: 'Comprou sem cotar', pontos: 3, ajuda: 'Não comparou preço quando devia' },
+      { slug: 'uso_indevido', label: 'Uso indevido do dinheiro/compra', pontos: 10, ajuda: 'Comprou para outro fim que não o pedido' },
+      { slug: 'outro_req', label: 'Outro problema na requisição', pontos: 2, ajuda: 'Explique na observação' },
     ],
   },
 }

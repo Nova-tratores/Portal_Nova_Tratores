@@ -13,8 +13,8 @@ import { useCarreira } from './useCarreira'
 const br = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
 // "Danilo de Souza" → "Danilo Souza": pula de/da/do/das/dos/e (antes parava no "Danilo de")
 const nomeCurto = (n: string) => n.split(' ').filter((p, i) => p && (i === 0 || !/^(d[aeo]s?|e)$/i.test(p))).slice(0, 2).join(' ')
-const COR_CAT: Record<Cat, string> = { os: '#0c63e4', pv: '#7c3aed', rh: '#d97706', frota: '#0d9488', legado: '#71717a' }
-const NOME_CAT: Record<Cat, string> = { os: 'OS', pv: 'PV', rh: 'RH', frota: 'Frota', legado: 'Antigas' }
+const COR_CAT: Record<Cat, string> = { os: '#0c63e4', pv: '#7c3aed', rh: '#d97706', frota: '#0d9488', req: '#e11d48', legado: '#71717a' }
+const NOME_CAT: Record<Cat, string> = { os: 'OS', pv: 'PV', rh: 'RH', frota: 'Frota', req: 'Requisição', legado: 'Antigas' }
 
 /** O que fazer para o técnico parar de perder ponto naquele motivo. */
 const ACAO: Record<string, string> = {
@@ -60,7 +60,7 @@ function fonteDe(o: OcorrenciaPainel): { fonte: string; ic: string } {
 
 type Motivo = { rotulo: string; sub: string | null; cor: string; qtd: number; pts: number }
 type PorTec = { tecnico: string; pts: number; qtd: number; cats: Record<Cat, number>; motivos: Map<string, Motivo> }
-const zero = (): Record<Cat, number> => ({ os: 0, pv: 0, rh: 0, frota: 0, legado: 0 })
+const zero = (): Record<Cat, number> => ({ os: 0, pv: 0, rh: 0, frota: 0, req: 0, legado: 0 })
 const maiores = (t: PorTec) => [...t.motivos.values()].sort((a, b) => b.pts - a.pts)
 
 /** Cartões: pontos que cada técnico perdeu; clicar abre uma janela com o que mais tirou, o que fazer, as defesas dele

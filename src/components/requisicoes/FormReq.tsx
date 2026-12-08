@@ -10,10 +10,11 @@ import AvisoRascunho from '@/components/rascunho/AvisoRascunho';
 import { fetchAuth } from '@/lib/auth/client';
 import SugestaoHistorico from './SugestaoHistorico';
 import EscolherGrupoModal from './grupos/EscolherGrupoModal';
-import { faltaParaAutorizar, LIMITE_AUTORIZACAO, semAutorizacao } from '@/lib/requisicoes/autorizacao-requisitos';
+import { faltaParaAutorizar, semAutorizacao } from '@/lib/requisicoes/autorizacao-requisitos';
 import { parseValorBR } from '@/lib/requisicoes/autorizacao';
 import MaisInformacoesReq, { MAIS_INFO_VAZIO, dadosDosItens, type MaisInfo } from './MaisInformacoesReq';
 import EscolherAutorizador from './EscolherAutorizador';
+import { useLimiteAutorizacao } from './useLimiteAutorizacao';
 import { carregarFornecedores } from './FornecedorBusca';
 import { parecidas } from '@/lib/requisicoes/inteligencia';
 
@@ -111,6 +112,7 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
   // Solicitante já vem com quem está logado (editável) — 07/12/2026. Não vale quando vem da OS
   // (lá é o técnico da OS). Entra também no "form inicial", para não contar como rascunho.
   const { userProfile } = useAuth();
+  const limiteAut = useLimiteAutorizacao(); // vem da aba Autorizações (hoje R$ 500)
   const solicitantePadrao = useRef(false);
   useEffect(() => {
     if (solicitantePadrao.current || osInicial || solicitanteInicial || !userProfile?.nome || usuarios.length === 0) return;
@@ -324,8 +326,8 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
       if (!dados.fornecedor && formData.solicitante) dados.fornecedor = formData.solicitante;
       dados._anexo = { arquivo: anexoRem, campo: campoAnexoRem }; // não é coluna: a página sobe e remove antes do insert
     }
-    // R$ 200 ou mais vai ao Diretor: precisa estar completa (o banco confere de novo) — José, 17/11/2026
-    if (parseValorBR(dados.valor_despeza) >= LIMITE_AUTORIZACAO && !semAutorizacao(formData.tipo)) {
+    // do limite (Autorizações, hoje R$ 500) para cima vai ao Diretor: precisa estar completa (o banco confere de novo) — José, 17/11/2026
+    if (parseValorBR(dados.valor_despeza) >= limiteAut && !semAutorizacao(formData.tipo)) {
       // não barra (José, 17/11/2026): completa → já pede a autorização; incompleta → cria e fica em
       // "Aguardando autorização" até alguém completar e clicar "Pedir autorização" no cartão
       if (autorizarPara.length) dados.autorizacao_para = autorizarPara;
@@ -947,8 +949,8 @@ export default function FormReq({ onSave, osInicial, solicitanteInicial, chaveRa
 
           {!ehRemuneracao && <MaisInformacoesReq valor={mais} onChange={setMais} inputStyle={inputStyle} labelStyle={labelStyle} />}
 
-          {/* R$ 200 ou mais: escolhe para quem pedir a autorização (17/11/2026) */}
-          {!semAutorizacao(formData.tipo) && (dadosDosItens(mais).total || parseValorBR(valorNovo)) >= LIMITE_AUTORIZACAO && (
+          {/* do limite para cima: escolhe para quem pedir a autorização (17/11/2026) */}
+          {!semAutorizacao(formData.tipo) && (dadosDosItens(mais).total || parseValorBR(valorNovo)) >= limiteAut && (
             <div className="rounded-2xl border border-red-200 bg-red-50/40 p-4">
               <EscolherAutorizador valor={autorizarPara} onChange={setAutorizarPara} titulo="Esta requisição vai para autorização. Pedir para:" />
             </div>

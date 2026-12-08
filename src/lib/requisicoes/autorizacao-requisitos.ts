@@ -3,7 +3,9 @@
 // estar vinculado tudo certinho deve ser obrigatório"). Mesma regra no gatilho do banco (sql/autorizacoes-requisitos.sql);
 // aqui é para avisar no formulário antes de salvar.
 
-export const LIMITE_AUTORIZACAO = 200;
+// Só o valor PADRÃO: o de verdade fica na aba Autorizações (portal_autorizacao_regras; R$ 500 desde 02/12/2026, Henri).
+// A tela lê de lá com useLimiteAutorizacao (components/requisicoes/useLimiteAutorizacao.ts).
+export const LIMITE_AUTORIZACAO = 500;
 // Abastecimento (veicular, trator, quadri) não passa pela autorização (José, 30/11/2026). Mesma regra no banco
 // (sql/autorizacoes-abastecimento.sql).
 export const semAutorizacao = (tipo: unknown) => /abastecimento/i.test(String(tipo ?? ''));

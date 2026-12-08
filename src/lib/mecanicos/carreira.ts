@@ -46,7 +46,10 @@ export function nivelDoSaldo(saldo: number): number {
 }
 
 /** O que entra de cada mês: pontos já pesados das ocorrências que valem, quantas foram, e as OS limpas. */
-export interface MesEntrada { pontos: number; qtd: number; osLimpas?: number }
+// bonus (08/12/2026): pontos ganhos por fora das OS. Quem não é técnico ganha PONTOS_MES_LIMPO no mês sem ocorrência.
+export interface MesEntrada { pontos: number; qtd: number; osLimpas?: number; bonus?: number }
+/** quem não é técnico (não fecha OS): mês sem ocorrência = +50 = 1 degrau (José, 08/12/2026) */
+export const PONTOS_MES_LIMPO = 50
 
 export interface MesCarreira {
   mes: string
@@ -65,7 +68,7 @@ export interface MesCarreira {
 
 /** Um mês aplicado sobre o saldo (nunca abaixo de zero). */
 function aplicar(mes: string, saldo: number, x: MesEntrada): MesCarreira {
-  const osLimpas = x.osLimpas || 0, ganhos = osLimpas * PONTOS_POR_OS
+  const osLimpas = x.osLimpas || 0, ganhos = osLimpas * PONTOS_POR_OS + (x.bonus || 0)
   const novo = Math.max(0, saldo + ganhos - x.pontos)
   const antes = nivelDoSaldo(saldo), depois = nivelDoSaldo(novo)
   return { mes, pontos: x.pontos, qtd: x.qtd, osLimpas, ganhos, saldoAntes: saldo, saldo: novo, antes, depois, movimento: depois - antes }

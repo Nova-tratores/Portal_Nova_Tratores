@@ -6,7 +6,7 @@
 import { rotuloOcorrencia } from '@/lib/ocorrencias/catalogo'
 
 export const BASE_PONTOS = 100
-export const CATS = ['os', 'pv', 'rh', 'frota', 'legado'] as const
+export const CATS = ['os', 'pv', 'rh', 'frota', 'req', 'legado'] as const // req = aberta no cartão da requisição (08/12/2026)
 export type Cat = (typeof CATS)[number]
 
 export interface Defesa {
@@ -56,7 +56,7 @@ export function aindaVale(defesas: Pick<Defesa, 'status' | 'descontar'>[]): bool
 }
 
 const catDe = (c: unknown): Cat => (CATS as readonly string[]).includes(String(c)) ? (String(c) as Cat) : 'legado'
-const zeroCats = (): Record<Cat, number> => ({ os: 0, pv: 0, rh: 0, frota: 0, legado: 0 })
+const zeroCats = (): Record<Cat, number> => ({ os: 0, pv: 0, rh: 0, frota: 0, req: 0, legado: 0 })
 
 /** Linha crua do banco (tecnico_ocorrencias + tecnico_justificativas) → formato da tela. */
 export function paraOcorrencia(o: Record<string, unknown>, padronizar: (n: unknown) => string): OcorrenciaPainel {

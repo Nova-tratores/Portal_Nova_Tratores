@@ -162,7 +162,7 @@ export interface LinhaGatilho {
 export interface EventoGatilho extends EventoHist { em: string; usuario_id: string | null; usuario_email: string | null; sistema: boolean }
 
 const AUTORIZACAO: Record<string, EventoHist> = {
-  falta_pedir: { tipo: 'pedido', descricao: 'Passou a precisar da autorização do Diretor (R$ 200 ou mais)' },
+  falta_pedir: { tipo: 'pedido', descricao: 'Passou a precisar da autorização do Diretor (valor acima do limite)' },
   aguardando: { tipo: 'pedido', descricao: 'Pediu autorização ao Diretor' },
   autorizada: { tipo: 'aprovado', descricao: 'AUTORIZADA pelo Diretor' },
   recusada: { tipo: 'recusado', descricao: 'NÃO AUTORIZADA pelo Diretor' },

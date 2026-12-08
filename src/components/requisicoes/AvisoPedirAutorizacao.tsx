@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { parseValorBR } from '@/lib/requisicoes/autorizacao';
+import { useLimiteAutorizacao, textoLimite } from './useLimiteAutorizacao';
 
 type Parada = { id: number; titulo: string | null; valor_despeza: string | null; solicitante: string | null; created_at: string };
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -17,6 +18,7 @@ const dias = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(is
 const CHAVE = 'aviso-pedir-autorizacao';
 
 export default function AvisoPedirAutorizacao() {
+  const lim = textoLimite(useLimiteAutorizacao());
   const { userProfile } = useAuth();
   const nome = userProfile?.nome || '';
   const router = useRouter();
@@ -69,7 +71,7 @@ export default function AvisoPedirAutorizacao() {
               {uma ? 'Você precisa pedir a autorização para esta requisição' : `Você precisa pedir a autorização para ${lista.length} requisições`}
             </p>
             <p className="text-[13px] text-zinc-800 mt-0.5">
-              De R$ 200 ou mais, a requisição fica parada até o Diretor autorizar, e ele só fica sabendo quando você pede.
+              De {lim} ou mais, a requisição fica parada até o Diretor autorizar, e ele só fica sabendo quando você pede.
               Abra, complete o que faltar e clique <b style={{ fontWeight: 600 }}>Pedir autorização</b>.
             </p>
           </div>

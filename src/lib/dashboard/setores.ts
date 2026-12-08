@@ -14,7 +14,7 @@ import {
   BarChart3, Users, Package, ClipboardCheck, Map, Calculator, Eye, Camera, Wheat, Megaphone,
   TrendingUp, Server, MapPin, ShieldCheck, Building, LayoutGrid, AlertCircle, Headset,
   Truck, UserPlus, Tractor, BookOpen, CalendarClock, CalendarDays, Radar, GraduationCap, SlidersHorizontal,
-  Landmark, Sun, LifeBuoy, Warehouse, PackageX, Armchair, UserSearch, Gauge,
+  Landmark, Sun, LifeBuoy, Warehouse, PackageX, Armchair, UserSearch, Gauge, AlertOctagon,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -106,6 +106,8 @@ export const MODULOS: ModuloDash[] = [
   { id: 'patrimonio', nome: 'Patrimônio Loja', nomeAntigo: 'Bens da loja', frase: 'Ferramentas e bens da loja: onde estão e com quem', href: '/opa/patrimonio', icon: Armchair, setor: 'administrativo', modulo: 'patrimonio' },
   // RH: candidatos do "Trabalhe conosco" (/vagas). Só admin (a tela fica dentro de /admin)
   { id: 'curriculos', nome: 'Currículos', nomeAntigo: 'Trabalhe conosco', frase: 'Candidatos que mandaram currículo pelo site', href: '/admin/curriculos', icon: UserSearch, setor: 'administrativo', modulo: 'curriculos' },
+  // Ocorrências de todos os funcionários por mês/ano + liga de cada um (José, 08/12/2026)
+  { id: 'ocorrencias-empresa', nome: 'Ocorrências', frase: 'Ocorrências de todos, por mês, e a liga de cada um', href: '/ocorrencias-empresa', icon: AlertOctagon, setor: 'administrativo', modulo: 'ocorrencias-empresa' },
 
   // ── Dia a dia (servem a todos os setores)
   { id: 'tarefas', nome: 'Central de Trabalho', frase: 'Tarefas e tickets de todos', href: '/fila', icon: ClipboardCheck, setor: 'diadia', modulo: 'tickets', alternativas: ['tarefas', 'cronograma'] },

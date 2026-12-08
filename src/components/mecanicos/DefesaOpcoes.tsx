@@ -7,8 +7,8 @@ import { authHeaders } from '@/lib/auth/client'
 import type { Cat, OcorrenciaPainel } from '@/lib/mecanicos/ocorrencias-painel'
 
 const MUDO = 'var(--portal-text-muted, #64748b)'
-export const COR_CAT: Record<Cat, string> = { os: '#0c63e4', pv: '#7c3aed', rh: '#d97706', frota: '#0d9488', legado: '#71717a' }
-export const NOME_CAT: Record<Cat, string> = { os: 'OS', pv: 'PV', rh: 'RH', frota: 'Frota', legado: 'Antigas' }
+export const COR_CAT: Record<Cat, string> = { os: '#0c63e4', pv: '#7c3aed', rh: '#d97706', frota: '#0d9488', req: '#e11d48', legado: '#71717a' }
+export const NOME_CAT: Record<Cat, string> = { os: 'OS', pv: 'PV', rh: 'RH', frota: 'Frota', req: 'Requisição', legado: 'Antigas' }
 const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 const br = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
 const haQuanto = (iso: string | null) => { if (!iso) return ''; const d = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000); return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias` }

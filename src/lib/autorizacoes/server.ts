@@ -86,7 +86,7 @@ async function pendentesRequisicoes(eu?: Autorizador): Promise<ItemAutorizacao[]
     fonte: 'requisicao',
     id: String(r.id),
     setor: r.setor ? `Requisições · ${r.setor}` : 'Requisições',
-    assunto: 'Requisição de R$ 200 ou mais',
+    assunto: 'Requisição acima do limite',
     titulo: `#${r.id} ${r.titulo || ''}`.trim(),
     detalhe: [r.tipo, r.fornecedor].filter(Boolean).join(' · '),
     valor: parseValorBR(r.valor_despeza),
@@ -283,4 +283,19 @@ export async function salvarRegra(assunto: string, limite: number, ativo: boolea
   const { error } = await sb.from('portal_autorizacao_regras')
     .update({ limite, ativo, atualizado_por: autor, atualizado_em: new Date().toISOString() }).eq('assunto', assunto);
   if (error) throw Object.assign(new Error(error.message), { status: faltando(error.message) ? 503 : 500 });
+  if (assunto === 'requisicao_compra') await reavaliarRequisicoes(limite);
 }
+
+// Mudou o limite (08/12/2026: Henri subiu para R$ 500 e as de R$ 298 continuaram travadas): o gatilho só confere
+// quando a requisição é gravada, então "regrava" as que esperam autorização. Ele mesmo tira a marca de quem ficou
+// abaixo do limite e devolve para a fase Pedido. Subir o limite não trava as antigas (o gatilho só marca quando o valor muda).
+async function reavaliarRequisicoes(limite: number) {
+  await sb.from('portal_autorizacao_regras').update({ titulo: `Requisição de ${brlLimite(limite)} ou mais` }).eq('assunto', 'requisicao_compra');
+  const { data } = await sb.from('Requisicao').select('id, valor_despeza, autorizacao_status')
+    .in('autorizacao_status', ['falta_pedir', 'aguardando', 'recusada']);
+  for (const r of (data || []) as { id: number; valor_despeza: unknown; autorizacao_status: string }[]) {
+    if (parseValorBR(r.valor_despeza) >= limite) continue;
+    await sb.from('Requisicao').update({ autorizacao_status: r.autorizacao_status }).eq('id', r.id);
+  }
+}
+const brlLimite = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });

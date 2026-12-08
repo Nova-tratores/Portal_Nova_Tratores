@@ -144,7 +144,7 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
     const alvo = (requisicoes || []).find((r: any) => String(r.id) === String(idRequisicao));
     if (alvo && alvo.status !== novoStatus) {
       if (novoStatus === 'completa' || novoStatus === 'recusada') { alert('Essa fase é automática: a requisição entra nela sozinha quando passa do limite e precisa da autorização do Diretor.'); return; }
-      if (alvo.autorizacao_status === 'falta_pedir') { alert(`A requisição #${alvo.id} é de R$ 200 ou mais: abra o cartão e clique "Pedir autorização" — depois de autorizada ela segue.`); return; }
+      if (alvo.autorizacao_status === 'falta_pedir') { alert(`A requisição #${alvo.id} precisa da autorização do Diretor: abra o cartão e clique "Pedir autorização" — depois de autorizada ela segue.`); return; }
       if (alvo.autorizacao_status === 'aguardando') { alert(`A requisição #${alvo.id} está esperando a autorização do Diretor e não pode mudar de fase.`); return; }
       if (alvo.autorizacao_status === 'recusada') { alert(`A requisição #${alvo.id} não foi autorizada. Abra o cartão para ver o motivo e pedir de novo.`); return; }
     }

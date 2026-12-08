@@ -64,8 +64,8 @@ const CHAVE_VALOR = 'cpv-valor-ponto'
 const lerValor = () => { try { return Number(localStorage.getItem(CHAVE_VALOR)) || 0 } catch { return 0 } }
 
 // cores das categorias = as do catálogo de ocorrências
-const COR_CAT: Record<Cat, string> = { os: '#0c63e4', pv: '#7c3aed', rh: '#d97706', frota: '#0d9488', legado: '#71717a' }
-const NOME_CAT: Record<Cat, string> = { os: 'OS', pv: 'PV', rh: 'RH', frota: 'Frota', legado: 'Antigas' }
+const COR_CAT: Record<Cat, string> = { os: '#0c63e4', pv: '#7c3aed', rh: '#d97706', frota: '#0d9488', req: '#e11d48', legado: '#71717a' }
+const NOME_CAT: Record<Cat, string> = { os: 'OS', pv: 'PV', rh: 'RH', frota: 'Frota', req: 'Requisição', legado: 'Antigas' }
 const FAIXA = { ok: '#059669', atencao: '#d97706', critico: '#dc2626' }
 const QUAD: Cat[] = ['os', 'pv', 'rh', 'frota'] // sentido horário a partir do topo
 const VARREDURA = 6 // segundos por volta

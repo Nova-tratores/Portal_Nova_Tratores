@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { fetchAuth } from '@/lib/auth/client';
 import FornecedorBusca from './FornecedorBusca';
+import { useLimiteAutorizacao, textoLimite } from './useLimiteAutorizacao';
 import CampoLink, { linkComDominio } from './CampoLink';
 
 import { mascaraDinheiro } from '@/lib/requisicoes/campos';
@@ -74,6 +75,7 @@ export default function MaisInformacoesReq({ valor, onChange, inputStyle, labelS
   const usados = valor.itens.filter(itemUsado).length;
   const temAlgo = usados > 0 || !!valor.fornecedor;
   const [aberto, setAberto] = useState(temAlgo);
+  const limite = useLimiteAutorizacao();
   const atual = useRef(valor);
   useEffect(() => { atual.current = valor; }, [valor]);
   const set = (p: Partial<MaisInfo>) => { atual.current = { ...atual.current, ...p }; onChange(atual.current); };
@@ -112,7 +114,7 @@ export default function MaisInformacoesReq({ valor, onChange, inputStyle, labelS
               <div className="text-[18px] text-black">{brl(total)}</div>
             </div>
           </div>
-          {total >= 200 && <p className="text-[12.5px] text-red-700">De R$ 200 ou mais: ao criar, a requisição vai para a autorização do Diretor.</p>}
+          {total >= limite && <p className="text-[12.5px] text-red-700">De {textoLimite(limite)} ou mais: ao criar, a requisição vai para a autorização do Diretor.</p>}
         </div>
       )}
     </div>

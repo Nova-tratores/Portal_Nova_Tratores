@@ -92,7 +92,7 @@ export function proximoPasso(r: ReqLembrete): ProximoPasso {
   if (st === 'lixeira') return { avancarPara: null, rotuloBotao: '', quando: 'na lixeira' };
   if (st === 'financeiro') return { avancarPara: null, rotuloBotao: '', quando: 'fase final: já está com o financeiro' };
   if (st === 'recusada' || aut === 'recusada') return { avancarPara: null, rotuloBotao: '', quando: 'não autorizada: corrija o valor ou peça a autorização de novo' };
-  if (aut === 'falta_pedir') return { avancarPara: null, rotuloBotao: '', quando: 'pedir a autorização do Diretor (R$ 200 ou mais)' };
+  if (aut === 'falta_pedir') return { avancarPara: null, rotuloBotao: '', quando: 'pedir a autorização do Diretor' };
   if (aut === 'aguardando') return { avancarPara: null, rotuloBotao: '', quando: 'o Diretor autorizar' };
   if (st === 'aguardando') return { avancarPara: 'financeiro', rotuloBotao: 'Enviar ao financeiro', quando: sozinha };
   return { avancarPara: 'aguardando', rotuloBotao: 'Avançar: aguardando nota', quando: `você avançar (pedido feito ao fornecedor), ou ${sozinha}` };

@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { parseValorBR } from '@/lib/requisicoes/autorizacao';
 import EscolherAutorizador, { useAutorizadores } from './EscolherAutorizador';
 import { faltaParaAutorizar } from '@/lib/requisicoes/autorizacao-requisitos';
+import { useLimiteAutorizacao, textoLimite } from './useLimiteAutorizacao';
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const quando = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -39,6 +40,7 @@ function FormPedir({ para, setPara, motivo, setMotivo, onPedir, extra }: {
 /** Janela que abre sozinha quando o valor chega ao limite (José, 18/11/2026): pedir já ou terminar de preencher antes. */
 // aoSair (José, 30/11/2026): a pessoa tentou FECHAR o cartão sem pedir → a janela explica o que fazer antes.
 function JanelaPedir({ valor, falta, onFechar, form, aoSair }: { valor: number; falta: string[]; onFechar: () => void; form: (extra: React.ReactNode) => React.ReactNode; aoSair?: () => void }) {
+  const lim = textoLimite(useLimiteAutorizacao());
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar(); };
     document.addEventListener('keydown', esc);
@@ -58,7 +60,7 @@ function JanelaPedir({ valor, falta, onFechar, form, aoSair }: { valor: number; 
             <span className="w-10 h-10 rounded-xl shrink-0 grid place-items-center text-red-600 bg-red-50 border border-red-100"><i className="fa-solid fa-stamp" /></span>
             <div className="flex-1 min-w-0">
               <p id="jp-titulo" className="text-[16px] text-zinc-950" style={{ fontWeight: 600 }}>Antes de fechar: peça a autorização</p>
-              <p className="text-[13px] text-zinc-800 mt-0.5">Esta requisição é de <b className="tabular-nums" style={{ fontWeight: 600 }}>{brl(valor)}</b>. De R$ 200 ou mais, ela fica parada até o Diretor autorizar, e ele só fica sabendo quando você pede.</p>
+              <p className="text-[13px] text-zinc-800 mt-0.5">Esta requisição é de <b className="tabular-nums" style={{ fontWeight: 600 }}>{brl(valor)}</b>. De {lim} ou mais, ela fica parada até o Diretor autorizar, e ele só fica sabendo quando você pede.</p>
             </div>
             <button type="button" onClick={onFechar} aria-label="Voltar para a requisição" className="w-8 h-8 -mr-1 rounded-lg grid place-items-center text-zinc-800 hover:bg-zinc-100"><i className="fa-solid fa-xmark" /></button>
           </div>
@@ -90,7 +92,7 @@ function JanelaPedir({ valor, falta, onFechar, form, aoSair }: { valor: number; 
           <span className="w-10 h-10 rounded-xl shrink-0 grid place-items-center text-amber-700 bg-amber-100 border border-amber-200"><i className="fa-solid fa-stamp" /></span>
           <div className="flex-1 min-w-0">
             <p id="jp-titulo" className="text-[15px] text-amber-950" style={{ fontWeight: 600 }}>Esta requisição precisa de autorização</p>
-            <p className="text-[12.5px] text-amber-800/90 mt-0.5">O valor chegou a <b className="tabular-nums">{brl(valor)}</b>. De R$ 200 ou mais, ela só segue para as outras fases depois de autorizada.</p>
+            <p className="text-[12.5px] text-amber-800/90 mt-0.5">O valor chegou a <b className="tabular-nums">{brl(valor)}</b>. De {lim} ou mais, ela só segue para as outras fases depois de autorizada.</p>
           </div>
           <button type="button" onClick={onFechar} aria-label="Fechar" className="w-8 h-8 -mr-1 rounded-lg grid place-items-center text-amber-800 hover:bg-amber-100"><i className="fa-solid fa-xmark" /></button>
         </div>
@@ -119,6 +121,7 @@ export default function AutorizacaoReq({ req, onUpdate, avisar = false, onFechar
   const st = req.autorizacao_status as string | null;
   const [motivo, setMotivo] = useState<string>(req.autorizacao_motivo || '');
   const [pedindo, setPedindo] = useState(false);
+  const lim = textoLimite(useLimiteAutorizacao());
   const [trocando, setTrocando] = useState(false);
   const para: string[] = Array.isArray(req.autorizacao_para) ? req.autorizacao_para.map(String) : [];
   const [novoPara, setNovoPara] = useState<string[]>(para);
@@ -142,7 +145,7 @@ export default function AutorizacaoReq({ req, onUpdate, avisar = false, onFechar
               <p className="text-[15px] text-amber-950" style={{ fontWeight: 600 }}>Falta pedir a autorização</p>
               <p className="text-[17px] text-amber-950 tabular-nums" style={{ fontWeight: 600 }}>{brl(valor)}</p>
             </div>
-            <p className="text-[12.5px] text-amber-800/90 mt-0.5 text-pretty">De R$ 200 ou mais, a requisição só passa para as outras fases depois de autorizada. Pode editar à vontade; quando estiver completa, peça.</p>
+            <p className="text-[12.5px] text-amber-800/90 mt-0.5 text-pretty">De {lim} ou mais, a requisição só passa para as outras fases depois de autorizada. Pode editar à vontade; quando estiver completa, peça.</p>
           </div>
         </div>
         <div className="p-4 flex flex-col gap-4">

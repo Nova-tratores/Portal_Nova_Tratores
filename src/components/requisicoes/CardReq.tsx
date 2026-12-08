@@ -12,7 +12,7 @@ import {
   Store, ArrowRight, Gauge,
   Receipt, Eye, ExternalLink, Car,
   Plus, CheckCheck, Building2, User, Cpu,
-  Package, CreditCard, Upload, Check, Lock, ShieldCheck, ShieldAlert, Clock, FolderOpen, Link2, ChevronDown, Send, Star, ShoppingCart, Trash2
+  Package, CreditCard, Upload, Check, Lock, ShieldCheck, ShieldAlert, Clock, FolderOpen, Link2, ChevronDown, Send, Star, ShoppingCart, Trash2, AlertOctagon
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
@@ -26,6 +26,7 @@ import CustoDeEventoReq from './CustoDeEventoReq';
 import DescontoTecnicoReq from './DescontoTecnicoReq';
 import RecorteAnexo from './RecorteAnexo';
 import DialogoImprimirReq from './DialogoImprimirReq';
+import OcorrenciaFuncionarioModal from '@/components/ocorrencias/OcorrenciaFuncionarioModal';
 import LeituraNota from './LeituraNota';
 import { anexosNoDrive as anexosNoDriveDe, getUrlAnexo, CAMPOS_NF } from '@/lib/requisicoes/anexos';
 import { formatarLitros, formatarHodometro, mascaraDinheiro, SETORES_REQ, TIPOS_REQ } from '@/lib/requisicoes/campos';
@@ -76,6 +77,7 @@ export default function CardReq({ req, onUpdate: onUpdateProp, onPrint, dadosCom
   }, [modalAberto]);
   const [modalCotacaoAberto, setModalCotacaoAberto] = useState(false);
   const [histAberto, setHistAberto] = useState(false);
+  const [ocorrenciaAberta, setOcorrenciaAberta] = useState(false); // ocorrência para qualquer funcionário (08/12/2026)
 
   // ── Bloqueio de valor alto (precisa de permissão de Dev) ──
   const { userProfile } = useAuth();
@@ -1035,6 +1037,7 @@ export default function CardReq({ req, onUpdate: onUpdateProp, onPrint, dadosCom
                 {podeExcluir && req.status !== 'lixeira' && (
                   <button onClick={moverParaLixeira} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-red-600 hover:text-white hover:border-red-600 transition-all shrink-0" title="Mover para a lixeira"><Trash2 size={16}/></button>
                 )}
+                <button onClick={() => setOcorrenciaAberta(true)} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-all shrink-0" title="Abrir ocorrência para alguém" aria-label="Abrir ocorrência"><AlertOctagon size={16}/></button>
                 <button onClick={() => setHistAberto(true)} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-zinc-800 hover:text-white hover:border-zinc-800 transition-all shrink-0" title="Histórico"><Clock size={16}/></button>
                 <button onClick={handlePrint} className="h-10 w-10 md:w-auto md:px-4 flex items-center justify-center gap-2 rounded-lg bg-white border border-zinc-200 text-black hover:bg-orange-600 hover:text-white hover:border-orange-600 text-sm transition-all shrink-0" title="Imprimir a requisição"><Printer size={16}/> <span className="hidden md:inline">Imprimir</span></button>
                 <button onClick={fecharModal} title="Fechar" className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-zinc-200 text-black hover:bg-orange-500 hover:text-white hover:border-orange-500 transition-all shrink-0"><X size={18}/></button>
@@ -1822,6 +1825,9 @@ export default function CardReq({ req, onUpdate: onUpdateProp, onPrint, dadosCom
           onEscolher={async (n) => { await marcarCotacao('comprada', n); setEscolherComprada(false); }}
           onFechar={() => setEscolherComprada(false)}
         />
+      )}
+      {ocorrenciaAberta && (
+        <OcorrenciaFuncionarioModal requisicaoId={Number(req.id)} sugeridos={[req.solicitante, req.criado_por].filter(Boolean)} onFechar={() => setOcorrenciaAberta(false)} />
       )}
       {dlgImprimir && (
         <DialogoImprimirReq
