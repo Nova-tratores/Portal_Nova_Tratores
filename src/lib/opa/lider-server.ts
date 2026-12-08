@@ -4,6 +4,7 @@
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { gestoresDoSetor, rotuloSetor, type LinhaOrg, type PermUsuario } from '@/lib/avisos/destino'
 import type { Autenticado } from '@/lib/auth/server'
+import { responsaveisPorSetor } from '@/lib/setores/server'
 
 export interface OpaLider {
   id: string
@@ -36,11 +37,12 @@ export async function nomeDe(userId: string | null | undefined): Promise<string 
 
 /** O líder do setor. Se o Organograma der mais de um, vale o primeiro. */
 export async function liderDoSetor(setor: string): Promise<{ id: string; nome: string } | null> {
-  const [{ data: perms }, { data: org }] = await Promise.all([
+  const [{ data: perms }, { data: org }, responsaveis] = await Promise.all([
     sb.from('portal_permissoes').select('user_id, categoria, mecanico_role'),
     sb.from('org_pessoas').select('pessoa_chave, gestor_chave, fora'),
+    responsaveisPorSetor().catch(() => ({})),
   ])
-  const ids = gestoresDoSetor(setor, (perms || []) as PermUsuario[], (org || []) as LinhaOrg[])
+  const ids = gestoresDoSetor(setor, (perms || []) as PermUsuario[], (org || []) as LinhaOrg[], responsaveis)
   if (!ids.length) return null
   return { id: ids[0], nome: (await nomeDe(ids[0])) || 'Líder' }
 }

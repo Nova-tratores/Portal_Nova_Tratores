@@ -17,6 +17,10 @@ export const SETORES: { key: string; label: string }[] = [
   { key: 'Comercial', label: 'Comercial' },
   { key: 'Financeiro', label: 'Financeiro' },
   { key: 'T.I.', label: 'T.I.' },
+  // lista única de setores (lib/setores, 08/12/2026)
+  { key: 'Marketing', label: 'Marketing' },
+  { key: 'Administrativo', label: 'Administrativo' },
+  { key: 'Diretoria', label: 'Diretoria' },
   { key: 'tecnicos', label: 'Técnicos' },
 ];
 
@@ -61,8 +65,13 @@ function noSetor(p: PermUsuario, setor: string): boolean {
   return p.categoria === setor;
 }
 
+/** setor → user_id do responsável (tabela `setores`, lib/setores/server). Vence o organograma. */
+export type Responsaveis = Record<string, string>;
+
 /** user_ids dos gestores de UM setor (categoria ou 'tecnicos'). */
-export function gestoresDoSetor(setor: string, perms: PermUsuario[], org: LinhaOrg[]): string[] {
+export function gestoresDoSetor(setor: string, perms: PermUsuario[], org: LinhaOrg[], responsaveis: Responsaveis = {}): string[] {
+  // 0) responsável gravado na tabela de setores (um por setor, José 08/12/2026)
+  if (responsaveis[setor]) return [responsaveis[setor]];
   const ativos = org.filter((o) => !o.fora);
   const quemGere = new Set(ativos.map((o) => uid(o.gestor_chave)).filter(Boolean) as string[]);
   const doSetor = perms.filter((p) => noSetor(p, setor));
@@ -79,28 +88,28 @@ export function gestoresDoSetor(setor: string, perms: PermUsuario[], org: LinhaO
 }
 
 /** Os departamentos (categorias) e quem gere cada um. Sem 'todos' e sem 'tecnicos'. */
-export function gestoresPorDepartamento(perms: PermUsuario[], org: LinhaOrg[]): { setor: string; ids: string[] }[] {
+export function gestoresPorDepartamento(perms: PermUsuario[], org: LinhaOrg[], responsaveis: Responsaveis = {}): { setor: string; ids: string[] }[] {
   return SETORES
     .filter((s) => s.key !== 'todos' && s.key !== 'tecnicos')
-    .map((s) => ({ setor: s.key, ids: gestoresDoSetor(s.key, perms, org) }));
+    .map((s) => ({ setor: s.key, ids: gestoresDoSetor(s.key, perms, org, responsaveis) }));
 }
 
 /** user_ids que recebem um aviso com esse destino (sem tirar o criador). */
-export function destinatarios(d: string | null | undefined, perms: PermUsuario[], org: LinhaOrg[]): string[] {
+export function destinatarios(d: string | null | undefined, perms: PermUsuario[], org: LinhaOrg[], responsaveis: Responsaveis = {}): string[] {
   const { setor, soGestor } = lerDestino(d);
   if (soGestor) {
-    if (setor === 'todos') return [...new Set(gestoresPorDepartamento(perms, org).flatMap((g) => g.ids))];
-    return gestoresDoSetor(setor, perms, org);
+    if (setor === 'todos') return [...new Set(gestoresPorDepartamento(perms, org, responsaveis).flatMap((g) => g.ids))];
+    return gestoresDoSetor(setor, perms, org, responsaveis);
   }
   if (setor === 'todos') return [...new Set(perms.map((p) => p.user_id))];
   return [...new Set(perms.filter((p) => noSetor(p, setor)).map((p) => p.user_id))];
 }
 
 /** Setores (inclui 'tecnicos') de que essa pessoa é gestora. */
-export function setoresQueGere(userId: string, perms: PermUsuario[], org: LinhaOrg[]): string[] {
+export function setoresQueGere(userId: string, perms: PermUsuario[], org: LinhaOrg[], responsaveis: Responsaveis = {}): string[] {
   return SETORES
     .filter((s) => s.key !== 'todos')
-    .filter((s) => gestoresDoSetor(s.key, perms, org).includes(userId))
+    .filter((s) => gestoresDoSetor(s.key, perms, org, responsaveis).includes(userId))
     .map((s) => s.key);
 }
 

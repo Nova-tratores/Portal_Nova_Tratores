@@ -74,6 +74,12 @@
   --c-danger:  #b91c1c;  --c-danger-bg:  #fee2e2;  --c-danger-fg:  #991b1b;
   --c-info:    #1d4ed8;  --c-info-bg:    #dbeafe;  --c-info-fg:    #1e40af;
 
+  /* Nível da pessoa (lib/setores, 08/12/2026) — mesma cor na Administração e no RH.
+     Fora das cores de status de propósito: nível não é alerta. */
+  --c-nivel-diretoria-bg: #ede9fe;  --c-nivel-diretoria-fg: #5b21b6;
+  --c-nivel-gerente-bg:   #e0f2fe;  --c-nivel-gerente-fg:   #075985;
+  --c-nivel-lider-bg:     #ccfbf1;  --c-nivel-lider-fg:     #115e59;
+
   /* ---------- Sombra ---------- */
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.04);
   --shadow-2: 0 8px 24px rgb(0 0 0 / 0.12);
@@ -98,6 +104,10 @@
   --c-warning: #fbbf24;  --c-warning-bg: #3a2e12;  --c-warning-fg: #fcd34d;
   --c-danger:  #f87171;  --c-danger-bg:  #3d1c1c;  --c-danger-fg:  #fca5a5;
   --c-info:    #60a5fa;  --c-info-bg:    #182b45;  --c-info-fg:    #93c5fd;
+
+  --c-nivel-diretoria-bg: #2e2448;  --c-nivel-diretoria-fg: #c4b5fd;
+  --c-nivel-gerente-bg:   #13324a;  --c-nivel-gerente-fg:   #7dd3fc;
+  --c-nivel-lider-bg:     #123a36;  --c-nivel-lider-fg:     #5eead4;
 
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
   --shadow-2: 0 10px 30px rgb(0 0 0 / 0.55);

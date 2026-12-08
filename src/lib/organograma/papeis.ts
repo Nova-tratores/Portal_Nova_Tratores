@@ -10,12 +10,14 @@ import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { listarFuncionariosRH } from '@/lib/frota/rh'
 import { juntarPessoas, type UsuarioPortal } from './arvore'
 import { SETORES_COM_FUNCAO, funcaoNoSetor } from '@/lib/permissoes/funcoes-setor'
+import { normalizarSetor, type Nivel } from '@/lib/setores/setores'
+import { niveisPorPessoa } from '@/lib/setores/server'
 
-/** Nome do setor como aparece no RH e no organograma (categoria da Administração → nome bonito). */
-export const NOME_SETOR: Record<string, string> = {
-  'Pós Vendas': 'Pós-Vendas', 'Peças': 'Peças', 'Comercial': 'Comercial', 'Financeiro': 'Financeiro', 'Marketing': 'Marketing', 'T.I.': 'T.I.',
-}
-export const nomeDoSetor = (categoria: string | null | undefined) => (categoria ? NOME_SETOR[categoria] || categoria : null)
+/**
+ * Nome do setor como aparece no RH e no organograma. Desde 08/12/2026 é o MESMO texto da lista
+ * única (lib/setores): antes virava "Pós-Vendas" aqui e o RH usava "Pós Vendas" — duas grafias.
+ */
+export const nomeDoSetor = (categoria: string | null | undefined) => (categoria ? normalizarSetor(categoria) || categoria : null)
 
 /** Cargo: a função marcada no setor (ex. "Gerente de Peças"); sem lista de funções, o cargo livre. */
 export function cargoDe(categoria: string | null | undefined, modulos: string[], cargoLivre: string | null): string | null {
@@ -29,8 +31,10 @@ export interface PapelOrg {
   cargo: string | null
   /** Ex.: "Pós-vendas". */
   setor: string | null
-  /** true quando o cargo é de liderança (regra LIDER). */
+  /** true quando tem nível (diretoria/gerente/líder) ou, sem nível, o cargo é de liderança (regra LIDER). */
   lider: boolean
+  /** Nível gravado na Administração (org_pessoas.nivel); null = sem nível. */
+  nivel?: Nivel | null
 }
 
 /** Cargos de liderança (sem acento, sem caixa). */
@@ -48,11 +52,12 @@ export async function papeisDoPortal(forcar = false): Promise<Map<string, PapelO
   if (emCurso) return emCurso
   emCurso = (async () => {
     try {
-      const [us, rh, vinc, perms] = await Promise.all([
+      const [us, rh, vinc, perms, niveis] = await Promise.all([
         supabaseAdmin.from('financeiro_usu').select('id,nome,email,funcao,avatar_url,ativo'),
         listarFuncionariosRH().catch(() => []),
         supabaseAdmin.from('org_pessoas').select('pessoa_chave,cargo'),
         supabaseAdmin.from('portal_permissoes').select('user_id,categoria,modulos_permitidos'),
+        niveisPorPessoa().catch(() => ({} as Record<string, Nivel>)),
       ])
       // A Administração é o lugar único (27/11/2026): setor e função dela valem mais que o RH.
       const adm = new Map(((perms.data || []) as { user_id: string; categoria: string | null; modulos_permitidos: string[] | null }[]).map((x) => [x.user_id, x]))
@@ -66,7 +71,8 @@ export async function papeisDoPortal(forcar = false): Promise<Map<string, PapelO
         const a = adm.get(uid)
         const cargo = cargoDe(a?.categoria, a?.modulos_permitidos || [], cargoCorrigido.get(p.chave) || null) || p.cargo || null
         const setor = nomeDoSetor(a?.categoria) || p.setor || null
-        mapa.set(uid, { cargo, setor, lider: cargoDeLider(cargo) })
+        const nivel = niveis[p.chave] ?? null
+        mapa.set(uid, { cargo, setor, lider: nivel ? true : cargoDeLider(cargo), nivel })
       }
       cache = { em: Date.now(), mapa }
       return mapa

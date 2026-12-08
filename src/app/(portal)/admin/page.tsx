@@ -25,12 +25,16 @@ import AvisosTratorilson from '@/components/admin/AvisosTratorilson'
 import NotificacoesAdmin from '@/components/admin/NotificacoesAdmin'
 import BuscaModulo from '@/components/admin/BuscaModulo'
 import ConferirRH from '@/components/admin/ConferirRH'
+import SetoresResponsaveis from '@/components/setores/SetoresResponsaveis'
+import NivelSelo from '@/components/setores/NivelSelo'
+import { SETORES_PADRAO } from '@/lib/setores/setores'
 import { MODULOS_ADMIN as MODULOS, MODULO_ADMINISTRACAO, MODULO_FICHA_CADASTRAL, MODULOS_SO_ADMIN } from '@/lib/permissoes/modulos-admin'
 
 
 // colunas da lista de usuários (21/10/2026): usuário · papel · categoria · acessos · ⋯
 
-const CATEGORIAS = ['Pós Vendas', 'Peças', 'Comercial', 'Financeiro', 'Marketing', 'T.I.']
+// Lista ÚNICA de setores, a mesma do RH (lib/setores, José 08/12/2026).
+const CATEGORIAS: readonly string[] = SETORES_PADRAO
 
 interface Usuario {
   id: string
@@ -76,6 +80,7 @@ export default function AdminPage() {
   // userId → cargo/setor/líder do organograma (só leitura aqui; muda-se no organograma).
   const [papeis, setPapeis] = useState<Record<string, PapelOrg>>({})
   const [conferirRH, setConferirRH] = useState(false)
+  const [verSetores, setVerSetores] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState<string | null>(null)
   // aviso de tarefas órfãs ao desativar um usuário (oferece reatribuição)
@@ -545,6 +550,8 @@ export default function AdminPage() {
         <BuscaModulo modulos={MODULOS} usuarios={usuarios} permissoes={permissoes} onVerUsuario={(nome) => { setFiltroPapel(null); setSearch(nome) }} />
         {/* Setor e cargo iguais na Administração, organograma e RH (José, 27/11/2026) */}
         {isAdmin && <button type="button" className="adm-resumo-bt" onClick={() => setConferirRH(true)} title="Comparar setor e cargo daqui com o RH e deixar iguais">Conferir com o RH</button>}
+        {/* lista única de setores + um responsável por setor + nível (José, 08/12/2026) */}
+        {isAdmin && <button type="button" className="adm-resumo-bt" onClick={() => setVerSetores(true)} title="Responsável de cada setor e nível das pessoas">Setores e responsáveis</button>}
         {/* criar usuário é só para Dev (José, 09/11/2026) — a rota também barra */}
         {isDev && <button
           onClick={() => { setShowNovoUsuario(true); setCriarErro('') }}
@@ -766,7 +773,9 @@ export default function AdminPage() {
                   {user.avatar_url ? <img src={user.avatar_url} alt="" /> : user.nome.charAt(0)}
                 </span>
                 <span className="adm-quem">
-                  <b>{user.nome}{isMe && <em> (você)</em>}{papeis[user.id]?.lider && <i className="adm-lider" title={`Líder pelo cargo: ${papeis[user.id].cargo}`}>líder</i>}</b>
+                  <b>{user.nome}{isMe && <em> (você)</em>}{papeis[user.id]?.nivel
+                    ? <NivelSelo nivel={papeis[user.id].nivel} />
+                    : papeis[user.id]?.lider && <i className="adm-lider" title={`Líder pelo cargo: ${papeis[user.id].cargo}`}>líder</i>}</b>
                   <small>{user.email || user.funcao || ''}{user.celular ? ` · ${celularBonito(user.celular)}` : ''}</small>
                 </span>
               </button>
@@ -880,6 +889,12 @@ export default function AdminPage() {
       </div>
 
       {conferirRH && <ConferirRH onFechar={() => setConferirRH(false)} onAplicado={() => { void carregar() }} />}
+      {verSetores && (
+        <SetoresResponsaveis
+          pessoas={usuarios.filter((u) => u.ativo !== false).map((u) => ({ id: u.id, nome: u.nome }))}
+          onFechar={() => { setVerSetores(false); void carregar() }}
+        />
+      )}
 
       {/* ===== Seção: Usuários Inativos ===== */}
       {isAdmin && inativosFiltrados.length > 0 && (

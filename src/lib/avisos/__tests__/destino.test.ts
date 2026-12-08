@@ -42,6 +42,16 @@ describe('destino dos avisos', () => {
     expect(vaiParaMecanicos('gestores:tecnicos')).toBe(false);
   });
 
+  it('responsável gravado na tabela de setores vence o organograma', () => {
+    const resp = { 'Peças': 'ana', 'Marketing': 'fin' };
+    expect(gestoresDoSetor('Peças', perms, org, resp)).toEqual(['ana']);
+    expect(gestoresDoSetor('Marketing', perms, org, resp)).toEqual(['fin']);
+    // setor sem responsável gravado continua pelo organograma
+    expect(gestoresDoSetor('Pós Vendas', perms, org, resp)).toEqual(['lari']);
+    expect(destinatarios('gestores:Peças', perms, org, resp)).toEqual(['ana']);
+    expect(setoresQueGere('ze', perms, org, resp)).not.toContain('Peças');
+  });
+
   it('gestor do setor = quem é do setor e gere alguém; senão o chefe das pessoas do setor', () => {
     expect(gestoresDoSetor('Peças', perms, org)).toEqual(['ze']);
     expect(gestoresDoSetor('Pós Vendas', perms, org)).toEqual(['lari']);

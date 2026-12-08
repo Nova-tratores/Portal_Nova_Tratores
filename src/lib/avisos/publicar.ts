@@ -3,7 +3,8 @@
 // /api/avisos/publicar) quanto pelo cron dos agendados — assim a regra de quem
 // recebe fica num lugar só.
 import { supabase } from '@/lib/pos/supabase';
-import { destinatarios, vaiParaMecanicos, type LinhaOrg } from './destino';
+import { destinatarios, vaiParaMecanicos, type LinhaOrg, type Responsaveis } from './destino';
+import { responsaveisPorSetor } from '@/lib/setores/server';
 
 // destino: 'todos' | categoria | 'tecnicos' | 'gestores[:<setor>]' (ver lib/avisos/destino.ts).
 export interface ResultadoPublicacao { ok: boolean; alvos?: number; erro?: string }
@@ -29,11 +30,16 @@ export async function publicarAviso(
     .from('portal_permissoes')
     .select('user_id, categoria, mecanico_role');
   let org: LinhaOrg[] = [];
+  let responsaveis: Responsaveis = {};
   if (destino.startsWith('gestores')) {
-    const { data } = await supabase.from('org_pessoas').select('pessoa_chave, gestor_chave, fora');
+    const [{ data }, resp] = await Promise.all([
+      supabase.from('org_pessoas').select('pessoa_chave, gestor_chave, fora'),
+      responsaveisPorSetor().catch(() => ({})),
+    ]);
     org = (data || []) as LinhaOrg[];
+    responsaveis = resp;
   }
-  const userIds = destinatarios(destino, (perms || []) as any[], org).filter(
+  const userIds = destinatarios(destino, (perms || []) as any[], org, responsaveis).filter(
     (uid) => uid && uid !== aviso.criado_por,
   );
   if (userIds.length) {

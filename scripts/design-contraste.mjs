@@ -70,6 +70,7 @@ const PARES = [
     [`--c-${s}`, '--c-surface-2', TEXTO, `Texto/ícone ${s} em área interna`],
     [`--c-${s}-fg`, `--c-${s}-bg`, TEXTO, `Badge ${s} (texto sobre fundo suave)`],
   ]),
+  ...['diretoria', 'gerente', 'lider'].map((n) => [`--c-nivel-${n}-fg`, `--c-nivel-${n}-bg`, TEXTO, `Selo do nível ${n}`]),
 ]
 const LEGADO = [
   ['--portal-text', '--portal-bg-card', TEXTO, 'Texto'],
