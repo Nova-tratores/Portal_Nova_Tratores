@@ -450,7 +450,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   // /central/... = endereços novos da Central (27/11/2026); os antigos continuam na lista (redirecionam).
   const naCentral = /^\/(central|fila|tickets|cronograma|agenda|salas|reunioes|ideias|tarefas)(\/|$)/.test(pathname || '')
   const temCentral = temAcesso('tickets') || temAcesso('tarefas') || temAcesso('cronograma')
-  const [avisosPendentes, setAvisosPendentes] = useState<{ id: string; titulo: string; conteudo: string; prioridade: string; criado_por_nome: string }[]>([])
+  const [avisosPendentes, setAvisosPendentes] = useState<{ id: string; codigo?: string | null; titulo: string; conteudo: string; prioridade: string; criado_por_nome: string }[]>([])
   const [confirmando, setConfirmando] = useState(false)
   const [configOpen, setConfigOpen] = useState(false)
   const [tema, setTema] = useState<'light' | 'dark'>('light')
@@ -571,7 +571,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     const carregarPendentes = async () => {
       const { data: avisos } = await supabase
         .from('portal_avisos')
-        .select('id, titulo, conteudo, prioridade, criado_por, criado_por_nome, created_at, destino, publicado')
+        .select('*') // '*' p/ não quebrar sem a coluna codigo (sql/avisos-categoria-codigo.sql)
         .eq('ativo', true)
         .order('created_at', { ascending: true })
       if (!avisos || avisos.length === 0) { setAvisosPendentes([]); return }
@@ -2141,7 +2141,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                       </div>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: 'var(--c-text-muted)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>
-                          Aviso Importante {avisosPendentes.length > 1 ? `(1 de ${avisosPendentes.length})` : ''}
+                          Aviso Importante{aviso.codigo ? ` · ${aviso.codigo}` : ''} {avisosPendentes.length > 1 ? `(1 de ${avisosPendentes.length})` : ''}
                         </div>
                         <div style={{ fontSize: isMobile ? 18 : 20, fontWeight: 800, color: 'var(--portal-text)', overflowWrap: 'anywhere' }}>{aviso.titulo}</div>
                       </div>

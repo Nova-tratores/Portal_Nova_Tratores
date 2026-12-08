@@ -3,6 +3,7 @@
 // /api/avisos/publicar) quanto pelo cron dos agendados — assim a regra de quem
 // recebe fica num lugar só.
 import { supabase } from '@/lib/pos/supabase';
+import { tituloComCodigo } from './categorias';
 import { destinatarios, vaiParaMecanicos, type LinhaOrg, type Responsaveis } from './destino';
 import { responsaveisPorSetor } from '@/lib/setores/server';
 
@@ -21,7 +22,8 @@ export async function publicarAviso(
   }
 
   const destino: string = aviso.destino || 'todos';
-  const titulo: string = aviso.titulo;
+  // Com código (RH-100 · Título) nas notificações; avisos antigos ficam só com o título.
+  const titulo: string = tituloComCodigo(aviso.codigo, aviso.titulo);
   const conteudo: string = aviso.conteudo || '';
   const paraMecanicos = vaiParaMecanicos(destino);
 
