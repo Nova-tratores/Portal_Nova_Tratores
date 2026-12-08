@@ -32,6 +32,14 @@ Registro das respostas do José (08/12/2026) ao GATE 0. Ver `RECON.md`.
 - **D12. Batida órfã:** `ponto_marcacao` é append-only, com UMA exceção: ligar a batida sem dono à pessoa (`funcionario_id` de vazio para preenchido, sem mudar mais nada).
 - **Feriados:** nacionais 2026–2027 + 9 de julho (SP). Carnaval e Corpus Christi ficam de fora (ponto facultativo). Falta o RH informar os municipais de Piraju.
 
+## Etapa 1.2 — motor (08/12)
+
+- **D13. Abono parcial cobre a saída antecipada e depois o atraso.** Quem saiu 2h antes com abono de 2h fica com saldo 0 e sem flag de saída antecipada. O caso 24 do PROMPT foi reescrito assim (07:30–11:30 / 12:50–15:30). O caso literal virou o 24b: almoço de 2h com abono de 2h dá saldo +80, porque a fórmula soma o abono ao trabalhado.
+- **D14. Saída antecipada também conta com troca aprovada.** A saída esperada já é a da troca (17:10). Quem sai às 16:50 com troca recebe a flag.
+- **D15. Flags de intervalo só valem para jornada acima de 6h** (bruto > 360), inclusive `intervalo_reduzido_tolerado`, e só em dia com batidas em par.
+- **D16. Flag `ajuste_pendente`** (info): o dia mostra "Aguardando ajuste no Pontotel: incluir 12:50" enquanto houver pedido aguardando.
+- **D17. Segundos são ignorados nos cálculos** (minuto cheio). O dedup usa os segundos (≤ 120 s).
+
 ## Pendentes
 
 - **Setores e líderes:** o portal e o RH têm **duas listas fixas diferentes**:
