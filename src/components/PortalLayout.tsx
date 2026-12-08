@@ -16,13 +16,14 @@ import PerguntaTratorilson from '@/components/trabalho/PerguntaTratorilson'
 import AvisoComissoesDiretor from '@/components/mecanicos/AvisoComissoesDiretor'
 import CaixaEmail from '@/components/CaixaEmail'
 import EmailConectadoPerfil from '@/components/perfil/EmailConectadoPerfil'
+import MinhasOcorrencias from '@/components/perfil/MinhasOcorrencias'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import {
   LogOut, Settings, ClipboardList, Wrench, FileText,
   DollarSign, Package, Menu, X, User as UserIcon,
   LayoutDashboard, Bell, ChevronRight, ChevronDown, Activity, Lock, MessageCircle, Columns,
   CheckCheck, Trash2, ExternalLink, Calendar, Users, Calculator, BarChart3, Eye, Camera, Wheat, Megaphone,
-  Sun, Moon, Volume2, Check, MapPin, ShieldCheck, Building, SlidersHorizontal, AlertCircle, Headset,
+  Sun, Moon, Volume2, AlertOctagon, Check, MapPin, ShieldCheck, Building, SlidersHorizontal, AlertCircle, Headset,
   LayoutGrid, List, CircleDot, Clock, Truck, Bot, Ticket, Cctv, GraduationCap, UserPlus, Tractor,
   ListPlus, CircleCheckBig, MessageSquarePlus, BadgeCheck
 } from 'lucide-react'
@@ -503,7 +504,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   }
 
   // ===== Perfil (dentro das Configurações) =====
-  const [configTab, setConfigTab] = useState<'perfil' | 'ficha' | 'aparencia' | 'som'>('perfil')
+  const [configTab, setConfigTab] = useState<'perfil' | 'ficha' | 'ocorrencias' | 'aparencia' | 'som'>('perfil')
   const [perfilNome, setPerfilNome] = useState('')
   // Modelo de exibição do dashboard (sincroniza com a chave que o Dashboard lê)
   const [dashView, setDashView] = useState<string>('grade')
@@ -1845,6 +1846,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               {([
                 { id: 'perfil', label: 'Perfil', icon: <UserIcon size={15} /> },
                 { id: 'ficha', label: 'Minha ficha', icon: <ClipboardList size={15} /> },
+                { id: 'ocorrencias', label: 'Ocorrências', icon: <AlertOctagon size={15} /> },
                 { id: 'aparencia', label: 'Aparência', icon: <Sun size={15} /> },
                 { id: 'som', label: 'Som', icon: <Volume2 size={15} /> },
               ] as const).map(t => {
@@ -1879,6 +1881,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             {configTab === 'ficha' && userProfile && (
               <FichaCadastral eu nome={userProfile.nome} cargo={userProfile.funcao} />
             )}
+
+            {/* ===== ABA OCORRÊNCIAS (as minhas + defesa, 08/12/2026) ===== */}
+            {configTab === 'ocorrencias' && <MinhasOcorrencias />}
 
             {/* ===== ABA PERFIL ===== */}
             {configTab === 'perfil' && (
