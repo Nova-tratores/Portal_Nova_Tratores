@@ -31,7 +31,37 @@ const ESTILO = `
   .vr-meio { flex: 1; min-width: 200px; font-size: var(--fs-xs); color: var(--c-text-muted); line-height: 1.5; }
   .vr-pdf { font-size: var(--fs-sm); font-weight: 600; color: var(--c-danger); text-decoration: none; white-space: nowrap; }
   .vr-pdf:hover { text-decoration: underline; }
+  /* o que mudou: preto, negrito e maior (José, 08/12/2026) — é o que a líder precisa ler antes de aprovar */
+  .vr-mudou { margin-top: var(--sp-2); color: var(--c-text); font-size: var(--fs-md); font-weight: 700; line-height: 1.45; }
+  .vr-mudou ul { margin: 4px 0 0; padding-left: 20px; }
+  .vr-mudou li { margin: 4px 0; }
+  .vr-mudou .de { font-weight: 600; }
+  .vr-mudou .tec { margin-top: 6px; font-size: var(--fs-sm); font-weight: 600; }
+  .vr-meio .vr-mudou { font-size: var(--fs-sm); }
 `;
+
+/** lista do que mudou de verdade (comparando com a versão anterior) + o que o técnico escreveu */
+function OQueMudou({ v }: { v: VersaoRelatorio }) {
+  const lista = v.mudancas || [];
+  if (!lista.length && !v.o_que_mudou) return null;
+  return (
+    <div className="vr-mudou">
+      O que mudou:
+      {lista.length > 0 ? (
+        <ul>
+          {lista.map((m, i) => (
+            <li key={i}>
+              {m.campo}
+              {m.antes && m.agora ? <>: <span className="de">antes {m.antes}</span> → agora {m.agora}</>
+                : m.agora ? <>: {m.agora}</> : <>: {m.antes}</>}
+            </li>
+          ))}
+        </ul>
+      ) : <div>nenhuma diferença nos campos do relatório</div>}
+      {v.o_que_mudou && <div className="tec">O técnico escreveu: “{v.o_que_mudou}”</div>}
+    </div>
+  );
+}
 
 const dataHora = (iso: string | null) => {
   if (!iso) return "";
@@ -108,7 +138,7 @@ export default function VersoesRelatorioOS({ osId, cartao, onDecidiu, exemplo }:
       {pendente && (
         <div className="vr-pend">
           <b>{primeiro(pendente.tecnico_nome) || "O técnico"} mandou a v{pendente.versao}</b> em {dataHora(pendente.enviado_em)}.
-          {pendente.o_que_mudou && <> O que mudou: {pendente.o_que_mudou}</>}
+          <OQueMudou v={pendente} />
           {!podeAprovar && <div style={{ marginTop: 6 }}>Aguardando a aprovação do responsável do Pós-Vendas.</div>}
           <div className="vr-acoes">
             {pendente.pdf_url
@@ -142,7 +172,7 @@ export default function VersoesRelatorioOS({ osId, cartao, onDecidiu, exemplo }:
               <span className={`vr-selo ${classe}`}>{rot}</span>
               <div className="vr-meio">
                 {v.versao === 1 ? "Relatório original" : `Enviada por ${primeiro(v.tecnico_nome) || "técnico"} em ${dataHora(v.enviado_em)}`}
-                {v.o_que_mudou && <div>O que mudou: {v.o_que_mudou}</div>}
+                {v.versao > 1 && v.situacao !== "pendente" && <OQueMudou v={v} />}
                 {v.decidido_em && <div>{v.situacao === "reprovada" ? "Reprovada" : "Aprovada"} por {primeiro(v.decidido_por_nome)} em {dataHora(v.decidido_em)}{v.motivo_reprovacao ? ` · motivo: ${v.motivo_reprovacao}` : ""}</div>}
               </div>
               {v.pdf_url && <a className="vr-pdf" href={v.pdf_url} target="_blank" rel="noopener noreferrer"><i className="fas fa-file-pdf" /> PDF</a>}

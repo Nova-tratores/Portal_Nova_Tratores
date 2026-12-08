@@ -3,7 +3,7 @@
 // para Ordem_Servico.ID_Relatorio_Final. A fase da OS não muda. Quem decide: responsável do setor Pós Vendas.
 import { supabase } from "@/lib/pos/supabase";
 import { TBL_OS, TBL_LOGS_PPO } from "@/lib/pos/constants";
-import { SETOR_APROVADOR, validarDecisao, type VersaoRelatorio } from "@/lib/pos/versoes-relatorio";
+import { SETOR_APROVADOR, validarDecisao, mudancasDaVersao, type VersaoRelatorio } from "@/lib/pos/versoes-relatorio";
 
 const TV = "os_relatorio_versoes";
 const CAMPOS = "id, ordem_servico, versao, situacao, pdf_url, o_que_mudou, tecnico_nome, enviado_em, decidido_por_nome, decidido_em, motivo_reprovacao";
@@ -15,12 +15,18 @@ export async function aprovadorDasVersoes(): Promise<string | null> {
 }
 
 export async function listarVersoes(os: string): Promise<VersaoRelatorio[]> {
-  const { data, error } = await supabase.from(TV).select(CAMPOS).eq("ordem_servico", os).order("versao");
+  const { data, error } = await supabase.from(TV).select(`${CAMPOS}, dados`).eq("ordem_servico", os).order("versao");
   if (error) {
     if (/os_relatorio_versoes/.test(error.message)) return []; // migration ainda não rodou
     throw new Error(error.message);
   }
-  return (data || []) as VersaoRelatorio[];
+  const linhas = (data || []) as (VersaoRelatorio & { dados: Record<string, unknown> | null })[];
+  // cada versão é comparada com a que valia antes dela (a última original/aprovada de número menor):
+  // uma v3 depois de uma v2 reprovada mostra o que mudou em relação à v1. Os dados brutos não vão para a tela.
+  return linhas.map(({ dados, ...v }) => {
+    const base = linhas.filter((x) => x.versao < v.versao && (x.situacao === "original" || x.situacao === "aprovada")).pop();
+    return { ...v, mudancas: base ? mudancasDaVersao(base.dados, dados) : [] };
+  });
 }
 
 /** versões esperando aprovação (para o aviso no cabeçalho do POS), com o cliente da OS */
