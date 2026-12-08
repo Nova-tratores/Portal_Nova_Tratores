@@ -91,7 +91,8 @@ function pedido(c: Camadas, o: { formato: 'feed' | 'story'; legenda: string; ass
     '- texto_legivel: título e frase dá para ler no celular (tamanho e contraste)?',
     '- texto_sobre_maquina: o texto da arte fica em cima da máquina, tapando parte dela?',
     '- letreiro_inventado: dentro da FOTO há letras/placa/letreiro deformado ou inventado (texto da arte e logos verdadeiros não contam)?',
-    '- combina_com_assunto: a imagem tem a ver com o assunto e o texto do post?',
+    // 08/12/2026 (José: "a foto precisa fazer sentido com o post"; dica de barulho no motor saiu com trator parado de catálogo)
+    '- combina_com_assunto: a FOTO mostra a situação ou a parte de que o texto fala? Seja rígido: dica de motor/barulho/manutenção precisa mostrar motor, oficina, mecânico ou o detalhe citado; serviço no campo precisa mostrar o trator trabalhando; trator parado de catálogo (fundo branco ou liso) só combina com post de produto/oferta. Foto genérica que serviria para qualquer post = false.',
     '- erro_portugues: título, frase ou legenda têm erro de português?',
     'Depois, só como informação (não decide), dê nota de 0 a 10 (pode usar meio ponto) em cada critério:',
     '- produto: a máquina/produto aparece INTEIRA, reconhecível, nítida e bem iluminada; nada cortado pela borda ou pelo quadro; peça cortada ou close sem mostrar o que é = no máximo 4. Trator que NÃO seja Mahindra (azul, verde, amarelo, de outra marca, ou marca que não dá para ver em trator de outra cor) = 0.',

@@ -132,10 +132,15 @@ async function ofertaDaSemana(): Promise<{ modelo: string; ponto: Ponto | null }
 async function escolherFoto(ideia: Ideia, evitar: string[]): Promise<Foto | null> {
   const { data } = await sb.from('mkt_fotos').select('id, url, etiquetas, usada_em, nota').contains('etiquetas', ['trator']).eq('ia_status', 'ok').limit(300)
   const boas = ((data || []) as Foto[]).filter((f) => (f.nota ?? 3) >= 2)
-  // 03/12/2026: só trator inteiro (close de motor fazia a IA inventar o trator); o conferente de cena barra o resto
-  const fotos = boas.some((f) => fotoInteira(f.etiquetas)) ? boas.filter((f) => fotoInteira(f.etiquetas)) : boas
+  // 03/12/2026: só trator inteiro (close de motor fazia a IA inventar o trator). 08/12/2026: com foto real (sem cena da
+  // IA) o close vale, e é ele que faz sentido numa dica de motor/pneu/cabine.
+  const cenaIA = process.env.MARKETING_CENA_IA === 'on'
+  const fotos = cenaIA && boas.some((f) => fotoInteira(f.etiquetas)) ? boas.filter((f) => fotoInteira(f.etiquetas)) : boas
   if (!fotos.length) return null
-  const pontos = (f: Foto) => ideia.fotos.filter((e) => f.etiquetas.includes(e)).length * 2 + (f.nota ?? 3) - f.usada_em * 1.5 - (evitar.includes(f.id) ? 20 : 0) + Math.random()
+  // 08/12/2026 (José: "a foto precisa fazer sentido com o post"): bater com o assunto pesa mais que ser pouco usada;
+  // a 1ª etiqueta pedida é a principal.
+  const casa = (f: Foto) => ideia.fotos.reduce((s, e, i) => s + (f.etiquetas.includes(e) ? (i === 0 ? 6 : 3) : 0), 0)
+  const pontos = (f: Foto) => casa(f) + (f.nota ?? 3) - f.usada_em * 1.5 - (evitar.includes(f.id) ? 20 : 0) + Math.random()
   return fotos.sort((a, b) => pontos(b) - pontos(a))[0]
 }
 

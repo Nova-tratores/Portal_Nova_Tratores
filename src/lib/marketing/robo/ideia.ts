@@ -75,7 +75,7 @@ Regras (aprovadas pela Nova, siga à risca):
 - NUNCA invente preço, desconto, condição de pagamento, prazo, nome de cliente ou evento. Se precisar disso, escreva entre colchetes, ex.: [desconto], e liste em "confirmar". Nomes de técnicos: use só os da lista dada no pedido.
 - Reels: roteiro de 4 a 7 cenas curtas que dá para gravar com celular na loja/oficina/campo. Feed e story: roteiro vazio.
 - sacada, modo e transformacao: fora do pedido "nossa versão", deixe sacada e transformacao vazias e modo "foto".
-- fotos: 2 a 5 etiquetas da lista para achar a foto do trator no banco.
+- fotos: 2 a 5 etiquetas da lista que descrevem O QUE A FOTO PRECISA MOSTRAR para combinar com o texto (a foto tem que fazer sentido com o post). Ex.: dica de motor/barulho → "motor", "detalhe"; pneu → "pneu"; oficina/revisão → "oficina", "equipe Nova", "detalhe"; serviço na lavoura → "trabalho em campo" + a cultura; cabine/conforto → "cabine". A primeira é a mais importante.
 - hashtags: 3 a 5 (ex.: #NovaTratores #Mahindra #Piraju).
 - tema: o assunto em até 6 palavras. por_que: uma frase dizendo por que isso funciona para a Nova.
 - Assunto ESPECÍFICO, nunca genérico: "revisão" vira "revisão de 250 h: o que troca"; "economia" vira "marcha certa na gradagem gasta menos diesel".
