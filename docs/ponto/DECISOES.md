@@ -23,6 +23,15 @@ Registro das respostas do José (08/12/2026) ao GATE 0. Ver `RECON.md`.
 - **Setores: lista única = juntar as duas.** Pós Vendas, Peças, Comercial, Financeiro, Marketing, T.I., Administrativo, Diretoria. "Comercial Peças" (RH) vira "Peças". Tabela única no banco do portal; o RH lê dela.
 - **Líder: um por setor, gravado no banco.** No RH e na Administração, cores por nível (Diretoria, Gerente, Líder), as mesmas nos dois. Falta definir Gerente × Líder (ver Etapa 0.5).
 
+## Etapa 1.1 — adaptações do schema (08/12)
+
+- **D8. Tabelas no `public` com prefixo `ponto_`**, não num schema `ponto`. Schema fora do `public` exige `pgrst.db_schemas` e já quebrou o Realtime neste projeto (ver `sql/agro-schema.sql`). Mesmo padrão de `agro_`, `mkt_`, `frota_`.
+- **D9. Sem `papel_usuario` nem helpers de líder em SQL.** Quem vê o quê é decidido nas rotas `/api/ponto/*` (D3-a): RH e diretoria pelo sistema de permissões de telas; líder = `setores.responsavel_id` (mesma regra do Opa). Banco fechado: RLS ligada sem policy e sem grant para `anon`/`authenticated`.
+- **D10. Teste de acesso** (`sql/tests/ponto-01-schema.test.sql`): no lugar do "líder A não vê setor B" em SQL, prova que o navegador não lê nenhuma tabela do ponto. O "líder A × setor B" vira teste das rotas (vitest), na etapa das telas.
+- **D11. `ponto_pedido_ajuste`** (pedido de ajuste) e **`ponto_importacao`** (histórico dos AFD enviados) entram no schema.
+- **D12. Batida órfã:** `ponto_marcacao` é append-only, com UMA exceção: ligar a batida sem dono à pessoa (`funcionario_id` de vazio para preenchido, sem mudar mais nada).
+- **Feriados:** nacionais 2026–2027 + 9 de julho (SP). Carnaval e Corpus Christi ficam de fora (ponto facultativo). Falta o RH informar os municipais de Piraju.
+
 ## Pendentes
 
 - **Setores e líderes:** o portal e o RH têm **duas listas fixas diferentes**:
