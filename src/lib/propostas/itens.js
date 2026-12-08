@@ -82,7 +82,11 @@ export function itemDoCatalogo(tipo, cad, base = itemVazio(tipo)) {
     marca: cad.marca || '', modelo: cad.modelo || '', ano: cad.ano != null ? String(cad.ano) : '',
     finame_ncm: String(cad['finame/ncm'] ?? cad.finame ?? '') || '',
     imagem: cad.imagem || '',
-    descricao: base.descricao || '',
+    // implemento: a descrição técnica vem da "Configuração padrão (detalhada)" do cadastro
+    // (sem ela, a descrição curta). Trator/autopropelido usam a ficha técnica (specs).
+    descricao: tipo === 'implemento'
+      ? (String(cad.configuracao || '').trim() || String(cad.descricao || '').trim() || base.descricao || '')
+      : (base.descricao || ''),
     specs,
     cad_trator_id: tipo === 'trator' ? cad.id ?? null : null,
     equipamento_id: tipo === 'implemento' ? cad.id ?? null : null,
