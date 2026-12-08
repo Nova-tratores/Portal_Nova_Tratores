@@ -82,6 +82,19 @@ export const TAREFAS: Record<string, Tarefa> = {
     return cobrarOpasParados()
   },
 
+  // Ponto (José, 08/12/2026): toda noite copia os funcionários do RH para ponto_pessoa, liga a jornada
+  // padrão em quem não tem e calcula os últimos 7 dias (a falta aparece). PONTO_PESSOAS=off desliga.
+  'ponto-pessoas': async () => {
+    if (desligada('PONTO_PESSOAS')) return { pular: 'desligada (PONTO_PESSOAS=off)' };
+    const { sincronizarPessoasPonto } = await import('@/lib/ponto/pessoas-server');
+    const x = await sincronizarPessoasPonto();
+    return {
+      resumo: `${x.gravadas} pessoas · ${x.jornadas_ligadas} jornadas ligadas · ${x.dias_calculados} dias calculados`
+        + (x.sem_setor.length ? ` · sem setor: ${x.sem_setor.join(', ')}` : '')
+        + (x.sem_cpf.length ? ` · sem CPF: ${x.sem_cpf.join(', ')}` : ''),
+    };
+  },
+
   'inspetor-portal': async (p) => {
     const { rodarInspetor } = await import('@/lib/inspetor/inspetor-server');
     return rodarInspetor(p);

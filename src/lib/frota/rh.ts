@@ -105,6 +105,30 @@ export async function listarFuncionariosRH(): Promise<FuncionarioRH[]> {
   }
 }
 
+/** Só o que o módulo de Ponto copia para o espelho `ponto_pessoa` (08/12/2026). Sem cache, sem foto. */
+export interface PessoaPontoRH {
+  id: string;
+  nome: string;
+  cpf: string | null;
+  empresa: string | null;
+  departamento: string | null;
+  portal_user_id: string | null;
+  status: string | null;
+  data_admissao: string | null;
+  data_demissao: string | null;
+}
+
+export async function listarPessoasPontoRH(): Promise<PessoaPontoRH[]> {
+  const db = rh();
+  if (!db) throw new Error('RH não configurado (RH_SUPABASE_URL / RH_SUPABASE_SERVICE_KEY)');
+  const { data, error } = await db
+    .from('rh_funcionarios')
+    .select('id, nome, cpf, empresa, departamento, portal_user_id, status, data_admissao, data_demissao')
+    .order('nome');
+  if (error) throw new Error('RH: ' + error.message);
+  return (data || []) as PessoaPontoRH[];
+}
+
 /** Um funcionário (sem cache — usado no PATCH e no detalhe). */
 export async function buscarFuncionarioRH(id: string): Promise<FuncionarioRH | null> {
   const db = rh();
