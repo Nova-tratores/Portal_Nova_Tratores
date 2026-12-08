@@ -19,6 +19,8 @@ import Aprovacoes from '@/components/marketing/redes/Aprovacoes';
 import EnviarFoto from '@/components/marketing/redes/EnviarFoto';
 import BibliotecaPontos from '@/components/marketing/redes/BibliotecaPontos';
 import RevisaoDesigner from '@/components/marketing/redes/RevisaoDesigner';
+import SemanaConteudo from '@/components/marketing/redes/SemanaConteudo';
+import GavetaConteudo, { type AbaGaveta } from '@/components/marketing/redes/GavetaConteudo';
 import { APROVACAO_DESLIGADA_ATE, MIN_APROVACOES, aprovacaoDesligada, faltamDoPost, quemAprovou } from '@/lib/marketing/redes/aprovacao';
 import CriarPost, { type InicioCriar } from '@/components/marketing/redes/CriarPost';
 import { TIPOS_POST, FORMATOS_POST, GANCHOS, etiquetasFaltando, linkWhatsDoPost, linkSiteDoPost } from '@/lib/marketing/redes/etiquetas';
@@ -107,6 +109,12 @@ function statusDe(r: Pick<Rascunho, 'data' | 'redes' | 'midia' | 'resultado'>): 
 
 export default function CalendarioRedes() {
   const largo = useLargo(760);
+  // 07/12/2026 (redesign, Etapa 1): ?legacy=1 mostra a tela antiga até o fim do redesign
+  const [legado, setLegado] = useState(false);
+  const [abaGaveta, setAbaGaveta] = useState<AbaGaveta>('ideias');
+  const [gavetaAberta, setGavetaAberta] = useState(true);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { const u = new URLSearchParams(window.location.search); setLegado(u.get('legacy') === '1'); }, []);   // 08/12/2026: tela nova é a padrão; a antiga fica em ?legacy=1 por uns dias
   const duasColunas = useLargo(1100);   // 27/11/2026: editor do post em 2 colunas (artes | texto e postar)
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [ideias, setIdeias] = useState<Post[]>([]);
@@ -153,6 +161,7 @@ export default function CalendarioRedes() {
       const u = { ...a, ...novo };
       const q = new URLSearchParams();
       if (u.ano) q.set('ver', 'ano');
+      for (const k of ['tela', 'legacy', 'view', 'rede', 'tipo', 'st', 'q']) { const v = new URLSearchParams(window.location.search).get(k); if (v) q.set(k, v); }   // redesign: mantém a tela e os filtros
       if (u.mes !== hoje().slice(0, 7)) q.set('mes', u.mes);
       if (u.post) q.set('post', u.post); else if (u.novo) q.set('novo', u.novo); else if (u.promo) q.set('da_promocao', u.promo);
       const destino = `${window.location.pathname}${q.toString() ? `?${q}` : ''}`;
@@ -1007,6 +1016,28 @@ export default function CalendarioRedes() {
     }, 4000);
     return () => clearInterval(t);
   }, [regerando, carregar]);
+  // 07/12/2026 (redesign, Etapa 2): gaveta. Guardar ideia = o mesmo post sem dia do editor; agendar = só o dia (9h).
+  async function guardarIdeia(titulo: string) {
+    const res = await fetchAuth('/api/marketing/posts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      titulo: titulo.slice(0, 120), legenda: '', redes: ['instagram', 'facebook'], formato: 'feed', midia: {}, quando: null, status: 'ideia', resultado: {} }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) { setErroVaga(j.erro || 'Não consegui guardar a ideia.'); return; }
+    await carregar();
+  }
+  async function agendarIdeia(id: string, dia: string) {
+    if (dia < hoje()) return;
+    const res = await fetchAuth('/api/marketing/posts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, quando: `${dia}T09:00:00-03:00` }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) { setErroVaga(j.erro || 'Não consegui agendar a ideia.'); return; }
+    await carregar();
+  }
+  // 07/12/2026 (redesign, Etapa 4): a tela nova protege com "Desfazer" (6 s) em vez de perguntar
+  async function apagarPost(p: Post) {
+    const res = await fetchAuth(`/api/marketing/posts?id=${p.id}`, { method: 'DELETE' });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) setErroVaga(j.erro || 'Não consegui apagar.');
+    await carregar();
+  }
   async function apagarDaLinha(p: Post) {
     if (!confirm(`Tirar "${p.titulo}" do calendário? Depois você pode gerar outro no lugar.`)) return;
     const res = await fetchAuth(`/api/marketing/posts?id=${p.id}`, { method: 'DELETE' });
@@ -1265,6 +1296,25 @@ export default function CalendarioRedes() {
         <>
           {/* 04/12/2026 (José: "remove esses cartões"): saíram os 4 cartões de resumo (semana, dias sem post, data do agro,
               melhor dia). A data do agro e os dias vazios continuam no calendário e no "Novo post". */}
+          {/* 07/12/2026 (prompt-redesign-conteudo.md, Etapa 1): tela nova da semana; a antiga continua em ?legacy=1 */}
+          {!legado ? (
+            <div style={{ display: 'grid', gap: 12, alignItems: 'start', gridTemplateColumns: largo ? (gavetaAberta ? 'minmax(0, 1fr) 330px' : 'minmax(0, 1fr) auto') : '1fr' }}>
+            <SemanaConteudo ideias={ideias} apagar={apagarPost} soltarGaveta={(g, dia) => (g.tipo === 'ideia' ? agendarIdeia(g.id, dia) : setCriar({ origem: 'estoque', maquina: g.id, dia }))} posts={posts || []} semana={semana} onSemana={irSemana} datas={proximasAgro} podeEditar={podeEditar} largo={largo}
+              metaFeed={META_FEED} metaStories={META_STORIES} gerandoVaga={gerandoVaga} regerando={regerando}
+              abrir={abrirPost} aprovar={marcarPostar} regerar={regerar} naoPostar={apagarDaLinha} trocar={trocarPost} gerarVaga={gerarNaVaga}
+              doZero={(dia, v) => novoPost(dia || vazios[0] || '', null, v || null)} comIA={(dia) => setCriar({ dia: dia || vazios[0] })} criarData={(x) => setCriar({ origem: 'data', data: x })}
+              mover={mover} abrirMes={() => setMesAberto(true)} irDatas={() => { setAbaGaveta('datas'); setGavetaAberta(true); }}
+              storyPronto={(dia) => <EnviarFoto pasta="posts" varias rotulo="Story pronto (arte já feita)" icone="fa-mobile-screen" cor={T1} estilo={{ ...bt(T1), justifyContent: 'flex-start', minHeight: 44, width: '100%' }} onEnviada={(urls) => storiesProntos(dia, Array.isArray(urls) ? urls : [urls])} />} />
+            <GavetaConteudo aba={abaGaveta} onAba={setAbaGaveta} aberta={gavetaAberta || !largo} onAberta={setGavetaAberta} largo={largo} podeEditar={podeEditar}
+              ideias={ideias} datas={proximasAgro} temPostNoDia={(d) => !!porDia.get(d)?.length}
+              abrirIdeia={abrirPost} guardarIdeia={guardarIdeia} agendar={agendarIdeia}
+              criarEstoque={(chave, dia) => setCriar({ origem: 'estoque', maquina: chave, ...(dia ? { dia } : {}) })}
+              abrirPost={(id) => { const x = [...(posts || []), ...ideias].find((y) => y.id === id); if (x) abrirPost(x); else ir({ post: id, novo: null, promo: null }); }}
+              criarData={(x) => setCriar({ origem: 'data', data: x })} detalheData={setDetalhe}
+              estoqueCompleto={<MaquinasEstoque podeEditar={podeEditar} onGerado={carregar} onCriar={(chave) => setCriar({ origem: 'estoque', maquina: chave })}
+                onAbrir={(id) => { const x = [...(posts || []), ...ideias].find((y) => y.id === id); if (x) abrirPost(x); else ir({ post: id, novo: null, promo: null }); }} />} />
+            </div>
+          ) : (
           <section style={{ ...cartaoNP, display: 'grid', gap: 12 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <span style={{ display: 'inline-flex', padding: 4, borderRadius: 999, gap: 4, background: SUP2 }}>
@@ -1352,6 +1402,7 @@ export default function CalendarioRedes() {
               : agenda()}
             {rota.ano && <span style={{ fontSize: 12, color: T3 }}><span style={{ color: BOM }}>●</span> dia com post · <span style={{ color: MARCA }}>○</span> data obrigatória · <span style={{ color: AZUL }}>○</span> data boa. Toque num mês para abrir.</span>}
           </section>
+          )}
 
           {/* O mês inteiro, num modal por cima da semana */}
           {mesAberto && largo && !rota.ano && (
@@ -1370,6 +1421,9 @@ export default function CalendarioRedes() {
             </div>
           )}
 
+          {/* 07/12/2026 (redesign, Etapa 2): Datas, Estoque e Ideias foram para a gaveta; aqui só na tela antiga */}
+          {legado && (<>
+          <div id="datas-agro" style={{ scrollMarginTop: 80 }} />
           <Secao icone="fa-wheat-awn" cor="var(--nt-marca, #D7262C)" titulo={proximasAgro.length ? `${proximasAgro.filter((x) => !porDia.get(x.d)?.length).length} das ${proximasAgro.length} datas do agro dos próximos 60 dias ainda sem post` : 'Nenhuma data importante nos próximos 60 dias'}
             sub="Obrigatórias: planejar 2 a 3 semanas antes, de preferência com vídeo ou foto própria">
             {/* 07/12/2026 (José: "esse aqui também" está confuso): cartão limpo = data, nome, UMA situação e UM botão;
@@ -1423,24 +1477,32 @@ export default function CalendarioRedes() {
               })()}
             </div>
           </Secao>
+          </>)}
 
+          {legado && (<>
           {/* 02/12/2026 (José): 1 post de cada máquina do estoque */}
           <Secao icone="fa-tractor" cor="var(--nt-marca, #D7262C)" titulo="Máquinas em estoque" sub="Um post para cada modelo, sem preço. O story feito vai para Ideias: escolha o dia e marque Pronto">
             <MaquinasEstoque podeEditar={podeEditar} onGerado={carregar} onCriar={(chave) => setCriar({ origem: 'estoque', maquina: chave })}
               onAbrir={(id) => { const p = [...(posts || []), ...ideias].find((x) => x.id === id); if (p) abrirPost(p); else ir({ post: id, novo: null, promo: null }); }} />
           </Secao>
+          </>)}
 
           {/* 07/12/2026 (José): biblioteca de pontos fortes de cada máquina (dos folders e manuais) + fila de assuntos */}
+          {/* 07/12/2026 (redesign, Etapa 3): Pontos fortes virou sub-aba própria; aqui só na tela antiga */}
+          {legado && (
           <Secao icone="fa-book-open" cor="var(--nt-marca, #D7262C)" titulo="Pontos fortes das máquinas" sub="Tirados dos folders, fichas técnicas e manuais (com a página). Aprove o que pode ir para anúncio; o robô só usa o aprovado">
             <BibliotecaPontos podeEditar={podeEditar} />
           </Secao>
+          )}
 
+          {legado && (<>
           <Secao icone="fa-lightbulb" cor="var(--nt-texto-2, #6B5547)" titulo={`Ideias (${ideias.length})`} sub="Posts sem dia marcado, guardados para quando faltar assunto. Abra e escolha o dia">
             {ideias.length ? (
               <div style={grade(240)}>{ideias.map((p) => chipPost(p, false))}</div>
             ) : <span style={{ fontSize: 13, color: T3 }}>Nenhuma ideia guardada. Em “Novo post”, deixe o dia em branco para guardar aqui.</span>}
             {podeEditar && <button style={{ ...bt(NEUTRO), width: 'fit-content' }} onClick={() => novoPost('')}>{ic('fa-plus')}Guardar uma ideia</button>}
           </Secao>
+          </>)}
         </>
       )}
       {detalhe && (() => {
