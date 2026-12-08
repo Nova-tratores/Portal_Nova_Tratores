@@ -65,8 +65,10 @@ export const MODULOS_ADMIN: { id: string; label: string; color: string }[] = [
   { id: 'patrimonio', label: 'Patrimônio Loja (aba do Opa)', color: '#4f46e5' },
   // Ocorrências de todos os funcionários + liga (Administrativo, 08/12/2026). Abrir ocorrência na requisição é de todos.
   { id: 'ocorrencias-empresa', label: 'Ocorrências da empresa (ver todas + liga)', color: '#e11d48' },
-  // Ponto (RH): enviar o AFD do Pontotel; depois, telas do dia/semana (08/12/2026)
-  { id: 'ponto', label: 'Ponto (RH: importar AFD do Pontotel)', color: '#0f766e' },
+  // Ponto (08/12/2026): 'ponto' mostra o atalho (o servidor decide o que cada um vê: líder = o próprio setor,
+  // diretoria = tudo); 'ponto-rh' dá a configuração, a importação do AFD e o fechamento do mês.
+  { id: 'ponto', label: 'Ponto (ver: líder, diretoria e RH)', color: '#0f766e' },
+  { id: 'ponto-rh', label: 'Ponto RH (configurar, importar AFD, fechar mês)', color: '#115e59' },
   { id: 'orcamentos', label: 'Orçamentos', color: '#ef4444' },
   { id: 'painel-mecanicos', label: 'Painel Mecânicos', color: '#3b82f6' },
   { id: 'painel-omie', label: 'Painel Omie (relatorios)', color: '#1f5c46' },

@@ -75,6 +75,9 @@ export async function sincronizarPessoasPonto(): Promise<ResumoPessoas> {
   // 3. Batidas sem dono que agora têm CPF no espelho (sql/ponto-05-importar-afd.sql).
   const { data: ligadas, error: eO } = await supabaseAdmin.rpc('ponto_ligar_orfas')
   if (eO) throw new Error('ponto_ligar_orfas: ' + eO.message)
+  // Competência (mês civil) do mês atual e do próximo (sql/ponto-07-acoes.sql).
+  const { error: eC } = await supabaseAdmin.rpc('ponto_garantir_competencias')
+  if (eC) throw new Error('ponto_garantir_competencias: ' + eC.message)
 
   // 4. Últimos 7 dias até ontem (o motor pula o que não mudou).
   const ontem = somaDias(hojeSP(), -1)

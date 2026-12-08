@@ -109,7 +109,7 @@ export const MODULOS: ModuloDash[] = [
   // Ocorrências de todos os funcionários por mês/ano + liga de cada um (José, 08/12/2026)
   { id: 'ocorrencias-empresa', nome: 'Ocorrências', frase: 'Ocorrências de todos, por mês, e a liga de cada um', href: '/ocorrencias-empresa', icon: AlertOctagon, setor: 'administrativo', modulo: 'ocorrencias-empresa' },
   // Ponto (Pontotel → portal, 08/12/2026): por enquanto o RH envia o AFD; as telas do dia/semana vêm nas Etapas 1.4/1.5
-  { id: 'ponto', nome: 'Ponto', frase: 'Enviar o arquivo do Pontotel e ver as batidas', href: '/ponto', icon: Fingerprint, setor: 'administrativo', modulo: 'ponto' },
+  { id: 'ponto', nome: 'Ponto', frase: 'Quem bateu, atrasos, trocas de almoço e o mês de cada um', href: '/ponto', icon: Fingerprint, setor: 'administrativo', modulo: 'ponto' },
 
   // ── Dia a dia (servem a todos os setores)
   { id: 'tarefas', nome: 'Central de Trabalho', frase: 'Tarefas e tickets de todos', href: '/fila', icon: ClipboardCheck, setor: 'diadia', modulo: 'tickets', alternativas: ['tarefas', 'cronograma'] },

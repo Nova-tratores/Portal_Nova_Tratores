@@ -56,6 +56,18 @@ Registro das respostas do José (08/12/2026) ao GATE 0. Ver `RECON.md`.
 - **D23. Recalcula só os dias com jornada ligada, até hoje**, mais o dia seguinte (por causa da interjornada). Batida antes de 01/12 fica guardada, mas não gera dia.
 - **Atalho:** Administrativo → **Ponto** (`/ponto`, também `/administrativo/ponto`), módulo de permissão `ponto`. Admin já vê; o RH precisa receber o módulo na Administração.
 
+## Etapas 1.4 a 3 — telas, trocas e fechamento (08/12, José: "finaliza todas as etapas")
+
+- **D24. Dois módulos de permissão.** `ponto` mostra o atalho; `ponto-rh` dá a configuração, a importação e o fechamento. O que cada pessoa vê é o servidor que decide (`src/lib/ponto/acesso.ts`): RH e diretoria veem tudo; líder = responsável do setor (`setores.responsavel_id`), e vê só o setor dele.
+- **D25. Uma leitura por tela.** Cada tela chama uma única função `ponto_rpc_*` (`sql/ponto-06-telas.sql`) que devolve tudo já somado. A rota passa o escopo (`p_todos` ou a lista de setores do líder). Não existe RLS por usuário, por causa da D9.
+- **D26. "Idade do dado" = última importação do AFD.** Sem API, o carimbo mostra "batidas importadas em … (há X)" e fica âmbar depois de 26h. A faixa vermelha de "sync parado há 45 min" sai do plano. "Atualizar" só relê a tela.
+- **D27. Vínculos viram "Pessoas".** A pessoa casa pelo CPF (D18), então não há vínculo para confirmar. A aba mostra quem está sem CPF, sem setor ou sem jornada, e permite trocar a jornada.
+- **D28. Aprovar troca depois** cria uma troca pontual de 20 min, de origem "retroativa". **Não autorizar** mantém o saldo real e abre um aviso informativo para o RH (`troca_nao_autorizada`: tratar no Pontotel, com desconto ou advertência a critério).
+- **D29. Conciliação digitada.** O RH digita o total do espelho do Pontotel por pessoa (`ponto_conciliacao`), e a tela mostra a diferença.
+- **D30. Fechar só mês que já terminou.** Fechar recalcula e congela os dias. Reabrir exige motivo e grava uma linha `REABRIR` na auditoria.
+- **D31. Fase 4 (opcionais) fica de fora:** replay, WhatsApp das 17:45, visão do funcionário, valor em R$ e PDF. O PROMPT manda esperar 1 mês fechado com conciliação zero.
+- Manual do dia a dia: `docs/ponto/OPERACAO.md`.
+
 ## Pendentes
 
 - **Setores e líderes:** o portal e o RH têm **duas listas fixas diferentes**:
