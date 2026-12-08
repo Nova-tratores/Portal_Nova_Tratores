@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { fetchAuth } from '@/lib/auth/client';
 import { botao } from './ui';
 
-async function diminuir(arq: File): Promise<Blob> {
+export async function diminuir(arq: File): Promise<Blob> {
   if (arq.size < 1.5 * 1024 * 1024 && arq.type !== 'image/png') return arq;
   const img = await createImageBitmap(arq).catch(() => null);
   if (!img) return arq;

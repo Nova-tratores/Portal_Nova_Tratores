@@ -41,7 +41,8 @@ export function filaDeVisuais(ultimos: Partial<Visual>[]): Visual[] {
   return fila
 }
 
-const SOCIAIS: RedeId[] = ['instagram', 'facebook', 'tiktok', 'youtube']
+// 08/12/2026: sem vídeo gerado da arte, TikTok e YouTube (só vídeo, postados pelo celular) saem dos posts do robô
+const SOCIAIS: RedeId[] = process.env.MARKETING_VIDEO_DA_ARTE === 'on' ? ['instagram', 'facebook', 'tiktok', 'youtube'] : ['instagram', 'facebook']
 const DIAS_FRENTE = 30
 /** Teste de 26/11: o robô fez a Black Friday do dia seguinte. Vaga a menos de 3 dias não dá tempo de aprovar. */
 const DIAS_MINIMO = 3

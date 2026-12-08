@@ -164,6 +164,8 @@ export async function gerarPecas(c: Camadas): Promise<Pecas & { erroVideo?: stri
   const fundo = await baixar(c.cena)
   const [feed, vertical] = await Promise.all([desenhar(c, 1350, fundo), desenhar(c, 1920, fundo)])
   const [uFeed, uVertical] = await Promise.all([subir('artes', feed), subir('artes', vertical)])
+  // 08/12/2026 (José: "não precisa gerar vídeos a partir de imagens"): só com MARKETING_VIDEO_DA_ARTE=on
+  if (process.env.MARKETING_VIDEO_DA_ARTE !== 'on') return { feed: uFeed, vertical: uVertical }
   try {
     return { feed: uFeed, vertical: uVertical, video: await subir('videos', await videoDaArte(vertical), 'video/mp4') }
   } catch (e) {

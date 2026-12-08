@@ -4,7 +4,8 @@
 // POST { id, novaCena: true, pedido? }    → pede outra cena à IA (mesmo trator), grava e devolve { url, arte }
 import { NextResponse } from 'next/server'
 import { guardarSite, sb } from '@/lib/marketing/redes/server'
-import { desenhar, limparCamadas, novaCena, salvarArte, type Camadas } from '@/lib/marketing/robo/camadas'
+import { caixaDaMaquina, desenhar, guardarCena, limparCamadas, novaCena, salvarArte, type Camadas } from '@/lib/marketing/robo/camadas'
+import { tratarFoto } from '@/lib/marketing/robo/criarDeFoto'
 import { revisarArte } from '@/lib/marketing/robo/diretorArte'
 
 export const runtime = 'nodejs'
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   const g = await guardarSite(req, 'conteudo', true)
   if (g.resposta) return g.resposta
   if (!podeEditar(g.user)) return NextResponse.json({ ok: false, erro: 'sem permissão' }, { status: 403 })
-  const b = ((await req.json().catch(() => null)) || {}) as { id?: string; camadas?: Partial<Camadas>; previa?: boolean; novaCena?: boolean; pedido?: string; revisar?: boolean }
+  const b = ((await req.json().catch(() => null)) || {}) as { id?: string; camadas?: Partial<Camadas>; previa?: boolean; novaCena?: boolean; pedido?: string; revisar?: boolean; trocarFoto?: string }
   const id = String(b.id || '')
   if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ ok: false, erro: 'post inválido' }, { status: 400 })
 
@@ -45,6 +46,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, arte, revisao })
     }
     if (b.novaCena) c = await novaCena(c, String(b.pedido || '').slice(0, 600))
+    // 08/12/2026 (José: "deixa a gente conseguir trocar a imagem por uma nossa que a gente tirar ou do banco, aí
+    // automaticamente você edita ela e deixa tratada para o post"): trata (luz, cor, nitidez; sem inventar nada) e redesenha
+    if (b.trocarFoto) {
+      if (!/^[0-9a-f-]{36}$/.test(b.trocarFoto)) return NextResponse.json({ ok: false, erro: 'foto inválida' }, { status: 400 })
+      const { data: f } = await sb.from('mkt_fotos').select('url, usada_em').eq('id', b.trocarFoto).maybeSingle()
+      const foto = f as { url: string; usada_em: number | null } | null
+      if (!foto) return NextResponse.json({ ok: false, erro: 'Essa foto não está mais no Banco de fotos.' }, { status: 404 })
+      const r = await fetch(foto.url, { signal: AbortSignal.timeout(30_000) })
+      if (!r.ok) throw new Error(`não consegui baixar a foto (${r.status})`)
+      const tratada = await tratarFoto(Buffer.from(await r.arrayBuffer()))
+      const caixa = c.molde ? await caixaDaMaquina(tratada).catch(() => null) : null
+      c = { ...c, foto_id: b.trocarFoto, foto_url: undefined, foto_espelhada: undefined, cena_pedido: undefined, cena: await guardarCena(tratada),
+        ...(c.molde ? { molde: { ...c.molde, caixa } } : {}) }
+      await sb.from('mkt_fotos').update({ usada_em: (foto.usada_em || 0) + 1 }).eq('id', b.trocarFoto)
+    }
     c = { ...c, revisao: await rever(c) }
     const pecas = await salvarArte(id, c, por)
     return NextResponse.json({ ok: true, url: pecas.feed, pecas, arte: c, revisao: c.revisao, aviso: pecas.erroVideo ? `As imagens ficaram prontas, mas o vídeo falhou: ${pecas.erroVideo}` : undefined })

@@ -18,7 +18,7 @@ type Etapa = 'texto' | 'foto' | 'cena' | 'conferindo'
 
 /** 07/12/2026 (José: "tirar uma foto dos mecânicos, subir e a IA editá-la"): tratamento de fotógrafo, sem inventar nada
  *  (gente e lugar continuam os mesmos): endireita pelo EXIF, clareia se estiver escura e dá um leve realce de cor e nitidez. */
-async function tratarFoto(bytes: Buffer): Promise<Buffer> {
+export async function tratarFoto(bytes: Buffer): Promise<Buffer> {
   const reta = await sharp(bytes, { failOn: 'none' }).rotate().toBuffer()
   const clara = await clarearFoto(reta).catch(() => reta)
   return sharp(clara).modulate({ saturation: 1.07 }).sharpen({ sigma: 0.6 }).jpeg({ quality: 92 }).toBuffer()

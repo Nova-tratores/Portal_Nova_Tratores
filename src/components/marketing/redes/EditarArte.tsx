@@ -9,6 +9,11 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { fetchAuth } from '@/lib/auth/client';
 import { ESTILOS, ESTILOS_EM_ORDEM, PALETAS, PALETAS_EM_ORDEM, type Camadas, type Estilo } from '@/lib/marketing/robo/paletas';
 import { BOM, BORDA, FUNDO, SUP3, T1, bt, campoNP, ic } from './np';
+import { diminuir } from './EnviarFoto';
+
+// 08/12/2026 (José: trocar a imagem por uma nossa ou do banco, e o sistema trata sozinho): filtros rápidos do Banco
+const FILTROS_FOTO = ['motor', 'oficina', 'equipe Nova', 'trabalho em campo', 'detalhe', 'cabine', 'pneu', 'implemento'];
+type FotoBanco = { id: string; url: string; miniatura?: string | null; descricao?: string | null; usada_em?: number | null };
 
 const IDEIAS_CENA = ['Cafezal ao amanhecer, com neblina', 'Lavoura de soja verde, céu azul', 'Pôr do sol no campo', 'Oficina da Nova, ferramentas na bancada', 'Estrada de terra vermelha', 'Pasto com gado ao fundo'];
 
@@ -36,6 +41,23 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo, s
   const [carregando, setCarregando] = useState(false);
   const [ocupado, setOcupado] = useState<'' | 'salvar' | 'cena'>('');
   const [pedido, setPedido] = useState('');
+  const [banco, setBanco] = useState<{ filtro: string; fotos: FotoBanco[] | null } | null>(null);
+  const arquivo = useRef<HTMLInputElement>(null);
+  async function abrirBanco(filtro: string) {
+    setBanco({ filtro, fotos: null });
+    const r = await fetchAuth(`/api/marketing/fotos?etiqueta=${encodeURIComponent(filtro)}`);
+    const j = await r.json().catch(() => ({}));
+    setBanco({ filtro, fotos: ((j.fotos || []) as FotoBanco[]).slice(0, 24) });
+  }
+  async function mandarDoCelular(arq: File) {
+    setOcupado('cena'); setMsg('');
+    const fd = new FormData(); fd.append('arquivo', await diminuir(arq), arq.name || 'foto.jpg');
+    const r = await fetchAuth('/api/marketing/fotos', { method: 'POST', body: fd });
+    const j = await r.json().catch(() => ({}));
+    const id = (j.fotos?.[0] as { id?: string } | undefined)?.id;
+    if (!r.ok || !id) { setOcupado(''); setMsg(j.erro || 'Não consegui receber a foto.'); return; }
+    await enviar({ trocarFoto: id }, 'cena');
+  }
   const [msg, setMsg] = useState('');
   const [inicioToque, setInicioToque] = useState<number | null>(null);
   const ultima = useRef(0);
@@ -67,7 +89,8 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo, s
     if (!r.ok || !j.ok) { setMsg(j.erro || 'Não deu certo.'); return; }
     setC(j.arte); setPrevia(null); setPedido('');
     onSalvo(j.pecas, j.arte);
-    setMsg(j.aviso || (tipo === 'cena' ? 'Cena nova pronta. Feed, em pé e vídeo atualizados.' : 'Arte guardada. Feed, em pé e vídeo atualizados.'));
+    setBanco(null);
+    setMsg(j.aviso || (corpo.trocarFoto ? 'Foto trocada e tratada. Arte refeita.' : tipo === 'cena' ? 'Cena nova pronta. Arte refeita.' : 'Arte guardada.'));
   }
 
   const muda = <K extends keyof Camadas>(k: K, v: Camadas[K]) => setC((x) => ({ ...x, [k]: v }));
@@ -203,8 +226,51 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo, s
           )}
         </section>
 
-        {/* nova cena */}
+        {/* 08/12/2026: trocar a foto (nossa ou do Banco); o sistema trata luz, cor e nitidez e refaz a arte */}
         {podeEditar && (
+          <section style={{ display: 'grid', gap: 10, padding: 16, borderRadius: 16, background: FUNDO, border: `1px solid ${BORDA}` }}>
+            {titulo('Trocar a foto', 'o sistema arruma luz, cor e nitidez sozinho; não inventa nada')}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button type="button" style={bt(T1, true)} disabled={!!ocupado} onClick={() => arquivo.current?.click()}>
+                {ic(ocupado === 'cena' ? 'fa-spinner fa-spin' : 'fa-camera')} {ocupado === 'cena' ? 'Tratando a foto…' : 'Mandar foto nossa'}
+              </button>
+              <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ''; if (a) mandarDoCelular(a); }} />
+              <button type="button" style={bt(T1)} disabled={!!ocupado} onClick={() => (banco ? setBanco(null) : abrirBanco(FILTROS_FOTO[0]))}>
+                {ic('fa-images')} {banco ? 'Fechar o Banco' : 'Escolher do Banco de fotos'}
+              </button>
+            </div>
+            {banco && (
+              <div style={{ display: 'grid', gap: 8 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {FILTROS_FOTO.map((f) => (
+                    <button key={f} type="button" onClick={() => abrirBanco(f)}
+                      style={{ font: 'inherit', fontSize: 13, padding: '6px 12px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${banco.filtro === f ? T1 : BORDA}`, background: banco.filtro === f ? '#fff' : 'transparent', color: T1, fontWeight: banco.filtro === f ? 700 : 400 }}>
+                      {f}
+                    </button>
+                  ))}
+                </div>
+                {banco.fotos === null ? <span style={{ fontSize: 13, color: T1 }}>{ic('fa-spinner fa-spin')} Carregando…</span>
+                  : !banco.fotos.length ? <span style={{ fontSize: 13, color: T1 }}>Nenhuma foto com “{banco.filtro}” no Banco ainda.</span>
+                  : (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6 }}>
+                      {banco.fotos.map((f) => (
+                        <button key={f.id} type="button" disabled={!!ocupado} title={f.descricao || ''} onClick={() => enviar({ trocarFoto: f.id }, 'cena')}
+                          style={{ position: 'relative', padding: 0, border: `2px solid ${c.foto_id === f.id ? BOM : 'transparent'}`, borderRadius: 10, overflow: 'hidden', cursor: 'pointer', aspectRatio: '1', background: '#eee' }}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={f.miniatura || f.url} alt={f.descricao || 'foto do banco'} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                          {!!f.usada_em && <span style={{ position: 'absolute', right: 4, bottom: 4, fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 99, background: 'rgba(0,0,0,.65)', color: '#fff' }}>{f.usada_em}×</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                <span style={{ fontSize: 12.5, color: T1 }}>O número no canto é quantas vezes a foto já saiu em post. Prefira as que ainda não saíram.</span>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* nova cena (IA da OpenAI): só quando MARKETING_CENA_IA estiver ligada; hoje fica guardada */}
+        {podeEditar && false && (
           <section style={{ display: 'grid', gap: 10, padding: 16, borderRadius: 16, background: FUNDO, border: `1px solid ${BORDA}` }}>
             {titulo('Trocar a imagem de fundo', 'a IA refaz o cenário com o mesmo trator, ~30 s')}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -231,9 +297,9 @@ export default function EditarArte({ postId, arte, atual, podeEditar, onSalvo, s
         {/* guardar: só aparece quando mudou algo */}
         {podeEditar && mudou && (
           <div className="np-entra" style={{ position: 'sticky', bottom: 96, zIndex: 2, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: 12, borderRadius: 16, background: FUNDO, border: `1px solid ${SUP3}`, boxShadow: '0 8px 24px rgba(17,17,19,.12)' }}>
-            <span style={{ fontSize: 13, color: T1, flex: '1 1 160px' }}>Você mudou a arte. Guardar refaz o feed, o em pé e o vídeo.</span>
+            <span style={{ fontSize: 13, color: T1, flex: '1 1 160px' }}>Você mudou a arte. Guardar refaz o feed e o em pé.</span>
             <button type="button" style={bt(T1)} disabled={!!ocupado} onClick={() => { setC(arte); setMsg(''); setInicioToque(null); }}>{ic('fa-rotate-left')} Desfazer</button>
-            <button type="button" style={bt(BOM, true)} disabled={!!ocupado} onClick={() => enviar({}, 'salvar')}>{ic('fa-check')} {ocupado === 'salvar' ? 'Gerando feed, em pé e vídeo…' : 'Guardar arte'}</button>
+            <button type="button" style={bt(BOM, true)} disabled={!!ocupado} onClick={() => enviar({}, 'salvar')}>{ic('fa-check')} {ocupado === 'salvar' ? 'Gerando feed e em pé…' : 'Guardar arte'}</button>
           </div>
         )}
       </div>
