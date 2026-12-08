@@ -233,6 +233,8 @@ export const ACOES_POR_MODULO: Record<string, AcaoPermissao[]> = {
     { id: 'notas-xml', label: 'Notas fiscais — baixar XML' },
     // EXPLÍCITA (explicitas.ts): o acesso total ao Financeiro não dá; cada exportação vai pro audit_log
     { id: 'notas-relatorios', label: 'Notas fiscais — exportar relatórios (fica registrado)' },
+    // EXPLÍCITA: quadro "Total dos filtros" (soma em R$ por tipo) da tela de notas
+    { id: 'notas-total', label: 'Notas fiscais — ver o Total dos filtros (soma em R$)' },
     // EXPLÍCITA: abas Problemas (notas rejeitadas/presas) e Envios ao Omie (falhas de gravação)
     { id: 'notas-problemas', label: 'Notas fiscais — Problemas e Envios ao Omie' },
     // Só CONSULTA das notas de entrada no arquivo (quem dá entrada já vê pelo Recebimentos).
