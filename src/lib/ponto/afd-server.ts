@@ -28,17 +28,28 @@ export interface ResultadoAfd {
   erro?: string
 }
 
-/** Separa os AFD de dentro do arquivo enviado. O AFD vem em ISO-8859-1 (latin1). */
-async function extrairAfds(nome: string, bytes: Uint8Array): Promise<{ nome: string; bytes: Uint8Array }[]> {
-  const ehZip = bytes[0] === 0x50 && bytes[1] === 0x4b   // "PK"
-  if (!ehZip) return [{ nome, bytes }]
+const ehZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b   // "PK"
+
+/** Junta os AFD (.txt) do zip, entrando nos zips de dentro: o Pontotel baixa
+ *  e05-….zip → { e05-status….xls, e05-sucesso….zip → AFDs/<empresa>/AFD….txt }. */
+async function afdsDoZip(bytes: Uint8Array, nivel: number, saida: { nome: string; bytes: Uint8Array }[]) {
   const zip = await JSZip.loadAsync(bytes)
-  const saida: { nome: string; bytes: Uint8Array }[] = []
   for (const f of Object.values(zip.files)) {
-    if (f.dir || !/\.txt$/i.test(f.name)) continue
-    saida.push({ nome: f.name.split('/').pop() || f.name, bytes: await f.async('uint8array') })
+    if (f.dir) continue
+    if (/\.txt$/i.test(f.name)) {
+      saida.push({ nome: f.name.split('/').pop() || f.name, bytes: await f.async('uint8array') })
+    } else if (/\.zip$/i.test(f.name) && nivel < 3) {
+      await afdsDoZip(await f.async('uint8array'), nivel + 1, saida)
+    }
   }
-  if (saida.length === 0) throw new Error('O .zip não tem nenhum AFD (.txt) dentro.')
+}
+
+/** Separa os AFD de dentro do arquivo enviado. O AFD vem em ISO-8859-1 (latin1). */
+export async function extrairAfds(nome: string, bytes: Uint8Array): Promise<{ nome: string; bytes: Uint8Array }[]> {
+  if (!ehZip(bytes)) return [{ nome, bytes }]
+  const saida: { nome: string; bytes: Uint8Array }[] = []
+  await afdsDoZip(bytes, 1, saida)
+  if (saida.length === 0) throw new Error('O .zip não tem nenhum AFD (.txt) dentro. Envie o .zip baixado do Pontotel em E05 › Extrair 671.')
   return saida
 }
 
