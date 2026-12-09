@@ -72,8 +72,8 @@ export function CatalogoParceiro({ empresa, noCarrinho, podeCarrinho }: { empres
           </div>
         ) : (
           <div className="cat-3d">
-            <iframe src="/parceiros/3d/index.html" title="Catálogo 3D Mahindra 6075" allow="fullscreen" />
-            <a className="cat-tela-cheia" href="/parceiros/3d/index.html" target="_blank" rel="noopener">Abrir o 3D em outra aba</a>
+            <iframe src="/parceiros/3d/index.html?vitrine=1" title="Catálogo 3D Mahindra 6075" allow="fullscreen" />
+            <a className="cat-tela-cheia" href="/parceiros/3d/index.html?vitrine=1" target="_blank" rel="noopener">Abrir o 3D em outra aba</a>
           </div>
         )}
       </main>
