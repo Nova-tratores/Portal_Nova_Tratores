@@ -16,11 +16,14 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   return (
     <div className="app">
       <header className="topo">
-        <div>
-          <p className="topo-empresa">{s.empresa.nome}</p>
-          <p className="topo-usuario">
-            {s.nome ?? s.email} · atendido por {s.empresa.atendente === 'NOVA' ? 'Nova Tratores' : 'Castro Peças'}
-          </p>
+        <div className="topo-esq">
+          <img src="/Logo_Nova_Branca.png" alt="Nova Tratores" className="topo-logo" />
+          <div>
+            <p className="topo-empresa">{s.empresa.nome}</p>
+            <p className="topo-usuario">
+              {s.nome ?? s.email} · atendido por {s.empresa.atendente === 'NOVA' ? 'Nova Tratores' : 'Castro Peças'}
+            </p>
+          </div>
         </div>
         <div className="topo-acoes">
           <Link href="/parceiros/carrinho" className="carrinho" aria-label={`Carrinho: ${noCarrinho} ${noCarrinho === 1 ? 'item' : 'itens'}`}>

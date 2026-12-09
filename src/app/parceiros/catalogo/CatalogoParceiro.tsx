@@ -8,9 +8,9 @@ import { useRouter } from 'next/navigation'
 import CatalogoNovo from '@/components/ppv/CatalogoNovo'
 import { adicionarAcao } from '../(app)/acoes-pecas'
 
-export function CatalogoParceiro({ empresa, noCarrinho, podeCarrinho }: { empresa: string; noCarrinho: number; podeCarrinho: boolean }) {
+export function CatalogoParceiro({ empresa, noCarrinho, podeCarrinho, modeloInicial, abaInicial = 'pecas' }: { empresa: string; noCarrinho: number; podeCarrinho: boolean; modeloInicial?: string; abaInicial?: 'pecas' | '3d' }) {
   const router = useRouter()
-  const [aba, setAba] = useState<'pecas' | '3d'>('pecas')
+  const [aba, setAba] = useState<'pecas' | '3d'>(abaInicial)
   const [aviso, setAviso] = useState('')
   const [qtdCarrinho, setQtdCarrinho] = useState(noCarrinho)
   // o catálogo chama onSelecionarPeca uma vez por unidade: junta os cliques e manda de uma vez
@@ -66,6 +66,7 @@ export function CatalogoParceiro({ empresa, noCarrinho, podeCarrinho }: { empres
               soMarca="mahindra"
               semEdicao
               rotuloAdicionar="Pôr no carrinho"
+              modeloInicialSlug={modeloInicial}
               userName={empresa}
               onSelecionarPeca={podeCarrinho ? selecionar : () => {}}
             />
