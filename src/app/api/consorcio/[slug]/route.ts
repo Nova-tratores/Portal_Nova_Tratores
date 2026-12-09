@@ -13,7 +13,8 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin as db } from '@/lib/server/supabase-admin';
 import { gerarPropostaPdf } from '@/lib/consorcio/proposta-pdf';
-import { lerConfig, modelosUnicos, grupoDaUrgencia, numeroSorte } from '@/lib/consorcio/conta';
+import { lerConfig, modelosUnicos, grupoDaUrgencia, numeroSorte, creditoLiberado } from '@/lib/consorcio/conta';
+import { guardarProposta, marcarEnvio } from '@/lib/consorcio/propostas-server';
 import { enviarPdfPeloChatwoot, motivoTxt } from '@/lib/chatwoot/avisar-pessoa';
 import { autenticar } from '@/lib/auth/server';
 
@@ -147,6 +148,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const ev = await evento(slug);
     if (!ev) return NextResponse.json({ error: 'Evento não encontrado.' }, { status: 404 });
     if (!ev.ativo) return NextResponse.json({ error: 'As inscrições deste evento estão encerradas.' }, { status: 423 });
+    // 09/12/2026 (comercial): o lance embutido ofertado não passa do máximo do evento (hoje 20%)
+    const embMax = lerConfig(ev.config).lance_embutido_pct;
+    if (extra.embutido_pct != null && extra.embutido_pct > embMax) {
+      return NextResponse.json({ error: `Lance embutido de no máximo ${String(embMax).replace('.', ',')}%.` }, { status: 400 });
+    }
 
     const { data, error } = await db.rpc('consorcio_inscrever', {
       p_evento: ev.id,
@@ -191,6 +197,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
           vendedor: vendedorNome || 'Nova Tratores',
         });
         pdf = { enviado: false, base64: Buffer.from(bytes).toString('base64') };
+        // 09/12/2026: cada proposta fica guardada (valores do momento + o PDF), mesmo que não vá pelo WhatsApp
+        const credOk = Number.isFinite(credito) && credito > 0 ? credito : null;
+        const propostaId = await guardarProposta({
+          eventoId: ev.id, numero: linha?.o_numero ?? null, clienteNome: nome, telefone,
+          trator: modelo?.nome || txt(b.interesse, 120), credito: credOk, parcela: extra.parcela, prazoMeses: extra.prazo_meses,
+          embutidoPct: extra.embutido_pct, lanceLivre: extra.lance_proprio,
+          creditoLiberado: credOk && extra.embutido_pct ? creditoLiberado(credOk, extra.embutido_pct, cfg) : credOk,
+          prazoContemplacao: extra.prazo_contemplacao, propostaObs: extra.proposta_obs,
+          vendedor: vendedorNome || null, vendedorId, pdf: bytes,
+        });
         const hoje = new Date().toISOString().slice(0, 10);
         if (pdfsHoje.dia !== hoje) pdfsHoje = { dia: hoje, n: 0 };
         if (agora - (ultimoPdf.get(digitos) || 0) < 60_000) pdf.motivo = 'já foi enviado para este número há menos de 1 minuto';
@@ -206,6 +222,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
           if (r.ok) { pdf.enviado = true; ultimoPdf.set(digitos, agora); pdfsHoje.n++; if (ultimoPdf.size > 5000) ultimoPdf.clear(); }
           else pdf.motivo = motivoTxt(r);
         }
+        await marcarEnvio(propostaId, pdf.enviado, pdf.motivo);
       } catch (e: any) {
         console.error('[consorcio] PDF da proposta', e);
         pdf = { enviado: false, motivo: 'não deu para gerar o PDF' };

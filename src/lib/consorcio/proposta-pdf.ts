@@ -5,7 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 import { jsPDF } from 'jspdf';
-import { type ConfigConsorcio, reais, parcelaComDesconto } from './conta';
+import { type ConfigConsorcio, reais, parcelaComDesconto, valorEmbutido, creditoLiberado, totalComTaxas } from './conta';
 
 export interface DadosProposta {
   evento: { nome: string; cidade?: string | null; inicio?: string | null; fim?: string | null };
@@ -93,8 +93,11 @@ export function gerarPropostaPdf(d: DadosProposta): ArrayBuffer {
   linhas([['Nome', d.cliente.nome], ['WhatsApp', telBR(d.cliente.telefone)], ['Cidade', d.cliente.cidade || ''], ['Endereço', d.cliente.endereco || '']]);
 
   // destaque da carta
+  // 09/12/2026 (comercial): o crédito liberado para compra já sem o embutido ofertado
+  const emb = d.credito && d.embutidoPct ? valorEmbutido(d.credito, d.embutidoPct, d.cfg) : 0;
+  const liberado = d.credito && emb > 0 ? creditoLiberado(d.credito, d.embutidoPct!, d.cfg) : null;
   if (d.credito) {
-    doc.setFillColor(...ESC); doc.roundedRect(M, y, W - 2 * M, 30, 3, 3, 'F');
+    doc.setFillColor(...ESC); doc.roundedRect(M, y, W - 2 * M, liberado != null ? 40 : 30, 3, 3, 'F');
     doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
     doc.text(limpa(d.trator || 'Carta de crédito'), M + 6, y + 8);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...AM);
@@ -102,6 +105,13 @@ export function gerarPropostaPdf(d: DadosProposta): ArrayBuffer {
     doc.setTextColor(255, 255, 255); doc.setFontSize(17);
     doc.text(limpa(reais(d.credito, 0)), M + 6, y + 25);
     doc.text(limpa(d.parcela ? `${reais(d.parcela)} /mês` : '-'), W / 2 + 4, y + 25);
+    if (liberado != null) {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...AM);
+      doc.text('LIBERADO PARA COMPRA', M + 6, y + 34);
+      doc.setTextColor(255, 255, 255); doc.setFontSize(12);
+      doc.text(limpa(`${reais(liberado, 0)} (crédito menos o lance embutido)`), M + 58, y + 34);
+      y += 10;
+    }
     y += 38;
   }
 
@@ -110,8 +120,10 @@ export function gerarPropostaPdf(d: DadosProposta): ArrayBuffer {
   linhas([
     // crédito e parcela já aparecem grandes no cartão escuro acima
     ['Prazo', d.prazo ? `${d.prazo} meses` : ''],
-    ['Lance embutido', d.embutidoPct ? `${String(d.embutidoPct).replace('.', ',')}% (sai da própria carta)` : ''],
-    ['Lance próprio', d.lanceProprio ? `${reais(d.lanceProprio, 0)} (do seu bolso)` : ''],
+    ['Lance embutido', d.embutidoPct ? `${String(d.embutidoPct).replace('.', ',')}%${emb > 0 ? ` = ${reais(emb, 0)}` : ''} (sai da própria carta)` : ''],
+    ['Lance livre', d.lanceProprio ? `${reais(d.lanceProprio, 0)} (do seu bolso)` : ''],
+    ['Lance total', d.credito && emb > 0 && d.lanceProprio
+      ? `${reais(emb + d.lanceProprio, 0)} (${((emb + d.lanceProprio) / totalComTaxas(d.credito, d.cfg) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% da carta)` : ''],
     ['Prazo de contemplação', d.contemplacao || ''],
     ['Taxa de administração', d.cfg.taxa_adm_pct ? `${String(d.cfg.taxa_adm_pct).replace('.', ',')}% dividida no prazo, sem juros` : ''],
   ]);

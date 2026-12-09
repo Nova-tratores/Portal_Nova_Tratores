@@ -8,6 +8,7 @@
 // =============================================================================
 import { NextResponse } from 'next/server';
 import { supabaseAdmin as db } from '@/lib/server/supabase-admin';
+import { propostasDoEvento } from '@/lib/consorcio/propostas-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     if (!ev) return NextResponse.json({ error: 'Evento não encontrado.' }, { status: 404 });
     const { data, error } = await db.from('consorcio_inscricoes').select(CAMPOS).eq('evento_id', ev.id).order('criado_em', { ascending: false }).limit(5000);
     if (error) throw error;
-    return NextResponse.json({ evento: ev.nome, leads: data || [] });
+    // 09/12/2026: propostas enviadas a cada cliente (histórico + link de 2 h para o PDF)
+    const propostas = await propostasDoEvento(ev.id);
+    const leads = (data || []).map((l: any) => ({ ...l, propostas: propostas[l.id] || [] }));
+    return NextResponse.json({ evento: ev.nome, leads });
   } catch (e: any) {
     console.error('[consorcio] leads', e);
     return NextResponse.json({ error: 'Não deu para carregar os leads.' }, { status: 500 });

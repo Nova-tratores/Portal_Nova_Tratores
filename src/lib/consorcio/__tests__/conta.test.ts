@@ -1,6 +1,6 @@
 // Confere a conta contra a tabela oficial do grupo 6008 (dez/2026) e a proposta de R$ 139.700.
 import { describe, it, expect } from 'vitest';
-import { lerConfig, parcela, porDia, creditoComEmbutido, totalComTaxas, numeroSorte, modelosUnicos, cvDoNome, totalPago, jaPassou, diasAte, grupoDaUrgencia, periodoCurto, modeloDestaque, lanceDoBolso, whatsappDoAtendimento, faseDoEvento, linkDoMapa, datasVivas, coordenadasValidas, mapaEmbutido } from '../conta';
+import { lerConfig, parcela, porDia, creditoComEmbutido, creditoLiberado, valorEmbutido, totalComTaxas, numeroSorte, modelosUnicos, cvDoNome, totalPago, jaPassou, diasAte, grupoDaUrgencia, periodoCurto, modeloDestaque, lanceDoBolso, whatsappDoAtendimento, faseDoEvento, linkDoMapa, datasVivas, coordenadasValidas, mapaEmbutido } from '../conta';
 
 const cfg = lerConfig({ prazo_meses: 120, taxa_adm_pct: 15, fundo_reserva_pct: 1, seguro_pct: 0.084, lance_embutido_pct: 20 });
 const cent = (v: number) => Math.round(v * 100) / 100;
@@ -120,5 +120,15 @@ describe('revisão v2: datas que já passaram e mapa', () => {
     expect(coordenadasValidas('Carlópolis')).toBeNull();
     expect(mapaEmbutido(lerConfig({ coordenadas: '-23.4,-49.7', endereco: 'X' }))).toContain('q=-23.4,-49.7&z=15');
     expect(mapaEmbutido(lerConfig({ endereco: 'ROD PR 218\nCarlópolis' }))).toContain('z=14');
+  });
+});
+
+describe('crédito liberado para compra (embutido ofertado)', () => {
+  it('20% = mesma conta do embutido máximo; 10% libera mais; 0% = crédito inteiro', () => {
+    expect(Math.round(creditoLiberado(146685, 20, cfg))).toBe(112654);
+    expect(cent(valorEmbutido(139700, 20, cfg))).toBe(32410.4);
+    expect(cent(valorEmbutido(139700, 10, cfg))).toBe(16205.2);
+    expect(cent(creditoLiberado(139700, 10, cfg))).toBe(cent(139700 - 16205.2));
+    expect(creditoLiberado(146685, 0, cfg)).toBe(146685);
   });
 });

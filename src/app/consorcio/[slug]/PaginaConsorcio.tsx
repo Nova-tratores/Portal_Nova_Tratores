@@ -14,7 +14,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { authHeaders } from '@/lib/auth/client';
 import SorteioVendedor from './SorteioVendedor';
 import {
-  lerConfig, parcela, porDia, creditoComEmbutido, totalPago, totalComTaxas, reais, numeroSorte, modelosUnicos, parcelaComDesconto, modeloDestaque, lanceDoBolso, whatsappDoAtendimento, faseDoEvento, linkDoMapa,
+  lerConfig, parcela, porDia, creditoComEmbutido, creditoLiberado, valorEmbutido, totalPago, totalComTaxas, reais, numeroSorte, modelosUnicos, parcelaComDesconto, modeloDestaque, lanceDoBolso, whatsappDoAtendimento, faseDoEvento, linkDoMapa,
   mapaEmbutido, datasVivas, diasAte, grupoDaUrgencia, periodoCurto, type ConfigConsorcio,
 } from '@/lib/consorcio/conta';
 
@@ -652,6 +652,15 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
     embutido: cfg.lance_embutido_pct || null,
     lance: creditoProp ? lanceDoBolso(creditoProp, cfg)?.valor ?? null : null,
   };
+  // 09/12/2026 (comercial): lance livre = dinheiro do cliente; embutido até o máximo do evento; crédito liberado já sem o embutido
+  const embMax = cfg.lance_embutido_pct;
+  const embDigitado = numBR(pEmbutido);
+  const embPct = embDigitado ?? padrao.embutido ?? 0;
+  const embAcima = embDigitado != null && embDigitado > embMax;
+  const lanceLivre = numBR(pLance);
+  const embValor = creditoProp && !embAcima ? valorEmbutido(creditoProp, embPct, cfg) : 0;
+  const liberado = creditoProp && !embAcima ? creditoLiberado(creditoProp, embPct, cfg) : null;
+  const lanceTotal = embValor + (lanceLivre ?? 0);
   const sugestoesContemp = [
     assembleia?.proxima_assembleia ? `Assembleia de ${dataCurta(assembleia.proxima_assembleia)}` : null,
     cfg.super_assembleia?.quando ? `Super Assembleia de ${cfg.super_assembleia.quando}` : null,
@@ -667,6 +676,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
     if (nome.trim().length < 3) { setErro('Escreva o nome completo do cliente.'); return; }
     const dig = tel.replace(/\D/g, '');
     if (dig.length < 10 || dig.length > 11) { setErro('WhatsApp com DDD, por exemplo (43) 99999-9999.'); return; }
+    if (embAcima) { setErro(`Lance embutido de no máximo ${String(embMax).replace('.', ',')}% (bloco Proposta).`); return; }
     setEnviando(true);
     try {
       try { localStorage.setItem('cs-vendedor', vendedor.trim()); } catch { /* ok */ }
@@ -680,7 +690,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
           ...(creditoProp ? {
             credito: creditoProp,
             parcela: numBR(pParcela) ?? padrao.parcela, prazo_meses: numBR(pPrazo) ?? padrao.prazo,
-            embutido_pct: numBR(pEmbutido) ?? padrao.embutido, lance_proprio: numBR(pLance) ?? padrao.lance,
+            embutido_pct: numBR(pEmbutido) ?? padrao.embutido, lance_proprio: lanceLivre,
           } : {}),
           prazo_contemplacao: pContemp, proposta_obs: pObs,
           enviar_pdf: true,
@@ -744,7 +754,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
 
     return (
       <div ref={topo} className="cs-sorte">
-        {verLeads && <PainelLeads slug={slug} pendentes={pendentes} onFechar={() => setVerLeads(false)} />}
+        {verLeads && <PainelLeads slug={slug} cfg={cfg} pendentes={pendentes} onFechar={() => setVerLeads(false)} />}
         {avisoFila}
         {resultado.offline ? (
           <p><b>Sem internet: a ficha de {primeiroNome} ficou salva neste aparelho.</b> Quando a internet voltar, ela vai sozinha e a proposta em PDF segue para o WhatsApp do cliente.</p>
@@ -783,7 +793,7 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
   // temperatura em 3 botões grandes; o resto em "Mais detalhes (opcional)"; botão de salvar sempre à vista.
   return (
     <div ref={topo} className="cs-ficha cs-ficha-rapida">
-      {verLeads && <PainelLeads slug={slug} pendentes={pendentes} onFechar={() => setVerLeads(false)} />}
+      {verLeads && <PainelLeads slug={slug} cfg={cfg} pendentes={pendentes} onFechar={() => setVerLeads(false)} />}
       {perfil === 'verificando' ? (
         <div className="cs-vazio">Carregando...</div>
       ) : perfil === 'escolher' ? (
@@ -872,10 +882,25 @@ function Ficha({ slug, ev, cfg, modelos, rastreio, assembleia, interesse, setInt
               <label>Crédito (R$)<input inputMode="decimal" value={pCredito} onChange={(e) => setPCredito(e.target.value)} placeholder={credito ? reais(credito, 0).replace('R$', '').trim() : 'Ex.: 146.685'} /></label>
               <label>Parcela (R$)<input inputMode="decimal" value={pParcela} onChange={(e) => setPParcela(e.target.value)} placeholder={padrao.parcela ? reais(padrao.parcela).replace('R$', '').trim() : ''} /></label>
               <label>Prazo (meses)<input inputMode="numeric" value={pPrazo} onChange={(e) => setPPrazo(e.target.value)} placeholder={padrao.prazo ? String(padrao.prazo) : ''} /></label>
-              <label>Embutido (%)<input inputMode="decimal" value={pEmbutido} onChange={(e) => setPEmbutido(e.target.value)} placeholder={padrao.embutido ? String(padrao.embutido) : ''} /></label>
-              <label>Lance próprio (R$)<input inputMode="decimal" value={pLance} onChange={(e) => setPLance(e.target.value)} placeholder={padrao.lance ? reais(padrao.lance, 0).replace('R$', '').trim() : ''} /></label>
+              <label className={embAcima ? 'cs-f-invalido' : undefined}>Lance embutido (%) · até {String(embMax).replace('.', ',')}%
+                <input inputMode="decimal" value={pEmbutido} onChange={(e) => setPEmbutido(e.target.value)} placeholder={padrao.embutido ? String(padrao.embutido) : '0'} aria-invalid={embAcima || undefined} />
+                {embAcima && <small className="cs-f-erro-campo">Máximo {String(embMax).replace('.', ',')}%</small>}
+              </label>
+              <label>Lance livre (R$)<input inputMode="decimal" value={pLance} onChange={(e) => setPLance(e.target.value)} placeholder={padrao.lance ? reais(padrao.lance, 0).replace('R$', '').trim() : 'Dinheiro do cliente'} />
+                <small className="cs-f-sub">dinheiro que o cliente tem</small>
+              </label>
               <label>Prazo de contemplação<input list="cs-contemp" value={pContemp} onChange={(e) => setPContemp(e.target.value)} placeholder={sugestoesContemp[0] || 'Ex.: assembleia de dez/26'} /></label>
             </div>
+            {liberado != null && (
+              <div className="cs-f-liberado" aria-live="polite">
+                <span>Crédito liberado para compra</span>
+                <b>{reais(liberado, 0)}</b>
+                <small>
+                  {embValor > 0 ? <>Embutido de {String(embPct).replace('.', ',')}%: {reais(embValor, 0)} sai da carta</> : 'Sem lance embutido'}
+                  {lanceTotal > 0 && creditoProp ? <> · Lance total ofertado: {reais(lanceTotal, 0)} ({(lanceTotal / totalComTaxas(creditoProp, cfg) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% da carta)</> : null}
+                </small>
+              </div>
+            )}
             <datalist id="cs-contemp">{sugestoesContemp.map((x) => <option key={x} value={x} />)}</datalist>
             <label>Observações da proposta
               <textarea value={pObs} onChange={(e) => setPObs(e.target.value)} rows={2} placeholder="Condição combinada, lance que vai ofertar…" />
@@ -937,7 +962,7 @@ const corDoNome = (n: string) => { let h = 0; for (const c of n) h = (h * 31 + c
 
 // 26/11 (José): "um modal onde vemos o total de leads, separado por vendedor, e a gente vê tudo" + "deixa mais bonito"
 // + "barra de pesquisa e por vendedor também, e vários filtros". Aberto sem login desde 03/12.
-function PainelLeads({ slug, pendentes, onFechar }: { slug: string; pendentes: number; onFechar: () => void }) {
+function PainelLeads({ slug, cfg, pendentes, onFechar }: { slug: string; cfg: ConfigConsorcio; pendentes: number; onFechar: () => void }) {
   const [estado, setEstado] = useState<'carregando' | 'login' | 'erro' | 'ok'>('carregando');
   const [erroTxt, setErroTxt] = useState('');
   const [leads, setLeads] = useState<any[]>([]);
@@ -1102,7 +1127,8 @@ function PainelLeads({ slug, pendentes, onFechar }: { slug: string; pendentes: n
                   ['Cidade', l.cidade], ['Endereço', l.endereco], ['Como chegou', l.vinda_de], ['Trator', l.interesse],
                   ['Crédito', l.credito ? reais(Number(l.credito), 0) : ''], ['Parcela', l.parcela ? reais(Number(l.parcela)) : ''],
                   ['Prazo', l.prazo_meses ? `${l.prazo_meses} meses` : ''], ['Embutido', l.embutido_pct ? `${l.embutido_pct}%` : ''],
-                  ['Lance próprio', l.lance_proprio ? reais(Number(l.lance_proprio), 0) : ''], ['Contemplação', l.prazo_contemplacao],
+                  ['Lance livre', l.lance_proprio ? reais(Number(l.lance_proprio), 0) : ''],
+                  ['Crédito liberado', l.credito && l.embutido_pct ? reais(creditoLiberado(Number(l.credito), Number(l.embutido_pct), cfg), 0) : ''], ['Contemplação', l.prazo_contemplacao],
                   ['Retorno', l.proximo_passo ? `${l.proximo_passo}${l.proximo_passo_data ? ` em ${dt(l.proximo_passo_data)}` : ''}` : ''],
                   ['Fechou em', dt(l.fechamento_data)], ['Já tem trator', l.tem_trator == null ? '' : l.tem_trator ? 'Sim' : 'Não'],
                   ['Usado para lance', l.usado_para_lance ? `Sim${l.usado_descricao ? ` (${l.usado_descricao})` : ''}` : l.usado_para_lance === false ? 'Não' : ''],
@@ -1129,6 +1155,27 @@ function PainelLeads({ slug, pendentes, onFechar }: { slug: string; pendentes: n
                       <div className="cs-pl-det">
                         <a className="cs-pl-zap" href={`https://wa.me/55${String(l.telefone || '').replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer">Chamar no WhatsApp · {l.telefone}</a>
                         <dl>{det.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
+                        {Array.isArray(l.propostas) && l.propostas.length > 0 && (
+                          <div className="cs-pl-props">
+                            <h5>Propostas enviadas ({l.propostas.length})</h5>
+                            <ul>
+                              {l.propostas.map((p: any) => (
+                                <li key={p.id}>
+                                  <span className="cs-pl-prop-txt">
+                                    <b>{hora(p.criado_em)}</b>
+                                    {[p.credito ? `crédito ${reais(Number(p.credito), 0)}` : '', p.embutido_pct ? `embutido ${String(p.embutido_pct).replace('.', ',')}%` : '',
+                                      p.lance_livre ? `livre ${reais(Number(p.lance_livre), 0)}` : '', p.credito_liberado ? `liberado ${reais(Number(p.credito_liberado), 0)}` : '']
+                                      .filter(Boolean).join(' · ')}
+                                    <small>{p.enviado_whatsapp ? 'Chegou no WhatsApp' : `Não foi pelo WhatsApp${p.motivo_nao_enviado ? ` (${p.motivo_nao_enviado})` : ''}`}{p.vendedor ? ` · ${p.vendedor}` : ''}</small>
+                                  </span>
+                                  {p.pdf_url
+                                    ? <a className="cs-pl-prop-pdf" href={p.pdf_url} target="_blank" rel="noopener noreferrer">Abrir PDF</a>
+                                    : <span className="cs-pl-prop-sem">sem PDF</span>}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     )}
                   </article>
@@ -1942,6 +1989,13 @@ a.cs-btn-contorno{display:flex;align-items:center;justify-content:center;text-de
 .cs-f-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
 .cs-f-grid label{min-width:0}
 .cs-f-grid input{width:100%}
+.cs-f-sub{display:block;font-size:.75rem;font-weight:500;color:var(--aco);margin-top:2px}
+.cs-f-invalido input{border-color:var(--vermelho);outline-color:var(--vermelho)}
+.cs-f-erro-campo{display:block;font-size:.75rem;font-weight:700;color:var(--vermelho);margin-top:2px}
+.cs-f-liberado{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:var(--claro);display:flex;flex-direction:column;gap:2px}
+.cs-f-liberado span{font-size:.8rem;font-weight:700;color:var(--aco);text-transform:uppercase;letter-spacing:.02em}
+.cs-f-liberado b{font-size:1.5rem;color:var(--preto);line-height:1.2}
+.cs-f-liberado small{font-size:.8rem;color:var(--aco)}
 .cs-f-fila{background:#FFF7E0;border:1.5px solid var(--dourado);border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.4;text-align:left}
 .cs-f-fila p{margin:4px 0}
 .cs-f-fila button{margin-left:8px;border:0;background:var(--grafite);color:#fff;border-radius:8px;padding:2px 10px;font-weight:700;cursor:pointer}
@@ -2005,6 +2059,14 @@ a.cs-btn-contorno{display:flex;align-items:center;justify-content:center;text-de
 .cs-pl-zap{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;background:#1FA855;color:#fff;font-weight:700;text-decoration:none;margin-bottom:12px}
 .cs-pl-det dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;background:#F6F5F3;border-radius:12px;padding:12px 14px;font-size:.9rem}
 .cs-pl-det dt{color:var(--aco)}.cs-pl-det dd{margin:0;font-weight:700;word-break:break-word}
+.cs-pl-props{margin-top:12px}
+.cs-pl-props h5{margin:0 0 8px;font-size:.85rem;color:var(--preto)}
+.cs-pl-props ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.cs-pl-props li{display:flex;align-items:center;gap:10px;background:#F6F5F3;border-radius:12px;padding:10px 12px}
+.cs-pl-prop-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:.85rem;word-break:break-word}
+.cs-pl-prop-txt small{font-size:.75rem;color:var(--aco)}
+.cs-pl-prop-pdf{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;background:var(--vermelho);color:#fff;font-weight:700;font-size:.85rem;text-decoration:none}
+.cs-pl-prop-sem{flex:none;font-size:.75rem;color:var(--aco)}
 .cs-f-perfil{background:#fff;border-radius:18px;padding:22px 18px;text-align:center;box-shadow:0 2px 10px rgba(35,31,32,.07)}
 .cs-f-perfil b{display:block;font-size:1.15rem;margin-bottom:6px}
 .cs-f-perfil p{color:var(--aco);margin:0 0 14px}

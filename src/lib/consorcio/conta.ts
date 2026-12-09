@@ -249,9 +249,17 @@ export function lanceDoBolso(credito: number, c: ConfigConsorcio): { fixoPct: nu
 /** Parcela ÷ 30: o "investimento por dia" da tabela. */
 export const porDia = (credito: number, c: ConfigConsorcio) => parcela(credito, c) / 30;
 
+/** Quanto do lance sai da própria carta: (crédito + taxas) × % embutido (09/12/2026). */
+export const valorEmbutido = (credito: number, pct: number, c: ConfigConsorcio) =>
+  totalComTaxas(credito, c) * (Math.max(0, pct) / 100);
+
+/** Crédito liberado para compra depois de tirar o embutido ofertado (09/12/2026, pedido do comercial). */
+export const creditoLiberado = (credito: number, pct: number, c: ConfigConsorcio) =>
+  credito - valorEmbutido(credito, pct, c);
+
 /** Quanto sobra para comprar o trator se usar o lance embutido máximo. */
 export const creditoComEmbutido = (credito: number, c: ConfigConsorcio) =>
-  credito - totalComTaxas(credito, c) * (c.lance_embutido_pct / 100);
+  creditoLiberado(credito, c.lance_embutido_pct, c);
 
 export const reais = (v: number, casas = 2) =>
   v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas });
