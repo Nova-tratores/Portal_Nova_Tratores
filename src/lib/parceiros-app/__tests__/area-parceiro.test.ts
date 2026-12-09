@@ -52,15 +52,19 @@ describe('área do parceiro (/parceiros)', () => {
   });
 
   it('NÃO importa nada do portal interno com poder total (service role, Omie, supabase)', () => {
-    // a área do parceiro só pode usar lib/parceiros-app e o envio de e-mail do portal
-    const PERMITIDOS = /^@\/lib\/parceiros-app\/|^@\/lib\/ajustes\/email$/;
+    // a área do parceiro só pode usar lib/parceiros-app, o envio de e-mail do portal e o catálogo de
+    // peças do portal (o mesmo do link público /carrinho/[token]: só código/nome, GET aberto, sem preço)
+    const PERMITIDOS = /^@\/lib\/parceiros-app\/|^@\/lib\/ajustes\/email$|^@\/components\/ppv\/CatalogoNovo$/;
     const ruins: string[] = [];
     for (const a of [...arquivos(APP), ...arquivos(LIB)]) {
       const t = readFileSync(a, 'utf8');
       for (const m of t.matchAll(/from\s+['"](@\/[^'"]+)['"]/g)) {
         if (!PERMITIDOS.test(m[1])) ruins.push(`${rel(a)} → ${m[1]}`);
       }
-      if (/supabaseAdmin|SUPABASE_SERVICE_ROLE|@supabase\/|OMIE_/.test(t)) ruins.push(`${rel(a)} → usa supabase/Omie`);
+      // exceção ÚNICA: lib/parceiros-app/arquivos.ts lê/grava no balde privado parceiros-midias
+      const storage = rel(a) === 'lib/parceiros-app/arquivos.ts';
+      if (/supabaseAdmin|@supabase\/|OMIE_/.test(t) || (!storage && /SUPABASE_SERVICE_ROLE/.test(t))) ruins.push(`${rel(a)} → usa supabase/Omie`);
+      if (storage && !/const BALDE = 'parceiros-midias'/.test(t)) ruins.push(`${rel(a)} → balde diferente de parceiros-midias`);
     }
     expect(ruins).toEqual([]);
   });

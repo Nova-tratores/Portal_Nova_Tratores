@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import SemPermissao from '@/components/SemPermissao';
+import MidiasNova from './MidiasNova';
 import { fetchAuth } from '@/lib/auth/client';
 import { ATENCAO, BOM, BORDA, FUNDO, MARCA, SUP2, T1, T2, Campo, EstiloNP, Quadradinho, bt, campoNP, cartaoNP, grade, ic } from '@/components/marketing/redes/np';
 
@@ -104,6 +105,8 @@ export default function PaginaParceiros() {
             onEditar={() => setForm({ cnpj: e.cnpj, razao_social: e.razao_social, nome_fantasia: e.nome_fantasia ?? '', segmento: e.segmento ?? 'outro', empresa_atendente: e.empresa_atendente, omie_codigo_cliente: e.omie_codigo_cliente ?? '', limite_usuarios: e.limite_usuarios, modulos: e.modulos, id: e.id } as typeof vazio)} />
         ))}
       </div>
+
+      <MidiasNova />
     </div>
   );
 }

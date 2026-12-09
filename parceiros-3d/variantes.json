@@ -1,0 +1,579 @@
+{
+ "_sobre": "Versões alternativas do 6075 (P1 e P2 separados). grupos = conjuntos inteiros que ocupam o mesmo lugar no trator (padrao = o que aparece no trator montado; as outras opções estão em place-p1.js com hide:true e posição, para trocar). dentroDe = o grupo só vale quando a opção indicada do outro grupo está escolhida. pecas = peças alternativas dentro de um conjunto (codigo = código da alternativa; codigoDe = código da peça que ela substitui; quando ref = alternativaDe, é outro código da mesma ref). marca null = o catálogo não diz; confirmado false = dedução. Gerado por work/variantes-gen.js; validar com work/variantes-check.js.",
+ "P1": {
+  "grupos": [
+   {
+    "id": "eixo-dianteiro",
+    "nome": "Eixo dianteiro 4x4",
+    "porque": "São eixos de fabricantes diferentes (Carraro, Mahindra e ZF): carcaça, diferencial, mangas, cubos e redutores de um não servem no outro, e até o cardan muda. Antes de vender, confira qual eixo o trator tem.",
+    "opcoes": [
+     {
+      "id": "carraro",
+      "rotulo": "Carraro, códigos Mahindra (figuras 6075G16 a G23)",
+      "marca": "Carraro",
+      "confirmado": true,
+      "padrao": true,
+      "evidencia": "Manual de Serviço Linha 6000, especificações (p. 5-6): \"EIXO DIANTEIRO - Fabricante e modelo: CARRARO DRIVETECH\"; seção \"Eixo Dianteiro 4WD CARRARO\" a partir da p. 448 (arruelas Belleville nos pinos, grupo de munhões, juntas duplas em U). As figuras G17 a G23 têm as mesmas peças, na mesma ordem, das figuras CR01 a CR06, que usam os números originais da Carraro (ex.: G17 = CR01: carcaça, respiro M10x1, arruela Belleville, pino D15x35, suporte do diferencial, parafuso M14x75, bucha centralizadora, bujão M24x1,5; G21 = CR05: junta universal dupla com os mesmos 8 itens). É o eixo montado no trator 3D. As mangas/cilindro (G18) e o pinhão (G19) estão nos grupos logo abaixo, que só valem com esta opção.",
+      "figuras": [
+       "87760c34-6d4c-427b-8a64-674d45932672",
+       "461049ec-81d9-450d-a40a-cf78394a4108",
+       "cb5253c1-dcec-48a6-a737-b1a115ebf458",
+       "8ea3d18c-d67c-4db1-bed3-30f7432112f4",
+       "7c16fc6d-0786-4b15-b605-7b72eb806d92",
+       "bf5eeeee-f1ff-4cf0-b232-a00c744092f0"
+      ]
+     },
+     {
+      "id": "carraro-cr",
+      "rotulo": "Carraro, códigos originais Carraro (figuras 6075CR01 a CR06)",
+      "marca": "Carraro",
+      "confirmado": true,
+      "evidencia": "É o mesmo eixo Carraro das figuras G17 a G23, mas com os números de peça da própria Carraro (5 a 6 dígitos: carcaça 411203, suporte do diferencial 128055, kit cubo 64699, junta universal dupla 148338, kit diferencial 566224) no lugar dos códigos Mahindra 0065147xx/0065148xxU1. Serve para cruzar o pedido com fornecedor Carraro. Manual de Serviço Linha 6000, especificações (p. 5-6): \"EIXO DIANTEIRO - Fabricante e modelo: CARRARO DRIVETECH\"; seção \"Eixo Dianteiro 4WD CARRARO\" a partir da p. 448 (arruelas Belleville nos pinos, grupo de munhões, juntas duplas em U).",
+      "figuras": [
+       "16dafc0f-7c16-493f-a30b-b2daf188c7df",
+       "94176b8d-1de9-43de-8e66-e564a3d86f1c",
+       "fcf1e3e6-05f1-4ffe-acf2-6408451ae0c7",
+       "c8c1dbea-c6e6-422d-a8bf-51155dbf9345",
+       "ea15a962-4f88-47c5-a50d-1c82fc9609ec",
+       "69c10444-e37d-4b99-8f9e-2e495f762323"
+      ]
+     },
+     {
+      "id": "mahindra",
+      "rotulo": "Mahindra (figuras 6075FA01 a FA05)",
+      "marca": "Mahindra",
+      "confirmado": true,
+      "evidencia": "Bate com a seção \"Eixo Dianteiro 4WD MAHINDRA\" do Manual de Serviço Linha 6000 (p. 416 a 447): carcaça de entrada com o diferencial (p. 430) = figura 006516764U91; diferencial com pinhões de 10 dentes, planetárias de 16 dentes e coroa de 40 dentes (p. 429) = FA03 refs 10, 11 e 21; planetária presa por 16 parafusos Allen M10x1,5x30 e espaçador de travamento 5,4 (p. 426) = FA05 refs 1 e 12; haste da junta dupla (DUJ) = figura 006516527U91 (códigos 6075FA04xx); blocos de apoio dianteiro e traseiro com bucha e vedação (p. 427) = FA02. Atenção: o cilindro de direção da FA01 (ref 2, 007212120C91) vem com o nome \"Cilindro de Direção Carraro P2\" no catálogo.",
+      "figuras": [
+       "e5ccac9d-5eb7-4172-8807-d8e158c93f39",
+       "af957023-71b7-4027-b34c-89b7a4aa8daf",
+       "11c9a744-8225-41e2-82b0-69dbdc1e8374",
+       "86b03530-6ac2-47e3-9d32-68c0c0fd6423",
+       "07f37190-c1e5-4f8d-a324-236d825e9dc8",
+       "257849eb-abc3-4224-bfa3-9cecf384b13c",
+       "449bc626-da4c-4058-874a-93a55c95bac8"
+      ]
+     },
+     {
+      "id": "zf",
+      "rotulo": "ZF (figuras FIG83 a FIG91, FIG19, FIG34, ZFARTC, ZFCP, ZFREDT)",
+      "marca": "ZF",
+      "confirmado": true,
+      "evidencia": "Códigos de figura ZFARTC, ZFCP e ZFREDT e peças com a numeração da ZF (4475 xxx xxx, 0501 xxx xxx, 0750 xxx xxx, 0730 xxx xxx). O eixo propulsor 6075G86 traz \"Eixo Cardan para Eixo ZF Mstar\" (A3) e \"Luva do Cardan para Eixo ZF Mstar\" (A6) só para esta versão, e o catálogo do P2 chama o eixo de \"EIXO 4x4 ZF\" (6075P225006). Coroa e pinhão Z=31/13 (ZFCP ref 10).",
+      "figuras": [
+       "b9fa8a0a-8815-45db-921c-2566e36152e6",
+       "709339b7-89db-4761-a507-f47a3a00b72d",
+       "27bf4960-6ae4-4b4b-b4e0-3badc74b5946",
+       "33785e10-8ffe-42a5-a747-b46f4ad640d8",
+       "0280514f-d9f1-43cd-a03b-a54f6b3bea84",
+       "31165863-43b0-4468-b56f-8c92fe7b7e0e",
+       "ca0b86a9-f3e8-4617-9c79-0c941f32b317",
+       "77ad0194-7c02-4ef3-9c71-d657d9d0d166",
+       "67203d91-83ca-4b94-bc75-9e47f7b4a4bc",
+       "97963b39-7f47-42ab-a290-f910e59bcbf4",
+       "4fce5a23-97dc-46e1-9f4c-acfc971c0d58"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "mangas-cilindro-carraro",
+    "nome": "Mangas e cilindro de direção do eixo Carraro",
+    "dentroDe": {
+     "grupo": "eixo-dianteiro",
+     "opcao": "carraro"
+    },
+    "porque": "A versão 2022 troca o braço, a junta e o tirante da direção (006514813U91 a 006514816U1) pelas ligações da ponteira 007607687C91 e usa outro cilindro (007206015C91 ou 007212120C91 \"Carraro P2\" no lugar do 006514826U91): cilindro e ponteiras de uma não servem na outra.",
+    "opcoes": [
+     {
+      "id": "g18",
+      "rotulo": "Versão anterior (6075G18)",
+      "marca": "Carraro",
+      "confirmado": true,
+      "padrao": true,
+      "evidencia": "Figura 6075G18 do catálogo P1: carcaças das articulações, pinos mestres e buchas 0065148xxU1 da família do eixo Carraro (mesma série de códigos da G17 a G23), cilindro 006514826U91 com braço de direção 006514813U91, junta esférica 006514814U1 e tirante 006514816U1.",
+      "figuras": [
+       "013f3f60-8d91-414f-b058-7ac010b2d63f"
+      ]
+     },
+     {
+      "id": "2022",
+      "rotulo": "Versão 2022 (desenho 6060 4WD GROUP80)",
+      "marca": "Carraro",
+      "confirmado": true,
+      "evidencia": "Título da figura: \"Carcaça de articulação e cilindro de direção 2022\" (código 6060 4WD(YHBDBF)-GROUP80). Mesmas carcaças, pinos e buchas da G18 (006514806U1 a 006514830U1), mas ref 8 = ligações da ponteira 007607687C91 e ref 20 = cilindro 007206015C91 ou 007212120C91 \"Cilindro de Direção Carraro P2\".",
+      "figuras": [
+       "31c21790-97a0-49a5-aeec-d5cf94c4f8db"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "pinhao-carraro",
+    "nome": "Pinhão do eixo Carraro (duas figuras)",
+    "dentroDe": {
+     "grupo": "eixo-dianteiro",
+     "opcao": "carraro"
+    },
+    "porque": "As duas figuras têm as mesmas peças e códigos (refs 2 a 8); a segunda traz no título o código do conjunto do pinhão 006514831U91 (z13/37), útil para pedir o pinhão completo.",
+    "opcoes": [
+     {
+      "id": "g19",
+      "rotulo": "6075G19 (rolamentos e calços do pinhão)",
+      "marca": "Carraro",
+      "confirmado": true,
+      "padrao": true,
+      "evidencia": "Figura 6075G19 do catálogo P1, peças 006514832U1 a 006514850U1 (família de códigos do eixo Carraro G17 a G23; equivale à CR03 da Carraro).",
+      "figuras": [
+       "d97f587b-df3e-4fbf-a807-7c4763ee935e"
+      ]
+     },
+     {
+      "id": "z13-37",
+      "rotulo": "Conjunto 006514831U91 (pinhão z13/37)",
+      "marca": "Carraro",
+      "confirmado": true,
+      "evidencia": "Figura \"Engrenagem cônica pinhão z13/37\" (código 006514831U91): refs 2 a 8 com os mesmos códigos da G19.",
+      "figuras": [
+       "79072984-77e2-4965-b2e5-210816e8f15f"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "radiador",
+    "nome": "Radiador",
+    "porque": "Radiador importado e nacional têm mangueiras, suportes, tanque de expansão e tampa diferentes: a peça de um não serve no outro. Confira qual está no trator antes de vender.",
+    "opcoes": [
+     {
+      "id": "importado-g14",
+      "rotulo": "Importado (6075G14)",
+      "marca": null,
+      "confirmado": false,
+      "padrao": true,
+      "evidencia": "Título \"Conj. Radiador Importado\"; mangueiras de entrada e saída marcadas \"IMPORTADO\" (A8 006023200C1, A9 006023201C1); códigos Mahindra 0060xxxxC1. O catálogo não diz quem fabrica o radiador.",
+      "figuras": [
+       "b2c10e3c-3de1-4785-8643-c65e9a0e5da2"
+      ]
+     },
+     {
+      "id": "nacional",
+      "rotulo": "Nacional (FIG_13R)",
+      "marca": null,
+      "confirmado": false,
+      "evidencia": "Título \"Conj. Radiador Nacional\"; conjunto do radiador 008016343U91 (A14), radiador sem código próprio (A8 \"MT0001\"), peças \"MSTAR P2\" (A2, A17, A21, A25). Várias peças têm o sufixo \"-BANCO\" (tampa A1, proteções A3 e A21, torneira de dreno A15), o que pode indicar o fabricante (Banco), mas o catálogo não confirma.",
+      "figuras": [
+       "d122f45e-6923-4ebd-9af1-903cc2f6fd86"
+      ]
+     },
+     {
+      "id": "mstar-importado",
+      "rotulo": "Radiador Mstar importado, só o radiador (006014015C91)",
+      "marca": null,
+      "confirmado": false,
+      "evidencia": "Mesma estrutura 006023691C1I, tampa E006008221F1, batente 006023692C1 e bujão 006001122R1 do radiador importado 6075G14: é o radiador da versão importada vendido sozinho.",
+      "figuras": [
+       "7e4c5af5-8e83-4204-947a-9b6d71dc37f4"
+      ]
+     },
+     {
+      "id": "importado-6065",
+      "rotulo": "Importado, desenho do 6065 (6065MT13)",
+      "marca": null,
+      "confirmado": false,
+      "evidencia": "Mesmas mangueiras \"IMPORTADO\" (006023200C1, 006023201C1) e suporte superior 006020596C1 do 6075G14, mas tanque de expansão 008015644U91 \"IMPORTADO\", suportes do radiador 008011285U1/008011286U1 e ventilador 006020909D1; código de figura do 6065.",
+      "figuras": [
+       "9fa9217e-f9da-4584-8050-35a2b7a49695"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "terceiro-ponto",
+    "nome": "Articulações do 3º ponto (engate de 3 pontos)",
+    "porque": "Importado e nacional usam braços, estabilizadores, suportes e pinos com códigos e formas diferentes: não misture peças das duas versões.",
+    "opcoes": [
+     {
+      "id": "importado",
+      "rotulo": "Importado (6075G75)",
+      "marca": null,
+      "confirmado": false,
+      "padrao": true,
+      "evidencia": "Título \"Articulações do Terceiro Ponto IMPORTADO\"; peças com códigos Mahindra 0072xxxxC (ligação superior 007200390D91, ligações inferiores 007206150C11/007206152C11, pinos CAT 1 e CAT 2). O catálogo não diz o fabricante.",
+      "figuras": [
+       "1d9a9b02-f481-4f11-82d1-81e25e6a20bc"
+      ]
+     },
+     {
+      "id": "nacional",
+      "rotulo": "Nacional (HID_6075NAC)",
+      "marca": null,
+      "confirmado": false,
+      "evidencia": "Título \"Articulações do Terceiro Ponto NACIONAL\"; peças com códigos nacionais EL/FM/CP (terceiro ponto FM0807502052-0, braços inferiores EL0609503578, estabilizador EL0609503577). Só o parafuso M18 007208966C1 é igual ao do importado. O catálogo não diz o fabricante.",
+      "figuras": [
+       "fb258145-f346-4486-98a8-3291df4e251d"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "tanque",
+    "nome": "Tanque de combustível",
+    "porque": "O tanque do P2 (6065SM18) é outro: comprido, com suportes, coxins e proteções próprios. Suporte e coxim de um não servem no outro.",
+    "opcoes": [
+     {
+      "id": "g90",
+      "rotulo": "6075G90",
+      "marca": null,
+      "confirmado": false,
+      "padrao": true,
+      "evidencia": "Figura 6075G90 do catálogo P1 (tanque 007515824C91, A11; a mesma lista traz o tanque H07655535U91 em A17, ver peças alternativas).",
+      "figuras": [
+       "4776d672-38a9-467a-b653-a2913015ec59"
+      ]
+     },
+     {
+      "id": "p2",
+      "rotulo": "Tanque do P2 (6065SM18)",
+      "marca": null,
+      "confirmado": false,
+      "evidencia": "Título \"Tanque de combustível P2\" (código 6065SM18), tanque H07655535U91 (A7) com suportes 007655xxxU91; a figura está no catálogo do P1.",
+      "figuras": [
+       "cc9f5fe2-784b-46a2-a8ee-63172d989191"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "pesos-dianteiros",
+    "nome": "Pesos dianteiros",
+    "porque": "São os mesmos pesos de 27 kg e o mesmo suporte fundido, mas a figura 6075_SD usa os códigos nacionais (EL…/CP…) e traz também o peso de roda traseira de 37 kg: na hora de pedir, o código muda.",
+    "opcoes": [
+     {
+      "id": "g24",
+      "rotulo": "6075G24 (códigos Mahindra)",
+      "marca": null,
+      "confirmado": false,
+      "padrao": true,
+      "evidencia": "Figura 6075G24: peso 007900001D1, suportes 008006010U1/008006011U1.",
+      "figuras": [
+       "e1de32ba-e62b-44a8-a318-d1b2d2afd39c"
+      ]
+     },
+     {
+      "id": "sd",
+      "rotulo": "6075_SD (códigos nacionais)",
+      "marca": null,
+      "confirmado": false,
+      "evidencia": "Figura 6075_SD: \"PESO DIANTEIRO 27 KG MSTAR 007900001D1\" = EL0604003414, chapas EL0609503504/505 = 008006011U1/008006010U1; inclui \"PESO RODA TRAS. 37 KG MSTAR\" EL0604003415.",
+      "figuras": [
+       "fe090a3f-610c-45d6-ba06-7105b2f06ef6"
+      ]
+     }
+    ]
+   }
+  ],
+  "pecas": [
+   {
+    "conj": "1a0c83bf-f8ed-4aa1-b590-bb7e0ad752b4",
+    "ref": "A16",
+    "alternativaDe": "A10",
+    "versao": "Outro código do coletor de admissão (006100009C1); o A10 é o \"Coletor de admissão MSTAR PL-II\" 006024086C1. Antigo × novo: o catálogo não diz qual é o mais novo.",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A figura 6075G03 lista os dois coletores; o 006100009C1 é o coletor do conjunto 006051336C91 \"Conjunto coletor de admissão MSTAR PL-II\" (figura e6638880, ref 13). Os dois não se montam juntos.",
+    "codigo": "006100009C1",
+    "codigoDe": "006024086C1"
+   },
+   {
+    "conj": "582a101b-4e54-47b9-97b8-0f5b0aa6e084",
+    "ref": "A14",
+    "alternativaDe": "A1",
+    "versao": "Chapa trava (placa de bloqueio) de outra configuração: 006510635U1 no lugar da 006510634U1",
+    "marca": null,
+    "confirmado": true,
+    "evidencia": "Manual de Serviço Linha 6000, p. 264: \"3 configurações diferentes de placas de bloqueio são fornecidas no modelo\". A1 e A14 têm o mesmo nome \"Chapa trava (20 graus pré-carga do eixo traseiro)\"; usa-se uma só.",
+    "codigo": "006510635U1",
+    "codigoDe": "006510634U1"
+   },
+   {
+    "conj": "582a101b-4e54-47b9-97b8-0f5b0aa6e084",
+    "ref": "A20",
+    "alternativaDe": "A1",
+    "versao": "Chapa trava (placa de bloqueio) de outra configuração: 006510649U1",
+    "marca": null,
+    "confirmado": true,
+    "evidencia": "Manual de Serviço Linha 6000, p. 264 (3 configurações de placa de bloqueio). A20 \"Chapa trava pré-carga do eixo traseiro\"; usa-se uma só.",
+    "codigo": "006510649U1",
+    "codigoDe": "006510634U1"
+   },
+   {
+    "conj": "582a101b-4e54-47b9-97b8-0f5b0aa6e084",
+    "ref": "A28",
+    "alternativaDe": "A23",
+    "versao": "Outro código do retentor do porta planetárias (006512114U1 × 006509704U1)",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A figura 6075G55 lista dois \"Retentor do porta planetárias\" com códigos diferentes para o mesmo lugar (item 21 do desenho, retentor do transporte do eixo). O catálogo do P2 repete o par (MSTNRAC0001 refs 4 e 7).",
+    "codigo": "006512114U1",
+    "codigoDe": "006509704U1"
+   },
+   {
+    "conj": "da84d4b9-49b4-40f8-b121-ed6bc176d603",
+    "ref": "A3",
+    "alternativaDe": "A4",
+    "versao": "Eixo cardan da versão com eixo dianteiro ZF (\"para Eixo ZF Mstar\")",
+    "marca": "ZF",
+    "confirmado": true,
+    "evidencia": "Nome no catálogo 6075G86: \"Eixo Cardan para Eixo ZF Mstar\" (EL0602503239). ZF é a marca do eixo dianteiro dessa versão; o mesmo código é o cardan do P2 (MSE2TNPSA0001 ref 1).",
+    "codigo": "EL0602503239",
+    "codigoDe": "007610594C1"
+   },
+   {
+    "conj": "da84d4b9-49b4-40f8-b121-ed6bc176d603",
+    "ref": "A6",
+    "alternativaDe": "A13",
+    "versao": "Luva do cardan da versão com eixo dianteiro ZF (\"para Eixo ZF Mstar\")",
+    "marca": "ZF",
+    "confirmado": true,
+    "evidencia": "Nome no catálogo 6075G86: \"Luva do Cardan para Eixo ZF Mstar\" (EL0606003539); o mesmo código está no P2 (MSE2TNPSA0001 ref 4).",
+    "codigo": "EL0606003539",
+    "codigoDe": "007600630D1"
+   },
+   {
+    "conj": "da84d4b9-49b4-40f8-b121-ed6bc176d603",
+    "ref": "A19",
+    "alternativaDe": "A4",
+    "versao": "Outro código de eixo cardan (006520780U01), provável versão de outro eixo dianteiro",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A figura 6075G86 tem três \"Eixo Cardan\" (A4 007610594C1, A19 006520780U01 e A3 da versão ZF). O 006520780U01 e a luva 006520781U01 (A16) são da mesma série 0065207xxU01 do \"Eixo de Saída\" 006520782U01 da caixa de transferência (6075G58 A11), o que sugere um conjunto de outra versão; o catálogo não diz qual. No 3D o A19 aparece como eixo curto (posição suposta).",
+    "codigo": "006520780U01",
+    "codigoDe": "007610594C1"
+   },
+   {
+    "conj": "da84d4b9-49b4-40f8-b121-ed6bc176d603",
+    "ref": "A16",
+    "alternativaDe": "A13",
+    "versao": "Outro código de luva do cardan (006520781U01), provável versão de outro eixo dianteiro",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "Dois \"Luva do Cardan\" além da luva ZF: A13 007600630D1 e A16 006520781U01, da mesma série do cardan A19 e do eixo de saída 006520782U01 (6075G58 A11).",
+    "codigo": "006520781U01",
+    "codigoDe": "007600630D1"
+   },
+   {
+    "conj": "37294fb0-1460-4a8a-a94e-7c5c32d93e92",
+    "ref": "A11",
+    "alternativaDe": "A14",
+    "versao": "Outro eixo de saída da caixa de descida 4x4 (006520782U01 × 006512604U1)",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A figura 6075G58 lista \"Eixo de Saída\" 006520782U01 e \"Eixo de saída (4X4)\" 006512604U1, mas o desenho mostra um só eixo de saída. O 006520782U01 é da mesma série do cardan e da luva 0065207xxU01 do 6075G86.",
+    "codigo": "006520782U01",
+    "codigoDe": "006512604U1"
+   },
+   {
+    "conj": "70c6794f-449d-41d5-905d-d1dc5073c850",
+    "ref": "A12",
+    "alternativaDe": "A4",
+    "versao": "Outro código do eixo de transmissão grande (006512652U1 \"Acionamento do eixo\" × 006512656U1 \"Eixo de transmissão oco\")",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A figura 6075G42 traz dois códigos de eixo grande e o desenho mostra um só (item 7); não dá para saber pelo catálogo se é outra versão ou outro nome da mesma peça.",
+    "codigo": "006512652U1",
+    "codigoDe": "006512656U1"
+   },
+   {
+    "conj": "4776d672-38a9-467a-b653-a2913015ec59",
+    "ref": "A17",
+    "alternativaDe": "A11",
+    "versao": "Tanque do P2 (H07655535U91) no lugar do tanque 007515824C91",
+    "marca": null,
+    "confirmado": true,
+    "evidencia": "O H07655535U91 é o tanque da figura \"Tanque de combustível P2\" (6065SM18, ref A7). Na lista do 6075G90 os dois aparecem como \"Tanque de combustível\".",
+    "codigo": "H07655535U91",
+    "codigoDe": "007515824C91"
+   },
+   {
+    "conj": "31c21790-97a0-49a5-aeec-d5cf94c4f8db",
+    "ref": "20",
+    "codigo": "007212120C91",
+    "alternativaDe": "20",
+    "versao": "Cilindro de direção \"Carraro P2\" (007212120C91) no lugar do 007206015C91",
+    "marca": "Carraro",
+    "confirmado": true,
+    "evidencia": "A ref 20 da figura 2022 tem dois códigos: 007206015C91 \"Cilindro de direção\" e 007212120C91 \"Cilindro de Direção Carraro P2\". O mesmo 007212120C91 aparece na FA01 (ref 2).",
+    "codigoDe": "007206015C91"
+   },
+   {
+    "conj": "cc9f5fe2-784b-46a2-a8ee-63172d989191",
+    "ref": "A27",
+    "alternativaDe": "A10",
+    "versao": "Outro código da proteção intermediária do tanque (007636395U91 × E007515899C91)",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "Mesmo nome com dois códigos na figura 6065SM18; o catálogo do P2 repete o par (MSE6SMFSB0001 refs 2 e 9). Não diz qual é a versão nova.",
+    "codigo": "007636395U91",
+    "codigoDe": "E007515899C91"
+   }
+  ]
+ },
+ "P2": {
+  "grupos": [
+   {
+    "id": "eixo-dianteiro",
+    "nome": "Eixo dianteiro 4x4 (ZF)",
+    "porque": "O P2 usa eixo dianteiro ZF (\"EIXO 4x4 ZF\", 6075P225006), diferente do P1 (Carraro ou Mahindra): peças de eixo e o cardan \"para Eixo ZF Mstar\" têm que ser os da versão ZF.",
+    "opcoes": [
+     {
+      "id": "zf",
+      "rotulo": "ZF (eixo 6075P225006 e cardan para eixo ZF)",
+      "marca": "ZF",
+      "confirmado": true,
+      "padrao": true,
+      "evidencia": "Catálogo P2: figura MSE2TNFAA0001 \"Carcaça Eixo Dianteiro\", ref 1 = 6075P225006 \"EIXO 4x4 ZF\"; figura MSE2TNPSA0001 (eixo propulsor) com \"Eixo Cardan para Eixo ZF Mstar\" (EL0602503239) e \"Luva do Cardan para Eixo ZF Mstar\" (EL0606003539). O catálogo do P2 não traz as peças internas do eixo; as do eixo ZF estão nas figuras ZF do P1 (FIG83 a FIG91, ZFCP, ZFREDT, ZFARTC), sem confirmação de que é o mesmo modelo.",
+      "figuras": [
+       "78d878f2-71e5-4b85-bdf3-869ab066ef17",
+       "95f3467d-ad7f-463c-bbe0-24a733350da0"
+      ]
+     }
+    ]
+   }
+  ],
+  "pecas": [
+   {
+    "conj": "74b657ce-7e79-4d85-a167-3d79cb19792f",
+    "ref": "18",
+    "codigo": "006510635U1",
+    "alternativaDe": "18",
+    "versao": "Chapa trava (placa de bloqueio) de outra configuração: 006510635U1",
+    "marca": null,
+    "confirmado": true,
+    "evidencia": "Manual de Serviço Linha 6000, p. 264: \"3 configurações diferentes de placas de bloqueio são fornecidas no modelo\". A ref 18 tem três códigos (006510634U1, 006510635U1, 006510649U1); usa-se uma só.",
+    "codigoDe": "006510634U1"
+   },
+   {
+    "conj": "74b657ce-7e79-4d85-a167-3d79cb19792f",
+    "ref": "18",
+    "codigo": "006510649U1",
+    "alternativaDe": "18",
+    "versao": "Chapa trava (placa de bloqueio) de outra configuração: 006510649U1",
+    "marca": null,
+    "confirmado": true,
+    "evidencia": "Manual de Serviço Linha 6000, p. 264 (3 configurações de placa de bloqueio). Código 006510649U1 \"Chapa trava pré-carga do eixo traseiro\" na ref 18.",
+    "codigoDe": "006510634U1"
+   },
+   {
+    "conj": "74b657ce-7e79-4d85-a167-3d79cb19792f",
+    "ref": "4",
+    "alternativaDe": "7",
+    "versao": "Outro código do retentor do porta planetárias (006512114U1 × 006509704U1)",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "Mesmo nome \"Retentor do porta planetárias\" com dois códigos; no P1 (6075G55) o 006512114U1 está anotado como outra versão do retentor do transporte do eixo.",
+    "codigo": "006512114U1",
+    "codigoDe": "006509704U1"
+   },
+   {
+    "conj": "c316ce3f-dcd5-4e28-b265-1e4e9f1c2ee1",
+    "ref": "3",
+    "codigo": "6075P225026",
+    "alternativaDe": "3",
+    "versao": "Pino do terceiro ponto categoria 2 (CAT-2) no lugar do CAT 1",
+    "marca": null,
+    "confirmado": true,
+    "evidencia": "A ref 3 tem dois códigos: 007205899C11 \"Pino do Terceiro Ponto CAT 1\" e 6075P225026 \"Pino do Terceiro Ponto CAT-2\" (muda conforme a categoria do implemento).",
+    "codigoDe": "007205899C11"
+   },
+   {
+    "conj": "c8a8feb7-4c14-4f8d-9cf5-103cceca2b76",
+    "ref": "3",
+    "codigo": "EL0751003671",
+    "alternativaDe": "3",
+    "versao": "Escape estreito: \"Tubo final do escape estreito\" (EL0751003671)",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A ref 3 tem 008011915U11 \"Prisioneiro MSTAR- ELLIPTICAL\" e EL0751003671 \"TUDO FINAL DO ESCAPE ESTREITO\": parece a versão de escape estreito (nacional, código EL) × elíptico MSTAR, mas os nomes não são da mesma peça; conferir.",
+    "codigoDe": "008011915U11"
+   },
+   {
+    "conj": "c8a8feb7-4c14-4f8d-9cf5-103cceca2b76",
+    "ref": "8",
+    "codigo": "EL0751003670",
+    "alternativaDe": "8",
+    "versao": "Escape estreito: \"Tubo descida escape estreito\" (EL0751003670) no lugar do tubo com proteção MSTAR",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A ref 8 tem 008012345U91 \"Tubo do escapamento com proteção (MSTAR)\" e EL0751003670 \"TUDO DESCIDA ESCAPE ESTREITO\".",
+    "codigoDe": "008012345U91"
+   },
+   {
+    "conj": "f11e8293-e837-45b4-b2e9-d28eea9244f4",
+    "ref": "2",
+    "codigo": "EL0607003465",
+    "alternativaDe": "2",
+    "versao": "Redutor da mangueira 50-40 MSTAR (código nacional EL) no lugar do 50-37",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A ref 2 tem 007205726C1 \"Redutor da Mangueira 50-37\" e EL0607003465 \"REDUTOR DA MANGUEIRA 50-40 MSTAR\": medidas diferentes, não se trocam sem conferir a mangueira.",
+    "codigoDe": "007205726C1"
+   },
+   {
+    "conj": "f11e8293-e837-45b4-b2e9-d28eea9244f4",
+    "ref": "4",
+    "codigo": "EL0757503748",
+    "alternativaDe": "4",
+    "versao": "Tubo de sucção para bomba \"P2\" (código nacional EL)",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A ref 4 tem 007206246C91 \"Tubo do Filtro Hidráulico para Bomba\" e EL0757503748 \"TUBO MONT. SUCCAO PARA BOMBA P2\".",
+    "codigoDe": "007206246C91"
+   },
+   {
+    "conj": "e042794c-8b2e-4bdd-a597-fdf83b392df1",
+    "ref": "6",
+    "codigo": "008019065U01",
+    "alternativaDe": "6",
+    "versao": "Tubo do filtro de ar \"para o motor\" no lugar do \"para o turbocompressor\"",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A ref 6 tem 008019063U01 \"Filtro de ar do tubo para o turbocompressor\" e 008019065U01 \"Filtro de ar do tubo para o motor\"; o catálogo não diz em qual configuração vai cada um.",
+    "codigoDe": "008019063U01"
+   },
+   {
+    "conj": "e042794c-8b2e-4bdd-a597-fdf83b392df1",
+    "ref": "8",
+    "codigo": "008019069U91",
+    "alternativaDe": "8",
+    "versao": "Mangueira \"entrada do motor\" no lugar da \"entrada TC (turbo)\"",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "A ref 8 tem 008017265U91 \"Conjunto de mangueira, entrada TC trem 4\" e 008019069U91 \"Conjunto de mangueira, entrada do motor\".",
+    "codigoDe": "008017265U91"
+   },
+   {
+    "conj": "7d72ecf7-12c6-4175-baeb-ce7459ae0992",
+    "ref": "2",
+    "alternativaDe": "1",
+    "versao": "Mesmo bloco com código nacional (6075P225116 × 006023100C91)",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "Refs 1 e 2 têm o mesmo nome \"Conjunto bloco ELS 4CIL (96X132) MSTAR PL-II\" com códigos diferentes; o 6075P225… é a série de códigos nacionais do P2.",
+    "codigo": "6075P225116",
+    "codigoDe": "006023100C91"
+   },
+   {
+    "conj": "4c0557c2-c03f-43b9-8c2e-90abb848a823",
+    "ref": "9",
+    "alternativaDe": "2",
+    "versao": "Outro código da proteção intermediária do tanque (E007515899C91 × 007636395U91)",
+    "marca": null,
+    "confirmado": false,
+    "evidencia": "Mesmo nome com dois códigos na figura MSE6SMFSB0001; o catálogo não diz qual é a versão nova.",
+    "codigo": "E007515899C91",
+    "codigoDe": "007636395U91"
+   }
+  ]
+ }
+}

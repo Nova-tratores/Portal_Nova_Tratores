@@ -38,7 +38,11 @@ interface Familia { nome: string; marca: string; tipo: string | null; image_url:
 // Mascote do assistente (mecânico Nova Tratores). Se não existir no storage, cai no ícone.
 
 // Quando embutido no fluxo de adicionar peças, recebe onSelecionarPeca; senão, copia o código.
-export default function CatalogoNovo({ onSelecionarPeca, userName, modeloInicialSlug, travado }: { onSelecionarPeca?: (p: { code: string; name: string }) => void; userName?: string; modeloInicialSlug?: string; travado?: boolean }) {
+// Portal de Parceiros (08/12/2026): soMarca filtra marcas/modelos (ex.: "mahindra"), semEdicao tira o
+// editor de bolinhas e rotuloAdicionar troca o texto do botão. Sem eles, nada muda para o PPV/orçamento.
+export default function CatalogoNovo({ onSelecionarPeca, userName, modeloInicialSlug, travado, soMarca, semEdicao, rotuloAdicionar }: { onSelecionarPeca?: (p: { code: string; name: string }) => void; userName?: string; modeloInicialSlug?: string; travado?: boolean; soMarca?: string; semEdicao?: boolean; rotuloAdicionar?: string }) {
+  const rotuloAdd = rotuloAdicionar ?? (onSelecionarPeca ? "Adicionar ao lançamento" : "Adicionar ao carrinho");
+  const daMarca = (nome: string | null | undefined) => !soMarca || new RegExp(soMarca, "i").test(nome || "");
   const isMobile = useIsMobile();
   const [modelos, setModelos] = useState<Modelo[]>([]);
   const [marcas, setMarcas] = useState<Marca[]>([]);
@@ -72,7 +76,7 @@ export default function CatalogoNovo({ onSelecionarPeca, userName, modeloInicial
   const imgBoxRef = useRef<HTMLDivElement | null>(null);
   const marcaAtual = modeloSel?.marca || marcaSel?.nome || "";
   // Link público (travado) não edita: a rota das bolinhas exige login.
-  const podeEditar = !travado && /ventura/i.test(marcaAtual);
+  const podeEditar = !travado && !semEdicao && /ventura/i.test(marcaAtual);
   // Deep-link do catálogo (só standalone, não no drawer): a URL reflete a navegação.
   const urlInicialRef = useRef(typeof window !== "undefined" ? window.location.search : "");
   const [urlPronto, setUrlPronto] = useState(!!onSelecionarPeca); // embutido não sincroniza
@@ -502,15 +506,16 @@ export default function CatalogoNovo({ onSelecionarPeca, userName, modeloInicial
 
   useEffect(() => {
     fetch("/api/catalogo?acao=modelos").then((r) => r.json()).then((d) => {
-      const lista: Modelo[] = Array.isArray(d) ? d : [];
+      const lista: Modelo[] = (Array.isArray(d) ? d : []).filter((m: Modelo) => daMarca(m.marca));
       setModelos(lista);
     }).catch(() => {});
     fetch("/api/catalogo?acao=marcas").then((r) => r.json()).then((d) => {
-      const lista: Marca[] = Array.isArray(d) ? d : [];
+      const lista: Marca[] = (Array.isArray(d) ? d : []).filter((m: Marca) => daMarca(m.nome));
       setMarcas(lista);
       if (lista.length === 1) setMarcaSel(lista[0]); // uma marca só → entra direto
     }).catch(() => {});
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- daMarca só depende de soMarca, que é fixo na tela
+  }, [soMarca]);
 
   // Modelos irmãos ficam lado a lado: agrupa pela "família" (o texto antes do número —
   // ACCURA, STRONGER, GRAIN MAX…) e dentro dela ordena pelo número (1200 < 1600 < 12000).
@@ -1001,7 +1006,7 @@ export default function CatalogoNovo({ onSelecionarPeca, userName, modeloInicial
                       )}
                     </div>
                     <span style={{ width: 70, textAlign: "right", fontSize: 15, fontWeight: 600, color: "#334155", whiteSpace: "nowrap" }}>{p.qtd} {p.unit}</span>
-                    <button className="cat-add" onClick={() => addPeca({ code: p.code, name: p.name })} title={onSelecionarPeca ? "Adicionar ao lançamento" : "Adicionar ao carrinho"}
+                    <button className="cat-add" onClick={() => addPeca({ code: p.code, name: p.name })} title={rotuloAdd}
                       style={{ border: "none", background: "#EA580C", color: "#fff", borderRadius: 8, width: 38, height: 38, fontSize: 15, cursor: "pointer", flexShrink: 0 }}><i className="fas fa-plus" /></button>
                   </div>
                 ))}
@@ -1409,7 +1414,7 @@ export default function CatalogoNovo({ onSelecionarPeca, userName, modeloInicial
 
                   <button className="cat-add" onClick={() => { addPeca({ code: pecaTira.code, name: pecaTira.name }, qtdSel); setPecaSel(null); }}
                     style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 22px", border: "none", borderRadius: 10, background: "#EA580C", color: "#fff", fontSize: 16, fontWeight: 400, cursor: "pointer" }}>
-                    <i className="fas fa-plus" /> {onSelecionarPeca ? "Adicionar ao lançamento" : "Adicionar ao carrinho"}
+                    <i className="fas fa-plus" /> {rotuloAdd}
                   </button>
                   <button onClick={() => { setPecaSel(null); setRefHover(null); }} title="Fechar"
                     style={{ width: 32, height: 32, border: "none", background: "#fee2e2", color: "#b91c1c", borderRadius: 8, cursor: "pointer" }}><i className="fas fa-times" /></button>
@@ -1460,7 +1465,7 @@ export default function CatalogoNovo({ onSelecionarPeca, userName, modeloInicial
                       </span>
                       <span style={{ flex: 1, minWidth: 0, fontSize: isMobile ? 14.5 : 16.5, paddingRight: 8, color: "#0f172a", lineHeight: 1.35, fontWeight: 400, overflowWrap: "anywhere" }}>{p.name}</span>
                       <span style={{ width: 56, fontSize: 15, color: "#64748b" }}>{p.qtd} {p.unit}</span>
-                      <button className="cat-add" onClick={(e) => { e.stopPropagation(); addPeca({ code: p.code, name: p.name }); }} title={onSelecionarPeca ? "Adicionar ao lançamento" : "Adicionar ao carrinho"} style={{ width: 36, height: 36, border: "none", background: "#EA580C", color: "#fff", borderRadius: 8, cursor: "pointer", flexShrink: 0, fontSize: 14 }}><i className="fas fa-plus" /></button>
+                      <button className="cat-add" onClick={(e) => { e.stopPropagation(); addPeca({ code: p.code, name: p.name }); }} title={rotuloAdd} style={{ width: 36, height: 36, border: "none", background: "#EA580C", color: "#fff", borderRadius: 8, cursor: "pointer", flexShrink: 0, fontSize: 14 }}><i className="fas fa-plus" /></button>
                     </div>
                   );
                 })}
@@ -1772,7 +1777,7 @@ export default function CatalogoNovo({ onSelecionarPeca, userName, modeloInicial
               ) : null}
               <button className="cat-add" onClick={() => addPeca({ code: fsPeca.code, name: fsPeca.name })}
                 style={{ display: "flex", alignItems: "center", gap: 9, padding: "13px 24px", border: "none", borderRadius: 10, background: "#EA580C", color: "#fff", fontSize: 16.5, fontWeight: 400, cursor: "pointer" }}>
-                <i className="fas fa-plus" /> {onSelecionarPeca ? "Adicionar ao lançamento" : "Adicionar ao carrinho"}
+                <i className="fas fa-plus" /> {rotuloAdd}
               </button>
             </div>
           )}

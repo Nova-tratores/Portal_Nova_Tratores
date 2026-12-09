@@ -1,0 +1,2415 @@
+{
+ "P2": {
+  "1200": {
+   "titulo": "Revisão de 1200 horas",
+   "servico": "rev6075.1200",
+   "fonte": "Serviço do Omie rev6075.1200 (Revisão de 1200 horas 6075: troca de óleo do motor, da transmissão e do hidráulico, filtros do motor, combustível, hidráulico e ar, óleo do câmbio e aditivo no radiador) + kit real das peças tiradas em 6 revisões de 1200 h do 6075 (PPV-0192, 0340, 0374, 0380, 0508, 0517; saídas menos devoluções) + Manual de Serviço Mahindra Linha 6000 (6060/6065/6075). Plano da revenda: 50 h e depois a cada 300 h (300, 600, 900, 1200...).",
+   "aviso": "Os intervalos seguem o plano da Mahindra Brasil usado pela revenda (50 h e a cada 300 h); onde o manual dá outro número, está citado na tarefa. O manual é da Linha 6000 inteira (6060, 6065 e 6075), não só do 6075. Os tempos são estimativas, não vêm do Omie. O “óleo do câmbio” do Omie NÃO é o óleo da caixa de marchas: no 6075 o câmbio, o diferencial traseiro, o hidráulico e a direção usam o mesmo óleo (10W30, “óleo comum”, manual p. 6-8, 58 e 67). O manual não cita 80W90 em lugar nenhum; o único óleo de engrenagem à parte é o do eixo dianteiro 4x4 (diferencial e redutores planetários das pontas, manual p. 472-476, Carraro: API GL4, 80W UTTO). Os 2 L de 80W90 do kit vão no eixo dianteiro (dedução: o kit não diz onde). Itens do kit que não entram em nenhuma tarefa: 13X1175 (correia 13x1175, 1 de 6) e 000198ARAL (filtro de carvão ativado da cabine, 1 de 6) saíram juntos na mesma revisão (PPV-0517), num trator com cabine; a 13x1175 provavelmente é a correia do compressor do ar-condicionado (dedução). Nenhum dos dois está no catálogo 3D. Troque só se o trator tiver cabine com ar e a peça estiver gasta. Na revisão PPV-0340 os óleos aparecem com mais devoluções do que saídas, por isso o óleo conta 5 de 6. Regulagem da folga das válvulas: o serviço rev6075.1200 do Omie NÃO lista, mas o manual manda fazer em todas as revisões depois da de 100 h (p. 44) e conferir a cada 1000 h (p. 52); entrou como tarefa 12. O kit real não tem a junta da tampa de válvulas: só troque se estiver vazando (código do catálogo na tarefa). Ferramentas das animações: o manual não diz com que ferramenta soltar ou apertar os filtros; chave de cinta para soltar e aperto à mão conforme a instrução impressa no filtro são prática de oficina. Neste modelo (P2): o catálogo P2 não tem o filtro de ar nem o filtro de carvão da cabine, e o eixo dianteiro (ZF) aparece como uma peça só. Correia: o catálogo P2 traz a correia 006007029F1 de 1210 mm; nas 6 revisões saiu a 13x1135 (RP-000020325E05). A 13x1215 (=13x1210) chegou a ser separada e foi devolvida. Confira a medida no trator antes de trocar.",
+   "tarefas": [
+    {
+     "t": "Aquecer o motor e drenar o óleo",
+     "d": "Trator em local plano e limpo, freio de estacionamento puxado e rodas calçadas (p. 43). Ligue e deixe o motor esquentar: <em>é melhor trocar o óleo no calor</em> (p. 69). Desligue, tire a chave e não encoste no óleo quente (p. 52). Coloque o coletor embaixo do cárter, solte o bujão de dreno com soquete ou chave estria, no sentido anti-horário olhando por baixo, e <em>deixe escorrer todo o óleo por dez minutos</em>. Limpe o bujão magnético, rosqueie no sentido horário com <em>arruela nova</em> e dê o <em>torque de 60 Nm</em> com o torquímetro (p. 52 e 69).",
+     "conj": "7d72ecf7-12c6-4175-baeb-ce7459ae0992",
+     "refs": [
+      "23"
+     ],
+     "pecas": [],
+     "tempo": "20 min",
+     "fonte": "Manual p. 43, 52 e 69 / Omie / ferramenta do bujão: prática de oficina",
+     "acoes": [
+      {
+       "texto": "Este é o bujão de dreno, embaixo do cárter. Motor quente, desligado, e o coletor embaixo.",
+       "tipo": "destacar",
+       "refs": [
+        "10"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Com soquete ou chave estria, solte o bujão no sentido anti-horário, olhando por baixo, e tire.",
+       "tipo": "desrosquear",
+       "refs": [
+        "10"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 4,
+       "dur": 4,
+       "ferramenta": "soquete"
+      },
+      {
+       "texto": "Deixe escorrer todo o óleo por dez minutos.",
+       "tipo": "drenar",
+       "refs": [
+        "27"
+       ],
+       "cor": "#c9a227",
+       "dur": 6
+      },
+      {
+       "texto": "Limpe o imã do bujão e use arruela de vedação nova.",
+       "tipo": "destacar",
+       "refs": [
+        "10",
+        "27"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Rosqueie o bujão com a arruela nova no sentido horário, olhando por baixo, e dê o torque de 60 Nm com o torquímetro.",
+       "tipo": "rosquear",
+       "refs": [
+        "10"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 4,
+       "dur": 4.5,
+       "ferramenta": "torquimetro"
+      }
+     ]
+    },
+    {
+     "t": "Trocar o filtro de óleo e abastecer o motor",
+     "d": "Solte o filtro velho (ref. 16), no suporte do lado do bloco, com a chave de cinta: gire no sentido anti-horário, olhando por baixo do filtro. Limpe a base, passe óleo novo na borracha do filtro novo, enrosque no sentido horário e aperte à mão, conforme a instrução impressa no filtro (o manual não indica ferramenta nem aperto para o filtro). O filtro deve ser trocado <em>sempre que o óleo do motor for trocado</em> (p. 58). Abasteça pela tampa do respiradouro com <em>10 litros</em> de óleo <em>15W 40 CI 4</em> (p. 52). Se o anel de vedação da tampa estiver amassado, troque. Confira na vareta (ref. 18, lado direito): o nível tem que ficar entre as duas marcas (p. 51). Manual: troca do óleo <em>a cada manutenção de 400 Hrs</em> e filtro <em>primeira substituição a 100 horas e a cada 400 horas</em>. A revenda faz a cada 300 h.",
+     "conj": "f9d9b200-1256-42fd-b9ec-0bb852af011a",
+     "refs": [
+      "16",
+      "1",
+      "18"
+     ],
+     "pecas": [
+      {
+       "code": "RP-006016642V91",
+       "desc": "Filtro de óleo do motor",
+       "qtd": 1
+      },
+      {
+       "code": "845YPF",
+       "desc": "Óleo do motor 15W40 CI-4, balde 20 L",
+       "qtd": 1
+      }
+     ],
+     "tempo": "15 min",
+     "fonte": "Manual p. 51, 52 e 58 / Omie / kit real / chave de cinta e aperto à mão: prática de oficina",
+     "acoes": [
+      {
+       "texto": "O filtro de óleo fica embaixo do suporte, ao lado do bloco. Com a chave de cinta, gire no sentido anti-horário, olhando por baixo do filtro, e tire o filtro velho.",
+       "tipo": "desrosquear",
+       "refs": [
+        "16"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 10,
+       "voltas": 3,
+       "dur": 5,
+       "ferramenta": "chave-cinta"
+      },
+      {
+       "texto": "Escorre um pouco de óleo da base. Limpe a base.",
+       "tipo": "drenar",
+       "refs": [
+        "14"
+       ],
+       "cor": "#c9a227",
+       "dur": 3
+      },
+      {
+       "texto": "Filtro novo: passe óleo novo na borracha de vedação.",
+       "tipo": "trocar",
+       "refs": [
+        "16"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Enrosque o filtro novo à mão, no sentido horário, olhando por baixo, até a borracha encostar, e aperte à mão conforme a instrução impressa no filtro.",
+       "tipo": "rosquear",
+       "refs": [
+        "16"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 10,
+       "voltas": 3,
+       "dur": 5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Abasteça 10 litros de óleo 15W 40 CI 4 pela tampa do respiradouro e puxe a vareta.",
+       "tipo": "retirar",
+       "refs": [
+        "19"
+       ],
+       "vetor": [
+        0,
+        18,
+        0
+       ],
+       "dur": 3.5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Na vareta, o nível tem que ficar entre as duas marcas.",
+       "tipo": "medir",
+       "refs": [
+        "19"
+       ],
+       "dur": 3.5
+      },
+      {
+       "texto": "Recoloque a vareta.",
+       "tipo": "recolocar",
+       "refs": [
+        "19"
+       ],
+       "vetor": [
+        0,
+        18,
+        0
+       ],
+       "dur": 3,
+       "ferramenta": "mao"
+      }
+     ]
+    },
+    {
+     "t": "Trocar o filtro de combustível e sangrar",
+     "d": "Troque o elemento (ref. 37) no cabeçote do filtro, do lado direito do motor, junto da bomba injetora: solte com a chave de cinta, no sentido anti-horário olhando por baixo, e enrosque o novo no sentido horário, apertando à mão conforme a instrução impressa no filtro. Os elementos <em>não devem ser limpos, apenas substituídos</em> (p. 56). Sangria (p. 45): confira se as braçadeiras dos tubos estão apertadas, abra com chave de boca, no sentido anti-horário, o respiro na bomba injetora (ou o parafuso de sangria, ref. 38) e bombeie o botão em cima do filtro até sair diesel sem bolha. Feche o respiro no sentido horário, sem forçar. Dê partida com o acelerador no máximo e depois deixe em velocidade média. <em>Não segure a chave na partida por mais de 10 segundos</em>: espere 30 segundos entre as tentativas. Manual: troca nas <em>primeiras 500 horas e a cada manutenção em intervalos de 400 horas</em>. A revenda faz a cada 300 h.",
+     "conj": "27855d66-d5ce-4817-8c1f-54b3e126f093",
+     "refs": [
+      "37",
+      "38",
+      "34"
+     ],
+     "pecas": [
+      {
+       "code": "RP-006034348U1",
+       "desc": "Filtro de combustível (elemento)",
+       "qtd": 1
+      }
+     ],
+     "tempo": "20 min",
+     "fonte": "Manual p. 45 e 56 / Omie / kit real / chave de cinta e aperto à mão: prática de oficina",
+     "acoes": [
+      {
+       "texto": "Este é o elemento do filtro de combustível, preso embaixo do cabeçote, junto da bomba injetora.",
+       "tipo": "destacar",
+       "refs": [
+        "37"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Com a chave de cinta, gire o elemento no sentido anti-horário, olhando por baixo, e tire junto com o sensor de água do fundo.",
+       "tipo": "desrosquear",
+       "refs": [
+        "37",
+        "39"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 8,
+       "voltas": 3,
+       "dur": 5,
+       "ferramenta": "chave-cinta"
+      },
+      {
+       "texto": "Elemento novo: os elementos não devem ser limpos, apenas substituídos. Passe o sensor de água para o novo.",
+       "tipo": "trocar",
+       "refs": [
+        "37"
+       ],
+       "dur": 3.5
+      },
+      {
+       "texto": "Enrosque o elemento novo à mão, no sentido horário, olhando por baixo, com o sensor no fundo, e aperte conforme a instrução impressa no filtro.",
+       "tipo": "rosquear",
+       "refs": [
+        "37",
+        "39"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 8,
+       "voltas": 3,
+       "dur": 5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Para sangrar, abra o parafuso de sangria com chave de boca, no sentido anti-horário, olhando de cima.",
+       "tipo": "desrosquear",
+       "refs": [
+        "38"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 1.5,
+       "voltas": 2,
+       "dur": 3.5,
+       "ferramenta": "chave-boca"
+      },
+      {
+       "texto": "Bombeie o botão em cima do filtro até sair diesel sem bolha.",
+       "tipo": "destacar",
+       "refs": [
+        "36"
+       ],
+       "dur": 4,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Feche o parafuso de sangria no sentido horário, sem forçar. Na partida, no máximo 10 segundos na chave e 30 segundos entre as tentativas.",
+       "tipo": "rosquear",
+       "refs": [
+        "38"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 1.5,
+       "voltas": 2,
+       "dur": 4.5,
+       "ferramenta": "chave-boca"
+      }
+     ]
+    },
+    {
+     "t": "Drenar a água do tanque e conferir a tampa",
+     "d": "Afrouxe à mão, no sentido anti-horário olhando por baixo, o parafuso borboleta de dreno de água (ref. 22), no <em>canto inferior esquerdo do tanque</em> (p. 155), até sair diesel limpo (p. 56). Feche no sentido horário. Confira se o <em>orifício de ventilação na tampa do tanque</em> não está entupido (p. 56). Se a tampa (ref. 17) estiver quebrada ou sem vedação, troque: a oficina trocou a tampa em 1 das 6 revisões.",
+     "conj": "4c0557c2-c03f-43b9-8c2e-90abb848a823",
+     "refs": [
+      "22",
+      "17"
+     ],
+     "pecas": [
+      {
+       "code": "RP-007636562D91",
+       "desc": "Tampa do tanque de combustível (6075 com tanque embaixo)",
+       "qtd": 1
+      }
+     ],
+     "tempo": "5 min",
+     "fonte": "Manual p. 56 e 155 / kit real (tampa: 1 de 6)",
+     "acoes": [
+      {
+       "texto": "Este é o parafuso borboleta de dreno de água, no canto inferior esquerdo do tanque.",
+       "tipo": "destacar",
+       "refs": [
+        "22"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Afrouxe o parafuso borboleta à mão, no sentido anti-horário, olhando por baixo.",
+       "tipo": "desrosquear",
+       "refs": [
+        "22"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 1.5,
+       "voltas": 2,
+       "dur": 3,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Deixe sair até vir diesel limpo, sem água.",
+       "tipo": "drenar",
+       "refs": [
+        "22"
+       ],
+       "cor": "#e0c45c",
+       "dur": 4.5
+      },
+      {
+       "texto": "Feche o parafuso borboleta no sentido horário, olhando por baixo.",
+       "tipo": "rosquear",
+       "refs": [
+        "22"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 1.5,
+       "voltas": 2,
+       "dur": 3,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Gire a tampa do tanque no sentido anti-horário, olhando de cima, tire e veja se o orifício de ventilação não está entupido.",
+       "tipo": "desrosquear",
+       "refs": [
+        "17"
+       ],
+       "eixo": [
+        -0.34,
+        0.94,
+        0
+       ],
+       "dist": 8,
+       "voltas": 1.5,
+       "dur": 4.5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Tampa quebrada ou sem vedação: troque pela tampa do kit.",
+       "tipo": "trocar",
+       "refs": [
+        "17"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Recoloque a tampa girando no sentido horário.",
+       "tipo": "rosquear",
+       "refs": [
+        "17"
+       ],
+       "eixo": [
+        -0.34,
+        0.94,
+        0
+       ],
+       "dist": 8,
+       "voltas": 1.5,
+       "dur": 3.5,
+       "ferramenta": "mao"
+      }
+     ]
+    },
+    {
+     "t": "Drenar o óleo da transmissão e do hidráulico",
+     "d": "Com o óleo morno, solte todos os bujões de dreno magnéticos com soquete, no sentido anti-horário olhando por baixo. O manual diz que <em>são fornecidos seis plugues de drenagem na transmissão</em> (p. 58); a p. 177 fala em 5. No catálogo P2 são 6: os 3 da carcaça traseira (ref. 28, aqui), o da caixa de descida da 4x4 (conjunto CAIXA DE DESCIDA, ref. 16) e os dos dois subconjuntos seletores de velocidades (refs. 3 e 19). O da caixa de descida é <em>o que fica na posição mais baixa</em>. Limpe os imãs, troque os vedadores (ref. 30) (p. 69) e reaperte no sentido horário: o manual não dá torque para estes bujões. Manual: troca a cada <em>1300 horas</em> (p. 58, 62 e 177). A revenda troca na de 1200 h.",
+     "conj": "1c312c17-d780-49fb-9413-1bc9fdcbc491",
+     "refs": [
+      "28",
+      "30"
+     ],
+     "pecas": [],
+     "tempo": "30 min",
+     "fonte": "Manual p. 58, 62, 69 e 177 / Omie / ferramenta: prática de oficina",
+     "acoes": [
+      {
+       "texto": "Estes são os 3 bujões de dreno magnéticos embaixo da carcaça traseira. Os outros ficam na caixa de descida e nos seletores.",
+       "tipo": "destacar",
+       "refs": [
+        "28"
+       ],
+       "dur": 4.5
+      },
+      {
+       "texto": "Com o óleo morno, solte os bujões com soquete, no sentido anti-horário, olhando por baixo, e tire.",
+       "tipo": "desrosquear",
+       "refs": [
+        "28"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 4,
+       "dur": 4.5,
+       "ferramenta": "soquete"
+      },
+      {
+       "texto": "Deixe escorrer todo o óleo da transmissão e do hidráulico.",
+       "tipo": "drenar",
+       "refs": [
+        "30"
+       ],
+       "cor": "#d08a2e",
+       "dur": 6
+      },
+      {
+       "texto": "Limpe os imãs e troque os vedadores.",
+       "tipo": "destacar",
+       "refs": [
+        "28",
+        "30"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Recoloque os bujões com os vedadores novos e aperte no sentido horário, olhando por baixo. O manual não dá torque para estes bujões.",
+       "tipo": "rosquear",
+       "refs": [
+        "28"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 4,
+       "dur": 4.5,
+       "ferramenta": "soquete"
+      }
+     ]
+    },
+    {
+     "t": "Trocar o filtro de sucção do hidráulico",
+     "d": "Com o óleo drenado, solte o copo do filtro (ref. 9) no cabeçote (ref. 10), no tubo que vai do filtro à bomba hidráulica, com a chave de cinta, no sentido anti-horário olhando por baixo. Troque o copo com o elemento, enrosque o novo no sentido horário e aperte à mão, conforme a instrução impressa nele, e confira o anel O (ref. 14): anel de vedação ruim na linha de sucção puxa ar e deixa o hidráulico barulhento e lento (p. 354 e 355). Manual: <em>primeira troca do filtro em 100 Hrs</em> e depois <em>no intervalo de serviço de 400 horas</em> (p. 58 e 62). A revenda troca a cada 300 h.",
+     "conj": "f11e8293-e837-45b4-b2e9-d28eea9244f4",
+     "refs": [
+      "9",
+      "14",
+      "10"
+     ],
+     "pecas": [
+      {
+       "code": "RP-E007206626D1",
+       "desc": "Filtro de sucção do hidráulico (copo com elemento)",
+       "qtd": 1
+      }
+     ],
+     "tempo": "15 min",
+     "fonte": "Manual p. 58, 62, 354 e 355 / Omie / kit real / chave de cinta e aperto à mão: prática de oficina",
+     "acoes": [
+      {
+       "texto": "Este é o copo do filtro de sucção, preso embaixo do cabeçote.",
+       "tipo": "destacar",
+       "refs": [
+        "9"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Com o óleo drenado, solte o copo com a chave de cinta, no sentido anti-horário, olhando por baixo, e tire.",
+       "tipo": "desrosquear",
+       "refs": [
+        "9"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 10,
+       "voltas": 3,
+       "dur": 4.5,
+       "ferramenta": "chave-cinta"
+      },
+      {
+       "texto": "Escorre o resto do óleo do cabeçote. Deixe o coletor embaixo.",
+       "tipo": "drenar",
+       "refs": [
+        "10"
+       ],
+       "cor": "#d08a2e",
+       "dur": 3
+      },
+      {
+       "texto": "Confira o anel O: anel ruim na sucção puxa ar e deixa o hidráulico barulhento e lento.",
+       "tipo": "destacar",
+       "refs": [
+        "14"
+       ],
+       "dur": 4
+      },
+      {
+       "texto": "Copo novo, já com o elemento.",
+       "tipo": "trocar",
+       "refs": [
+        "9"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Enrosque o copo novo à mão, no sentido horário, olhando por baixo, até encostar, e aperte conforme a instrução impressa nele.",
+       "tipo": "rosquear",
+       "refs": [
+        "9"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 10,
+       "voltas": 3,
+       "dur": 5,
+       "ferramenta": "mao"
+      }
+     ]
+    },
+    {
+     "t": "Abastecer a transmissão e o hidráulico",
+     "d": "Feche todos os bujões. Abasteça com funil pelo alojamento traseiro, em cima do levante, junto do respiro (ref. 2). <em>O óleo comum é usado para transmissão, hidráulica e direção hidráulica</em> (p. 58). Manual: <em>38 litros</em>, óleo <em>Servo M TRAC_30 / Total DYNATRANS MM</em> (p. 58; p. 389: TRACTELFMM). A oficina usa 10W30 (YPF Hidro 19 ou equivalente) e tirou <em>3 baldes de 20 L</em> em 4 revisões e 2 em 1. Isso é mais que os 38 L do manual: confirme a capacidade do 6075 pelo nível. Ligue o motor, mexa o levante e a direção e confira o nível no visor da TDP (conjunto SUBCONJUNTO TDP, ref. 36).",
+     "conj": "0b2c6bd0-71fb-4db5-977e-850eace625d1",
+     "refs": [
+      "2"
+     ],
+     "pecas": [
+      {
+       "code": "10W30",
+       "desc": "Óleo da transmissão/hidráulico 10W30 (YPF Hidro 19 ou equivalente), balde 20 L",
+       "qtd": 3
+      }
+     ],
+     "tempo": "20 min",
+     "fonte": "Manual p. 58 e 389 / Omie / kit real",
+     "acoes": [
+      {
+       "texto": "Feche todos os bujões. O óleo entra pelo alojamento traseiro, em cima do levante, junto do respiro.",
+       "tipo": "destacar",
+       "refs": [
+        "2"
+       ],
+       "dur": 4
+      },
+      {
+       "texto": "Abasteça com funil, com 10W30. A oficina usa 3 baldes de 20 litros; o manual fala em 38 litros. Confirme pelo nível.",
+       "tipo": "abastecer",
+       "refs": [
+        "2"
+       ],
+       "cor": "#d08a2e",
+       "dur": 6,
+       "ferramenta": "funil"
+      },
+      {
+       "texto": "Ligue o motor, mexa o levante e a direção e confira o nível no visor da TDP, que fica em outro conjunto.",
+       "tipo": "destacar",
+       "refs": [
+        "2"
+       ],
+       "dur": 4.5
+      }
+     ]
+    },
+    {
+     "t": "Óleo do eixo dianteiro (o “óleo do câmbio”)",
+     "d": "O “óleo do câmbio” do Omie (80W90) vai no eixo dianteiro 4x4: o câmbio usa o óleo comum (p. 58). O P2 tem eixo ZF, que no catálogo aparece como uma peça só (ref. 1), e o manual não tem seção ZF. Use o procedimento do eixo Carraro como referência (p. 474 e 475): eixo <em>na horizontal</em>; limpe o respiro; tire primeiro o plugue de abastecimento e depois o de dreno; encha <em>até ao fundo do orifício do plugue de abastecimento</em>. Nos redutores das pontas, gire a roda com o plugue no alto para aliviar a pressão, depois com o plugue para baixo para drenar, e abasteça com a roda na posição de nível. O kit usa <em>2 litros</em> de 80W90. O manual (Carraro) pede <em>API GL4</em>, <em>80W U.T.T.O.</em>, troca <em>a cada 1500 horas</em> e nível <em>a cada 300-400 horas</em> (p. 472 e 476). A capacidade fica nos “Dados do Produto”, que não estão no manual.",
+     "conj": "78d878f2-71e5-4b85-bdf3-869ab066ef17",
+     "refs": [
+      "1"
+     ],
+     "pecas": [
+      {
+       "code": "90L",
+       "desc": "Óleo 80W90, litro (o “óleo do câmbio” do Omie)",
+       "qtd": 2
+      }
+     ],
+     "tempo": "25 min",
+     "fonte": "Manual p. 58, 472, 474, 475 e 476 / Omie / kit real",
+     "acoes": [
+      {
+       "texto": "O eixo dianteiro ZF aparece como uma peça só: os plugues não estão no catálogo P2. Deixe o eixo na horizontal.",
+       "tipo": "destacar",
+       "refs": [
+        "1"
+       ],
+       "dur": 4.5
+      },
+      {
+       "texto": "Limpe o respiro, tire primeiro o plugue de abastecimento e depois o de dreno, no sentido anti-horário.",
+       "tipo": "drenar",
+       "refs": [
+        "1"
+       ],
+       "cor": "#d08a2e",
+       "dur": 5.5
+      },
+      {
+       "texto": "Nas pontas, gire a roda com o plugue no alto para aliviar a pressão, depois com o plugue para baixo para drenar.",
+       "tipo": "drenar",
+       "refs": [
+        "1"
+       ],
+       "cor": "#d08a2e",
+       "dur": 5.5
+      },
+      {
+       "texto": "Com funil, encha com 80W90 até o fundo do orifício do plugue de abastecimento. Nas pontas, com a roda na posição de nível. Feche os plugues no sentido horário.",
+       "tipo": "abastecer",
+       "refs": [
+        "1"
+       ],
+       "cor": "#d08a2e",
+       "dur": 6,
+       "ferramenta": "funil"
+      }
+     ]
+    },
+    {
+     "t": "Trocar os filtros de ar",
+     "d": "O catálogo P2 não tem o purificador nem os elementos. A câmera mostra a ligação do filtro de ar: a proteção contra chuva (ref. 4) e a mangueira (ref. 7). O purificador fica <em>deitado em frente ao radiador</em> (p. 150). Abra o capô, confira a válvula de descarga de pó, gire o grampo, tire a tampa e o elemento primário (p. 151). Nesta revisão troque também o elemento de segurança: tire o velho e coloque o novo na hora, para não entrar pó na admissão. <em>NÃO tente limpar o elemento secundário</em>. Limpe a carcaça por dentro com pano úmido e monte com a <em>válvula de descarga de poeira voltada para baixo</em> (p. 152). Manual: primário a cada <em>2 limpezas ou 800 horas</em> e segurança <em>depois de 2400 horas</em> (p. 152). A p. 55 diz 900 h e 2700 h. A revenda troca os dois na de 1200 h.",
+     "conj": "e042794c-8b2e-4bdd-a597-fdf83b392df1",
+     "refs": [
+      "4",
+      "7"
+     ],
+     "pecas": [
+      {
+       "code": "RP-006000789F1",
+       "desc": "Filtro de ar - elemento primário (externo)",
+       "qtd": 1
+      },
+      {
+       "code": "RP-006000790F1",
+       "desc": "Filtro de ar - elemento de segurança (interno)",
+       "qtd": 1
+      }
+     ],
+     "tempo": "10 min",
+     "fonte": "Manual p. 55, 150, 151 e 152 / Omie / kit real",
+     "acoes": [
+      {
+       "texto": "O catálogo P2 não tem o purificador nem os elementos. Esta é a proteção contra chuva da entrada de ar.",
+       "tipo": "destacar",
+       "refs": [
+        "4"
+       ],
+       "dur": 4.5
+      },
+      {
+       "texto": "E esta é a mangueira do filtro de ar. O purificador fica deitado em frente ao radiador.",
+       "tipo": "destacar",
+       "refs": [
+        "7"
+       ],
+       "dur": 4
+      },
+      {
+       "texto": "Abra o capô, confira a válvula de descarga de pó, gire o grampo à mão e tire a tampa e o elemento primário.",
+       "tipo": "destacar",
+       "refs": [
+        "7"
+       ],
+       "dur": 5
+      },
+      {
+       "texto": "Troque também o elemento de segurança, na hora, sem tentar limpá-lo. Monte com a válvula de descarga de poeira para baixo.",
+       "tipo": "destacar",
+       "refs": [
+        "7"
+       ],
+       "dur": 5.5
+      }
+     ]
+    },
+    {
+     "t": "Aditivo no radiador",
+     "d": "Só com o motor frio: <em>nunca remova a tampa do radiador com o motor quente</em>. Gire a tampa devagar, à mão, no sentido anti-horário (olhando de cima) até a primeira parada para aliviar a pressão (p. 46 e 47). Tire a tampa (ref. 12) e coloque o aditivo com funil. Encha até <em>aprox. 2” abaixo do gargalo</em>, ligue em marcha lenta para tirar o ar, complete até o nível parar de baixar e encha o reservatório (ref. 13) até a marca máxima (p. 50). Sistema: <em>10.0 Lit.</em>, tanque de transbordamento <em>2.0 Litros</em>, tampa <em>13 PSI</em> (p. 133). Mistura de fábrica: <em>50% anticongelante e 50% de água</em> com inibidor (p. 50). Não misture o Maximile pré-misturado com água (p. 47). Aproveite para limpar a tela e as aletas do radiador com ar comprimido (p. 51). O manual não tem intervalo para o aditivo: é a prática da revenda (Omie).",
+     "conj": "35df5b13-be6a-4085-85c0-167ad5b66e48",
+     "refs": [
+      "12",
+      "13"
+     ],
+     "pecas": [
+      {
+       "code": "MM100566",
+       "desc": "Aditivo de radiador MWM",
+       "qtd": 1
+      }
+     ],
+     "tempo": "10 min",
+     "fonte": "Manual p. 46, 47, 50, 51 e 133 / Omie / kit real",
+     "acoes": [
+      {
+       "texto": "Só com o motor frio: nunca tire a tampa do radiador com o motor quente.",
+       "tipo": "destacar",
+       "refs": [
+        "12"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Gire a tampa devagar, à mão, no sentido anti-horário olhando de cima, até a primeira parada para aliviar a pressão. Depois tire.",
+       "tipo": "desrosquear",
+       "refs": [
+        "12"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 0.5,
+       "dur": 4.5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Com funil, coloque o aditivo e encha até umas 2 polegadas abaixo do gargalo.",
+       "tipo": "abastecer",
+       "refs": [
+        "12"
+       ],
+       "cor": "#3fa34d",
+       "dur": 5,
+       "ferramenta": "funil"
+      },
+      {
+       "texto": "Ligue em marcha lenta para tirar o ar, complete até o nível parar de baixar e recoloque a tampa girando no sentido horário.",
+       "tipo": "rosquear",
+       "refs": [
+        "12"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 0.5,
+       "dur": 4.5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Encha o reservatório até a marca máxima.",
+       "tipo": "abastecer",
+       "refs": [
+        "13"
+       ],
+       "cor": "#3fa34d",
+       "dur": 4,
+       "ferramenta": "funil"
+      }
+     ]
+    },
+    {
+     "t": "Trocar a correia e ajustar a tensão",
+     "d": "Para tirar a correia (ref. 11): solte com soquete ou chave de boca, no sentido anti-horário, a porca do rolo tensor e o parafuso do suporte do tensor (ref. 2), solte a correia do alternador e passe-a da polia da bomba d'água por cima das pás da ventoinha (p. 47). Monte a nova e tensione: no meio do vão, <em>deflexão de 7 - 9 mm</em>. Tensão de correia nova: <em>950 a 970 N</em>; retensionar: <em>450 a 470 N</em>. O parafuso tensor no sentido horário aumenta a tensão. No fim, aperte a porca do rolo tensor no sentido horário a <em>36 Nm</em>, com o torquímetro (p. 138). <em>Não aplique óleo/graxa na correia</em>. Atenção no P2: o catálogo traz a correia 006007029F1 de 1210 mm; o kit real usou a 13x1135. Confira a medida antes. O manual não tem intervalo para a correia (troca por desgaste, p. 138); a revenda troca na de 1200 h.",
+     "conj": "702defe3-3044-4903-921e-0fca28a6d90b",
+     "refs": [
+      "11",
+      "2"
+     ],
+     "pecas": [
+      {
+       "code": "RP-000020325E05",
+       "desc": "Correia 13x1135 (ventoinha/bomba d'água)",
+       "qtd": 1
+      }
+     ],
+     "tempo": "20 min",
+     "fonte": "Manual p. 47 e 138 / kit real (5 de 6)",
+     "acoes": [
+      {
+       "texto": "Esta é a correia da ventoinha e da bomba d'água.",
+       "tipo": "destacar",
+       "refs": [
+        "11"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Com soquete, solte a porca do rolo tensor e o parafuso do suporte do tensor, no sentido anti-horário olhando de frente para a cabeça.",
+       "tipo": "desrosquear",
+       "refs": [
+        "6"
+       ],
+       "eixo": [
+        -1,
+        0,
+        0
+       ],
+       "dist": 2,
+       "voltas": 2,
+       "dur": 4,
+       "ferramenta": "soquete"
+      },
+      {
+       "texto": "Solte a correia do alternador e passe-a da polia da bomba d'água por cima das pás da ventoinha.",
+       "tipo": "retirar",
+       "refs": [
+        "11"
+       ],
+       "vetor": [
+        -22,
+        0,
+        0
+       ],
+       "dur": 4,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Correia nova. Confira a medida: o catálogo P2 traz 1210 mm e o kit usou a 13x1135.",
+       "tipo": "trocar",
+       "refs": [
+        "11"
+       ],
+       "dur": 4
+      },
+      {
+       "texto": "Monte a correia nova nas polias, sem óleo nem graxa.",
+       "tipo": "recolocar",
+       "refs": [
+        "11"
+       ],
+       "vetor": [
+        -22,
+        0,
+        0
+       ],
+       "dur": 4,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "No meio do vão, deflexão de 7 a 9 mm. O parafuso tensor no sentido horário aumenta a tensão.",
+       "tipo": "medir",
+       "refs": [
+        "11"
+       ],
+       "dur": 4.5
+      },
+      {
+       "texto": "Aperte no sentido horário e dê 36 Nm na porca do rolo tensor com o torquímetro.",
+       "tipo": "rosquear",
+       "refs": [
+        "6"
+       ],
+       "eixo": [
+        -1,
+        0,
+        0
+       ],
+       "dist": 2,
+       "voltas": 2,
+       "dur": 4,
+       "ferramenta": "torquimetro"
+      }
+     ]
+    },
+    {
+     "t": "Regular a folga das válvulas",
+     "d": "Atenção: o serviço rev6075.1200 do Omie <em>não lista</em> esta regulagem, mas o manual manda fazer o <em>ajuste da folga das válvulas do motor em todas as revisões após a 1ª revisão de 100 horas</em> (p. 44). Motor parado e chave tirada. Tire a tampa de válvulas (tampa do cabeçote, conjunto CABEÇOTE, ref. 19), soltando os parafusos com soquete no sentido anti-horário. Se o reaperto dos parafusos do cabeçote das <em>primeiras 1000 horas</em> ainda não foi feito, faça agora, <em>do centro para fora</em> (p. 52); o torque diverge no manual (p. 54: 88, 183 e 250 Nm; p. 79: 90 Nm + 60° + 60°, junta MLS): conferir antes. Gire o motor até o <em>cilindro nº1 no ponto morto superior do curso de compressão</em>. Em cada balancim (admissão ref. 4, escape ref. 3), meça com o calibrador entre o balancim e a haste da válvula: <em>Entrada 0.30 mm Escape 0.40 mm</em> (p. 44; p. 52: 0.3 e 0.4). Fora da medida: afrouxe a contraporca (ref. 11) com chave de boca, no sentido anti-horário, e ajuste o parafuso (ref. 8) com chave de fenda (horário diminui a folga, anti-horário aumenta) até o <em>calibrador de folgas deslizar firmemente</em>; aperte a contraporca no sentido horário, segurando o parafuso, e confira de novo (p. 52). Gire o motor para o próximo cilindro, na ordem de ignição, e repita (tabela da p. 44: pistão nº1 em PMS de compressão, válvulas 1 e 2; nº2, 3 e 4; nº3, 5 e 6; nº4, 7 e 8). Recoloque a tampa e confira se a junta veda; <em>utilize uma nova junta, se necessário</em> (p. 52): no catálogo P2 é a junta 006031554U1 (CABEÇOTE, ref. 15), que não está no kit. Parafusos da tampa: 25 +/- 3 Nm na leitura da tabela da p. 79 (conferir). Temperatura: a p. 44 diz <em>motor aquecido</em> e a p. 52 diz <em>valores a frio</em>: conferir.",
+     "conj": "098cddc4-22f3-4869-a41d-8757579fc3f4",
+     "refs": [
+      "4",
+      "3",
+      "8",
+      "11"
+     ],
+     "pecas": [],
+     "tempo": "40 min (estimado)",
+     "fonte": "Manual p. 44, 52, 54 e 79 / não está no serviço Omie rev6075.1200 / junta: catálogo P2 (CABEÇOTE, ref. 15) / tempo estimado",
+     "acoes": [
+      {
+       "texto": "Motor parado. Tire a tampa de válvulas, que fica em outro conjunto, soltando os parafusos com soquete no sentido anti-horário. Gire o motor até o cilindro 1 ficar no ponto morto superior de compressão.",
+       "tipo": "destacar",
+       "refs": [
+        "4",
+        "3"
+       ],
+       "dur": 6
+      },
+      {
+       "texto": "Meça com o calibrador entre o balancim e a haste da válvula: 0,30 mm na admissão e 0,40 mm no escape. O calibrador tem que deslizar firme.",
+       "tipo": "medir",
+       "refs": [
+        "20",
+        "4",
+        "3"
+       ],
+       "dur": 5.5,
+       "ferramenta": "calibrador"
+      },
+      {
+       "texto": "Fora da medida: afrouxe a contraporca com chave de boca, no sentido anti-horário olhando de cima.",
+       "tipo": "desrosquear",
+       "refs": [
+        "11"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 0.6,
+       "voltas": 1,
+       "dur": 3.5,
+       "ferramenta": "chave-boca"
+      },
+      {
+       "texto": "Com chave de fenda, gire o parafuso de regulagem: no sentido anti-horário a folga aumenta.",
+       "tipo": "desrosquear",
+       "refs": [
+        "8"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 0.3,
+       "voltas": 0.5,
+       "dur": 3.5,
+       "ferramenta": "chave-fenda"
+      },
+      {
+       "texto": "No sentido horário a folga diminui. Ajuste até o calibrador deslizar firme.",
+       "tipo": "rosquear",
+       "refs": [
+        "8"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 0.3,
+       "voltas": 0.5,
+       "dur": 3.5,
+       "ferramenta": "chave-fenda"
+      },
+      {
+       "texto": "Segure o parafuso, aperte a contraporca no sentido horário e confira a folga de novo.",
+       "tipo": "rosquear",
+       "refs": [
+        "11"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 0.6,
+       "voltas": 1,
+       "dur": 3.5,
+       "ferramenta": "chave-boca"
+      },
+      {
+       "texto": "Gire o motor para o próximo cilindro, na ordem de ignição, e repita. No fim, recoloque a tampa com a junta boa ou nova, se necessário, e aperte os parafusos no sentido horário.",
+       "tipo": "destacar",
+       "refs": [
+        "4",
+        "3"
+       ],
+       "dur": 6
+      }
+     ]
+    },
+    {
+     "t": "Teste final e vazamentos",
+     "d": "Ligue o motor: <em>pare o motor imediatamente se a pressão do óleo não for registrada dentro de 10 segundos</em> ou se vazar (p. 58). Deixe a <em>aproximadamente 1200 RPM por 2 - 3 min</em> e complete o líquido de arrefecimento (p. 47). Desligue, espere e confira de novo: vareta do motor, visor da transmissão e radiador. Passe embaixo do trator e veja bujão do cárter (aqui), bujões da transmissão, filtros e mangueiras. O silicone HS112 do kit (4 de 6) é para vedar tampa ou junta que esteja vazando. O manual pede <em>nenhum selante</em> em plugues que saem na manutenção de rotina (p. 34).",
+     "conj": "7d72ecf7-12c6-4175-baeb-ce7459ae0992",
+     "refs": [
+      "23"
+     ],
+     "pecas": [
+      {
+       "code": "HS112CINZA",
+       "desc": "Silicone HS112 cinza/preto",
+       "qtd": 1
+      }
+     ],
+     "tempo": "15 min",
+     "fonte": "Manual p. 34, 47 e 58 / kit real",
+     "acoes": [
+      {
+       "texto": "Ligue o motor e pare na hora se a pressão do óleo não subir em 10 segundos ou se vazar.",
+       "tipo": "destacar",
+       "refs": [
+        "23"
+       ],
+       "dur": 4.5
+      },
+      {
+       "texto": "Deixe a uns 1200 rpm por 2 a 3 minutos e complete o líquido de arrefecimento. Depois confira vareta, visor e radiador.",
+       "tipo": "destacar",
+       "refs": [
+        "23"
+       ],
+       "dur": 5
+      },
+      {
+       "texto": "Passe embaixo e veja se o bujão do cárter não está vazando. Plugues de rotina vão sem selante.",
+       "tipo": "destacar",
+       "refs": [
+        "10",
+        "27"
+       ],
+       "dur": 4.5
+      },
+      {
+       "texto": "O silicone do kit é só para tampa ou junta que esteja vazando.",
+       "tipo": "destacar",
+       "refs": [
+        "23"
+       ],
+       "dur": 3.5
+      }
+     ]
+    }
+   ],
+   "kit": [
+    {
+     "code": "RP-006016642V91",
+     "desc": "Filtro de óleo do motor",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "RP-006034348U1",
+     "desc": "Filtro de combustível (elemento)",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "RP-E007206626D1",
+     "desc": "Filtro de sucção do hidráulico (copo com elemento)",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "RP-006000789F1",
+     "desc": "Filtro de ar - elemento primário (externo)",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "RP-006000790F1",
+     "desc": "Filtro de ar - elemento de segurança (interno)",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "MM100566",
+     "desc": "Aditivo de radiador MWM",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "845YPF",
+     "desc": "Óleo do motor 15W40 CI-4, balde 20 L",
+     "qtd": 1,
+     "frequencia": "5 de 6"
+    },
+    {
+     "code": "10W30",
+     "desc": "Óleo da transmissão/hidráulico 10W30 (YPF Hidro 19 ou equivalente), balde 20 L",
+     "qtd": 3,
+     "frequencia": "5 de 6"
+    },
+    {
+     "code": "RP-000020325E05",
+     "desc": "Correia 13x1135 (ventoinha/bomba d'água)",
+     "qtd": 1,
+     "frequencia": "5 de 6"
+    },
+    {
+     "code": "90L",
+     "desc": "Óleo 80W90, litro (o “óleo do câmbio” do Omie)",
+     "qtd": 2,
+     "frequencia": "4 de 6"
+    },
+    {
+     "code": "HS112CINZA",
+     "desc": "Silicone HS112 cinza/preto",
+     "qtd": 1,
+     "frequencia": "4 de 6"
+    },
+    {
+     "code": "RP-007636562D91",
+     "desc": "Tampa do tanque de combustível (6075 com tanque embaixo)",
+     "qtd": 1,
+     "frequencia": "1 de 6 (às vezes)"
+    },
+    {
+     "code": "13X1175",
+     "desc": "Correia 13x1175 (Dayco CR-13AV1175)",
+     "qtd": 1,
+     "frequencia": "1 de 6 (às vezes)"
+    },
+    {
+     "code": "000198ARAL",
+     "desc": "Filtro de carvão ativado da cabine (Aral)",
+     "qtd": 1,
+     "frequencia": "1 de 6 (às vezes)"
+    }
+   ]
+  }
+ },
+ "P1": {
+  "1200": {
+   "titulo": "Revisão de 1200 horas",
+   "servico": "rev6075.1200",
+   "fonte": "Serviço do Omie rev6075.1200 (Revisão de 1200 horas 6075: troca de óleo do motor, da transmissão e do hidráulico, filtros do motor, combustível, hidráulico e ar, óleo do câmbio e aditivo no radiador) + kit real das peças tiradas em 6 revisões de 1200 h do 6075 (PPV-0192, 0340, 0374, 0380, 0508, 0517; saídas menos devoluções) + Manual de Serviço Mahindra Linha 6000 (6060/6065/6075). Plano da revenda: 50 h e depois a cada 300 h (300, 600, 900, 1200...).",
+   "aviso": "Os intervalos seguem o plano da Mahindra Brasil usado pela revenda (50 h e a cada 300 h); onde o manual dá outro número, está citado na tarefa. O manual é da Linha 6000 inteira (6060, 6065 e 6075), não só do 6075. Os tempos são estimativas, não vêm do Omie. O “óleo do câmbio” do Omie NÃO é o óleo da caixa de marchas: no 6075 o câmbio, o diferencial traseiro, o hidráulico e a direção usam o mesmo óleo (10W30, “óleo comum”, manual p. 6-8, 58 e 67). O manual não cita 80W90 em lugar nenhum; o único óleo de engrenagem à parte é o do eixo dianteiro 4x4 (diferencial e redutores planetários das pontas, manual p. 472-476, Carraro: API GL4, 80W UTTO). Os 2 L de 80W90 do kit vão no eixo dianteiro (dedução: o kit não diz onde). Itens do kit que não entram em nenhuma tarefa: 13X1175 (correia 13x1175, 1 de 6) e 000198ARAL (filtro de carvão ativado da cabine, 1 de 6) saíram juntos na mesma revisão (PPV-0517), num trator com cabine; a 13x1175 provavelmente é a correia do compressor do ar-condicionado (dedução). Nenhum dos dois está no catálogo 3D. Troque só se o trator tiver cabine com ar e a peça estiver gasta. Na revisão PPV-0340 os óleos aparecem com mais devoluções do que saídas, por isso o óleo conta 5 de 6. Regulagem da folga das válvulas: o serviço rev6075.1200 do Omie NÃO lista, mas o manual manda fazer em todas as revisões depois da de 100 h (p. 44) e conferir a cada 1000 h (p. 52); entrou como tarefa 12. O kit real não tem a junta da tampa de válvulas: só troque se estiver vazando (código do catálogo na tarefa). Ferramentas das animações: o manual não diz com que ferramenta soltar ou apertar os filtros; chave de cinta para soltar e aperto à mão conforme a instrução impressa no filtro são prática de oficina. Neste modelo (P1): o catálogo P1 não tem o filtro de combustível (a figura da bomba injetora não traz peças com código) nem o filtro de carvão da cabine. O eixo dianteiro mostrado é o Carraro (o padrão do trator 3D); se o trator tiver o eixo Mahindra ou o ZF, os bujões mudam de lugar (site/variantes.json). A tampa de tanque do kit (RP-007636562D91) é a do tanque P2 (tanque embaixo, variante escondida no 3D do P1). O tanque padrão do P1 usa a tampa 007515769C91, que não está no kit.",
+   "tarefas": [
+    {
+     "t": "Aquecer o motor e drenar o óleo",
+     "d": "Trator em local plano e limpo, freio de estacionamento puxado e rodas calçadas (p. 43). Ligue e deixe o motor esquentar: <em>é melhor trocar o óleo no calor</em> (p. 69). Desligue, tire a chave e não encoste no óleo quente (p. 52). Coloque o coletor embaixo do cárter (ref. A22), solte o bujão de dreno com soquete ou chave estria, no sentido anti-horário olhando por baixo, e <em>deixe escorrer todo o óleo por dez minutos</em>. Limpe o bujão magnético, rosqueie no sentido horário com <em>arruela nova</em> e dê o <em>torque de 60 Nm</em> com o torquímetro (p. 52 e 69).",
+     "conj": "fd5b4794-2b46-4206-97b0-dae8e9ffd02b",
+     "refs": [
+      "A22"
+     ],
+     "pecas": [],
+     "tempo": "20 min",
+     "fonte": "Manual p. 43, 52 e 69 / Omie / ferramenta do bujão: prática de oficina",
+     "acoes": [
+      {
+       "texto": "Este é o bujão de dreno, embaixo do cárter. Motor quente, desligado, e o coletor embaixo.",
+       "tipo": "destacar",
+       "refs": [
+        "A16"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Com soquete ou chave estria, solte o bujão no sentido anti-horário, olhando por baixo, e tire.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A16"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 4,
+       "dur": 4,
+       "ferramenta": "soquete"
+      },
+      {
+       "texto": "Deixe escorrer todo o óleo por dez minutos.",
+       "tipo": "drenar",
+       "refs": [
+        "A13"
+       ],
+       "cor": "#c9a227",
+       "dur": 6
+      },
+      {
+       "texto": "Limpe o imã do bujão e use arruela de vedação nova.",
+       "tipo": "destacar",
+       "refs": [
+        "A16",
+        "A13"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Rosqueie o bujão com a arruela nova no sentido horário, olhando por baixo, e dê o torque de 60 Nm com o torquímetro.",
+       "tipo": "rosquear",
+       "refs": [
+        "A16"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 4,
+       "dur": 4.5,
+       "ferramenta": "torquimetro"
+      }
+     ]
+    },
+    {
+     "t": "Trocar o filtro de óleo e abastecer o motor",
+     "d": "Tire o filtro velho (ref. A15), que fica pendurado embaixo do suporte, na lateral direita do bloco: solte com a chave de cinta, girando no sentido anti-horário, olhando por baixo do filtro. Limpe a base, passe óleo novo na borracha do filtro novo, enrosque no sentido horário e aperte à mão, conforme a instrução impressa no filtro (o manual não indica ferramenta nem aperto para o filtro). O filtro deve ser trocado <em>sempre que o óleo do motor for trocado</em> (p. 58). O P1 também tem o filtro centrífugo (cabeçote, ref. A10); o kit real não troca peça nele. Abasteça pela tampa do respiradouro com <em>10 litros</em> de óleo <em>15W 40 CI 4</em> (p. 52) e confira na vareta (conjunto Cárter, ref. A33): o nível tem que ficar entre as duas marcas (p. 51). Manual: troca do óleo <em>a cada manutenção de 400 Hrs</em> e filtro <em>primeira substituição a 100 horas e a cada 400 horas</em>. A revenda faz a cada 300 h.",
+     "conj": "22aa72d7-ee95-4f90-b9bd-34eebcf62e5f",
+     "refs": [
+      "A15",
+      "A19"
+     ],
+     "pecas": [
+      {
+       "code": "RP-006016642V91",
+       "desc": "Filtro de óleo do motor",
+       "qtd": 1
+      },
+      {
+       "code": "845YPF",
+       "desc": "Óleo do motor 15W40 CI-4, balde 20 L",
+       "qtd": 1
+      }
+     ],
+     "tempo": "15 min",
+     "fonte": "Manual p. 51, 52, 57 e 58 / Omie / kit real / chave de cinta e aperto à mão: prática de oficina",
+     "acoes": [
+      {
+       "texto": "Este é o filtro de óleo, pendurado embaixo do suporte, na lateral direita do bloco.",
+       "tipo": "destacar",
+       "refs": [
+        "A15"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Com a chave de cinta, gire no sentido anti-horário, olhando por baixo do filtro, e tire o filtro velho.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A15"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 10,
+       "voltas": 3,
+       "dur": 4.5,
+       "ferramenta": "chave-cinta"
+      },
+      {
+       "texto": "Escorre um pouco de óleo da base. Limpe a base.",
+       "tipo": "drenar",
+       "refs": [
+        "A1"
+       ],
+       "cor": "#c9a227",
+       "dur": 3
+      },
+      {
+       "texto": "Filtro novo: passe óleo novo na borracha de vedação.",
+       "tipo": "trocar",
+       "refs": [
+        "A15"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Enrosque o filtro novo à mão, no sentido horário, olhando por baixo, até a borracha encostar, e aperte à mão conforme a instrução impressa no filtro.",
+       "tipo": "rosquear",
+       "refs": [
+        "A15"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 10,
+       "voltas": 3,
+       "dur": 5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Abasteça 10 litros de 15W 40 CI 4 pela tampa do respiradouro e confira na vareta, que fica no conjunto do cárter.",
+       "tipo": "destacar",
+       "refs": [
+        "A15"
+       ],
+       "dur": 5
+      }
+     ]
+    },
+    {
+     "t": "Trocar o filtro de combustível e sangrar",
+     "d": "O catálogo P1 não traz o filtro de combustível: a câmera mostra a bomba injetora, e o filtro fica <em>ao lado</em> dela, no lado direito do motor. Troque o elemento: solte com a chave de cinta, no sentido anti-horário olhando por baixo, e enrosque o novo no sentido horário, apertando à mão conforme a instrução impressa no filtro. Os elementos <em>não devem ser limpos, apenas substituídos</em> (p. 56). Sangria (p. 45): confira as braçadeiras, abra com chave de boca, no sentido anti-horário, o respiro na bomba injetora e bombeie o botão em cima do filtro até sair diesel sem bolha. Feche o respiro no sentido horário, sem forçar. Dê partida com o acelerador no máximo e depois deixe em velocidade média. <em>Não segure a chave na partida por mais de 10 segundos</em>: espere 30 segundos entre as tentativas. Manual: troca nas <em>primeiras 500 horas e a cada manutenção em intervalos de 400 horas</em>. A revenda faz a cada 300 h.",
+     "conj": "eeb2687f-b02b-48dc-b3ae-0672093492b6",
+     "refs": [
+      "1"
+     ],
+     "pecas": [
+      {
+       "code": "RP-006034348U1",
+       "desc": "Filtro de combustível (elemento)",
+       "qtd": 1
+      }
+     ],
+     "tempo": "20 min",
+     "fonte": "Manual p. 45 e 56 / Omie / kit real / chave de cinta e aperto à mão: prática de oficina",
+     "acoes": [
+      {
+       "texto": "O catálogo P1 não traz o filtro de combustível. Aqui aparece a bomba injetora; o filtro fica ao lado dela, no lado direito do motor.",
+       "tipo": "destacar",
+       "refs": [
+        "1"
+       ],
+       "dur": 5.5
+      },
+      {
+       "texto": "Troque o elemento: solte com a chave de cinta, no sentido anti-horário olhando por baixo. O novo vai apertado à mão, conforme a instrução impressa no filtro. Os elementos não devem ser limpos, apenas substituídos.",
+       "tipo": "destacar",
+       "refs": [
+        "1"
+       ],
+       "dur": 6
+      },
+      {
+       "texto": "Sangria: confira as braçadeiras e abra o respiro na bomba injetora com chave de boca, no sentido anti-horário.",
+       "tipo": "destacar",
+       "refs": [
+        "1"
+       ],
+       "dur": 5
+      },
+      {
+       "texto": "Bombeie o botão em cima do filtro até sair diesel sem bolha. Feche o respiro no sentido horário, sem forçar. Na partida, no máximo 10 segundos na chave e 30 segundos entre as tentativas.",
+       "tipo": "destacar",
+       "refs": [
+        "1"
+       ],
+       "dur": 6
+      }
+     ]
+    },
+    {
+     "t": "Drenar a água do tanque e conferir a tampa",
+     "d": "Afrouxe à mão, no sentido anti-horário olhando por baixo, o parafuso borboleta de dreno de água (ref. A15), no <em>canto inferior esquerdo do tanque</em> (p. 155), até sair diesel limpo (p. 56). Feche no sentido horário. Confira se o <em>orifício de ventilação na tampa do tanque</em> não está entupido (p. 56). A tampa do kit (RP-007636562D91, 1 de 6) só serve no tanque embaixo (versão P2). O tanque padrão do P1 usa a tampa 007515769C91 (ref. A23), que não está no kit.",
+     "conj": "4776d672-38a9-467a-b653-a2913015ec59",
+     "refs": [
+      "A15",
+      "A23"
+     ],
+     "pecas": [
+      {
+       "code": "RP-007636562D91",
+       "desc": "Tampa do tanque de combustível (6075 com tanque embaixo)",
+       "qtd": 1
+      }
+     ],
+     "tempo": "5 min",
+     "fonte": "Manual p. 56 e 155 / kit real (tampa: 1 de 6)",
+     "acoes": [
+      {
+       "texto": "Este é o parafuso borboleta de dreno de água, no canto inferior esquerdo do tanque.",
+       "tipo": "destacar",
+       "refs": [
+        "A15"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Afrouxe o parafuso borboleta à mão, no sentido anti-horário, olhando por baixo.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A15"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 1.5,
+       "voltas": 2,
+       "dur": 3,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Deixe sair até vir diesel limpo, sem água.",
+       "tipo": "drenar",
+       "refs": [
+        "A15"
+       ],
+       "cor": "#e0c45c",
+       "dur": 4.5
+      },
+      {
+       "texto": "Feche o parafuso borboleta no sentido horário, olhando por baixo.",
+       "tipo": "rosquear",
+       "refs": [
+        "A15"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 1.5,
+       "voltas": 2,
+       "dur": 3,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Gire a tampa do tanque no sentido anti-horário, olhando de cima, tire e veja se o orifício de ventilação não está entupido.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A23"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 8,
+       "voltas": 1.5,
+       "dur": 4.5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "A tampa do kit só serve no tanque de baixo. A deste tanque é outra, que não está no kit.",
+       "tipo": "destacar",
+       "refs": [
+        "A23"
+       ],
+       "dur": 4
+      },
+      {
+       "texto": "Recoloque a tampa girando no sentido horário.",
+       "tipo": "rosquear",
+       "refs": [
+        "A23"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 8,
+       "voltas": 1.5,
+       "dur": 3.5,
+       "ferramenta": "mao"
+      }
+     ]
+    },
+    {
+     "t": "Drenar o óleo da transmissão e do hidráulico",
+     "d": "Com o óleo morno, solte os bujões de dreno magnéticos com soquete, no sentido anti-horário olhando por baixo. O manual diz que <em>são fornecidos seis plugues de drenagem na transmissão</em> (p. 58); a p. 177 fala em 5. O catálogo P1 mostra o da caixa de descida, embaixo da transmissão principal (ref. A6), que é <em>o que fica na posição mais baixa</em> (p. 58), e o da caixa de transferência 4x4 (conjunto Caixa de Transferência, ref. A32). Limpe os imãs, troque as vedações (p. 69) e reaperte no sentido horário: o manual não dá torque para estes bujões. Manual: troca a cada <em>1300 horas</em> (p. 58, 62 e 177). A revenda troca na de 1200 h.",
+     "conj": "c7c9f79d-0a7e-4d5f-b5da-ffd8218fb5be",
+     "refs": [
+      "A6"
+     ],
+     "pecas": [],
+     "tempo": "30 min",
+     "fonte": "Manual p. 58, 62, 69 e 177 / Omie / ferramenta: prática de oficina",
+     "acoes": [
+      {
+       "texto": "Este é o bujão de dreno da caixa de descida, embaixo da transmissão: é o ponto mais baixo.",
+       "tipo": "destacar",
+       "refs": [
+        "A6"
+       ],
+       "dur": 4
+      },
+      {
+       "texto": "Com o óleo morno, solte o bujão com soquete, no sentido anti-horário, olhando por baixo, e tire.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A6"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 4,
+       "dur": 4,
+       "ferramenta": "soquete"
+      },
+      {
+       "texto": "Deixe escorrer todo o óleo. Abra também o bujão da caixa de transferência 4x4, que fica em outro conjunto.",
+       "tipo": "drenar",
+       "refs": [
+        "A26"
+       ],
+       "cor": "#d08a2e",
+       "dur": 6
+      },
+      {
+       "texto": "Limpe o imã do bujão e troque a vedação.",
+       "tipo": "destacar",
+       "refs": [
+        "A6",
+        "A26"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Recoloque o bujão e aperte no sentido horário, olhando por baixo. O manual não dá torque para este bujão.",
+       "tipo": "rosquear",
+       "refs": [
+        "A6"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 4,
+       "dur": 4.5,
+       "ferramenta": "soquete"
+      }
+     ]
+    },
+    {
+     "t": "Trocar o filtro de sucção do hidráulico",
+     "d": "Com o óleo drenado, solte o copo do filtro (ref. A9) no tubo de sucção, antes da bomba tandem, com a chave de cinta, no sentido anti-horário olhando por baixo. Troque o copo com o elemento, enrosque o novo no sentido horário e aperte à mão, conforme a instrução impressa nele, e confira o anel O (ref. A10): anel de vedação ruim na linha de sucção puxa ar e deixa o hidráulico barulhento e lento (p. 354 e 355). Manual: <em>primeira troca do filtro em 100 Hrs</em> e depois <em>no intervalo de serviço de 400 horas</em> (p. 58 e 62). A revenda troca a cada 300 h.",
+     "conj": "cccfd459-8d40-4f76-99b4-31b555b1ccfb",
+     "refs": [
+      "A9",
+      "A10"
+     ],
+     "pecas": [
+      {
+       "code": "RP-E007206626D1",
+       "desc": "Filtro de sucção do hidráulico (copo com elemento)",
+       "qtd": 1
+      }
+     ],
+     "tempo": "15 min",
+     "fonte": "Manual p. 58, 62, 354 e 355 / Omie / kit real / chave de cinta e aperto à mão: prática de oficina",
+     "acoes": [
+      {
+       "texto": "Este é o copo do filtro de sucção, no tubo de sucção antes da bomba tandem.",
+       "tipo": "destacar",
+       "refs": [
+        "A9"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Com o óleo drenado, solte o copo com a chave de cinta, no sentido anti-horário, olhando por baixo, e tire.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A9"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 10,
+       "voltas": 3,
+       "dur": 4.5,
+       "ferramenta": "chave-cinta"
+      },
+      {
+       "texto": "Escorre o resto do óleo do cabeçote. Deixe o coletor embaixo.",
+       "tipo": "drenar",
+       "refs": [
+        "A17"
+       ],
+       "cor": "#d08a2e",
+       "dur": 3
+      },
+      {
+       "texto": "Confira o anel O: anel ruim na sucção puxa ar e deixa o hidráulico barulhento e lento.",
+       "tipo": "destacar",
+       "refs": [
+        "A10"
+       ],
+       "dur": 4
+      },
+      {
+       "texto": "Copo novo, já com o elemento.",
+       "tipo": "trocar",
+       "refs": [
+        "A9"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Enrosque o copo novo à mão, no sentido horário, olhando por baixo, até encostar, e aperte conforme a instrução impressa nele.",
+       "tipo": "rosquear",
+       "refs": [
+        "A9"
+       ],
+       "eixo": [
+        0,
+        -1,
+        0
+       ],
+       "dist": 10,
+       "voltas": 3,
+       "dur": 5,
+       "ferramenta": "mao"
+      }
+     ]
+    },
+    {
+     "t": "Abastecer a transmissão e o hidráulico",
+     "d": "Feche os bujões. Abasteça com funil pelo alojamento traseiro, em cima do levante, junto do respirador (ref. A18). <em>O óleo comum é usado para transmissão, hidráulica e direção hidráulica</em> (p. 58). Manual: <em>38 litros</em>, óleo <em>Servo M TRAC_30 / Total DYNATRANS MM</em> (p. 58; p. 389: TRACTELFMM). A oficina usa 10W30 (YPF Hidro 19 ou equivalente) e tirou <em>3 baldes de 20 L</em> em 4 revisões e 2 em 1. Isso é mais que os 38 L do manual: confirme a capacidade do 6075 pelo nível. Ligue o motor, mexa o levante e a direção e confira o nível no visor da TDP (conjunto da TDP de 3 velocidades, ref. A10).",
+     "conj": "afdc4d4c-2ef6-4fce-8315-142e40ebf14f",
+     "refs": [
+      "A18"
+     ],
+     "pecas": [
+      {
+       "code": "10W30",
+       "desc": "Óleo da transmissão/hidráulico 10W30 (YPF Hidro 19 ou equivalente), balde 20 L",
+       "qtd": 3
+      }
+     ],
+     "tempo": "20 min",
+     "fonte": "Manual p. 58 e 389 / Omie / kit real",
+     "acoes": [
+      {
+       "texto": "Feche os bujões. O óleo entra pelo alojamento traseiro, em cima do levante, junto do respirador.",
+       "tipo": "destacar",
+       "refs": [
+        "A18"
+       ],
+       "dur": 4
+      },
+      {
+       "texto": "Abasteça com funil, com 10W30. A oficina usa 3 baldes de 20 litros; o manual fala em 38 litros. Confirme pelo nível.",
+       "tipo": "abastecer",
+       "refs": [
+        "A18"
+       ],
+       "cor": "#d08a2e",
+       "dur": 6,
+       "ferramenta": "funil"
+      },
+      {
+       "texto": "Ligue o motor, mexa o levante e a direção e confira o nível no visor da TDP, que fica em outro conjunto.",
+       "tipo": "destacar",
+       "refs": [
+        "A18"
+       ],
+       "dur": 4.5
+      }
+     ]
+    },
+    {
+     "t": "Óleo do eixo dianteiro (o “óleo do câmbio”)",
+     "d": "O “óleo do câmbio” do Omie (80W90) vai no eixo dianteiro 4x4: o câmbio usa o óleo comum (p. 58). Eixo Carraro (p. 473 a 475): eixo <em>na horizontal</em>; limpe o respiro (ref. 2); tire primeiro o plugue de abastecimento e depois o de dreno do diferencial (bujões da carcaça, refs. 28 e 14); encha <em>até ao fundo do orifício do plugue de abastecimento</em>. Nos redutores das pontas (conjunto Redutor Final, bujão M30 x 2, ref. 8), gire a roda com o plugue no alto para aliviar a pressão, depois com o plugue para baixo para drenar, e abasteça com a roda na posição de nível. O kit usa <em>2 litros</em> de 80W90. O manual pede <em>API GL4</em>, <em>80W U.T.T.O.</em>, troca <em>a cada 1500 horas</em> e nível <em>a cada 300-400 horas</em> (p. 472 e 476). A capacidade fica nos “Dados do Produto”, que não estão no manual.",
+     "conj": "461049ec-81d9-450d-a40a-cf78394a4108",
+     "refs": [
+      "28",
+      "14",
+      "2"
+     ],
+     "pecas": [
+      {
+       "code": "90L",
+       "desc": "Óleo 80W90, litro (o “óleo do câmbio” do Omie)",
+       "qtd": 2
+      }
+     ],
+     "tempo": "25 min",
+     "fonte": "Manual p. 58, 472, 473, 474, 475 e 476 / Omie / kit real",
+     "acoes": [
+      {
+       "texto": "Eixo na horizontal. Solte o respiro com chave de boca, no sentido anti-horário olhando de cima, tire e limpe.",
+       "tipo": "desrosquear",
+       "refs": [
+        "2"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 4,
+       "voltas": 2,
+       "dur": 4,
+       "ferramenta": "chave-boca"
+      },
+      {
+       "texto": "Abra primeiro o plugue de abastecimento, na lateral da carcaça, no sentido anti-horário.",
+       "tipo": "destacar",
+       "refs": [
+        "28"
+       ],
+       "dur": 3.5
+      },
+      {
+       "texto": "Depois solte com soquete, no sentido anti-horário, e tire o bujão de dreno, embaixo.",
+       "tipo": "retirar",
+       "refs": [
+        "14"
+       ],
+       "vetor": [
+        0,
+        -3,
+        0
+       ],
+       "dur": 4,
+       "ferramenta": "soquete"
+      },
+      {
+       "texto": "Deixe escorrer todo o óleo do diferencial.",
+       "tipo": "drenar",
+       "refs": [
+        "14"
+       ],
+       "cor": "#d08a2e",
+       "dur": 5.5
+      },
+      {
+       "texto": "Recoloque o bujão de dreno e aperte no sentido horário.",
+       "tipo": "recolocar",
+       "refs": [
+        "14"
+       ],
+       "vetor": [
+        0,
+        -3,
+        0
+       ],
+       "dur": 3.5,
+       "ferramenta": "soquete"
+      },
+      {
+       "texto": "Com funil, encha com 80W90 até o fundo do orifício do plugue de abastecimento e feche no sentido horário. Nas pontas, faça o mesmo girando a roda.",
+       "tipo": "abastecer",
+       "refs": [
+        "28"
+       ],
+       "cor": "#d08a2e",
+       "dur": 6,
+       "ferramenta": "funil"
+      },
+      {
+       "texto": "Recoloque o respiro no sentido horário.",
+       "tipo": "rosquear",
+       "refs": [
+        "2"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 4,
+       "voltas": 2,
+       "dur": 3,
+       "ferramenta": "chave-boca"
+      }
+     ]
+    },
+    {
+     "t": "Trocar os filtros de ar",
+     "d": "O purificador fica <em>deitado em frente ao radiador</em> (p. 150), com a tampa e o descarregador de poeira (ref. 20) para a direita. Abra o capô, confira a válvula de descarga de pó, gire o grampo, tire a tampa e o elemento primário (ref. 21) (p. 151). Nesta revisão troque também o elemento de segurança (ref. 22): tire o velho e coloque o novo na hora, para não entrar pó na admissão. <em>NÃO tente limpar o elemento secundário</em>. Limpe a carcaça por dentro com pano úmido e monte com a <em>válvula de descarga de poeira voltada para baixo</em> (p. 152). Manual: primário a cada <em>2 limpezas ou 800 horas</em> e segurança <em>depois de 2400 horas</em> (p. 152). A p. 55 diz 900 h e 2700 h. A revenda troca os dois na de 1200 h.",
+     "conj": "9e67ef3f-b57e-4aa1-86cd-61903241c1ad",
+     "refs": [
+      "21",
+      "22",
+      "20"
+     ],
+     "pecas": [
+      {
+       "code": "RP-006000789F1",
+       "desc": "Filtro de ar - elemento primário (externo)",
+       "qtd": 1
+      },
+      {
+       "code": "RP-006000790F1",
+       "desc": "Filtro de ar - elemento de segurança (interno)",
+       "qtd": 1
+      }
+     ],
+     "tempo": "10 min",
+     "fonte": "Manual p. 55, 150, 151 e 152 / Omie / kit real",
+     "acoes": [
+      {
+       "texto": "Confira a válvula de descarga de pó, gire o grampo à mão e tire a tampa.",
+       "tipo": "retirar",
+       "refs": [
+        "18",
+        "19",
+        "20"
+       ],
+       "vetor": [
+        0,
+        -32,
+        -12
+       ],
+       "dur": 4,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Puxe o elemento primário.",
+       "tipo": "retirar",
+       "refs": [
+        "21"
+       ],
+       "vetor": [
+        0,
+        0,
+        -56
+       ],
+       "dur": 4,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Tire o elemento de segurança. Não tente limpá-lo.",
+       "tipo": "retirar",
+       "refs": [
+        "22"
+       ],
+       "vetor": [
+        0,
+        0,
+        -26
+       ],
+       "dur": 3.5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Elementos novos. Limpe a carcaça por dentro com pano úmido.",
+       "tipo": "trocar",
+       "refs": [
+        "22",
+        "21"
+       ],
+       "dur": 4
+      },
+      {
+       "texto": "Coloque o elemento de segurança novo na hora, para não entrar pó na admissão.",
+       "tipo": "recolocar",
+       "refs": [
+        "22"
+       ],
+       "vetor": [
+        0,
+        0,
+        -26
+       ],
+       "dur": 3.5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Coloque o elemento primário novo.",
+       "tipo": "recolocar",
+       "refs": [
+        "21"
+       ],
+       "vetor": [
+        0,
+        0,
+        -56
+       ],
+       "dur": 4,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Feche a tampa com a válvula de descarga de poeira voltada para baixo.",
+       "tipo": "recolocar",
+       "refs": [
+        "18",
+        "19",
+        "20"
+       ],
+       "vetor": [
+        0,
+        -32,
+        -12
+       ],
+       "dur": 4,
+       "ferramenta": "mao"
+      }
+     ]
+    },
+    {
+     "t": "Aditivo no radiador",
+     "d": "Só com o motor frio: <em>nunca remova a tampa do radiador com o motor quente</em>. Gire a tampa devagar, à mão, no sentido anti-horário (olhando de cima) até a primeira parada para aliviar a pressão (p. 46 e 47). Tire a tampa (ref. A17) e coloque o aditivo com funil. Encha até <em>aprox. 2” abaixo do gargalo</em>, ligue em marcha lenta para tirar o ar, complete até o nível parar de baixar e encha o tanque de expansão (ref. A11) até a marca máxima (p. 50). Sistema: <em>10.0 Lit.</em>, tanque de transbordamento <em>2.0 Litros</em>, tampa <em>13 PSI</em> (p. 133). Mistura de fábrica: <em>50% anticongelante e 50% de água</em> com inibidor (p. 50). Não misture o Maximile pré-misturado com água (p. 47). Aproveite para limpar a tela e as aletas do radiador com ar comprimido (p. 51). O manual não tem intervalo para o aditivo: é a prática da revenda (Omie).",
+     "conj": "b2c10e3c-3de1-4785-8643-c65e9a0e5da2",
+     "refs": [
+      "A17",
+      "A11"
+     ],
+     "pecas": [
+      {
+       "code": "MM100566",
+       "desc": "Aditivo de radiador MWM",
+       "qtd": 1
+      }
+     ],
+     "tempo": "10 min",
+     "fonte": "Manual p. 46, 47, 50, 51 e 133 / Omie / kit real",
+     "acoes": [
+      {
+       "texto": "Só com o motor frio: nunca tire a tampa do radiador com o motor quente.",
+       "tipo": "destacar",
+       "refs": [
+        "A17"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Gire a tampa devagar, à mão, no sentido anti-horário olhando de cima, até a primeira parada para aliviar a pressão. Depois tire.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A17"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 0.5,
+       "dur": 4.5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Com funil, coloque o aditivo e encha até umas 2 polegadas abaixo do gargalo.",
+       "tipo": "abastecer",
+       "refs": [
+        "A17"
+       ],
+       "cor": "#3fa34d",
+       "dur": 5,
+       "ferramenta": "funil"
+      },
+      {
+       "texto": "Ligue em marcha lenta para tirar o ar, complete até o nível parar de baixar e recoloque a tampa girando no sentido horário.",
+       "tipo": "rosquear",
+       "refs": [
+        "A17"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 6,
+       "voltas": 0.5,
+       "dur": 4.5,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Abra a tampa do tanque de expansão no sentido anti-horário.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A10"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 5,
+       "voltas": 1,
+       "dur": 3,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Encha o tanque de expansão até a marca máxima.",
+       "tipo": "abastecer",
+       "refs": [
+        "A2"
+       ],
+       "cor": "#3fa34d",
+       "dur": 4,
+       "ferramenta": "funil"
+      },
+      {
+       "texto": "Feche a tampa no sentido horário.",
+       "tipo": "rosquear",
+       "refs": [
+        "A10"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 5,
+       "voltas": 1,
+       "dur": 3,
+       "ferramenta": "mao"
+      }
+     ]
+    },
+    {
+     "t": "Trocar a correia e ajustar a tensão",
+     "d": "Para tirar a correia (ref. A13, 1136 mm, o mesmo código RP-000020325E05 do kit): solte com soquete ou chave de boca, no sentido anti-horário, a porca do rolo tensor e o parafuso do suporte do tensor (ref. A29), solte a correia do alternador e passe-a da polia da bomba d'água por cima das pás da ventoinha (p. 47). Monte a nova e tensione: no meio do vão, <em>deflexão de 7 - 9 mm</em>. Tensão de correia nova: <em>950 a 970 N</em>; retensionar: <em>450 a 470 N</em>. O parafuso tensor no sentido horário aumenta a tensão. No fim, aperte a porca do rolo tensor no sentido horário a <em>36 Nm</em>, com o torquímetro (p. 138). <em>Não aplique óleo/graxa na correia</em>. O manual não tem intervalo para a correia (troca por desgaste, p. 138); a revenda troca na de 1200 h.",
+     "conj": "cd72efc9-9fb8-4341-b677-2675ef36472b",
+     "refs": [
+      "A13",
+      "A29"
+     ],
+     "pecas": [
+      {
+       "code": "RP-000020325E05",
+       "desc": "Correia 13x1135 (ventoinha/bomba d'água)",
+       "qtd": 1
+      }
+     ],
+     "tempo": "20 min",
+     "fonte": "Manual p. 47 e 138 / kit real (5 de 6)",
+     "acoes": [
+      {
+       "texto": "Esta é a correia da ventoinha e da bomba d'água, de 1136 mm.",
+       "tipo": "destacar",
+       "refs": [
+        "A13"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Com soquete, solte a porca do rolo tensor e o parafuso do suporte do tensor, no sentido anti-horário olhando de frente para a cabeça.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A24"
+       ],
+       "eixo": [
+        -1,
+        0,
+        0
+       ],
+       "dist": 2,
+       "voltas": 2,
+       "dur": 4,
+       "ferramenta": "soquete"
+      },
+      {
+       "texto": "Solte a correia do alternador e passe-a da polia da bomba d'água por cima das pás da ventoinha.",
+       "tipo": "retirar",
+       "refs": [
+        "A13"
+       ],
+       "vetor": [
+        -22,
+        0,
+        0
+       ],
+       "dur": 4,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Correia nova, o mesmo código do kit.",
+       "tipo": "trocar",
+       "refs": [
+        "A13"
+       ],
+       "dur": 3
+      },
+      {
+       "texto": "Monte a correia nova nas polias, sem óleo nem graxa.",
+       "tipo": "recolocar",
+       "refs": [
+        "A13"
+       ],
+       "vetor": [
+        -22,
+        0,
+        0
+       ],
+       "dur": 4,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "No meio do vão, deflexão de 7 a 9 mm. O parafuso tensor no sentido horário aumenta a tensão.",
+       "tipo": "medir",
+       "refs": [
+        "A13"
+       ],
+       "dur": 4.5
+      },
+      {
+       "texto": "Aperte no sentido horário e dê 36 Nm na porca do rolo tensor com o torquímetro.",
+       "tipo": "rosquear",
+       "refs": [
+        "A24"
+       ],
+       "eixo": [
+        -1,
+        0,
+        0
+       ],
+       "dist": 2,
+       "voltas": 2,
+       "dur": 4,
+       "ferramenta": "torquimetro"
+      }
+     ]
+    },
+    {
+     "t": "Regular a folga das válvulas",
+     "d": "Atenção: o serviço rev6075.1200 do Omie <em>não lista</em> esta regulagem, mas o manual manda fazer o <em>ajuste da folga das válvulas do motor em todas as revisões após a 1ª revisão de 100 horas</em> (p. 44). Motor parado e chave tirada. Tire a tampa de válvulas (conjunto Tampa da Carcaça de Válvula: tampa ref. A3, parafusos ref. A2), soltando os parafusos com soquete no sentido anti-horário. Se o reaperto dos parafusos do cabeçote das <em>primeiras 1000 horas</em> ainda não foi feito, faça agora, <em>do centro para fora</em> (p. 52); o torque diverge no manual (p. 54: 88, 183 e 250 Nm; p. 79: 90 Nm + 60° + 60°, junta MLS): conferir antes. Gire o motor até o <em>cilindro nº1 no ponto morto superior do curso de compressão</em>. Em cada balancim (admissão ref. A9, escape ref. A23), meça com o calibrador entre o balancim e a haste da válvula: <em>Entrada 0.30 mm Escape 0.40 mm</em> (p. 44; p. 52: 0.3 e 0.4). Fora da medida: afrouxe a contraporca (ref. A7) com chave de boca, no sentido anti-horário, e ajuste o parafuso (ref. A6) com chave de fenda (horário diminui a folga, anti-horário aumenta) até o <em>calibrador de folgas deslizar firmemente</em>; aperte a contraporca no sentido horário, segurando o parafuso, e confira de novo (p. 52). Gire o motor para o próximo cilindro, na ordem de ignição, e repita (tabela da p. 44: pistão nº1 em PMS de compressão, válvulas 1 e 2; nº2, 3 e 4; nº3, 5 e 6; nº4, 7 e 8). Recoloque a tampa e confira se a junta veda; <em>utilize uma nova junta, se necessário</em> (p. 52): no catálogo P1 é a junta 006031554U1 (Tampa da Carcaça de Válvula, ref. A1), que não está no kit. Parafusos da tampa: 25 +/- 3 Nm na leitura da tabela da p. 79 (conferir). Temperatura: a p. 44 diz <em>motor aquecido</em> e a p. 52 diz <em>valores a frio</em>: conferir.",
+     "conj": "87212ba6-f461-4900-83b4-987528c11904",
+     "refs": [
+      "A9",
+      "A23",
+      "A6",
+      "A7"
+     ],
+     "pecas": [],
+     "tempo": "40 min (estimado)",
+     "fonte": "Manual p. 44, 52, 54 e 79 / não está no serviço Omie rev6075.1200 / junta: catálogo P1 (Tampa da Carcaça de Válvula, ref. A1) / tempo estimado",
+     "acoes": [
+      {
+       "texto": "Motor parado. Tire a tampa de válvulas, que fica em outro conjunto, soltando os parafusos com soquete no sentido anti-horário. Gire o motor até o cilindro 1 ficar no ponto morto superior de compressão.",
+       "tipo": "destacar",
+       "refs": [
+        "A9",
+        "A23"
+       ],
+       "dur": 6
+      },
+      {
+       "texto": "Meça com o calibrador entre o balancim e a haste da válvula: 0,30 mm na admissão e 0,40 mm no escape. O calibrador tem que deslizar firme.",
+       "tipo": "medir",
+       "refs": [
+        "A22",
+        "A9",
+        "A23"
+       ],
+       "dur": 5.5,
+       "ferramenta": "calibrador"
+      },
+      {
+       "texto": "Fora da medida: afrouxe a contraporca com chave de boca, no sentido anti-horário olhando de cima.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A7"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 0.6,
+       "voltas": 1,
+       "dur": 3.5,
+       "ferramenta": "chave-boca"
+      },
+      {
+       "texto": "Com chave de fenda, gire o parafuso de regulagem: no sentido anti-horário a folga aumenta.",
+       "tipo": "desrosquear",
+       "refs": [
+        "A6"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 0.3,
+       "voltas": 0.5,
+       "dur": 3.5,
+       "ferramenta": "chave-fenda"
+      },
+      {
+       "texto": "No sentido horário a folga diminui. Ajuste até o calibrador deslizar firme.",
+       "tipo": "rosquear",
+       "refs": [
+        "A6"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 0.3,
+       "voltas": 0.5,
+       "dur": 3.5,
+       "ferramenta": "chave-fenda"
+      },
+      {
+       "texto": "Segure o parafuso, aperte a contraporca no sentido horário e confira a folga de novo.",
+       "tipo": "rosquear",
+       "refs": [
+        "A7"
+       ],
+       "eixo": [
+        0,
+        1,
+        0
+       ],
+       "dist": 0.6,
+       "voltas": 1,
+       "dur": 3.5,
+       "ferramenta": "chave-boca"
+      },
+      {
+       "texto": "Gire o motor para o próximo cilindro, na ordem de ignição, e repita. No fim, recoloque a tampa com a junta boa ou nova, se necessário, e aperte os parafusos no sentido horário.",
+       "tipo": "destacar",
+       "refs": [
+        "A9",
+        "A23"
+       ],
+       "dur": 6
+      }
+     ]
+    },
+    {
+     "t": "Teste final e vazamentos",
+     "d": "Ligue o motor: <em>pare o motor imediatamente se a pressão do óleo não for registrada dentro de 10 segundos</em> ou se vazar (p. 58). Deixe a <em>aproximadamente 1200 RPM por 2 - 3 min</em> e complete o líquido de arrefecimento (p. 47). Desligue, espere e confira de novo: vareta do motor (ref. A33), visor da transmissão e tanque de expansão. Passe embaixo do trator e veja bujão do cárter, bujões da transmissão e do eixo, filtros e mangueiras. O silicone HS112 do kit (4 de 6) é para vedar tampa ou junta que esteja vazando. O manual pede <em>nenhum selante</em> em plugues que saem na manutenção de rotina (p. 34).",
+     "conj": "fd5b4794-2b46-4206-97b0-dae8e9ffd02b",
+     "refs": [
+      "A33"
+     ],
+     "pecas": [
+      {
+       "code": "HS112CINZA",
+       "desc": "Silicone HS112 cinza/preto",
+       "qtd": 1
+      }
+     ],
+     "tempo": "15 min",
+     "fonte": "Manual p. 34, 47 e 58 / kit real",
+     "acoes": [
+      {
+       "texto": "Ligue o motor e pare na hora se a pressão do óleo não subir em 10 segundos ou se vazar.",
+       "tipo": "destacar",
+       "refs": [
+        "A22"
+       ],
+       "dur": 4.5
+      },
+      {
+       "texto": "Deixe a uns 1200 rpm por 2 a 3 minutos e complete o líquido de arrefecimento.",
+       "tipo": "destacar",
+       "refs": [
+        "A22"
+       ],
+       "dur": 4
+      },
+      {
+       "texto": "Desligue, espere e puxe a vareta.",
+       "tipo": "retirar",
+       "refs": [
+        "A33"
+       ],
+       "vetor": [
+        0,
+        20,
+        2.6
+       ],
+       "dur": 3,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "O nível tem que ficar entre as duas marcas.",
+       "tipo": "medir",
+       "refs": [
+        "A33"
+       ],
+       "dur": 3.5
+      },
+      {
+       "texto": "Recoloque a vareta.",
+       "tipo": "recolocar",
+       "refs": [
+        "A33"
+       ],
+       "vetor": [
+        0,
+        20,
+        2.6
+       ],
+       "dur": 3,
+       "ferramenta": "mao"
+      },
+      {
+       "texto": "Passe embaixo e veja se o bujão do cárter não está vazando. Plugues de rotina vão sem selante.",
+       "tipo": "destacar",
+       "refs": [
+        "A16",
+        "A13"
+       ],
+       "dur": 4.5
+      }
+     ]
+    }
+   ],
+   "kit": [
+    {
+     "code": "RP-006016642V91",
+     "desc": "Filtro de óleo do motor",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "RP-006034348U1",
+     "desc": "Filtro de combustível (elemento)",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "RP-E007206626D1",
+     "desc": "Filtro de sucção do hidráulico (copo com elemento)",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "RP-006000789F1",
+     "desc": "Filtro de ar - elemento primário (externo)",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "RP-006000790F1",
+     "desc": "Filtro de ar - elemento de segurança (interno)",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "MM100566",
+     "desc": "Aditivo de radiador MWM",
+     "qtd": 1,
+     "frequencia": "6 de 6"
+    },
+    {
+     "code": "845YPF",
+     "desc": "Óleo do motor 15W40 CI-4, balde 20 L",
+     "qtd": 1,
+     "frequencia": "5 de 6"
+    },
+    {
+     "code": "10W30",
+     "desc": "Óleo da transmissão/hidráulico 10W30 (YPF Hidro 19 ou equivalente), balde 20 L",
+     "qtd": 3,
+     "frequencia": "5 de 6"
+    },
+    {
+     "code": "RP-000020325E05",
+     "desc": "Correia 13x1135 (ventoinha/bomba d'água)",
+     "qtd": 1,
+     "frequencia": "5 de 6"
+    },
+    {
+     "code": "90L",
+     "desc": "Óleo 80W90, litro (o “óleo do câmbio” do Omie)",
+     "qtd": 2,
+     "frequencia": "4 de 6"
+    },
+    {
+     "code": "HS112CINZA",
+     "desc": "Silicone HS112 cinza/preto",
+     "qtd": 1,
+     "frequencia": "4 de 6"
+    },
+    {
+     "code": "RP-007636562D91",
+     "desc": "Tampa do tanque de combustível (6075 com tanque embaixo)",
+     "qtd": 1,
+     "frequencia": "1 de 6 (às vezes)"
+    },
+    {
+     "code": "13X1175",
+     "desc": "Correia 13x1175 (Dayco CR-13AV1175)",
+     "qtd": 1,
+     "frequencia": "1 de 6 (às vezes)"
+    },
+    {
+     "code": "000198ARAL",
+     "desc": "Filtro de carvão ativado da cabine (Aral)",
+     "qtd": 1,
+     "frequencia": "1 de 6 (às vezes)"
+    }
+   ]
+  }
+ }
+}

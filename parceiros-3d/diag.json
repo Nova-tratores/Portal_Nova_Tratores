@@ -1,0 +1,2377 @@
+{
+ "aviso": "Protótipo: causas montadas a partir do Manual de Serviço Linha 6000 e da prática de oficina; revisar com os técnicos da Nova Tratores antes de usar.",
+ "defeitos": [
+  {
+   "id": "vazamento-hidraulico",
+   "titulo": "Vazamento de óleo hidráulico",
+   "sintomas": "Óleo pingando ou escorrendo na carcaça traseira, bomba, levante, válvulas auxiliares ou mangueiras; nível do óleo baixando.",
+   "palavras": [
+    "vazamento",
+    "vazando",
+    "óleo",
+    "hidráulico",
+    "pingando",
+    "mangueira",
+    "retentor",
+    "engate rápido"
+   ],
+   "causas": [
+    {
+     "titulo": "Respiro da carcaça do levante entupido",
+     "nivel": 1,
+     "verificar": "Com o motor desligado, veja se o respiro está entupido de barro ou poeira. Respiro obstruído pressuriza a carcaça e empurra óleo pelos retentores.",
+     "solucao": "Limpe ou troque o respiro e depois confira se o vazamento parou.",
+     "tempo": "10 min",
+     "custo": "baixo",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "0b2c6bd0-71fb-4db5-977e-850eace625d1",
+       "refs": [
+        "2"
+       ]
+      },
+      "P1": {
+       "conj": "afdc4d4c-2ef6-4fce-8315-142e40ebf14f",
+       "refs": [
+        "A7",
+        "A18",
+        "A27"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Conexões e presilhas soltas nas linhas",
+     "nivel": 1,
+     "verificar": "Limpe a região e, com o motor funcionando, procure o ponto de onde o óleo sai: uniões, abraçadeiras e presilhas dos tubos.",
+     "solucao": "Verifique as uniões e aperte; aperte as presilhas.",
+     "tempo": "15 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 355",
+     "alvo": {
+      "P2": {
+       "conj": "f11e8293-e837-45b4-b2e9-d28eea9244f4",
+       "refs": [
+        "1",
+        "22",
+        "23",
+        "26"
+       ]
+      },
+      "P1": {
+       "conj": "467b8292-2af7-4e1f-99ef-dc46d0471837",
+       "refs": [
+        "A8",
+        "A15",
+        "A12",
+        "A2"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Engate rápido ou linha da válvula auxiliar vazando",
+     "nivel": 2,
+     "verificar": "Veja se pinga óleo nos engates rápidos com e sem implemento acoplado, e se há sujeira ou dano no tampão.",
+     "solucao": "Limpe os engates, troque o tampão ou os anéis O; se o engate continuar vazando, troque o engate.",
+     "tempo": "20 min",
+     "custo": "baixo",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "118a2238-88ff-4b4e-ae7e-3bd22339b977",
+       "refs": [
+        "11",
+        "16",
+        "6",
+        "7"
+       ]
+      },
+      "P1": {
+       "conj": "d4f5e2c6-228c-42ff-8118-7bb51f3177d6",
+       "refs": [
+        "A14",
+        "A12",
+        "A10"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Anéis O das conexões da bomba e dos tubos de pressão danificados",
+     "nivel": 2,
+     "verificar": "Se o óleo sai pela rosca ou pela face da conexão mesmo com ela apertada, a vedação está ruim.",
+     "solucao": "Troque os anéis O. Sempre use anéis de vedação novos: o uso de anéis danificados ou usados leva a vazamentos.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 345",
+     "alvo": {
+      "P2": {
+       "conj": "bebe8d42-6c6f-4853-a6b7-a0a8e2f02117",
+       "refs": [
+        "3",
+        "6",
+        "7",
+        "8"
+       ]
+      },
+      "P1": {
+       "conj": "467b8292-2af7-4e1f-99ef-dc46d0471837",
+       "refs": [
+        "A3",
+        "A4",
+        "A7",
+        "A17"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Anel de vedação da linha de sucção ou do filtro danificado",
+     "nivel": 2,
+     "verificar": "Procure óleo em volta do copo do filtro de sucção e da tampa do filtro. Bolhas no óleo indicam também entrada de ar pela sucção.",
+     "solucao": "Substitua o anel de vedação da linha de sucção e do filtro.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 354",
+     "alvo": {
+      "P2": {
+       "conj": "f11e8293-e837-45b4-b2e9-d28eea9244f4",
+       "refs": [
+        "14",
+        "15",
+        "17"
+       ]
+      },
+      "P1": {
+       "conj": "cccfd459-8d40-4f76-99b4-31b555b1ccfb",
+       "refs": [
+        "A7",
+        "A8",
+        "A10",
+        "A14"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Mangueira ou tubo de pressão trincado ou vibrando",
+     "nivel": 3,
+     "verificar": "Passe a mão (com luva) e olhe ao longo das mangueiras e tubos de pressão: trincas, ressecamento, atrito com a lataria, tubo vibrando ou presilha solta.",
+     "solucao": "Troque a mangueira ou o tubo danificado e fixe-o com as presilhas para não vibrar.",
+     "tempo": "1 h",
+     "custo": "médio",
+     "fonte": "Manual p. 355 + prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "f11e8293-e837-45b4-b2e9-d28eea9244f4",
+       "refs": [
+        "19",
+        "20",
+        "21"
+       ]
+      },
+      "P1": {
+       "conj": "467b8292-2af7-4e1f-99ef-dc46d0471837",
+       "refs": [
+        "A5",
+        "A6",
+        "A9",
+        "A13",
+        "A14"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Retentor do eixo oscilante dos braços de levante",
+     "nivel": 3,
+     "verificar": "Óleo saindo pela ponta do eixo dos braços de levante, junto ao braço, indica retentor ou anel O gasto.",
+     "solucao": "Remova o braço de levante e troque o retentor e o anel O; confira as buchas.",
+     "tempo": "2 h",
+     "custo": "médio",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "230e3be7-c0d1-4a04-8408-03ce82ac81f9",
+       "refs": [
+        "2",
+        "12",
+        "8"
+       ]
+      },
+      "P1": {
+       "conj": "afdc4d4c-2ef6-4fce-8315-142e40ebf14f",
+       "refs": [
+        "A2",
+        "A5",
+        "A1"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Anel de vedação da cabeça do cilindro ou do pistão do levante",
+     "nivel": 4,
+     "verificar": "Se o levante desce sozinho com o motor parado e há óleo na região do cilindro, a vedação do cilindro/pistão está passando.",
+     "solucao": "Encaixe novo anel de vedação na cabeça do cilindro; encaixe novas vedações no pistão.",
+     "tempo": "4 h",
+     "custo": "médio",
+     "fonte": "Manual p. 355",
+     "alvo": {
+      "P2": {
+       "conj": "230e3be7-c0d1-4a04-8408-03ce82ac81f9",
+       "refs": [
+        "1",
+        "17",
+        "6"
+       ]
+      },
+      "P1": {
+       "conj": "afdc4d4c-2ef6-4fce-8315-142e40ebf14f",
+       "refs": [
+        "A29",
+        "A30",
+        "A31"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Vedação do eixo da bomba tandem",
+     "nivel": 4,
+     "verificar": "Óleo saindo entre a bomba e a tampa frontal do motor. Pode ser vedação gasta, eixo gasto na área da vedação ou detritos no orifício de dreno.",
+     "solucao": "Troque a vedação do eixo; com eixo gasto, substitua o conjunto; com detritos, desmonte a bomba e inspecione. O manual não recomenda reparar a bomba: com problema interno, substitua a bomba completa.",
+     "tempo": "3 h",
+     "custo": "alto",
+     "fonte": "Manual p. 344-345",
+     "alvo": {
+      "P2": {
+       "conj": "bebe8d42-6c6f-4853-a6b7-a0a8e2f02117",
+       "refs": [
+        "2",
+        "1",
+        "9"
+       ]
+      },
+      "P1": {
+       "conj": "cccfd459-8d40-4f76-99b4-31b555b1ccfb",
+       "refs": [
+        "A18",
+        "A25"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "levante-nao-sobe",
+   "titulo": "Levante hidráulico não sobe ou sobe lento",
+   "sintomas": "O engate de 3 pontos não levanta pela alavanca de posição (PC) ou de tração (DC), sobe devagar, não chega à altura máxima ou desce sozinho.",
+   "palavras": [
+    "levante",
+    "hidráulico",
+    "não sobe",
+    "lento",
+    "engate",
+    "três pontos",
+    "3 pontos",
+    "braço",
+    "PC",
+    "DC"
+   ],
+   "causas": [
+    {
+     "titulo": "Nível de óleo baixo",
+     "nivel": 1,
+     "verificar": "Com o trator nivelado e o levante abaixado, confira o nível do óleo da transmissão/hidráulico no visor de nível.",
+     "solucao": "Abasteça óleo até o nível correto e procure vazamentos.",
+     "tempo": "10 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 354",
+     "alvo": {
+      "P2": {
+       "conj": "2772b3f3-e435-452c-8be4-0f198b80f9de",
+       "refs": [
+        "36"
+       ]
+      },
+      "P1": {
+       "conj": "b3f44d2d-dc58-4ae7-b704-cf80a56f6e18",
+       "refs": [
+        "A10"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Sobrecarga do sistema",
+     "nivel": 1,
+     "verificar": "Veja se o implemento é pesado demais para o levante ou se está preso ou enterrado.",
+     "solucao": "Reduza a carga.",
+     "tempo": "5 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 354",
+     "alvo": {
+      "P2": {
+       "conj": "c316ce3f-dcd5-4e28-b265-1e4e9f1c2ee1",
+       "refs": [
+        "12",
+        "9",
+        "2"
+       ]
+      },
+      "P1": {
+       "conj": "fb258145-f346-4486-98a8-3291df4e251d",
+       "refs": [
+        "A11",
+        "A2"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Alavancas PC/DC travadas ou com interferência",
+     "nivel": 1,
+     "verificar": "Confira se o botão de bloqueio PC-DC e a trava da alavanca no suporte estão interferindo, e se a alavanca correta está sendo usada.",
+     "solucao": "Ajuste a posição e bloqueie; ajuste o bloqueio PC no suporte.",
+     "tempo": "20 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 354-355",
+     "alvo": {
+      "P2": {
+       "conj": "36bc1157-3366-426f-b6e8-06ae32c1033c",
+       "refs": [
+        "2",
+        "45",
+        "15",
+        "17",
+        "1"
+       ]
+      },
+      "P1": {
+       "conj": "92809e76-6411-4c75-80e2-3f00aba5ddb6",
+       "refs": [
+        "8",
+        "20",
+        "24",
+        "42",
+        "39"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Filtro de sucção obstruído",
+     "nivel": 2,
+     "verificar": "Retire e inspecione o filtro de sucção. Ruído de cavitação na bomba e levante lento apontam para filtro sujo.",
+     "solucao": "Limpe o filtro de sucção ou substitua o elemento.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 344 e 354",
+     "alvo": {
+      "P2": {
+       "conj": "f11e8293-e837-45b4-b2e9-d28eea9244f4",
+       "refs": [
+        "13",
+        "9",
+        "18"
+       ]
+      },
+      "P1": {
+       "conj": "cccfd459-8d40-4f76-99b4-31b555b1ccfb",
+       "refs": [
+        "A6",
+        "A9",
+        "A16",
+        "A13"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Ar entrando pela linha de sucção (óleo espumando)",
+     "nivel": 2,
+     "verificar": "Óleo com espuma no visor e ruído no sistema. Confira as conexões e os anéis de vedação do tubo de sucção.",
+     "solucao": "Aperte os encaixes e substitua o anel de vedação da linha de sucção; se o óleo for do tipo errado, drene e reabasteça.",
+     "tempo": "45 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 344 e 354",
+     "alvo": {
+      "P2": {
+       "conj": "f11e8293-e837-45b4-b2e9-d28eea9244f4",
+       "refs": [
+        "12",
+        "11",
+        "17",
+        "14"
+       ]
+      },
+      "P1": {
+       "conj": "cccfd459-8d40-4f76-99b4-31b555b1ccfb",
+       "refs": [
+        "A19",
+        "A5",
+        "A7",
+        "A8"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Articulações de controle danificadas ou desconectadas (feedback perdido)",
+     "nivel": 3,
+     "verificar": "Com o levante parado, verifique tirantes, rolo de ligação PC, atuador e corrente de segurança DC: algo solto, travado ou desconectado.",
+     "solucao": "Verifique as articulações internas; retifique as juntas e substitua as danificadas.",
+     "tempo": "2 h",
+     "custo": "médio",
+     "fonte": "Manual p. 354",
+     "alvo": {
+      "P2": {
+       "conj": "b13b14b4-a970-432c-b56d-090b8e3cee35",
+       "refs": [
+        "1",
+        "5",
+        "4",
+        "3",
+        "6"
+       ]
+      },
+      "P1": {
+       "conj": "e362c86f-f370-4104-a438-a83498f184e5",
+       "refs": [
+        "A13",
+        "A5",
+        "A1",
+        "A4"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Válvula de alívio desregulada ou com vedação danificada / carretel preso",
+     "nivel": 4,
+     "verificar": "Válvula de alívio estourando em baixa pressão ou bobina principal presa na posição inferior. Precisa de teste de pressão.",
+     "solucao": "Verifique e modifique a configuração e substitua as vedações da válvula. Bobina presa: faça a manutenção nas instalações do revendedor.",
+     "tempo": "3 h",
+     "custo": "médio",
+     "fonte": "Manual p. 354",
+     "alvo": {
+      "P2": {
+       "conj": "fb1b8c40-9adf-42bc-9330-ceff5e4a8a33",
+       "refs": [
+        "6"
+       ]
+      },
+      "P1": {
+       "conj": "69e51c4a-819f-4e2f-a29a-35e612abdc50",
+       "refs": [
+        "A27",
+        "A11",
+        "A8",
+        "A5",
+        "A26"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Vazamento interno no pistão ou no anel O da cabeça do cilindro",
+     "nivel": 4,
+     "verificar": "O levante sobe com dificuldade e desce sozinho com o motor parado.",
+     "solucao": "Encaixe novas vedações e novo anel de vedação na cabeça do cilindro.",
+     "tempo": "4 h",
+     "custo": "médio",
+     "fonte": "Manual p. 355",
+     "alvo": {
+      "P2": {
+       "conj": "230e3be7-c0d1-4a04-8408-03ce82ac81f9",
+       "refs": [
+        "1",
+        "17",
+        "6",
+        "12"
+       ]
+      },
+      "P1": {
+       "conj": "afdc4d4c-2ef6-4fce-8315-142e40ebf14f",
+       "refs": [
+        "A29",
+        "A30",
+        "A31",
+        "A5"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Bomba tandem com baixa eficiência",
+     "nivel": 4,
+     "verificar": "Com nível, filtros e válvula conferidos, uma vazão ou pressão baixa no teste indica bomba gasta.",
+     "solucao": "Substitua ou repare a bomba. O manual não recomenda reparar a bomba: com suspeita de problema interno, substitua a bomba completa (use anéis de vedação novos).",
+     "tempo": "3 h",
+     "custo": "alto",
+     "fonte": "Manual p. 345 e 354",
+     "alvo": {
+      "P2": {
+       "conj": "bebe8d42-6c6f-4853-a6b7-a0a8e2f02117",
+       "refs": [
+        "2",
+        "9"
+       ]
+      },
+      "P1": {
+       "conj": "cccfd459-8d40-4f76-99b4-31b555b1ccfb",
+       "refs": [
+        "A18"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "direcao-pesada-folga",
+   "titulo": "Direção pesada ou com folga",
+   "sintomas": "Volante duro ou lento, com folga, direção esponjosa, trator puxando para um lado ou volante girando sem resposta nas rodas.",
+   "palavras": [
+    "direção",
+    "volante",
+    "pesada",
+    "dura",
+    "folga",
+    "puxando",
+    "esponjosa",
+    "ponteira",
+    "terminal"
+   ],
+   "causas": [
+    {
+     "titulo": "Pinos mestres e articulações sem lubrificação",
+     "nivel": 1,
+     "verificar": "Veja se os pinos graxeiros da carcaça da articulação estão recebendo graxa e se os pinos mestres estão secos ou travando.",
+     "solucao": "Engraxe todos os pinos graxeiros; se o pino mestre ou a bucha estiver gasto, programe a troca.",
+     "tempo": "15 min",
+     "custo": "baixo",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P1": {
+       "conj": "013f3f60-8d91-414f-b058-7ac010b2d63f",
+       "refs": [
+        "1",
+        "3",
+        "7",
+        "17",
+        "19"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Porca do volante solta",
+     "nivel": 1,
+     "verificar": "Segure o volante e tente balançá-lo no eixo: folga entre o volante e a coluna indica porca solta.",
+     "solucao": "Aperte a porca do volante.",
+     "tempo": "10 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 410 e 412",
+     "alvo": {
+      "P2": {
+       "conj": "08f96578-51b7-467b-a2f7-51ef9fbb3555",
+       "refs": [
+        "1",
+        "2"
+       ]
+      },
+      "P1": {
+       "conj": "445c1dca-8c38-4ce5-b96f-0116f6e81ba0",
+       "refs": [
+        "A7"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Eixo dianteiro sobrecarregado",
+     "nivel": 1,
+     "verificar": "Veja se há peso dianteiro demais ou carregador/implemento pesando no eixo, e confira os pneus dianteiros.",
+     "solucao": "Reduza a carga.",
+     "tempo": "10 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 409",
+     "alvo": {
+      "P2": {
+       "conj": "c71ec7c4-1fd1-4851-877c-453a52ce8535",
+       "refs": [
+        "2",
+        "3"
+       ]
+      },
+      "P1": {
+       "conj": "e1de32ba-e62b-44a8-a318-d1b2d2afd39c",
+       "refs": [
+        "1",
+        "4"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Nível de óleo baixo ou ar no sistema de direção",
+     "nivel": 2,
+     "verificar": "Direção esponjosa ou dura de vez em quando indica fluido baixo ou ar preso nos cilindros ou nas linhas. Procure vazamento nas mangueiras da direção.",
+     "solucao": "Adicione fluido e verifique se existem vazamentos; sangre o ar do sistema.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 410 e 412",
+     "alvo": {
+      "P1": {
+       "conj": "5366791a-80bc-49b2-ac26-8b6b96fa2780",
+       "refs": [
+        "A5",
+        "A14",
+        "A21"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Ponteiras e conexões de direção com folga",
+     "nivel": 2,
+     "verificar": "Com as rodas no chão, alguém gira o volante de um lado para o outro enquanto você observa ponteiras, terminais e pontos de ancoragem.",
+     "solucao": "Verifique se há mancais e pontos de ancoragem frouxos na conexão da direção entre o cilindro e as rodas; troque ponteiras gastas e alinhe.",
+     "tempo": "1 h",
+     "custo": "médio",
+     "fonte": "Manual p. 409 e 413",
+     "alvo": {
+      "P1": {
+       "conj": "449bc626-da4c-4058-874a-93a55c95bac8",
+       "refs": [
+        "2",
+        "4",
+        "1",
+        "3"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Coluna de direção gasta ou estrias desengatadas",
+     "nivel": 3,
+     "verificar": "Folga ou estalo na coluna mesmo com a porca do volante apertada; o volante gira sem ação nas rodas.",
+     "solucao": "Repare ou troque a coluna; alinhe a coluna e a estria com a unidade de controle de direção.",
+     "tempo": "2 h",
+     "custo": "médio",
+     "fonte": "Manual p. 410, 412 e 413",
+     "alvo": {
+      "P2": {
+       "conj": "eec28a84-bb2c-4bdb-b31f-f26e5d0c2b3e",
+       "refs": [
+        "9",
+        "10",
+        "2"
+       ]
+      },
+      "P1": {
+       "conj": "445c1dca-8c38-4ce5-b96f-0116f6e81ba0",
+       "refs": [
+        "A11",
+        "A21",
+        "A15"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Vedações do cilindro de direção com vazamento",
+     "nivel": 3,
+     "verificar": "Volante gira devagar sem mover as rodas, ou há óleo na haste do cilindro.",
+     "solucao": "Substitua as vedações do cilindro (ou a válvula acessória, se for ela a vazar).",
+     "tempo": "3 h",
+     "custo": "médio",
+     "fonte": "Manual p. 410 e 413",
+     "alvo": {
+      "P1": {
+       "conj": "013f3f60-8d91-414f-b058-7ac010b2d63f",
+       "refs": [
+        "20",
+        "22",
+        "21",
+        "24"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Bomba desgastada ou válvula de alívio com pressão baixa",
+     "nivel": 4,
+     "verificar": "Direção lenta e difícil, com perda de potência hidráulica; precisa de teste de pressão.",
+     "solucao": "Substitua a bomba; com válvula de alívio defeituosa, substitua a válvula.",
+     "tempo": "3 h",
+     "custo": "alto",
+     "fonte": "Manual p. 409 e 411",
+     "alvo": {
+      "P2": {
+       "conj": "bebe8d42-6c6f-4853-a6b7-a0a8e2f02117",
+       "refs": [
+        "2"
+       ]
+      },
+      "P1": {
+       "conj": "cccfd459-8d40-4f76-99b4-31b555b1ccfb",
+       "refs": [
+        "A18"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Unidade de controle da direção gasta ou danificada por choque térmico",
+     "nivel": 5,
+     "verificar": "Só depois de descartar as causas acima: o manual lembra que a unidade geralmente não é a causa da maioria dos problemas de direção.",
+     "solucao": "Substitua a unidade de controle de direção.",
+     "tempo": "4 h",
+     "custo": "alto",
+     "fonte": "Manual p. 409-413",
+     "alvo": {
+      "P1": {
+       "conj": "5366791a-80bc-49b2-ac26-8b6b96fa2780",
+       "refs": [
+        "A19"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "embreagem-patinando",
+   "titulo": "Embreagem patinando ou trepidando",
+   "sintomas": "Trator perde força sob carga com o motor girando alto, cheiro de embreagem, trepidação ao arrancar ou embreagem guinchando.",
+   "palavras": [
+    "embreagem",
+    "patinando",
+    "patina",
+    "desliza",
+    "trepidando",
+    "trepida",
+    "disco",
+    "platô",
+    "pedal"
+   ],
+   "causas": [
+    {
+     "titulo": "Folga livre do pedal da embreagem insuficiente",
+     "nivel": 1,
+     "verificar": "Meça a folga livre do curso do pedal (dimensão X = 28,5 mm, p. 63).",
+     "solucao": "Ajustar a articulação da embreagem até a folga especificada.",
+     "tempo": "20 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 63 e 162",
+     "alvo": {
+      "P2": {
+       "conj": "d696e185-aacd-48bc-8222-d9b6700a875b",
+       "refs": [
+        "1",
+        "12",
+        "4",
+        "11"
+       ]
+      },
+      "P1": {
+       "conj": "445c1dca-8c38-4ce5-b96f-0116f6e81ba0",
+       "refs": [
+        "A2",
+        "A20",
+        "A12"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Inspeção pela tampa de inspeção da carcaça da embreagem",
+     "nivel": 2,
+     "verificar": "Remova a tampa de inspeção e procure óleo, graxa ou pó acumulado em volta da embreagem antes de decidir separar o trator.",
+     "solucao": "Se tiver óleo, ache a origem (retentores) antes de trocar o disco; troque a junta da tampa ao montar.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "faf0d8da-02db-4fc9-a25f-9f54dc851045",
+       "refs": [
+        "18",
+        "20"
+       ]
+      },
+      "P1": {
+       "conj": "c7c9f79d-0a7e-4d5f-b5da-ffd8218fb5be",
+       "refs": [
+        "A11",
+        "A12"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Graxa ou óleo na superfície do disco",
+     "nivel": 5,
+     "verificar": "Disco contaminado faz a embreagem deslizar e trepidar.",
+     "solucao": "Substituir o disco da embreagem e corrigir a origem do óleo.",
+     "tempo": "8 h",
+     "custo": "alto",
+     "fonte": "Manual p. 162",
+     "alvo": {
+      "P2": {
+       "conj": "faf0d8da-02db-4fc9-a25f-9f54dc851045",
+       "refs": [
+        "46",
+        "23"
+       ]
+      },
+      "P1": {
+       "conj": "a6b7ced8-f128-4091-be0e-c999a2de2da6",
+       "refs": [
+        "A10",
+        "A2"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Retentor traseiro do virabrequim vazando (origem do óleo)",
+     "nivel": 5,
+     "verificar": "Com o trator separado, veja se há óleo do motor saindo pelo retentor traseiro, atrás do volante.",
+     "solucao": "Troque o retentor traseiro junto com a embreagem.",
+     "tempo": "8 h",
+     "custo": "médio",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "c6e39cd4-9268-43d5-be2c-dfa7d00bebc1",
+       "refs": [
+        "27"
+       ]
+      },
+      "P1": {
+       "conj": "22907f8f-d1fb-4d16-845d-2c37f5d075e7",
+       "refs": [
+        "A12"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Desgaste excessivo do disco da embreagem",
+     "nivel": 5,
+     "verificar": "Meça a espessura do disco principal: 10,5 mm de fábrica, limite de 7,5 mm (p. 160).",
+     "solucao": "Substituir o disco.",
+     "tempo": "8 h",
+     "custo": "alto",
+     "fonte": "Manual p. 160 e 162",
+     "alvo": {
+      "P2": {
+       "conj": "faf0d8da-02db-4fc9-a25f-9f54dc851045",
+       "refs": [
+        "46"
+       ]
+      },
+      "P1": {
+       "conj": "a6b7ced8-f128-4091-be0e-c999a2de2da6",
+       "refs": [
+        "A10"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Disco ou placa de pressão deformados / mola do diafragma fraca",
+     "nivel": 5,
+     "verificar": "Com a embreagem desmontada, confira a planeza da placa de pressão principal (0,1 mm, p. 160) e a mola do diafragma.",
+     "solucao": "Substituir o disco e/ou o conjunto da placa de pressão.",
+     "tempo": "8 h",
+     "custo": "alto",
+     "fonte": "Manual p. 160 e 162",
+     "alvo": {
+      "P2": {
+       "conj": "faf0d8da-02db-4fc9-a25f-9f54dc851045",
+       "refs": [
+        "46"
+       ]
+      },
+      "P1": {
+       "conj": "a6b7ced8-f128-4091-be0e-c999a2de2da6",
+       "refs": [
+        "A2"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Estria do cubo do disco gasta ou enferrujada / eixo torto",
+     "nivel": 5,
+     "verificar": "Causa de trepidação: veja se o disco desliza com folga ou agarra na estria do eixo da embreagem principal.",
+     "solucao": "Substituir ou remover a ferrugem da estria; eixo torto: substituir.",
+     "tempo": "8 h",
+     "custo": "alto",
+     "fonte": "Manual p. 162",
+     "alvo": {
+      "P2": {
+       "conj": "faf0d8da-02db-4fc9-a25f-9f54dc851045",
+       "refs": [
+        "34",
+        "46"
+       ]
+      },
+      "P1": {
+       "conj": "f89e314f-715a-4e61-9dca-48bde5c2cb05",
+       "refs": [
+        "A6"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Face do volante do motor riscada ou rachada",
+     "nivel": 5,
+     "verificar": "Com a embreagem fora, examine a face de atrito do volante.",
+     "solucao": "Substitua ou, se admissível, faça um corte fino na face.",
+     "tempo": "10 h",
+     "custo": "alto",
+     "fonte": "Manual p. 162",
+     "alvo": {
+      "P2": {
+       "conj": "c6e39cd4-9268-43d5-be2c-dfa7d00bebc1",
+       "refs": [
+        "20",
+        "21"
+       ]
+      },
+      "P1": {
+       "conj": "22907f8f-d1fb-4d16-845d-2c37f5d075e7",
+       "refs": [
+        "A3",
+        "A8"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "motor-nao-parte",
+   "titulo": "Motor não dá partida",
+   "sintomas": "O motor de arranque não gira, gira fraco, ou gira normalmente mas o motor não pega.",
+   "palavras": [
+    "partida",
+    "não pega",
+    "não liga",
+    "arranque",
+    "motor de partida",
+    "bateria",
+    "combustível"
+   ],
+   "causas": [
+    {
+     "titulo": "Bateria fraca ou terminais soltos/oxidados",
+     "nivel": 1,
+     "verificar": "Veja se o arranque gira devagar ou só estala; confira a carga da bateria e o estado dos terminais e cabos.",
+     "solucao": "Carregue a bateria ou instale uma nova; limpe os terminais, aplique vaselina e aperte todas as conexões.",
+     "tempo": "15 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 85, 379 e 387",
+     "alvo": {
+      "P2": {
+       "conj": "ab438b35-733a-46fd-9c7b-17e655043aaf",
+       "refs": [
+        "1",
+        "3",
+        "4",
+        "5"
+       ]
+      },
+      "P1": {
+       "conj": "041987b9-8456-4534-870a-718646669492",
+       "refs": [
+        "A1",
+        "A7"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Câmbio ou seletor alto/baixo engatado (interruptor de neutro)",
+     "nivel": 1,
+     "verificar": "O arranque não funciona com marcha ou grupo engatado. Confira as alavancas e o interruptor de neutro (e o da embreagem).",
+     "solucao": "Mova a alavanca de câmbio para o ponto morto; se ainda assim não liberar, teste e troque o interruptor.",
+     "tempo": "10 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 387",
+     "alvo": {
+      "P2": {
+       "conj": "3d6a366a-e882-4cb0-a693-221a1d51625b",
+       "refs": [
+        "6",
+        "5"
+       ]
+      },
+      "P1": {
+       "conj": "8b84d760-c59e-4660-9cb5-a4e8d0b8f53c",
+       "refs": [
+        "A15",
+        "A18"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Cabo de parada do motor puxado ou desregulado",
+     "nivel": 1,
+     "verificar": "O arranque gira bem mas o motor não pega: confira se o cabo de parada voltou todo e se a alavanca da bomba injetora fica na posição de funcionamento.",
+     "solucao": "Solte, regule ou troque o cabo.",
+     "tempo": "15 min",
+     "custo": "baixo",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "41b04414-fbfe-4a97-b7fc-60d9f8593d65",
+       "refs": [
+        "1"
+       ]
+      },
+      "P1": {
+       "conj": "f8d162aa-5916-4edd-8bb5-3f1d3e643553",
+       "refs": [
+        "A1"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Combustível insuficiente ou água no tanque",
+     "nivel": 1,
+     "verificar": "Verifique o tanque de combustível e drene a água pelo dreno.",
+     "solucao": "Abasteça. Com umidade: drene o sistema inteiro, inclusive o coletor de água e o filtro, reabasteça com combustível limpo e ventile o ar do sistema.",
+     "tempo": "20 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 85",
+     "alvo": {
+      "P2": {
+       "conj": "4c0557c2-c03f-43b9-8c2e-90abb848a823",
+       "refs": [
+        "4",
+        "17",
+        "22",
+        "19"
+       ]
+      },
+      "P1": {
+       "conj": "4776d672-38a9-467a-b653-a2913015ec59",
+       "refs": [
+        "A11",
+        "A15",
+        "A33",
+        "A32"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Filtro de combustível obstruído ou ar na linha",
+     "nivel": 2,
+     "verificar": "Afrouxe o parafuso de sangria e veja se sai combustível sem bolhas; filtro velho ou juntas ruins puxam ar.",
+     "solucao": "Substitua os filtros e as juntas; limpe a linha de combustível e ventile o sistema.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 85",
+     "alvo": {
+      "P2": {
+       "conj": "27855d66-d5ce-4817-8c1f-54b3e126f093",
+       "refs": [
+        "34",
+        "37",
+        "38",
+        "39"
+       ]
+      },
+      "P1": {
+       "conj": "4776d672-38a9-467a-b653-a2913015ec59",
+       "refs": [
+        "A2",
+        "A32",
+        "A22"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Chave de ignição ou interruptor de partida inoperante",
+     "nivel": 2,
+     "verificar": "Sem nenhum ruído ao girar a chave, com bateria boa: teste a chave e os cabos até o solenoide.",
+     "solucao": "Verifique se há cabos e terminais com defeito; substitua a chave de ignição, se necessário.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 85 e 379",
+     "alvo": {
+      "P2": {
+       "conj": "3d6a366a-e882-4cb0-a693-221a1d51625b",
+       "refs": [
+        "16",
+        "18"
+       ]
+      },
+      "P1": {
+       "conj": "8b84d760-c59e-4660-9cb5-a4e8d0b8f53c",
+       "refs": [
+        "A6",
+        "A17"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Solenoide da bomba injetora inoperante",
+     "nivel": 3,
+     "verificar": "Ao ligar a chave, o solenoide deve dar um clique. Sem clique: confira a conexão elétrica; com conexão boa, pode haver obstrução do êmbolo.",
+     "solucao": "Verifique a conexão; troque o solenoide se estiver com defeito.",
+     "tempo": "45 min",
+     "custo": "médio",
+     "fonte": "Manual p. 85",
+     "alvo": {
+      "P2": {
+       "conj": "27855d66-d5ce-4817-8c1f-54b3e126f093",
+       "refs": [
+        "32"
+       ]
+      },
+      "P1": {
+       "conj": "eeb2687f-b02b-48dc-b3ae-0672093492b6",
+       "refs": [
+        "1"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Motor de arranque com defeito",
+     "nivel": 3,
+     "verificar": "Bateria e chave boas, mas o arranque não gira, gira em falso ou o pinhão não engata.",
+     "solucao": "Substitua o motor de arranque. O manual recomenda trocar o motor de arranque completo e não desmontá-lo para reparar.",
+     "tempo": "1 h",
+     "custo": "alto",
+     "fonte": "Manual p. 379",
+     "alvo": {
+      "P2": {
+       "conj": "4775b8ba-5932-4064-b670-2988329982b5",
+       "refs": [
+        "5"
+       ]
+      },
+      "P1": {
+       "conj": "3b829b8c-8a52-4822-9140-5fb291b1eef3",
+       "refs": [
+        "A4",
+        "A3"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Bomba injetora fora de sincronismo ou defeituosa",
+     "nivel": 5,
+     "verificar": "Combustível chegando à bomba, mas o motor não pega nem desenvolve potência.",
+     "solucao": "Verifique a sincronização; remova a bomba de injeção e teste-a conforme o manual do sistema de combustível.",
+     "tempo": "4 h",
+     "custo": "alto",
+     "fonte": "Manual p. 85",
+     "alvo": {
+      "P2": {
+       "conj": "27855d66-d5ce-4817-8c1f-54b3e126f093",
+       "refs": [
+        "32",
+        "12"
+       ]
+      },
+      "P1": {
+       "conj": "eeb2687f-b02b-48dc-b3ae-0672093492b6",
+       "refs": [
+        "1"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "motor-superaquecendo",
+   "titulo": "Motor superaquecendo",
+   "sintomas": "Ponteiro ou alarme de temperatura alta, líquido de arrefecimento fervendo ou sumindo, perda de potência com o motor quente.",
+   "palavras": [
+    "superaquecendo",
+    "esquentando",
+    "temperatura",
+    "ferve",
+    "radiador",
+    "água",
+    "arrefecimento"
+   ],
+   "causas": [
+    {
+     "titulo": "Líquido de arrefecimento baixo ou mangueira vazando",
+     "nivel": 1,
+     "verificar": "Com o motor frio, confira o nível no reservatório e no radiador; procure vazamento nas mangueiras e conexões.",
+     "solucao": "Verifique o nível e adicione, se necessário; troque mangueiras inchadas ou gastas e aperte conexões soltas.",
+     "tempo": "15 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 88",
+     "alvo": {
+      "P2": {
+       "conj": "35df5b13-be6a-4085-85c0-167ad5b66e48",
+       "refs": [
+        "13",
+        "12",
+        "19",
+        "27",
+        "4"
+       ]
+      },
+      "P1": {
+       "conj": "b2c10e3c-3de1-4785-8643-c65e9a0e5da2",
+       "refs": [
+        "A2",
+        "A10",
+        "A8",
+        "A9"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Sujeira e palha nas aletas do radiador",
+     "nivel": 1,
+     "verificar": "Olhe a colmeia do radiador e as telas de proteção contra impurezas.",
+     "solucao": "Limpe entre as aletas com ar ou água sob pressão.",
+     "tempo": "20 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 88",
+     "alvo": {
+      "P2": {
+       "conj": "35df5b13-be6a-4085-85c0-167ad5b66e48",
+       "refs": [
+        "3",
+        "5",
+        "7",
+        "9"
+       ]
+      },
+      "P1": {
+       "conj": "d122f45e-6923-4ebd-9af1-903cc2f6fd86",
+       "refs": [
+        "A8",
+        "A3",
+        "A4",
+        "A18"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Correia da ventoinha escorregando",
+     "nivel": 1,
+     "verificar": "Confira a tensão e o estado da correia (trincas, brilho, desgaste).",
+     "solucao": "Ajuste a tensão da correia ou troque a correia.",
+     "tempo": "20 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 88",
+     "alvo": {
+      "P2": {
+       "conj": "702defe3-3044-4903-921e-0fca28a6d90b",
+       "refs": [
+        "11",
+        "2"
+       ]
+      },
+      "P1": {
+       "conj": "cd72efc9-9fb8-4341-b677-2675ef36472b",
+       "refs": [
+        "A13",
+        "A29"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Tampa do radiador não veda",
+     "nivel": 1,
+     "verificar": "Veja se a borracha da tampa está ressecada ou cortada e se há líquido saindo pelo ladrão.",
+     "solucao": "Substitua a tampa.",
+     "tempo": "5 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 88",
+     "alvo": {
+      "P2": {
+       "conj": "35df5b13-be6a-4085-85c0-167ad5b66e48",
+       "refs": [
+        "12"
+       ]
+      },
+      "P1": {
+       "conj": "b2c10e3c-3de1-4785-8643-c65e9a0e5da2",
+       "refs": [
+        "A17"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Ventoinha danificada",
+     "nivel": 2,
+     "verificar": "Inspecione as pás da ventoinha e a fixação.",
+     "solucao": "Se danificada, substitua.",
+     "tempo": "45 min",
+     "custo": "médio",
+     "fonte": "Manual p. 88",
+     "alvo": {
+      "P2": {
+       "conj": "35df5b13-be6a-4085-85c0-167ad5b66e48",
+       "refs": [
+        "23",
+        "24"
+       ]
+      },
+      "P1": {
+       "conj": "cd72efc9-9fb8-4341-b677-2675ef36472b",
+       "refs": [
+        "A1",
+        "A6"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Termostato com defeito",
+     "nivel": 2,
+     "verificar": "Remova e teste o termostato em água aquecida: início de abertura 68-72 °C, abertura total 84 °C (p. 94).",
+     "solucao": "Substitua o termostato e a junta, se necessário.",
+     "tempo": "1 h",
+     "custo": "baixo",
+     "fonte": "Manual p. 88 e 94",
+     "alvo": {
+      "P2": {
+       "conj": "702defe3-3044-4903-921e-0fca28a6d90b",
+       "refs": [
+        "12",
+        "13",
+        "14",
+        "18"
+       ]
+      },
+      "P1": {
+       "conj": "cd72efc9-9fb8-4341-b677-2675ef36472b",
+       "refs": [
+        "A27",
+        "A20",
+        "A23",
+        "A18"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Sistema de arrefecimento entupido ou com água suja",
+     "nivel": 3,
+     "verificar": "Líquido escuro, com ferrugem ou borra; radiador frio em partes da colmeia.",
+     "solucao": "Drene e lave o sistema; reabasteça com líquido de resfriamento novo. Radiador obstruído: lave o radiador.",
+     "tempo": "2 h",
+     "custo": "médio",
+     "fonte": "Manual p. 88",
+     "alvo": {
+      "P2": {
+       "conj": "35df5b13-be6a-4085-85c0-167ad5b66e48",
+       "refs": [
+        "3",
+        "10",
+        "8"
+       ]
+      },
+      "P1": {
+       "conj": "d122f45e-6923-4ebd-9af1-903cc2f6fd86",
+       "refs": [
+        "A8",
+        "A15"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Bomba d'água com defeito",
+     "nivel": 3,
+     "verificar": "Vazamento pelo furo de dreno da bomba, folga no eixo/polia ou pouca circulação com termostato bom.",
+     "solucao": "Inspecione o impulsor e o eixo da bomba; repare ou substitua a bomba.",
+     "tempo": "2 h",
+     "custo": "médio",
+     "fonte": "Manual p. 88",
+     "alvo": {
+      "P2": {
+       "conj": "702defe3-3044-4903-921e-0fca28a6d90b",
+       "refs": [
+        "5",
+        "16"
+       ]
+      },
+      "P1": {
+       "conj": "cd72efc9-9fb8-4341-b677-2675ef36472b",
+       "refs": [
+        "A4",
+        "A9"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Junta do cabeçote vazando",
+     "nivel": 5,
+     "verificar": "Com o motor quente e a tampa do radiador aberta, bolhas no líquido indicam vazamento de compressão para a água (teste descrito na p. 84).",
+     "solucao": "Instale a nova junta do cabeçote corretamente usando o composto de vedação.",
+     "tempo": "8 h",
+     "custo": "alto",
+     "fonte": "Manual p. 84 e 88",
+     "alvo": {
+      "P2": {
+       "conj": "5fb62563-f9fb-48ef-af48-de1796308201",
+       "refs": [
+        "17"
+       ]
+      },
+      "P1": {
+       "conj": "9dc1d8cb-b027-464c-b745-6801497269df",
+       "refs": [
+        "A9"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "bateria-nao-carrega",
+   "titulo": "Bateria não carrega (alternador)",
+   "sintomas": "Luz de carga acesa ou piscando com o motor funcionando, bateria descarregando, partida fraca depois de uso.",
+   "palavras": [
+    "bateria",
+    "não carrega",
+    "alternador",
+    "carga",
+    "luz de carga",
+    "descarregando"
+   ],
+   "causas": [
+    {
+     "titulo": "Terminais da bateria soltos ou oxidados",
+     "nivel": 1,
+     "verificar": "Confira se os terminais e os cabos positivo e negativo estão firmes e limpos.",
+     "solucao": "Limpe e aperte os terminais.",
+     "tempo": "10 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 387",
+     "alvo": {
+      "P2": {
+       "conj": "ab438b35-733a-46fd-9c7b-17e655043aaf",
+       "refs": [
+        "3",
+        "4",
+        "5"
+       ]
+      },
+      "P1": {
+       "conj": "041987b9-8456-4534-870a-718646669492",
+       "refs": [
+        "A1",
+        "A7"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Marcha lenta muito baixa",
+     "nivel": 1,
+     "verificar": "Se a luz do alternador pisca só em marcha lenta, a rotação pode estar baixa.",
+     "solucao": "Aumente a velocidade de marcha lenta.",
+     "tempo": "10 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 387",
+     "alvo": {
+      "P2": {
+       "conj": "acb58e07-30c8-4c41-a689-ccd4c8e11781",
+       "refs": [
+        "17"
+       ]
+      },
+      "P1": {
+       "conj": "1f658600-3ef1-4d94-afca-058a5fef92e5",
+       "refs": [
+        "A13"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Correia do alternador solta ou escorregando",
+     "nivel": 1,
+     "verificar": "Pressione no meio do trecho mais longo entre as polias: a deflexão deve ser de 10-15 mm.",
+     "solucao": "Ajuste a tensão da correia (ou troque a correia) e verifique se volta a carregar.",
+     "tempo": "20 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 375, 380 e 387",
+     "alvo": {
+      "P2": {
+       "conj": "702defe3-3044-4903-921e-0fca28a6d90b",
+       "refs": [
+        "11",
+        "2"
+       ]
+      },
+      "P1": {
+       "conj": "cd72efc9-9fb8-4341-b677-2675ef36472b",
+       "refs": [
+        "A13",
+        "A29"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Bateria defeituosa ou com nível de eletrólito baixo",
+     "nivel": 2,
+     "verificar": "Verifique o nível de eletrólito e a carga; bateria sulfatada não segura carga.",
+     "solucao": "Mantenha o nível de água/solução adequado; recarregue ou substitua a bateria.",
+     "tempo": "20 min",
+     "custo": "médio",
+     "fonte": "Manual p. 380 e 387",
+     "alvo": {
+      "P2": {
+       "conj": "ab438b35-733a-46fd-9c7b-17e655043aaf",
+       "refs": [
+        "1"
+       ]
+      },
+      "P1": {
+       "conj": "edd4e95a-673a-4b9d-b8eb-d2574db5d652",
+       "refs": [
+        "A2",
+        "A15"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Conexão do chicote solta entre a bateria e o alternador",
+     "nivel": 2,
+     "verificar": "Confira o cabo e os conectores do chicote do motor que vão do positivo da bateria até o alternador.",
+     "solucao": "Repare ou substitua a conexão.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 380",
+     "alvo": {
+      "P2": {
+       "conj": "049d5dbc-943b-49c6-9178-9ebfdba7ba35",
+       "refs": [
+        "16"
+       ]
+      },
+      "P1": {
+       "conj": "041987b9-8456-4534-870a-718646669492",
+       "refs": [
+        "A17",
+        "A18"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Luz de aviso ou terminal \"WL\" com defeito",
+     "nivel": 2,
+     "verificar": "Se a luz não acende ao ligar a chave, verifique a lâmpada de aviso e o terminal \"WL\" no alternador.",
+     "solucao": "Corrija a fiação ou o painel de instrumentos.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 375",
+     "alvo": {
+      "P2": {
+       "conj": "ea6b84fb-76df-4db9-8c9c-2f66e6d08a24",
+       "refs": [
+        "3"
+       ]
+      },
+      "P1": {
+       "conj": "d14e9a53-76b2-4384-aa2b-1aa1ac8fd123",
+       "refs": [
+        "A3",
+        "A6",
+        "A8"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Curto-circuito ou fiação danificada drenando a bateria",
+     "nivel": 3,
+     "verificar": "Bateria descarrega parada: procure fiação partida ou em curto nos chicotes.",
+     "solucao": "Localize os curto-circuitos e corrija a causa.",
+     "tempo": "2 h",
+     "custo": "médio",
+     "fonte": "Manual p. 380",
+     "alvo": {
+      "P2": {
+       "conj": "049d5dbc-943b-49c6-9178-9ebfdba7ba35",
+       "refs": [
+        "16",
+        "4",
+        "15",
+        "17"
+       ]
+      },
+      "P1": {
+       "conj": "041987b9-8456-4534-870a-718646669492",
+       "refs": [
+        "A14",
+        "A17",
+        "A8",
+        "A19"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Alternador com defeito (regulador, escovas, enrolamento)",
+     "nivel": 3,
+     "verificar": "Com o motor acelerado, o amperímetro deve marcar entre 7 e 10 A e o voltímetro nos terminais principais entre 14,2 e 15,0 V (p. 375). Fora disso, o alternador está com defeito.",
+     "solucao": "O manual recomenda substituir o alternador completo por qualquer falha interna.",
+     "tempo": "1 h",
+     "custo": "alto",
+     "fonte": "Manual p. 375 e 380",
+     "alvo": {
+      "P2": {
+       "conj": "4775b8ba-5932-4064-b670-2988329982b5",
+       "refs": [
+        "3"
+       ]
+      },
+      "P1": {
+       "conj": "3b829b8c-8a52-4822-9140-5fb291b1eef3",
+       "refs": [
+        "A5"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "freio-fraco-puxando",
+   "titulo": "Freio fraco ou puxando para um lado",
+   "sintomas": "O trator demora a parar, um lado freia mais que o outro, freio preso ou barulhento.",
+   "palavras": [
+    "freio",
+    "fraco",
+    "puxando",
+    "puxa",
+    "irregular",
+    "pedal",
+    "frenagem"
+   ],
+   "causas": [
+    {
+     "titulo": "Folga livre dos pedais excessiva ou desigual",
+     "nivel": 1,
+     "verificar": "Meça a folga livre de cada pedal: 20 a 25 mm (p. 63). Pedais com folgas diferentes fazem o trator puxar ao frear com os pedais unidos.",
+     "solucao": "Ajustar a folga pela conexão telescópica dos pedais, igualando os dois lados.",
+     "tempo": "20 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 63 e 279",
+     "alvo": {
+      "P2": {
+       "conj": "31bfa699-03b3-4e27-a7e7-cdda80203930",
+       "refs": [
+        "24",
+        "15",
+        "21",
+        "9"
+       ]
+      },
+      "P1": {
+       "conj": "ed1a59a3-92b9-4524-98c7-e0d6a0f5299e",
+       "refs": [
+        "A22",
+        "A31",
+        "A8"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Pneus traseiros com pressão ou desgaste diferente",
+     "nivel": 1,
+     "verificar": "Calibre e compare os pneus traseiros; raio diferente faz o trator puxar.",
+     "solucao": "Calibre ou troque o pneu.",
+     "tempo": "15 min",
+     "custo": "baixo",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "259a1946-450d-4e83-95fb-88b7e1cfecf7",
+       "refs": [
+        "2"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Articulações do pedal presas nas buchas ou mola de retorno fraca",
+     "nivel": 1,
+     "verificar": "Veja se os pedais voltam sozinhos e se as hastes deslizam livres nas buchas.",
+     "solucao": "Limpar e lubrificar; mola de retorno fraca ou rompida: substituir.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 279",
+     "alvo": {
+      "P2": {
+       "conj": "31bfa699-03b3-4e27-a7e7-cdda80203930",
+       "refs": [
+        "10",
+        "33",
+        "18",
+        "34",
+        "2"
+       ]
+      },
+      "P1": {
+       "conj": "ed1a59a3-92b9-4524-98c7-e0d6a0f5299e",
+       "refs": [
+        "A9",
+        "A7",
+        "A14",
+        "A28"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Óleo da transmissão inadequado ou contaminado com água",
+     "nivel": 2,
+     "verificar": "Os freios trabalham em banho de óleo. Retire uma amostra pelo bujão de dreno: óleo leitoso indica água.",
+     "solucao": "Trocar o óleo pelo grau correto.",
+     "tempo": "1 h",
+     "custo": "médio",
+     "fonte": "Manual p. 279",
+     "alvo": {
+      "P2": {
+       "conj": "1c312c17-d780-49fb-9413-1bc9fdcbc491",
+       "refs": [
+        "28",
+        "30"
+       ]
+      },
+      "P1": {
+       "conj": "c7c9f79d-0a7e-4d5f-b5da-ffd8218fb5be",
+       "refs": [
+        "A6"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Alavanca e eixo do freio danificados",
+     "nivel": 4,
+     "verificar": "Pedal com curso longo e frenagem ruim mesmo regulado.",
+     "solucao": "Substituir a alavanca e o eixo do freio.",
+     "tempo": "4 h",
+     "custo": "médio",
+     "fonte": "Manual p. 279",
+     "alvo": {
+      "P2": {
+       "conj": "4269e741-f089-44dc-858e-68eb306c24f9",
+       "refs": [
+        "1",
+        "10"
+       ]
+      },
+      "P1": {
+       "conj": "aed7a1a1-8fdf-4623-946f-e575c8607553",
+       "refs": [
+        "A6",
+        "A19"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Disco de freio gasto",
+     "nivel": 4,
+     "verificar": "Frenagem fraca ou irregular que volta logo depois de regular.",
+     "solucao": "Substituir os discos de freio.",
+     "tempo": "5 h",
+     "custo": "alto",
+     "fonte": "Manual p. 279",
+     "alvo": {
+      "P2": {
+       "conj": "4269e741-f089-44dc-858e-68eb306c24f9",
+       "refs": [
+        "14",
+        "2"
+       ]
+      },
+      "P1": {
+       "conj": "aed7a1a1-8fdf-4623-946f-e575c8607553",
+       "refs": [
+        "A4",
+        "A5",
+        "A3"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Placa de atuação torta ou com orifícios esféricos gastos",
+     "nivel": 4,
+     "verificar": "Frenagem irregular ou freio preso; confira o atuador ao abrir o freio.",
+     "solucao": "Substituir a placa de atuação.",
+     "tempo": "5 h",
+     "custo": "alto",
+     "fonte": "Manual p. 279",
+     "alvo": {
+      "P2": {
+       "conj": "4269e741-f089-44dc-858e-68eb306c24f9",
+       "refs": [
+        "7"
+       ]
+      },
+      "P1": {
+       "conj": "aed7a1a1-8fdf-4623-946f-e575c8607553",
+       "refs": [
+        "A10",
+        "A20"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "tdp-nao-engata",
+   "titulo": "TDP não engata ou faz ruído",
+   "sintomas": "A TDP não engata, arranha ao engatar, desengata sozinha, patina sob carga ou faz ruído/guincho.",
+   "palavras": [
+    "TDP",
+    "PTO",
+    "tomada de força",
+    "não engata",
+    "ruído",
+    "barulho",
+    "arranha",
+    "540"
+   ],
+   "causas": [
+    {
+     "titulo": "Procedimento de engate incorreto",
+     "nivel": 1,
+     "verificar": "Confira se o operador engata com o motor em marcha lenta e a embreagem da TDP acionada, esperando o eixo parar.",
+     "solucao": "Orientar o operador; se arranha mesmo assim, siga para a regulagem da alavanca.",
+     "tempo": "5 min",
+     "custo": "baixo",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "3965446c-8fea-4c64-a386-fe8640694336",
+       "refs": [
+        "1"
+       ]
+      },
+      "P1": {
+       "conj": "c5cdc077-be7b-4cf5-9731-8ac8ca106303",
+       "refs": [
+        "A9",
+        "A11"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Nível de óleo da transmissão baixo",
+     "nivel": 1,
+     "verificar": "Confira o nível no visor de nível; óleo baixo aumenta o ruído das engrenagens e rolamentos.",
+     "solucao": "Complete o óleo e procure vazamentos.",
+     "tempo": "10 min",
+     "custo": "baixo",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "2772b3f3-e435-452c-8be4-0f198b80f9de",
+       "refs": [
+        "36"
+       ]
+      },
+      "P1": {
+       "conj": "b3f44d2d-dc58-4ae7-b704-cf80a56f6e18",
+       "refs": [
+        "A10"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Folga livre da alavanca da embreagem da TDP fora do especificado",
+     "nivel": 1,
+     "verificar": "Meça a folga livre na ponta da alavanca IPTO/SLIPTO: deve ser de 21 mm (p. 63).",
+     "solucao": "Ajuste pelas conexões telescópicas até 21 mm.",
+     "tempo": "20 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 63",
+     "alvo": {
+      "P2": {
+       "conj": "f72ed28d-fb63-49f4-a4d0-eb5a5bb0677b",
+       "refs": [
+        "18",
+        "15",
+        "10",
+        "1"
+       ]
+      },
+      "P1": {
+       "conj": "261a71b9-bd7d-4f4d-be54-466e990bde04",
+       "refs": [
+        "A2",
+        "A10",
+        "A5",
+        "A1"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Indicador de TDP não acende (fusível, interruptor ou chicote)",
+     "nivel": 2,
+     "verificar": "TDP engatada mas sem indicação no painel: confira fusível, interruptor da TDP e chicote.",
+     "solucao": "Substituir o fusível ou o interruptor; reparar ou substituir o chicote.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 387",
+     "alvo": {
+      "P1": {
+       "conj": "8b84d760-c59e-4660-9cb5-a4e8d0b8f53c",
+       "refs": [
+        "A16",
+        "A8"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Tirantes do seletor 540/540E soltos ou desregulados",
+     "nivel": 2,
+     "verificar": "Veja se a alavanca leva o seletor até o fim do curso em cada posição, sem folga nos pinos.",
+     "solucao": "Regule e troque pinos, contrapinos e buchas gastos.",
+     "tempo": "45 min",
+     "custo": "baixo",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "3965446c-8fea-4c64-a386-fe8640694336",
+       "refs": [
+        "2",
+        "3",
+        "9",
+        "10"
+       ]
+      },
+      "P1": {
+       "conj": "c5cdc077-be7b-4cf5-9731-8ac8ca106303",
+       "refs": [
+        "A8",
+        "A10",
+        "A4",
+        "A2"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Garfo seletor, esfera ou mola de retenção gastos",
+     "nivel": 4,
+     "verificar": "A TDP desengata sozinha ou não fica na posição: retenção interna fraca.",
+     "solucao": "Abra a carcaça da TDP e troque garfo, esfera e mola.",
+     "tempo": "4 h",
+     "custo": "médio",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "2772b3f3-e435-452c-8be4-0f198b80f9de",
+       "refs": [
+        "31",
+        "21",
+        "5",
+        "29",
+        "33"
+       ]
+      },
+      "P1": {
+       "conj": "ed152395-9188-4ccd-82ad-d3dab9fb88b3",
+       "refs": [
+        "A3",
+        "A1",
+        "A5",
+        "A11",
+        "A2"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Rolamentos do eixo da TDP gastos",
+     "nivel": 4,
+     "verificar": "Ruído que muda com a rotação da TDP e folga no eixo de saída.",
+     "solucao": "Troque os rolamentos e confira o calço do eixo da TDP.",
+     "tempo": "5 h",
+     "custo": "alto",
+     "fonte": "prática de oficina",
+     "alvo": {
+      "P2": {
+       "conj": "2772b3f3-e435-452c-8be4-0f198b80f9de",
+       "refs": [
+        "6",
+        "13",
+        "43",
+        "1",
+        "12",
+        "20"
+       ]
+      },
+      "P1": {
+       "conj": "8f86f4aa-dd18-4f67-b60d-1aa558780f87",
+       "refs": [
+        "A2",
+        "A6",
+        "A14",
+        "A15",
+        "A19",
+        "A22"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Mancal de liberação da embreagem da TDP preso ou seco",
+     "nivel": 5,
+     "verificar": "Guincho ao acionar a embreagem da TDP.",
+     "solucao": "Substituir ou lubrificar o mancal e conferir o garfo.",
+     "tempo": "8 h",
+     "custo": "alto",
+     "fonte": "Manual p. 162",
+     "alvo": {
+      "P2": {
+       "conj": "faf0d8da-02db-4fc9-a25f-9f54dc851045",
+       "refs": [
+        "33",
+        "38",
+        "36"
+       ]
+      },
+      "P1": {
+       "conj": "f89e314f-715a-4e61-9dca-48bde5c2cb05",
+       "refs": [
+        "A3",
+        "A4",
+        "A7",
+        "A16"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Disco da embreagem da TDP gasto",
+     "nivel": 5,
+     "verificar": "A TDP patina sob carga. Com o trator separado, meça o disco da TDP: 7,6 mm de fábrica, limite de 6,57 mm (p. 160).",
+     "solucao": "Substituir o disco da TDP e conferir a altura da alavanca de liberação (144 ± 1 mm, p. 160).",
+     "tempo": "8 h",
+     "custo": "alto",
+     "fonte": "Manual p. 160",
+     "alvo": {
+      "P2": {
+       "conj": "faf0d8da-02db-4fc9-a25f-9f54dc851045",
+       "refs": [
+        "47"
+       ]
+      },
+      "P1": {
+       "conj": "a6b7ced8-f128-4091-be0e-c999a2de2da6",
+       "refs": [
+        "A5"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "perda-potencia-fumaca-preta",
+   "titulo": "Perda de potência / fumaça preta",
+   "sintomas": "Motor sem força, não desenvolve potência total, fumaça preta no escape, consumo alto.",
+   "palavras": [
+    "potência",
+    "fraco",
+    "sem força",
+    "fumaça preta",
+    "fumaça",
+    "fumaceira",
+    "consumo"
+   ],
+   "causas": [
+    {
+     "titulo": "Filtro de ar obstruído (admissão restrita)",
+     "nivel": 1,
+     "verificar": "Retire e inspecione o elemento primário e o de segurança; veja também a mangueira e o indicador de restrição.",
+     "solucao": "Remova e faça a manutenção do filtro de ar conforme o manual do operador; limpe ou substitua os elementos e as mangueiras.",
+     "tempo": "15 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 85, 86 e 92",
+     "alvo": {
+      "P2": {
+       "conj": "e042794c-8b2e-4bdd-a597-fdf83b392df1",
+       "refs": [
+        "6",
+        "7",
+        "4"
+       ]
+      },
+      "P1": {
+       "conj": "9e67ef3f-b57e-4aa1-86cd-61903241c1ad",
+       "refs": [
+        "21",
+        "22",
+        "20"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Alavanca ou cabo do acelerador preso",
+     "nivel": 1,
+     "verificar": "Confira se a alavanca da bomba injetora chega ao fim do curso com o acelerador no máximo.",
+     "solucao": "Verifique e solte o cabo do acelerador e a alavanca de aceleração.",
+     "tempo": "15 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 92",
+     "alvo": {
+      "P2": {
+       "conj": "772f8aa5-b700-4020-9794-9cab09fd1ae4",
+       "refs": [
+        "19",
+        "3",
+        "15"
+       ]
+      },
+      "P1": {
+       "conj": "1d8c7a01-b78e-4da9-b1db-1236d965947e",
+       "refs": [
+        "A17",
+        "A10",
+        "A16"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Combustível ruim ou filtro de combustível obstruído",
+     "nivel": 1,
+     "verificar": "Drene água do filtro e do tanque e veja o estado do combustível.",
+     "solucao": "Substitua os filtros; use um bom tipo de combustível.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 85",
+     "alvo": {
+      "P2": {
+       "conj": "27855d66-d5ce-4817-8c1f-54b3e126f093",
+       "refs": [
+        "34",
+        "37",
+        "38"
+       ]
+      },
+      "P1": {
+       "conj": "4776d672-38a9-467a-b653-a2913015ec59",
+       "refs": [
+        "A2",
+        "A33",
+        "A15"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Vazamento de ar entre o turbo e o coletor de admissão",
+     "nivel": 2,
+     "verificar": "Com o motor acelerado, procure chiado ou óleo/poeira nas mangueiras e abraçadeiras da admissão.",
+     "solucao": "Aperte os grampos da mangueira, verifique o estado da mangueira e a junta do coletor de admissão; substitua a junta se necessário.",
+     "tempo": "30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 86",
+     "alvo": {
+      "P2": {
+       "conj": "e042794c-8b2e-4bdd-a597-fdf83b392df1",
+       "refs": [
+        "8",
+        "9",
+        "1",
+        "3"
+       ]
+      },
+      "P1": {
+       "conj": "1a0c83bf-f8ed-4aa1-b590-bb7e0ad752b4",
+       "refs": [
+        "A24",
+        "A20",
+        "A17",
+        "A6"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Escape restrito ou junta do coletor de escape vazando",
+     "nivel": 2,
+     "verificar": "Procure fuligem na junção do coletor e silencioso amassado ou entupido.",
+     "solucao": "Remova a restrição; substitua a junta do coletor; coletor rachado: substitua.",
+     "tempo": "1 h",
+     "custo": "médio",
+     "fonte": "Manual p. 86 e 92",
+     "alvo": {
+      "P2": {
+       "conj": "21a87794-a757-4a1f-bcdf-4940ffbbd865",
+       "refs": [
+        "4",
+        "1",
+        "5"
+       ]
+      },
+      "P1": {
+       "conj": "f7385e4f-0523-4410-a457-78c03e1fca3d",
+       "refs": [
+        "A14",
+        "A15",
+        "A5"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Folga das válvulas incorreta",
+     "nivel": 3,
+     "verificar": "Verifique a folga das válvulas (balancins).",
+     "solucao": "Ajuste a folga; se estiver muito fora, verifique se há hastes dobradas.",
+     "tempo": "1 h 30 min",
+     "custo": "baixo",
+     "fonte": "Manual p. 86 e 92",
+     "alvo": {
+      "P2": {
+       "conj": "098cddc4-22f3-4869-a41d-8757579fc3f4",
+       "refs": [
+        "8",
+        "11",
+        "3",
+        "4"
+       ]
+      },
+      "P1": {
+       "conj": "87212ba6-f461-4900-83b4-987528c11904",
+       "refs": [
+        "A6",
+        "A7"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Bicos injetores defeituosos",
+     "nivel": 3,
+     "verificar": "Afrouxando um tubo de alta pressão de cada vez com o motor em lenta, o cilindro com bico ruim muda pouco a rotação. Teste os bicos em bancada.",
+     "solucao": "Verifique os injetores e substitua os bicos que não funcionam corretamente.",
+     "tempo": "2 h",
+     "custo": "médio",
+     "fonte": "Manual p. 85 e 92",
+     "alvo": {
+      "P2": {
+       "conj": "27855d66-d5ce-4817-8c1f-54b3e126f093",
+       "refs": [
+        "26",
+        "18",
+        "21",
+        "27",
+        "29"
+       ]
+      },
+      "P1": {
+       "conj": "eeb2687f-b02b-48dc-b3ae-0672093492b6",
+       "refs": [
+        "1"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Bomba injetora fora de sincronismo ou defeituosa",
+     "nivel": 5,
+     "verificar": "Depois de descartar as causas acima, verifique a sincronização da bomba injetora com o motor.",
+     "solucao": "Corrija a sincronização; retifique ou substitua a bomba injetora.",
+     "tempo": "4 h",
+     "custo": "alto",
+     "fonte": "Manual p. 85 e 92",
+     "alvo": {
+      "P2": {
+       "conj": "27855d66-d5ce-4817-8c1f-54b3e126f093",
+       "refs": [
+        "32",
+        "12"
+       ]
+      },
+      "P1": {
+       "conj": "eeb2687f-b02b-48dc-b3ae-0672093492b6",
+       "refs": [
+        "1"
+       ]
+      }
+     }
+    },
+    {
+     "titulo": "Anéis, camisas ou válvulas gastos (compressão baixa)",
+     "nivel": 5,
+     "verificar": "Faça o teste de compressão cilindro a cilindro (procedimento na p. 84).",
+     "solucao": "Vistorie o motor: troque anéis e camisas; corrija as válvulas.",
+     "tempo": "16 h",
+     "custo": "alto",
+     "fonte": "Manual p. 84 e 92",
+     "alvo": {
+      "P2": {
+       "conj": "c6e39cd4-9268-43d5-be2c-dfa7d00bebc1",
+       "refs": [
+        "16",
+        "17",
+        "18",
+        "8"
+       ]
+      },
+      "P1": {
+       "conj": "734b7da0-951b-4eb1-87b9-ba5b20fa7222",
+       "refs": [
+        "A12",
+        "A1",
+        "A5"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

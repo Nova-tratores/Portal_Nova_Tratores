@@ -157,3 +157,36 @@
 .par .botoes-exportar .botao { text-align: center; text-decoration: none; }
 .par .botao-whats { background: #1f8f4e; color: #fff; }
 .par .link-equipe { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--tinta-15); font-size: 0.92rem; }
+
+/* ---------- Catálogo em tela cheia ---------- */
+.par .cat-par { height: 100dvh; display: flex; flex-direction: column; background: var(--papel); }
+.par .cat-topo { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--tinta-15); flex-wrap: wrap; }
+.par .cat-voltar { font-size: 1.8rem; line-height: 1; text-decoration: none; color: var(--tinta); padding: 0 6px; }
+.par .cat-logo { height: 34px; width: auto; }
+.par .cat-titulo { display: grid; line-height: 1.2; margin-right: auto; }
+.par .cat-titulo span { font-size: 0.85rem; color: var(--tinta-70); }
+.par .cat-abas { display: flex; gap: 4px; background: var(--papel-2); padding: 4px; border-radius: 12px; }
+.par .cat-abas button { font: inherit; font-weight: 700; border: 0; background: transparent; padding: 8px 18px; border-radius: 9px; cursor: pointer; color: var(--tinta-70); }
+.par .cat-abas button.ativa { background: var(--mahindra); color: #fff; }
+.par .cat-carrinho { text-decoration: none; font-weight: 700; color: var(--mahindra); border: 1.5px solid var(--mahindra); padding: 8px 14px; border-radius: 10px; }
+.par .cat-aviso { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 60; background: var(--tinta); color: #fff; padding: 10px 18px; border-radius: 12px; font-weight: 600; }
+.par .cat-corpo { flex: 1; min-height: 0; position: relative; }
+.par .cat-pecas { height: 100%; overflow: auto; }
+.par .cat-3d { height: 100%; display: flex; flex-direction: column; }
+.par .cat-3d iframe { flex: 1; width: 100%; border: 0; }
+.par .cat-tela-cheia { padding: 6px 14px; font-size: 0.85rem; color: var(--rio); text-align: right; }
+@media (max-width: 640px) { .par .cat-titulo span { display: none; } .par .cat-logo { height: 26px; } }
+
+/* ---------- Início com a logo ---------- */
+.par .inicio-logo { display: block; height: 56px; width: auto; margin: 4px 0 18px; }
+
+/* ---------- Mídias ---------- */
+.par .midias-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.par .midia { display: grid; gap: 6px; padding: 8px; border-radius: var(--raio); background: var(--papel-2); }
+.par .midia-capa { aspect-ratio: 1; width: 100%; object-fit: cover; border-radius: 10px; background: #fff; display: grid; place-items: center; font-weight: 700; color: var(--tinta-70); }
+.par .midia-titulo { font-size: 0.9rem; font-weight: 600; overflow-wrap: anywhere; }
+.par .midia-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.par .midia-acoes a, .par .midia-acoes button { font: inherit; font-size: 0.82rem; font-weight: 700; color: var(--rio); background: none; border: 0; padding: 4px 0; cursor: pointer; text-decoration: none; }
+.par .abas-midia { display: flex; gap: 6px; margin: 6px 0 14px; }
+.par .abas-midia a { text-decoration: none; padding: 7px 14px; border-radius: 99px; background: var(--papel-2); font-weight: 600; font-size: 0.9rem; }
+.par .abas-midia a.ativa { background: var(--mahindra); color: #fff; }
