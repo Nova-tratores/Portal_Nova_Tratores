@@ -52,7 +52,7 @@ describe('filtros do cabeçalho', () => {
     expect(numeroBR('abc')).toBeNull();
   });
   it('vira operações do PostgREST', () => {
-    const ops = opsFiltrosColuna({ ...FILTROS_VAZIOS, cat: ['nfe_maquinas'], parte: '46.223.699/0001-50', pedido: 'OS 0777', maquina: 'MBNY.12', vmax: 500 });
+    const ops = opsFiltrosColuna({ ...FILTROS_VAZIOS, canceladas: false, cat: ['nfe_maquinas'], parte: '46.223.699/0001-50', pedido: 'OS 0777', maquina: 'MBNY.12', vmax: 500 });
     expect(ops).toContainEqual({ op: 'in', col: 'categoria', val: ['nfe_maquinas'] });
     expect(ops).toContainEqual({ op: 'or', val: 'parte_doc.ilike.*46223699000150*' });
     expect(ops).toContainEqual({ op: 'or', val: 'pedido_num.ilike.*777*,os_num.ilike.*777*' });
@@ -60,19 +60,23 @@ describe('filtros do cabeçalho', () => {
     expect(ops).toContainEqual({ op: 'lte', col: 'valor', val: 500 });
   });
   it('sem a migration da categoria, filtra pelo tipo cru', () => {
-    const ops = opsFiltrosColuna({ ...FILTROS_VAZIOS, cat: ['nfe_pecas', 'nfe_maquinas', 'nfs'] }, { semCategoria: true });
+    const ops = opsFiltrosColuna({ ...FILTROS_VAZIOS, canceladas: false, cat: ['nfe_pecas', 'nfe_maquinas', 'nfs'] }, { semCategoria: true });
     expect(ops).toEqual([{ op: 'in', col: 'tipo', val: ['saida_produto', 'saida_servico'] }, { op: 'notTrue', col: 'cancelada' }]);
   });
   it('nome do cliente vai para ilike entre aspas', () => {
-    const ops = opsFiltrosColuna({ ...FILTROS_VAZIOS, parte: 'Agro, Silva (ME)' });
+    const ops = opsFiltrosColuna({ ...FILTROS_VAZIOS, canceladas: false, parte: 'Agro, Silva (ME)' });
     expect(ops).toEqual([{ op: 'or', val: 'parte_nome.ilike."*Agro  Silva  ME*"' }, { op: 'notTrue', col: 'cancelada' }]);
   });
-  it('canceladas: escondidas por padrão; com canc=1 aparecem e não contam como filtro', () => {
-    const f = lerFiltrosColuna(new URLSearchParams('canc=1'));
+  it('canceladas: aparecem por padrão e não contam como filtro; canc=0 esconde', () => {
+    const f = lerFiltrosColuna(new URLSearchParams(''));
     expect(f.canceladas).toBe(true);
     expect(contarFiltrosColuna(f)).toBe(0);
     expect(opsFiltrosColuna(f)).toEqual([]);
-    expect(escreverFiltrosColuna(f, new URLSearchParams()).toString()).toBe('canc=1');
+    expect(escreverFiltrosColuna(f, new URLSearchParams()).toString()).toBe('');
+    const sem = lerFiltrosColuna(new URLSearchParams('canc=0'));
+    expect(sem.canceladas).toBe(false);
+    expect(opsFiltrosColuna(sem)).toEqual([{ op: 'notTrue', col: 'cancelada' }]);
+    expect(escreverFiltrosColuna(sem, new URLSearchParams()).toString()).toBe('canc=0');
   });
 });
 

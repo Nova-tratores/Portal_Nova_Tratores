@@ -93,10 +93,10 @@ export interface FiltrosColuna {
   vmin: number | null;
   vmax: number | null;
   situacao: SituacaoDoc; // Documento
-  canceladas: boolean;   // mostrar as canceladas (padrão: escondidas)
+  canceladas: boolean;   // mostrar as canceladas (padrão: aparecem; canc=0 esconde)
 }
 
-export const FILTROS_VAZIOS: FiltrosColuna = { cat: [], numero: '', parte: '', pedido: '', maquina: '', vmin: null, vmax: null, situacao: '', canceladas: false };
+export const FILTROS_VAZIOS: FiltrosColuna = { cat: [], numero: '', parte: '', pedido: '', maquina: '', vmin: null, vmax: null, situacao: '', canceladas: true };
 
 /** "1.234,56" / "1234.56" / "R$ 1.000" → número; vazio ou lixo → null. */
 export function numeroBR(v: string | null | undefined): number | null {
@@ -122,7 +122,7 @@ export function lerFiltrosColuna(sp: { get(k: string): string | null }): Filtros
     vmin: numeroBR(sp.get('f_vmin')),
     vmax: numeroBR(sp.get('f_vmax')),
     situacao: (SITUACOES as string[]).includes(sit) ? (sit as SituacaoDoc) : '',
-    canceladas: sp.get('canc') === '1',
+    canceladas: sp.get('canc') !== '0',
   };
 }
 
@@ -135,7 +135,7 @@ export function escreverFiltrosColuna(f: FiltrosColuna, p: URLSearchParams): URL
   if (f.vmin != null) p.set('f_vmin', String(f.vmin));
   if (f.vmax != null) p.set('f_vmax', String(f.vmax));
   if (f.situacao) p.set('situacao', f.situacao);
-  if (f.canceladas) p.set('canc', '1');
+  if (!f.canceladas) p.set('canc', '0');
   return p;
 }
 

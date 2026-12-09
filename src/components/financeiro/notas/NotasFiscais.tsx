@@ -124,9 +124,9 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
   const pathname = useRotaInterna();
   const sp = useSearchParams();
   const campoUrl = sp.get('campo');
-  const [tipo, setTipo] = useState(() => (ehTipoFiltro(sp.get('tipo')) ? String(sp.get('tipo')) : sp.get('q') ? '' : 'saida')); // ?tipo=entrada|saida|… (redirect das telas aposentadas)
-  const [de, setDe] = useState(() => (sp.get('q') ? '' : `${hojeLocal().slice(0, 7)}-01`)); // abre no mês corrente
-  const [ate, setAte] = useState(() => (sp.get('q') ? '' : hojeLocal()));
+  const [tipo, setTipo] = useState(() => (ehTipoFiltro(sp.get('tipo')) ? String(sp.get('tipo')) : '')); // ?tipo=entrada|saida|… (redirect das telas aposentadas)
+  const [de, setDe] = useState(() => sp.get('de') || ''); // abre em Tudo
+  const [ate, setAte] = useState(() => sp.get('ate') || '');
   const [q, setQ] = useState(() => sp.get('q') || '');
   const [campo, setCampo] = useState<CampoBusca>(() => (ehCampoBusca(campoUrl) ? campoUrl : 'auto'));
   // filtros do cabeçalho da tabela (tipo, nº, cliente, pedido/OS, máquina, valor, documento) — vivem na URL
