@@ -11,9 +11,8 @@
 //  B) passou o último dia de serviço (Dias_Execucao; sem dias, a Previsão de Execução)
 //     → "Aguardando ordem Técnico" (das fases de execução)
 //  C) "Executada aguardando comercial" e chegou a Previsão de Faturamento → "Relatório Concluído"
-// E o principal: se uma PESSOA tirou a OS da fase para onde o robô levaria (ex.: o robô pôs
-// em Execução e ela voltou para Orçamento) no dia do gatilho ou depois, o robô não mexe —
-// ela decidiu.
+// E o principal: se uma PESSOA trocou a fase da OS no dia do gatilho ou depois (de qualquer
+// fase para qualquer fase), o robô não mexe — ela decidiu.
 
 export const FASES_ANTES_EXECUCAO = [
   'Orçamento',
@@ -86,8 +85,11 @@ export function decidirFaseAuto(os: OSParaFaseAuto, hoje: string, ultimaMudancaM
     d = { destino: 'Relatório Concluído', motivo: 'previsão de faturamento atingida', gatilho: prevFat };
   }
   if (!d || d.destino === status) return null;
-  // a pessoa tirou a OS do destino do robô no dia do gatilho ou depois: ela decidiu, o robô respeita
-  if (ultimaMudancaManual && ultimaMudancaManual.dia >= d.gatilho && ultimaMudancaManual.de === d.destino) return null;
+  // uma pessoa trocou a fase no dia do gatilho ou depois: ela decidiu, o robô respeita — venha
+  // de qual fase vier. Antes só valia se ela tirasse a OS de "Aguardando ordem Técnico"; quem
+  // punha em Execução vindo de Orçamento/Agendado com a previsão no passado era desfeito no
+  // mesmo segundo (Larissa, 09/12/2026: 52 vezes em 30 dias).
+  if (ultimaMudancaManual && ultimaMudancaManual.dia >= d.gatilho) return null;
   return d;
 }
 

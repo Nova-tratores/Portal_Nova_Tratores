@@ -24,6 +24,13 @@ describe('fase automática por data', () => {
     // a pessoa mexeu ANTES do gatilho: a regra vale
     expect(decidirFaseAuto({ Status: 'Execução', Dias_Execucao: '2026-10-21' }, HOJE, { dia: '2026-10-20', de: 'Aguardando ordem Técnico' })?.destino).toBe('Aguardando ordem Técnico');
   });
+  it('pessoa pôs em Execução vindo de Orçamento com a previsão no passado: o robô não desfaz (09/12/2026)', () => {
+    // OS-0970: previsão 22/10, Larissa pôs Orçamento → Execução hoje
+    expect(decidirFaseAuto({ Status: 'Execução', Previsao_Execucao: '2026-10-22' }, HOJE, { dia: HOJE, de: 'Orçamento' })).toBeNull();
+    expect(decidirFaseAuto({ Status: 'Execução', Previsao_Execucao: '2026-10-22' }, HOJE, { dia: HOJE, de: 'Agendado' })).toBeNull();
+    // ficou esquecida: posta em Execução ANTES de o serviço acabar → no dia seguinte ao fim, o robô move
+    expect(decidirFaseAuto({ Status: 'Execução', Previsao_Execucao: '2026-10-21' }, HOJE, { dia: '2026-10-20', de: 'Orçamento' })?.destino).toBe('Aguardando ordem Técnico');
+  });
   it('previsão de faturamento → Relatório Concluído', () => {
     expect(decidirFaseAuto({ Status: 'Executada aguardando comercial', Previsao_Faturamento: '2026-10-22' }, HOJE, null)?.destino).toBe('Relatório Concluído');
   });
