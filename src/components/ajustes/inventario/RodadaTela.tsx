@@ -362,7 +362,7 @@ export default function RodadaTela({ id }: { id: string }) {
         {d.programa?.instrucoes && <div className="inv-aviso inv-aviso--atencao"><b>Instruções:</b> {d.programa.instrucoes}</div>}
         {fotoObrigatoria && (
           <div className="inv-aviso inv-aviso--atencao">
-            <span><Camera size="1em" style={{ verticalAlign: '-0.15em' }} aria-hidden /> <b>Foto da plaqueta obrigatória:</b> cada item contado precisa de uma foto anexada a ele (botão de câmera na linha) para enviar à aprovação.
+            <span><Camera size="1em" style={{ verticalAlign: '-0.15em' }} aria-hidden /> <b>Foto da plaqueta obrigatória:</b> cada item contado precisa de uma foto anexada a ele (botão de câmera na linha) para enviar à aprovação. Máquinas em demonstração não precisam.
             {envio.semFoto > 0 && <> Faltam <b>{envio.semFoto}</b>.</>}</span>
           </div>
         )}

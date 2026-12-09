@@ -364,6 +364,9 @@ export async function abrirRodada(programaId: string, autor: Usuario | null) {
   const linhas = prods.map((p, i) => ({
     rodada_id: rod.id, conta: p.conta, codigo_produto: p.codigo_produto, codigo: p.codigo, descricao: p.descricao,
     familia: p.familia, saldo_abertura: p.estoque, cmc: p.cmc, ordem: i,
+    // inserção em lote manda as MESMAS colunas em todas as linhas (coluna ausente vira NULL, não o
+    // default): com demonstração no lote, a linha de estoque precisa dizer a origem explicitamente.
+    ...(demos.length ? { origem: 'estoque', demo: null, saldo_na_contagem: null, local_nome: null } : {}),
   }));
   // demonstração: saldo esperado 1 = "está no cliente"; quem conta confirma (1) ou não (0)
   const linhasDemo = demos.map((d, i) => ({
@@ -375,7 +378,8 @@ export async function abrirRodada(programaId: string, autor: Usuario | null) {
     const { error } = await sb.from('inv_rodada_itens').insert(lote);
     if (error) {
       await sb.from('inv_rodadas').delete().eq('id', rod.id);
-      if (linhasDemo.length && /origem|demo/.test(String(error.message || ''))) falhar(503, MSG_MIGRATION_DEMOS);
+      const coluna = error.code === '42703' || error.code === 'PGRST204'; // coluna não existe = migration faltando
+      if (linhasDemo.length && coluna && /origem|demo/.test(String(error.message || ''))) falhar(503, MSG_MIGRATION_DEMOS);
       erroBanco(error);
     }
   }

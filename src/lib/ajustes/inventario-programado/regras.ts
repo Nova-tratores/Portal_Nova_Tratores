@@ -146,9 +146,10 @@ export function obsPreenchida(i: ItemRegra): boolean {
 }
 
 /** Pode mandar para o chefe? Tudo contado e toda divergência explicada. */
-/** Item que precisa de foto da plaqueta: contado com quantidade > 0 (o que não existe não tem plaqueta). */
+/** Item que precisa de foto da plaqueta: contado com quantidade > 0 (o que não existe não tem plaqueta).
+ *  Máquina em demonstração está no cliente: não tem como fotografar, nunca exige. */
 export function precisaFoto(i: ItemRegra): boolean {
-  return contado(i) && Number(i.qtd_contada) > 0;
+  return !ehDemo(i) && contado(i) && Number(i.qtd_contada) > 0;
 }
 
 export function validarEnvio(

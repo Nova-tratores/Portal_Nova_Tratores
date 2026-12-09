@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  proximaData, proximaDataDepoisDe, somarMeses, diferenca, divergente, novaQtd, validarEnvio,
+  proximaData, proximaDataDepoisDe, somarMeses, diferenca, divergente, novaQtd, validarEnvio, precisaFoto,
   pendentesDeDecisao, destinoAoConcluir, aplicaveis, lotes, resumo, podeAcao, papelDaVez,
   saldoMudou, motivoOmie, numeroRodada, type ItemRegra, type RodadaPapeis,
 } from '../regras';
@@ -48,6 +48,12 @@ describe('envio para aprovação', () => {
     expect(validarEnvio([item({ qtd_contada: 1, observacao: 'vendida sem nota' })]).ok).toBe(true);
     expect(validarEnvio([]).ok).toBe(false);
   });
+  it('máquina em demonstração não exige foto da plaqueta', () => {
+    const demo = item({ id: 'd1', qtd_contada: 1, saldo_na_contagem: 1, origem: 'demo' });
+    expect(precisaFoto(demo)).toBe(false);
+    expect(validarEnvio([demo], { fotoObrigatoria: true, fotosPorItem: {} }).ok).toBe(true);
+  });
+
   it('foto da plaqueta obrigatória: item contado > 0 precisa de foto; contado 0 não', () => {
     const itens = [item({ id: 'a', qtd_contada: 2 }), item({ id: 'b', qtd_contada: 0, observacao: 'não está no pátio' })];
     expect(validarEnvio(itens).ok).toBe(true);
