@@ -2,13 +2,13 @@
 // /ajustes/inventario/programados — "Para você agora", os inventários (modelos) e as rodadas.
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Settings, Play, Pause, Pencil, CalendarClock } from 'lucide-react';
+import { Plus, Settings, Play, Pause, Pencil, CalendarClock, Trash2, Archive } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissoes } from '@/hooks/usePermissoes';
 import {
   ETAPA_INFO, numeroRodada, papelDaVez, rotuloRecorrencia, type Etapa, type Recorrencia,
 } from '@/lib/ajustes/inventario-programado/regras';
-import { api, apiMetodo, ComoLer, fmtBRL, fmtData, InventarioAbas, Pessoa, SeloEtapa } from './comum';
+import { api, apiMetodo, ComoLer, fmtBRL, fmtData, fmtDataHora, InventarioAbas, Pessoa, SeloEtapa } from './comum';
 import NovoInventario, { type ProgramaEdicao, type UsuarioOpcao } from './NovoInventario';
 
 interface RodadaLista {
@@ -18,6 +18,7 @@ interface RodadaLista {
 }
 interface Programa extends ProgramaEdicao {
   ativo: boolean; ultima: { id: string; numero: number; etapa: Etapa } | null;
+  excluido_em?: string | null; excluido_por_nome?: string | null; excluido_motivo?: string | null;
   pessoas: Record<string, { nome: string; avatar_url: string | null }>;
   escopo: ProgramaEdicao['escopo'];
 }
@@ -71,6 +72,8 @@ export default function ProgramadosTela() {
   const [erro, setErro] = useState('');
   const [migracao, setMigracao] = useState(false);
   const [msg, setMsg] = useState('');
+  const [excluir, setExcluir] = useState<Programa | null>(null);
+  const [verExcluidos, setVerExcluidos] = useState(false);
   const eu = userProfile?.id || '';
 
   const carregar = useCallback(async () => {
@@ -102,6 +105,18 @@ export default function ProgramadosTela() {
       carregar();
     } catch (e) { setErro((e as Error).message); }
   }
+
+  async function confirmarExclusao(p: Programa, motivo: string) {
+    try {
+      const j = await apiMetodo<{ canceladas?: number }>(`/api/ajustes/inventario/programas/${p.id}`, 'PATCH', { acao: 'excluir', motivo });
+      setExcluir(null);
+      setMsg(`Inventário excluído${j.canceladas ? ` (${j.canceladas} contagem aberta cancelada)` : ''}. Tudo continua guardado em “Ver excluídos”.`);
+      carregar();
+    } catch (e) { setExcluir(null); setErro((e as Error).message); }
+  }
+
+  const programasAtivos = programas.filter((p) => !p.excluido_em);
+  const programasExcluidos = programas.filter((p) => p.excluido_em);
 
   const ABERTAS = ['contando', 'com_chefe', 'com_sistema', 'aplicando', 'aplicada_parcial'];
   const minhaVez = minhas.filter((r) => r.daVez === eu);
@@ -158,9 +173,9 @@ export default function ProgramadosTela() {
               <>
                 <section className="inv-pagina" style={{ padding: 0 }}>
                   <h2 className="inv-secao-titulo">Inventários</h2>
-                  {!programas.length && <div className="nt-vazio">Nenhum inventário criado. Use “Novo inventário” para montar o primeiro (ex.: Máquinas do pátio, para o responsável do estoque contar).</div>}
+                  {!programasAtivos.length && <div className="nt-vazio">Nenhum inventário criado. Use “Novo inventário” para montar o primeiro (ex.: Máquinas do pátio, para o responsável do estoque contar).</div>}
                   <div className="inv-grade">
-                    {programas.map((p) => {
+                    {programasAtivos.map((p) => {
                       const fams = p.escopo.familias || [];
                       const prods = p.escopo.produtos || [];
                       return (
@@ -194,11 +209,40 @@ export default function ProgramadosTela() {
                             <button type="button" className="nt-btn nt-btn--fantasma nt-btn--sm" onClick={() => acaoPrograma(p, p.ativo ? 'pausar' : 'retomar')}>
                               {p.ativo ? <><Pause size="1em" /> Pausar</> : <><Play size="1em" /> Retomar</>}
                             </button>
+                            <button type="button" className="nt-btn nt-btn--fantasma nt-btn--sm" style={{ color: 'var(--c-danger)' }} onClick={() => setExcluir(p)}>
+                              <Trash2 size="1em" /> Excluir
+                            </button>
                           </div>
                         </div>
                       );
                     })}
                   </div>
+                  {programasExcluidos.length > 0 && (
+                    <div style={{ marginTop: 'var(--sp-3)' }}>
+                      <button type="button" className="nt-btn nt-btn--fantasma nt-btn--sm" onClick={() => setVerExcluidos((v) => !v)} aria-expanded={verExcluidos}>
+                        <Archive size="1em" /> {verExcluidos ? 'Esconder' : 'Ver'} excluídos ({programasExcluidos.length})
+                      </button>
+                      {verExcluidos && (
+                        <div className="inv-grade" style={{ marginTop: 'var(--sp-2)' }}>
+                          {programasExcluidos.map((p) => (
+                            <div key={p.id} className="inv-card" style={{ opacity: 0.75 }}>
+                              <div className="inv-linha" style={{ justifyContent: 'space-between' }}>
+                                <span className="inv-card__nome">{p.nome}</span>
+                                <span className="nt-badge nt-badge--neutro">Excluído</span>
+                              </div>
+                              <span className="inv-xs">Excluído em {fmtDataHora(p.excluido_em)}{p.excluido_por_nome ? ` por ${p.excluido_por_nome}` : ''}</span>
+                              {p.excluido_motivo && <span className="inv-muted">Motivo: {p.excluido_motivo}</span>}
+                              {p.ultima && (
+                                <Link href={`/ajustes/inventario/programados/${p.ultima.id}`} className="inv-linha" style={{ color: 'var(--c-info)', fontSize: 'var(--fs-sm)' }}>
+                                  Última contagem: {numeroRodada(p.ultima.numero)} · {ETAPA_INFO[p.ultima.etapa]?.rotulo}
+                                </Link>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </section>
 
                 <section className="inv-pagina" style={{ padding: 0 }}>
@@ -230,6 +274,7 @@ export default function ProgramadosTela() {
           onSalvo={(m) => { setJanela(null); setMsg(m); carregar(); }}
         />
       )}
+      {excluir && <JanelaExcluir p={excluir} onFechar={() => setExcluir(null)} onConfirmar={(m) => confirmarExclusao(excluir, m)} />}
       {verConfig && (
         <ConfigJanela usuarios={usuarios} config={config} onFechar={() => setVerConfig(false)}
           onSalvo={(c) => { setConfig(c); setVerConfig(false); setMsg('Configuração salva.'); }} />
@@ -273,6 +318,34 @@ function ConfigJanela({ usuarios, config, onFechar, onSalvo }: {
         <div className="inv-janela__rodape">
           <button type="button" className="nt-btn nt-btn--secundario" onClick={onFechar}>Cancelar</button>
           <button type="button" className="nt-btn nt-btn--primario" onClick={salvar}>Salvar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function JanelaExcluir({ p, onFechar, onConfirmar }: { p: Programa; onFechar: () => void; onConfirmar: (motivo: string) => void }) {
+  const [m, setM] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  return (
+    <div className="inv-fundo" role="dialog" aria-modal="true" aria-label="Excluir inventário" onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
+      <div className="inv-janela" style={{ width: 'min(500px, 100%)' }}>
+        <div className="inv-janela__topo"><h2>Excluir “{p.nome}”?</h2></div>
+        <div className="inv-janela__corpo">
+          <div className="inv-aviso inv-aviso--atencao">
+            Ele sai da lista e não abre mais contagens; a contagem que estiver aberta é cancelada e quem participa é avisado.
+            <b> Nada é apagado:</b> contagens, fotos, decisões e correções já feitas na Omie ficam guardadas e aparecem em “Ver excluídos”.
+          </div>
+          <div className="nt-campo">
+            <label htmlFor="inv-excluir-motivo">Motivo</label>
+            <textarea id="inv-excluir-motivo" className="nt-input" rows={3} autoFocus value={m} onChange={(e) => setM(e.target.value)} placeholder="Ex.: criado errado, substituído por outro inventário…" />
+          </div>
+        </div>
+        <div className="inv-janela__rodape">
+          <button type="button" className="nt-btn nt-btn--secundario" onClick={onFechar}>Voltar</button>
+          <button type="button" className="nt-btn nt-btn--perigo" disabled={m.trim().length < 3 || enviando} onClick={() => { setEnviando(true); onConfirmar(m.trim()); }}>
+            <Trash2 size="1em" /> Excluir
+          </button>
         </div>
       </div>
     </div>

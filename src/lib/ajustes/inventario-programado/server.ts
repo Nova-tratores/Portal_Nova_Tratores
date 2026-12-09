@@ -325,6 +325,8 @@ export async function criarPrograma(body: any, autor: Usuario) {
 export async function editarPrograma(id: string, body: any, autor: Usuario) {
   const atual = await q(sb.from('inv_programas').select('*').eq('id', id).maybeSingle());
   if (!atual) falhar(404, 'Inventário não encontrado.');
+  if (atual.excluido_em) falhar(409, 'Este inventário foi excluído.');
+  if (body?.acao === 'excluir') return excluirPrograma(atual, body, autor);
   if (body?.acao === 'pausar' || body?.acao === 'retomar') {
     const ativo = body.acao === 'retomar';
     await q(sb.from('inv_programas').update({ ativo, atualizado_em: new Date().toISOString() }).eq('id', id));
@@ -344,10 +346,44 @@ export async function editarPrograma(id: string, body: any, autor: Usuario) {
   return { ok: true };
 }
 
+export const MSG_MIGRATION_EXCLUIR =
+  'Para excluir inventários falta rodar sql/inventario-programado-excluir.sql no SQL Editor do Supabase.';
+
+/**
+ * "Excluir" NÃO apaga nada: marca o inventário como excluído (quando, quem, motivo), para de abrir
+ * contagens e cancela a que estiver aberta. Tudo (contagens, itens, anexos, decisões, ajustes feitos
+ * na Omie, linha do tempo) continua no banco e aparece em "Ver excluídos".
+ */
+async function excluirPrograma(atual: any, body: any, autor: Usuario) {
+  const motivo = String(body?.motivo || '').trim();
+  if (motivo.length < 3) falhar(400, 'Escreva o motivo da exclusão.');
+  const rods = await q(sb.from('inv_rodadas').select('*').eq('programa_id', atual.id)
+    .in('etapa', ['contando', 'com_chefe', 'com_sistema', 'aplicando', 'aplicada_parcial']));
+  if ((rods || []).some((r: any) => r.etapa === 'aplicando')) falhar(409, 'Há uma correção sendo gravada na Omie agora. Espere terminar e tente de novo.');
+  const agora = new Date().toISOString();
+  const { error } = await sb.from('inv_programas').update({
+    ativo: false, proxima_em: null, excluido_em: agora, excluido_por: autor.id, excluido_por_nome: autor.nome,
+    excluido_motivo: motivo.slice(0, 500), atualizado_em: agora,
+  }).eq('id', atual.id);
+  if (error) {
+    if (error.code === '42703' || error.code === 'PGRST204') falhar(503, MSG_MIGRATION_EXCLUIR);
+    erroBanco(error);
+  }
+  for (const r of rods || []) {
+    await mudarEtapa(r, 'cancelada', { cancelada_motivo: `Inventário excluído — ${motivo}`.slice(0, 500) });
+    await evento({ rodadaId: r.id, tipo: 'cancelada', descricao: `Cancelada porque o inventário foi excluído — ${motivo}`, autor });
+    await notificar([r.responsavel_id, r.aprovador1_id, r.aprovador2_id], autor.id, `Inventário excluído: ${atual.nome}`, motivo, LINK(r.id));
+  }
+  await evento({ programaId: atual.id, tipo: 'programa_excluido', descricao: `Excluiu o inventário — ${motivo}`, autor });
+  await registrarAuditLog({ userId: autor.id, userName: autor.nome, sistema: 'inventario', acao: 'programa_excluido', entidade: 'inv_programas', entidadeId: atual.id, entidadeLabel: atual.nome, detalhes: { motivo, rodadas_canceladas: (rods || []).map((r: any) => r.numero) } });
+  return { ok: true, canceladas: (rods || []).length };
+}
+
 /** Abre a rodada do programa (lê o escopo no espelho). Uma aberta por programa. */
 export async function abrirRodada(programaId: string, autor: Usuario | null) {
   const prog = await q(sb.from('inv_programas').select('*').eq('id', programaId).maybeSingle());
   if (!prog) falhar(404, 'Inventário não encontrado.');
+  if (prog.excluido_em) falhar(409, 'Este inventário foi excluído.');
   const aberta = await q(sb.from('inv_rodadas').select('id, numero').eq('programa_id', programaId).in('etapa', ETAPAS_ABERTAS).maybeSingle());
   if (aberta) falhar(409, `Já existe uma rodada aberta deste inventário (${numeroRodada(aberta.numero)}).`);
   const [prods0, demos] = await Promise.all([produtosDoEscopo(prog.escopo), demosDoEscopo(prog.escopo)]);
@@ -396,10 +432,17 @@ export async function abrirRodada(programaId: string, autor: Usuario | null) {
 // Rodadas: leitura
 // ---------------------------------------------------------------------------
 export async function listarRodadas(opts: { userId: string; minhas?: boolean; participo?: boolean; etapa?: string | null }) {
-  let query = sb.from('inv_rodadas').select('*, inv_programas(nome, recorrencia)').order('criado_em', { ascending: false }).limit(200);
-  if (opts.etapa) query = query.eq('etapa', opts.etapa);
-  if (opts.minhas || opts.participo) query = query.or(`responsavel_id.eq.${opts.userId},aprovador1_id.eq.${opts.userId},aprovador2_id.eq.${opts.userId}`);
-  const rodadas = await q(query);
+  const montar = (cols: string) => {
+    let query = sb.from('inv_rodadas').select(`*, inv_programas(${cols})`).order('criado_em', { ascending: false }).limit(200);
+    if (opts.etapa) query = query.eq('etapa', opts.etapa);
+    if (opts.minhas || opts.participo) query = query.or(`responsavel_id.eq.${opts.userId},aprovador1_id.eq.${opts.userId},aprovador2_id.eq.${opts.userId}`);
+    return query;
+  };
+  let res = await montar('nome, recorrencia, excluido_em');
+  if (res.error && (res.error.code === '42703' || res.error.code === 'PGRST204' || /excluido_em/.test(res.error.message))) res = await montar('nome, recorrencia'); // sem a migration
+  if (res.error) erroBanco(res.error);
+  // rodadas de inventário excluído saem das listas (continuam no banco e abrem pelo link)
+  const rodadas = (res.data || []).filter((r: any) => !r.inv_programas?.excluido_em);
   const ids = (rodadas || []).map((r: any) => r.id);
   const cont = new Map<string, { total: number; contados: number; divergentes: number }>();
   if (ids.length) {
