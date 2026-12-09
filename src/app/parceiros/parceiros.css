@@ -251,3 +251,19 @@
   .par .inicio-3d iframe { height: 70vh; min-height: 380px; border-radius: var(--raio); background: #e8eae8; }
   .par .inicio-3d-cheia { position: static; display: block; text-align: center; margin-top: 8px; }
 }
+
+/* esteira dos catálogos no Início (anda sozinha, para no mouse/dedo) */
+.par .esteira {
+  overflow: hidden; padding: 6px 0 10px;
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+.par .esteira-trilho { display: flex; gap: 14px; width: max-content; animation: esteira-anda 40s linear infinite; }
+.par .esteira:hover .esteira-trilho, .par .esteira:active .esteira-trilho, .par .esteira:focus-within .esteira-trilho { animation-play-state: paused; }
+.par .esteira .cartao-modelo { width: 200px; flex: none; }
+@keyframes esteira-anda { from { transform: translateX(0); } to { transform: translateX(calc(-50% - 7px)); } }
+@media (max-width: 600px) { .par .esteira .cartao-modelo { width: 150px; } }
+@media (prefers-reduced-motion: reduce) {
+  .par .esteira { overflow-x: auto; }
+  .par .esteira-trilho { animation: none; }
+}
