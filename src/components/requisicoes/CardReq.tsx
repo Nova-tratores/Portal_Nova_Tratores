@@ -54,7 +54,7 @@ function parseMoeda(valorFmt: string): string {
   return valorFmt.replace(/\./g, '').replace(',', '.');
 }
 
-export default function CardReq({ req, onUpdate: onUpdateProp, onPrint, dadosCompartilhados, aberto = false, onFechar, podeEditar = true, podeExcluir = false, podeMoverFase = false, grupos = [], usuarioAtual = '', onGruposChange, onExpandirGrupo }: { req: any, onUpdate: any, onPrint: any, dadosCompartilhados?: any, aberto?: boolean, onFechar?: () => void, podeEditar?: boolean, podeExcluir?: boolean, podeMoverFase?: boolean, grupos?: any[], usuarioAtual?: string, onGruposChange?: () => void, onExpandirGrupo?: (id: number) => void }) {
+export default function CardReq({ req, onUpdate: onUpdateProp, onPrint, dadosCompartilhados, aberto = false, onFechar, podeEditar = true, podeExcluir = false, podeMoverFase = false, grupos = [], usuarioAtual = '', onGruposChange, onExpandirGrupo, arquivosSoltos = null, onArquivosRecebidos }: { req: any, onUpdate: any, onPrint: any, dadosCompartilhados?: any, aberto?: boolean, onFechar?: () => void, podeEditar?: boolean, podeExcluir?: boolean, podeMoverFase?: boolean, grupos?: any[], usuarioAtual?: string, onGruposChange?: () => void, onExpandirGrupo?: (id: number) => void, arquivosSoltos?: File[] | null, onArquivosRecebidos?: () => void }) {
   const [modalAberto, setModalAberto] = useState(aberto);
   // "Salvando… / Salvo / Não salvou" (07/12/2026): o detalhe grava sozinho ao sair de cada campo
   const [estadoSalvo, setEstadoSalvo] = useState<'idle' | 'salvando' | 'salvo' | 'erro'>('idle');
@@ -616,6 +616,53 @@ export default function CardReq({ req, onUpdate: onUpdateProp, onPrint, dadosCom
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, fieldName: string, label: string) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';   // deixa reescolher o MESMO arquivo depois de cancelar
+    receberArquivos(files, fieldName, label);
+  };
+
+  // ── Arrastar arquivo para a requisição (09/12/2026) ──
+  // Soltou no cartão do quadro (chega por `arquivosSoltos`) ou aqui com o detalhe aberto:
+  // pergunta se é nota, boleto ou recibo e segue o mesmo caminho do botão de enviar.
+  const [soltos, setSoltos] = useState<File[] | null>(null);
+  const [arrastandoArq, setArrastandoArq] = useState(false);
+  const ehArquivo = (e: React.DragEvent) => Array.from(e.dataTransfer?.types || []).includes('Files');
+  const tratarSoltos = (todos: File[]) => {
+    const files = todos.filter((f) => f.type.startsWith('image/') || f.type === 'application/pdf');
+    if (!files.length) { alert('Só dá para anexar foto ou PDF.'); return; }
+    if (files.length < todos.length) alert(`${todos.length - files.length} arquivo(s) ignorado(s): só foto ou PDF.`);
+    if (!podeEditar) { alert('Modo somente leitura: você não tem permissão para anexar.'); return; }
+    if (semAutorizacao) { alert(MSG_SEM_AUT); return; }
+    if (files.length > 1 && files.some((f) => !f.type.startsWith('image/'))) {
+      alert('Para juntar vários arquivos num anexo só, solte apenas FOTOS.\nPDF precisa ir um por vez.');
+      return;
+    }
+    setSoltos(files);
+  };
+  useEffect(() => {
+    if (!arquivosSoltos?.length) return;
+    tratarSoltos(arquivosSoltos);
+    onArquivosRecebidos?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arquivosSoltos]);
+  const arrastarSobre = (e: React.DragEvent) => {
+    if (!ehArquivo(e)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setArrastandoArq(true);
+  };
+  const arrastarSaiu = (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setArrastandoArq(false); };
+  const soltarAqui = (e: React.DragEvent) => {
+    if (!ehArquivo(e)) return;
+    e.preventDefault(); setArrastandoArq(false);
+    tratarSoltos(Array.from(e.dataTransfer.files || []));
+  };
+  // Nota vai no 1º espaço de nota vazio (até 5; 2..5 só se a coluna existe no banco)
+  const notaLivre = CAMPOS_NF.find((f, i) => (i === 0 || f in localData) && !localData[f]) || null;
+  const anexarSoltosComo = (campo: string, label: string) => {
+    const files = soltos; setSoltos(null);
+    if (!files?.length) return;
+    if (localData[campo] && !confirm(`"${label}" já tem um anexo. Trocar pelo arquivo novo?`)) return;
+    receberArquivos(files, campo, label);
+  };
+
+  const receberArquivos = (files: File[], fieldName: string, label: string) => {
     if (!files.length) return;
     if (semAutorizacao) { alert(MSG_SEM_AUT); return; }
     if (files.length === 1) {
@@ -984,8 +1031,17 @@ export default function CardReq({ req, onUpdate: onUpdateProp, onPrint, dadosCom
 
       {/* MODAL PRINCIPAL — Página única */}
       {modalAberto && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 md:p-4 print:hidden">
-          <div className="bg-white w-full max-w-5xl max-h-[96vh] md:max-h-[95vh] rounded-2xl shadow-xl border border-zinc-200 flex flex-col overflow-hidden">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 md:p-4 print:hidden"
+          onDragOver={arrastarSobre} onDragLeave={arrastarSaiu} onDrop={soltarAqui}>
+          <div className="relative bg-white w-full max-w-5xl max-h-[96vh] md:max-h-[95vh] rounded-2xl shadow-xl border border-zinc-200 flex flex-col overflow-hidden">
+            {/* arrastando um arquivo por cima: avisa que dá para soltar */}
+            {arrastandoArq && (
+              <div className="absolute inset-0 z-[5] pointer-events-none rounded-2xl border-4 border-dashed border-orange-500 bg-orange-50/85 flex flex-col items-center justify-center gap-2">
+                <Paperclip size={36} className="text-orange-600" />
+                <div className="text-lg font-bold text-black">Solte para anexar</div>
+                <div className="text-sm text-zinc-700">Depois você escolhe: nota, boleto ou recibo</div>
+              </div>
+            )}
 
             {!podeEditar && (
               <div className="px-8 py-2 bg-amber-50 border-b border-amber-200 text-amber-800 text-xs font-semibold shrink-0">
@@ -1835,6 +1891,36 @@ export default function CardReq({ req, onUpdate: onUpdateProp, onPrint, dadosCom
           onFechar={() => setDlgImprimir(false)}
           onImprimir={(folhas, opcoes) => imprimir(folhas, opcoes?.comCotacao)}
         />
+      )}
+
+      {/* Arquivo solto na requisição: anexar como o quê? (09/12/2026) */}
+      {soltos && (
+        <div className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 print:hidden"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setSoltos(null); }}>
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-zinc-200 p-5">
+            <div className="text-base font-bold text-black">Anexar na REQ {req.id} como:</div>
+            <div className="text-[13px] text-zinc-600 mt-1 truncate" title={soltos.map((f) => f.name).join(', ')}>
+              {soltos.length === 1 ? soltos[0].name : `${soltos.length} fotos (viram um PDF só)`}
+            </div>
+            <div className="grid gap-2 mt-4">
+              {([
+                { campo: notaLivre, label: notaLivre && notaLivre !== 'foto_nf' ? `Nota Fiscal ${CAMPOS_NF.indexOf(notaLivre as never) + 1}` : 'Nota Fiscal', icone: <Camera size={18} />, extra: notaLivre ? (localData.foto_nf ? 'Já tem nota: entra como a próxima' : '') : 'Já tem 5 notas' },
+                { campo: 'boleto_fornecedor', label: 'Boleto', icone: <Receipt size={18} />, extra: localData.boleto_fornecedor ? 'Já tem boleto: vai trocar' : '' },
+                { campo: 'recibo_fornecedor', label: 'Recibo / Outros', icone: <Paperclip size={18} />, extra: localData.recibo_fornecedor ? 'Já tem recibo: vai trocar' : '' },
+              ]).map((o) => (
+                <button key={o.label} type="button" disabled={!o.campo} onClick={() => o.campo && anexarSoltosComo(o.campo, o.label)}
+                  className="flex items-center gap-3 min-h-[52px] px-4 rounded-xl border border-zinc-200 text-left hover:border-orange-500 hover:bg-orange-50 transition-all disabled:opacity-40 disabled:hover:bg-white disabled:hover:border-zinc-200">
+                  <span className="text-orange-600 shrink-0">{o.icone}</span>
+                  <span className="flex-1">
+                    <span className="block text-[15px] font-semibold text-black">{o.label}</span>
+                    {o.extra && <span className="block text-[12px] text-zinc-600">{o.extra}</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => setSoltos(null)} className="mt-3 w-full min-h-[40px] rounded-xl text-sm text-zinc-700 hover:bg-zinc-100">Cancelar</button>
+          </div>
+        </div>
       )}
 
       {recorte && (

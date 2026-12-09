@@ -132,6 +132,8 @@ export default function Kanban({ requisicoes, onUpdate, onPrint, onCardFechado, 
 
   const handleDragOver = (e: React.DragEvent, idColuna: string) => {
     e.preventDefault();
+    // arquivo do computador (vai para um cartão, que pergunta nota/boleto/recibo): a coluna não acende
+    if (Array.from(e.dataTransfer?.types || []).includes('Files')) return;
     setColunaArrastando(idColuna);
   };
 

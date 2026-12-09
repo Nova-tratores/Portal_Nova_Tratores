@@ -21,6 +21,11 @@ export default function CardCapaReq({ req, onUpdate, onPrint, dadosCompartilhado
   const [modalAberto, setModalAberto] = useState(!!abrirAoMontar);
   useEffect(() => { if (abrirAoMontar) setModalAberto(true); }, [abrirAoMontar]);
   const [histAberto, setHistAberto] = useState(false);
+  // Arquivo arrastado do computador para o cartão (09/12/2026): abre o detalhe e ele pergunta
+  // se é nota, boleto ou recibo. "Files" no dataTransfer = arquivo; sem isso é o cartão mudando de fase.
+  const [arquivosSoltos, setArquivosSoltos] = useState<File[] | null>(null);
+  const [recebendoArq, setRecebendoArq] = useState(false);
+  const ehArquivo = (e: React.DragEvent) => Array.from(e.dataTransfer?.types || []).includes('Files');
 
   // Sem permissão de editar: bloqueia a escrita do CardReq (única via é onUpdate).
   // Silencioso (no-op) pra não gerar alerta em writes automáticos ao abrir o card.
@@ -100,6 +105,15 @@ export default function CardCapaReq({ req, onUpdate, onPrint, dadosCompartilhado
         draggable={podeMoverFase && !modoComparar && !menuAberto}
         onDragStart={(e) => { if (podeMoverFase && !modoComparar) e.dataTransfer.setData("idRequisicao", req.id.toString()); }}
         onClick={() => (modoComparar ? onEscolherComparar?.(req) : setModalAberto(true))}
+        onDragOver={(e) => { if (modoComparar || !ehArquivo(e)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setRecebendoArq(true); }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setRecebendoArq(false); }}
+        onDrop={(e) => {
+          if (modoComparar || !ehArquivo(e)) return;
+          e.preventDefault(); e.stopPropagation(); setRecebendoArq(false);
+          const files = Array.from(e.dataTransfer.files || []);
+          if (!files.length) return;
+          setArquivosSoltos(files); setModalAberto(true);
+        }}
         className={`rq-card rq-req clicavel ${modoComparar ? '' : podeMoverFase ? 'cursor-grab active:cursor-grabbing' : ''}`}
         title={`${tipoNome} · REQ ${req.id}`}
         style={{
@@ -108,6 +122,7 @@ export default function CardCapaReq({ req, onUpdate, onPrint, dadosCompartilhado
           // menu aberto: sem o "levantar" do hover (o transform prenderia a camada de fechar dentro do cartão)
           ...(menuAberto ? { transform: 'none', zIndex: 5 } : {}),
           ...(escolhidoParaComparar ? { borderColor: '#D97706', boxShadow: '0 0 0 2px #fde68a' } : {}),
+          ...(recebendoArq ? { borderColor: '#ea580c', boxShadow: '0 0 0 3px #fed7aa', background: '#fff7ed' } : {}),
         }}
       >
         {/* LINHA 1 */}
@@ -182,7 +197,9 @@ export default function CardCapaReq({ req, onUpdate, onPrint, dadosCompartilhado
           onPrint={onPrint}
           dadosCompartilhados={dadosCompartilhados}
           aberto={true}
-          onFechar={() => { setModalAberto(false); onCardFechado?.(req.id); }}
+          onFechar={() => { setModalAberto(false); setArquivosSoltos(null); onCardFechado?.(req.id); }}
+          arquivosSoltos={arquivosSoltos}
+          onArquivosRecebidos={() => setArquivosSoltos(null)}
           podeEditar={podeEditar}
           podeExcluir={podeExcluir}
           podeMoverFase={podeMoverFase}
