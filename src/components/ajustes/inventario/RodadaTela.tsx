@@ -6,13 +6,14 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, Camera, Paperclip, Send, Check, X, RotateCcw, RefreshCw, Eye, Ban, Trash2, FileText, Search,
+  ArrowLeft, Camera, Paperclip, Send, Check, X, RotateCcw, RefreshCw, Eye, Ban, Trash2, FileText, Search, Printer,
 } from 'lucide-react';
 import {
-  diferenca, divergente, valorDiferenca, validarEnvio, precisaFoto, ehDemo, pendentesDeDecisao, numeroRodada, rotuloRecorrencia,
+  ETAPA_INFO, diferenca, divergente, valorDiferenca, validarEnvio, precisaFoto, ehDemo, pendentesDeDecisao, numeroRodada, rotuloRecorrencia,
   type Decisao, type Etapa, type ItemRegra,
 } from '@/lib/ajustes/inventario-programado/regras';
 import TabelaFiltravel, { useListaFiltrada, type ColunaTabela } from '@/components/opa/pecas/TabelaFiltravel';
+import { htmlFolha, imprimirHtml } from './folhaImpressao';
 import { api, ComoLer, fmtBRL, fmtData, fmtDataHora, fmtNum, InventarioAbas, Pessoa, SeloEtapa } from './comum';
 
 interface Item extends ItemRegra {
@@ -242,6 +243,22 @@ export default function RodadaTela({ id }: { id: string }) {
   const souChefeDaVez = etapa === 'com_chefe' && pode.decidir;
   const souSistemaDaVez = etapa === 'com_sistema' && pode.decidir;
   const idxEtapa = ORDEM.indexOf(etapa === 'aplicada_parcial' ? 'aplicando' : etapa);
+  function imprimirLista() {
+    const filtros: string[] = [];
+    if (filtro !== 'todos') filtros.push({ diferencas: 'só diferenças', sem: 'só sem contagem', decidir: 'só a decidir', recusados: 'só recusados' }[filtro]);
+    if (busca.trim()) filtros.push(`busca "${busca.trim()}"`);
+    if (lista.ativos > 0) filtros.push('filtros do cabeçalho');
+    imprimirHtml(htmlFolha({
+      numero: numeroRodada(r!.numero), nome: r!.nome, etapa: ETAPA_INFO[etapa]?.rotulo || etapa,
+      aberta: fmtData(r!.aberta_em), prazo: r!.prazo ? fmtData(r!.prazo) : null,
+      responsavel: p[r!.responsavel_id]?.nome || '—', chefe: p[r!.aprovador1_id]?.nome || '—', sistema: p[r!.aprovador2_id]?.nome || '—',
+      instrucoes: d!.programa?.instrucoes || null, totalItens: itens.length, filtro: filtros.join(' · ') || null,
+    }, lista.visiveis.map((i) => ({
+      conta: i.conta, codigo: i.codigo || String(i.codigo_produto), descricao: i.descricao, familia: i.familia, local: ehDemo(i) ? null : i.local_nome,
+      saldo: saldoDoItem(i), contado: i.qtd_contada ?? null, observacao: i.observacao ?? null, demo: ehDemo(i),
+      demoInfo: i.demo ? `com ${i.demo.destinatario || 'cliente'} · NF ${i.demo.numero}${i.demo.prazo ? ` · prazo ${fmtData(i.demo.prazo)}` : ''}` : null,
+    }))));
+  }
   const pendentesN = pendentes.size;
 
   const celQtd = (i: Item) => ehDemo(i) ? (
@@ -431,8 +448,12 @@ export default function RodadaTela({ id }: { id: string }) {
               <Check size="1em" /> {ocupado === 'concluir_etapa' ? 'Corrigindo na Omie…' : 'Aprovar e corrigir na Omie'}
             </button>
           )}
+          <button type="button" className="nt-btn nt-btn--secundario" style={{ marginLeft: 'auto' }} onClick={imprimirLista}
+            title="Imprime os itens que estão na lista agora (com os filtros). O que já foi contado sai preenchido; o resto, em branco para anotar.">
+            <Printer size="1em" /> Imprimir lista ({lista.visiveis.length})
+          </button>
           {pode.cancelar && (
-            <button type="button" className="nt-btn nt-btn--fantasma" style={{ marginLeft: 'auto' }} onClick={() => setMotivoJanela({ tipo: 'cancelar', ids: [] })}><Ban size="1em" /> Cancelar rodada</button>
+            <button type="button" className="nt-btn nt-btn--fantasma" onClick={() => setMotivoJanela({ tipo: 'cancelar', ids: [] })}><Ban size="1em" /> Cancelar rodada</button>
           )}
         </div>
 
