@@ -782,6 +782,13 @@ export const TAREFAS: Record<string, Tarefa> = {
     return varrerFretesForaDoCusto();
   },
 
+  // Título de devolução quitado com desconto de 100% em vez de compensado → sino (sql/financeiro-devolucoes.sql)
+  'financeiro-devolucoes-vigia': async () => {
+    if (desligada('FIN_DEVOLUCOES')) return { pular: 'desligado (FIN_DEVOLUCOES=off)' };
+    const { vigiarDevolucoes } = await import('@/lib/financeiro/devolucoes-server');
+    return vigiarDevolucoes();
+  },
+
   'requisicoes-lembretes': async () => {
     if (desligada('REQ_LEMBRETES')) return { pular: 'desligado (REQ_LEMBRETES=off)' };
     const { vigiarRequisicoes } = await import('@/lib/requisicoes/lembretes-server');

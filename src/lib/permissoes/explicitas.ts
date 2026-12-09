@@ -37,6 +37,7 @@ export const ACOES_EXPLICITAS: ReadonlySet<string> = new Set([
   'financeiro:lancar-conta',
   'financeiro:correcao-contas',
   'financeiro:boletos-fornecedor',
+  'financeiro:devolucoes',
   'financeiro:compras-mercadoria',
   'financeiro:compras-tratores',
   'financeiro:compras-uso-e-consumo',

@@ -9,6 +9,7 @@
 // 27/11/2026: + etapa Pedidos Fabrica e 2 perguntas; rodar de novo acrescenta só as perguntas que faltam.
 // 27/11/2026 (tarde): + artigo de visão geral como 1ª etapa, ordem da operação real (SC antes do pedido de
 // máquinas; pagar fornecedor no fim) e 4 perguntas de visão geral.
+// 08/12/2026: + etapa Compensar devoluções e 2 perguntas.
 import { createClient } from "@supabase/supabase-js";
 
 const MARIANO = { id: "3c9d4cc0-3771-4b04-adf1-2b9a2f93ceaa", nome: "Mariano Ramos Do Val" };
@@ -25,11 +26,12 @@ const SLUGS = [
   "financeiro-baixar-contas-dar-baixa-na-omie",
   "financeiro-correcao-de-contas-corrigir-lancamento-na-omie",
   "financeiro-boletos-de-fornecedor-boleto-agrupado",
+  "financeiro-compensar-devolucoes",
 ];
 
 const S = {
   mapa: SLUGS[0], proposta: SLUGS[1], fabrica: SLUGS[2], sc: SLUGS[3], pvm: SLUGS[4],
-  remessa: SLUGS[5], baixar: SLUGS[6], correcao: SLUGS[7], boleto: SLUGS[8],
+  remessa: SLUGS[5], baixar: SLUGS[6], correcao: SLUGS[7], boleto: SLUGS[8], devolucao: SLUGS[9],
 };
 
 const PERGUNTAS: { slug: string; enunciado: string; opcoes: string[]; correta: number; explicacao: string }[] = [
@@ -51,6 +53,8 @@ const PERGUNTAS: { slug: string; enunciado: string; opcoes: string[]; correta: n
   { slug: S.correcao, enunciado: "Você só quer corrigir o vencimento de um título que tinha rateio em 3 departamentos. Qual é o cuidado?", opcoes: ["Nenhum, só o vencimento é enviado", "Conferir a seção Departamentos: a janela sempre envia o rateio que está nela, e ele começa com um departamento a 100 %", "Usar a alteração em massa", "Pedir para o Dev"], correta: 1, explicacao: "A janela sempre manda categoria e rateio; o rateio começa com um só departamento a 100 %. Refaça o rateio antes de aplicar." },
   { slug: S.boleto, enunciado: "O que o boleto agrupado faz com as duplicatas da NF na Omie?", opcoes: ["Baixa as duplicatas com desconto de 100 %", "Cria um título manual com as parcelas", "Reprograma previsão e vencimento para a parcela e grava o nº do boleto na observação; a baixa só no pagamento", "Cancela as duplicatas"], correta: 2, explicacao: "O boleto reprograma as duplicatas. Nada de título manual nem baixa antecipada; a baixa acontece ao pagar cada parcela." },
   { slug: S.boleto, enunciado: "O boleto ficou em \"Erro na Omie\" depois do registro. O que fazer antes de pagar a parcela?", opcoes: ["Estornar", "Pagar mesmo assim", "Clicar em Reaplicar em Boletos de fornecedor", "Registrar de novo"], correta: 2, explicacao: "Erro na Omie = alguma duplicata não foi reprogramada. Reaplicar refaz as pendentes; pagar só depois." },
+  { slug: S.devolucao, enunciado: "O cliente devolveu a máquina e a Omie criou uma conta a pagar a ele, com a venda ainda em aberto. Como se acerta?", opcoes: ["Quitar os dois títulos com desconto de 100 %", "Compensar em Caixa › Compensar devoluções: os dois são baixados pelo valor na conta \"Compensação\", sem desconto", "Excluir os dois títulos na Omie", "Esperar o cliente pagar a venda"], correta: 1, explicacao: "Desconto de 100 % vira desconto falso no DRE e perde a ligação entre devolução e venda. A compensação baixa os dois pelo valor na conta Compensação, que fica com saldo zero." },
+  { slug: S.devolucao, enunciado: "A devolução vale R$ 4.895 e o cliente só deve R$ 1.630. O que acontece com os R$ 3.265 que sobram?", opcoes: ["Somem", "Você escolhe: guardar como crédito para a próxima compra (fica em Créditos em aberto) ou devolver em dinheiro (paga em Baixar contas)", "Viram desconto", "O portal devolve sozinho por PIX"], correta: 1, explicacao: "A sobra é decidida caso a caso: crédito para a próxima compra ou devolver em dinheiro." },
   { slug: S.sc, enunciado: "Como o Comprador conclui uma Solicitação de Compras?", opcoes: ["Arrastando o cartão para Concluída", "Clicando em \"Emitir Pedido de Compra\", digitando o nº do PC da Omie e as condições finais", "Pedindo ao Financeiro para fechar", "Vinculando uma Requisição"], correta: 1, explicacao: "A SC só conclui pelo botão \"Emitir Pedido de Compra\", com o nº do PC emitido na Omie (digitado à mão) e as condições por escrito. O cartão não arrasta." },
   { slug: S.sc, enunciado: "O Comprador discorda do prazo de compromisso dado pelo Financeiro. O que ele faz?", opcoes: ["Cancela a SC", "Clica em \"Devolver ao Financeiro\" com o motivo por escrito", "Muda o prazo ele mesmo", "Abre outra SC"], correta: 1, explicacao: "O Comprador não cancela a SC (só quem abriu ou admin). Devolver ao Financeiro, com motivo, leva a SC de volta para nova decisão." },
 ];

@@ -30,6 +30,8 @@ export const AREAS_FINANCEIRO: AreaFinanceiro[] = [
       // vieram do Ajustes em 09/11/2026; a chave virou financeiro:<x> em 10/11 (sql/financeiro-permissoes-abas.sql)
       { nome: 'Correção de contas', href: '/financeiro/caixa/correcao-contas', fa: 'fa-pen-to-square', descricao: 'categoria, vencimento, projeto e rateio no Omie', perm: 'correcao-contas' },
       { nome: 'Boletos de fornecedor', href: '/financeiro/caixa/boletos-fornecedor', fa: 'fa-barcode', descricao: 'boleto que junta várias NFs do fornecedor', perm: 'boletos-fornecedor' },
+      // devolução compensada com a venda/compra pela conta "Compensação" (08/12/2026; antes: desconto de 100%)
+      { nome: 'Compensar devoluções', href: '/financeiro/caixa/devolucoes', fa: 'fa-right-left', descricao: 'devolução × venda ou compra, sem desconto falso' },
     ],
   },
   {

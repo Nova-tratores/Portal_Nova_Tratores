@@ -6,10 +6,14 @@
 // 1.069 alterações, 704 inclusões, 142 pagamentos cancelados; Contas a Receber: 361 baixas, 210 alterações.
 // Etapas = 7 artigos publicados (Começando/Hoje → Baixar contas → Vencidos → Correção → Boletos →
 // Lançar conta → Recibos); prova = 2 perguntas por artigo. Nota mínima 70 %, prazo 15 dias. Público VAZIO:
-// atribuição MANUAL só para a Elizabete. Nasce rascunho; --ativar ativa, atribui e avisa no sino.
+// atribuição MANUAL para a Elizabete e a Amelia. Nasce rascunho; --ativar ativa, atribui e avisa no sino
+// (só quem ainda não tinha a trilha). 08/12/2026: + etapa Compensar devoluções, 2 perguntas e a Amelia;
+// rodar de novo acrescenta só as etapas/perguntas que faltam.
 import { createClient } from "@supabase/supabase-js";
 
 const ELIZABETE = { id: "3cba18ae-1a88-429b-baa7-454c330a737b", nome: "Elizabete Lourdes" };
+const AMELIA = { id: "9bb01b51-56d7-4705-a2fc-053ff69f0561", nome: "Amelia" };
+const PESSOAS = [ELIZABETE, AMELIA];
 const JOSE = { id: "2e388084-1295-4727-8743-4d4c29d54dd9", nome: "José Ortiz" };
 const TITULO = "Financeiro no portal: do dia a dia da Omie para o Caixa";
 const PRAZO_DIAS = 15;
@@ -21,6 +25,7 @@ const SLUGS = [
   "financeiro-boletos-de-fornecedor-boleto-agrupado",
   "financeiro-lancar-conta-a-pagar-na-omie",
   "financeiro-recibos-emitir-e-lancar-na-omie",
+  "financeiro-compensar-devolucoes",
 ];
 
 const PERGUNTAS: { slug: string; enunciado: string; opcoes: string[]; correta: number; explicacao: string }[] = [
@@ -38,6 +43,8 @@ const PERGUNTAS: { slug: string; enunciado: string; opcoes: string[]; correta: n
   { slug: SLUGS[5], enunciado: "O fornecedor não está no cadastro. O que fazer em Lançar conta?", opcoes: ["Digitar o nome livre", "\"+ Cadastrar fornecedor novo\": digite o CNPJ, o portal busca na Receita e preenche; depois \"Cadastrar e usar\"", "Lançar sem fornecedor", "Ir até a Omie primeiro"], correta: 1, explicacao: "O cadastro rápido cria o fornecedor pelo CNPJ (Receita + CEP). Na hora do envio, se ele não existe na Omie, o portal cria lá também." },
   { slug: SLUGS[6], enunciado: "Com a caixa \"Lançar no Omie\" marcada, o que o recibo faz na Omie?", opcoes: ["Só cria o título em aberto", "Cria o título E já dá a baixa na data e conta escolhidas", "Nada, é só um PDF", "Cria um pedido"], correta: 1, explicacao: "O recibo cria a conta a receber (ou a pagar) e já lança o recebimento/pagamento, não conciliado. Não baixe esse título de novo em Baixar contas." },
   { slug: SLUGS[6], enunciado: "Você cancelou um recibo no portal. E na Omie?", opcoes: ["O portal estorna a baixa e exclui a conta", "Nada muda: é preciso estornar a baixa e excluir a conta na Omie", "A conta vira em aberto", "A Omie recebe uma observação"], correta: 1, explicacao: "Cancelar o recibo só marca o recibo (PDF e QR saem CANCELADO). O lançamento na Omie não é desfeito." },
+  { slug: SLUGS[7], enunciado: "Uma nota de devolução gerou conta a pagar ao cliente e a venda dele está em aberto. Qual é o jeito certo de quitar?", opcoes: ["Baixar os dois com desconto de 100 %", "Compensar em Caixa › Compensar devoluções: baixa os dois pelo valor, sem desconto, na conta \"Compensação\"", "Excluir os dois títulos", "Baixar só a venda"], correta: 1, explicacao: "Desconto de 100 % lança desconto falso no DRE. A compensação baixa os dois pelo valor na conta Compensação, que entra e sai no mesmo dia e fica com saldo zero." },
+  { slug: SLUGS[7], enunciado: "Ao compensar, a 2ª baixa falhou na Omie. O que o portal faz?", opcoes: ["Deixa a 1ª baixa feita e segue", "Estorna as baixas que já tinham entrado (tudo ou nada) e avisa; se a Omie não respondeu com certeza, pede para conferir na Omie", "Tenta de novo sem parar", "Lança desconto na diferença"], correta: 1, explicacao: "A compensação é tudo ou nada. Só a resposta incerta da Omie não é estornada, para não desfazer algo que pode ter entrado." },
 ];
 
 async function main() {
@@ -63,21 +70,28 @@ async function main() {
     const { error } = await sb.from("lms_etapas").upsert({ trilha_id: t.id, artigo_id: porSlug.get(SLUGS[i])!.id, ordem: (i + 1) * 10 }, { onConflict: "trilha_id,artigo_id" });
     if (error) throw new Error(error.message);
   }
-  const { count } = await sb.from("lms_perguntas").select("*", { count: "exact", head: true }).eq("trilha_id", t.id);
-  if (!count) {
-    const { error } = await sb.from("lms_perguntas").insert(PERGUNTAS.map((p, i) => ({ trilha_id: t.id, artigo_id: porSlug.get(p.slug)!.id, ordem: i + 1, enunciado: p.enunciado, opcoes: p.opcoes, correta: p.correta, explicacao: p.explicacao })));
+  const { data: ja } = await sb.from("lms_perguntas").select("enunciado").eq("trilha_id", t.id);
+  const existentes = new Set((ja || []).map((q) => q.enunciado as string));
+  const novas = PERGUNTAS.map((p, i) => ({ ...p, ordem: i + 1 })).filter((p) => !existentes.has(p.enunciado));
+  if (novas.length) {
+    const { error } = await sb.from("lms_perguntas").insert(novas.map((p) => ({ trilha_id: t.id, artigo_id: porSlug.get(p.slug)!.id, ordem: p.ordem, enunciado: p.enunciado, opcoes: p.opcoes, correta: p.correta, explicacao: p.explicacao })));
     if (error) throw new Error(error.message);
-    console.log(`${PERGUNTAS.length} perguntas`);
-  } else console.log(`perguntas já existem (${count})`);
+  }
+  console.log(`perguntas: ${novas.length} novas, ${existentes.size} já existiam`);
 
   if (ativar) {
     if (t.status !== "ativa") { const { error } = await sb.from("lms_trilhas").update({ status: "ativa" }).eq("id", t.id); if (error) throw new Error(error.message); }
     const prazo = new Date(); prazo.setDate(prazo.getDate() + PRAZO_DIAS);
     const p = `${prazo.getFullYear()}-${String(prazo.getMonth() + 1).padStart(2, "0")}-${String(prazo.getDate()).padStart(2, "0")}`;
-    const { error: e2 } = await sb.from("lms_atribuicoes").upsert({ trilha_id: t.id, user_id: ELIZABETE.id, user_nome: ELIZABETE.nome, ciclo: 1, origem: "manual", prazo: p }, { onConflict: "trilha_id,user_id,ciclo", ignoreDuplicates: true });
-    if (e2) throw new Error(e2.message);
-    await sb.from("portal_notificacoes").insert({ user_id: ELIZABETE.id, tipo: "sistema", titulo: "Treinamento para fazer", descricao: `${TITULO} · 7 artigos + prova · até ${p.split("-").reverse().join("/")}`, link: `/treinamento/${t.id}` });
-    console.log(`ativa; atribuída a ${ELIZABETE.nome} (prazo ${p})`);
+    const { data: jaTem } = await sb.from("lms_atribuicoes").select("user_id").eq("trilha_id", t.id);
+    const tem = new Set((jaTem || []).map((r) => r.user_id as string));
+    for (const pessoa of PESSOAS.filter((x) => !tem.has(x.id))) {
+      const { error: e2 } = await sb.from("lms_atribuicoes").insert({ trilha_id: t.id, user_id: pessoa.id, user_nome: pessoa.nome, ciclo: 1, origem: "manual", prazo: p });
+      if (e2) throw new Error(e2.message);
+      await sb.from("portal_notificacoes").insert({ user_id: pessoa.id, tipo: "sistema", titulo: "Treinamento para fazer", descricao: `${TITULO} · ${SLUGS.length} artigos + prova · até ${p.split("-").reverse().join("/")}`, link: `/treinamento/${t.id}` });
+      console.log(`atribuída a ${pessoa.nome} (prazo ${p})`);
+    }
+    console.log("ativa");
   }
   console.log(`pronto: /treinamento/editar/${t.id}`);
 }
