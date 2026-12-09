@@ -40,6 +40,47 @@ export async function listarPendentes(): Promise<(VersaoRelatorio & { cliente: s
   return lista.map((v) => ({ ...v, cliente: cli.get(v.ordem_servico) || "" }));
 }
 
+/* ═══ PDF DA VERSÃO FEITO PELO PORTAL (José, 09/12/2026, OS-0965) ═══
+   A v2 da 965 subiu sem PDF (o envio pelo app falhou) e o Pós-Vendas não tinha como ver a versão antes de
+   aprovar. O navegador do Portal monta o PDF (mesmo gerador do app) com estes dados e manda para cá gravar.
+   Só versão pendente: a aprovada já virou o PDF principal da OS. */
+async function versaoPendente(os: string, versao: number) {
+  const { data } = await supabase.from(TV).select("id, situacao, dados").eq("ordem_servico", os).eq("versao", versao).maybeSingle();
+  const v = data as { id: number; situacao: string; dados: Record<string, unknown> | null } | null;
+  if (!v) return { erro: "Versão não encontrada." };
+  if (v.situacao !== "pendente") return { erro: "Só dá para gerar o PDF de versão que ainda está aguardando aprovação." };
+  return { v };
+}
+
+export async function dadosParaPdfDaVersao(os: string, versao: number) {
+  const r = await versaoPendente(os, versao);
+  if (!r.v) return { ok: false as const, erro: r.erro || "Versão não encontrada." };
+  const { data: o } = await supabase.from(TBL_OS).select("Os_Cliente, Endereco_Cliente, Cnpj_Cliente, ID_PPV").eq("Id_Ordem", os).maybeSingle();
+  const osInfo = (o || {}) as { Os_Cliente?: string; Endereco_Cliente?: string; Cnpj_Cliente?: string; ID_PPV?: string };
+  let cidade = "";
+  if (osInfo.Cnpj_Cliente) {
+    const { data: c } = await supabase.from("portal_nt_clientes_cadastro_omie").select("cidade").eq("cnpj_cpf", osInfo.Cnpj_Cliente).limit(1);
+    cidade = String((c?.[0] as { cidade?: string } | undefined)?.cidade || "");
+  }
+  return {
+    ok: true as const,
+    dados: r.v.dados || {},
+    cliente: osInfo.Os_Cliente || "", endereco: osInfo.Endereco_Cliente || "", idPPV: osInfo.ID_PPV || "", cidade,
+  };
+}
+
+export async function gravarPdfDaVersao(os: string, versao: number, pdf: ArrayBuffer): Promise<{ ok: true; pdfUrl: string } | { ok: false; erro: string }> {
+  const r = await versaoPendente(os, versao);
+  if (!r.v) return { ok: false, erro: r.erro || "Versão não encontrada." };
+  const caminho = `relatorios-os/${os}/Relatorio_${os}_v${versao}_${Date.now()}.pdf`;
+  const up = await supabase.storage.from("requisicoes").upload(caminho, pdf, { contentType: "application/pdf" });
+  if (up.error) return { ok: false, erro: "Envio do arquivo: " + up.error.message };
+  const pdfUrl = supabase.storage.from("requisicoes").getPublicUrl(caminho).data.publicUrl;
+  const { data, error } = await supabase.from(TV).update({ pdf_url: pdfUrl }).eq("id", r.v.id).eq("situacao", "pendente").select("id");
+  if (error || !data?.length) return { ok: false, erro: error?.message || "A versão foi decidida enquanto o PDF era feito." };
+  return { ok: true, pdfUrl };
+}
+
 function agoraSP() {
   const d = new Date();
   const data = d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });

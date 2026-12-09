@@ -87,6 +87,20 @@ export default function VersoesRelatorioOS({ osId, cartao, onDecidiu, exemplo }:
   const [reprovando, setReprovando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+
+  /** o envio do PDF pelo app falhou (OS-0965): o Portal monta o PDF da versão e grava (José, 09/12/2026) */
+  const gerarPdf = async (versao: number) => {
+    if (exemplo) return;
+    setGerandoPdf(true);
+    try {
+      const { gerarPdfDaVersaoNoPortal } = await import("@/lib/pos/pdf-versao-relatorio"); // jsPDF só quando usar
+      const r = await gerarPdfDaVersaoNoPortal(osId, versao);
+      if (!r.ok) { alert(`Não deu para gerar o PDF da v${versao}: ${r.erro}`); return; }
+      await carregar();
+      window.open(r.pdfUrl, "_blank", "noopener,noreferrer");
+    } finally { setGerandoPdf(false); }
+  };
 
   const carregar = useCallback(async () => {
     if (exemplo) return;
@@ -143,7 +157,10 @@ export default function VersoesRelatorioOS({ osId, cartao, onDecidiu, exemplo }:
           <div className="vr-acoes">
             {pendente.pdf_url
               ? <a className="vr-btn" href={pendente.pdf_url} target="_blank" rel="noopener noreferrer"><i className="fas fa-file-pdf" /> Abrir PDF novo</a>
-              : <span style={{ fontSize: "var(--fs-xs)" }}>O PDF desta versão ainda não chegou.</span>}
+              : <button type="button" className="vr-btn" disabled={gerandoPdf} onClick={() => gerarPdf(pendente.versao)}
+                  title="O PDF desta versão não chegou do app. Monta o PDF com o que o técnico mandou.">
+                  <i className={gerandoPdf ? "fas fa-spinner fa-spin" : "fas fa-file-pdf"} /> {gerandoPdf ? "Gerando PDF… (até 30s, por causa das fotos)" : "Gerar PDF"}
+                </button>}
             {podeAprovar && !reprovando && <>
               <button type="button" className="vr-btn aprovar" disabled={enviando} onClick={() => decidir("aprovar", pendente.versao)}><i className="fas fa-check" /> Aprovar</button>
               <button type="button" className="vr-btn" disabled={enviando} onClick={() => setReprovando(true)}><i className="fas fa-xmark" /> Reprovar</button>

@@ -39,6 +39,14 @@ describe("o que mudou na versão do relatório", () => {
     expect(m[2].antes).toBe("CORREIA (não usada)");
   });
 
+  // OS-0965 de verdade (09/12/2026): todas as peças vêm do PPV e o Pós-Vendas mexeu no PPV entre a v1 e a v2
+  it("peça do PPV que entrou ou saiu não é mudança do técnico; marcação dele na peça é", () => {
+    const ppv = (codigo: string, naoUsada = false) => ({ codigo, descricao: codigo, qtdUsada: "1", naoUsada, origem: "ppv" });
+    const a = { PecasInfo: JSON.stringify([ppv("FILTRO"), ppv("CORREIA", true), ppv("BICO")]) };
+    const b = { PecasInfo: JSON.stringify([ppv("FILTRO"), ppv("TUBO AC"), ppv("BICO", true)]) };
+    expect(mudancasDaVersao(a, b)).toEqual([{ campo: "Peça alterada", antes: "BICO: usou 1", agora: "não usada" }]);
+  });
+
   it("total de horas e foto trocada", () => {
     const m = mudancasDaVersao(v1, { ...v1, TotalHora: "4h", FotoFrente: "f2.jpg" });
     expect(m).toEqual([

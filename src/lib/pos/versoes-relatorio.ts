@@ -89,11 +89,17 @@ export function textoHorario(r: Reg): string {
   return partes.join(" · ");
 }
 
-type Peca = { codigo?: string; descricao?: string; qtdUsada?: string; naoUsada?: boolean; devolvida?: boolean; qtdDevolvida?: string };
+type Peca = { codigo?: string; descricao?: string; qtdUsada?: string; naoUsada?: boolean; devolvida?: boolean; qtdDevolvida?: string; origem?: string };
+/** peça que veio do PPV: a lista é do PPV (o app puxa a lista atual ao abrir a versão), não do técnico */
+const doPPV = (p: Peca) => txt(p.origem) === "ppv";
 const nomePeca = (p: Peca) => txt(p.descricao) || txt(p.codigo);
 const situacaoPeca = (p: Peca) =>
   p.naoUsada ? "não usada" : `usou ${txt(p.qtdUsada) || "?"}${p.devolvida ? `, devolveu ${txt(p.qtdDevolvida) || "?"}` : ""}`;
 
+/* Peça do PPV incluída ou retirada NÃO é mudança do técnico (José, 09/12/2026, OS-0965): entre a v1 e a v2 o
+   Pós-Vendas mexeu no PPV e a tela mostrava "Peça incluída/retirada" como se o Danilo tivesse mudado. Do PPV
+   conta só o que o técnico marca na peça que já estava lá (usou / não usou / devolveu). Peça avulsa ("manual")
+   é o técnico que põe e tira: essa continua aparecendo. */
 function mudancasPecas(a: Reg, b: Reg): MudancaVersao[] {
   const lista = (r: Reg) => (lerJson<Peca[]>(r.PecasInfo) || []).filter((p) => p && (p.codigo || p.descricao));
   const chave = (p: Peca) => txt(p.codigo) || txt(p.descricao);
@@ -102,10 +108,10 @@ function mudancasPecas(a: Reg, b: Reg): MudancaVersao[] {
   const out: MudancaVersao[] = [];
   for (const [k, p] of agora) {
     const velha = antes.get(k);
-    if (!velha) out.push({ campo: "Peça incluída", antes: "", agora: `${nomePeca(p)} (${situacaoPeca(p)})` });
+    if (!velha) { if (!doPPV(p)) out.push({ campo: "Peça incluída", antes: "", agora: `${nomePeca(p)} (${situacaoPeca(p)})` }); }
     else if (situacaoPeca(velha) !== situacaoPeca(p)) out.push({ campo: "Peça alterada", antes: `${nomePeca(p)}: ${situacaoPeca(velha)}`, agora: situacaoPeca(p) });
   }
-  for (const [k, p] of antes) if (!agora.has(k)) out.push({ campo: "Peça retirada", antes: `${nomePeca(p)} (${situacaoPeca(p)})`, agora: "" });
+  for (const [k, p] of antes) if (!agora.has(k) && !doPPV(p)) out.push({ campo: "Peça retirada", antes: `${nomePeca(p)} (${situacaoPeca(p)})`, agora: "" });
   return out;
 }
 
