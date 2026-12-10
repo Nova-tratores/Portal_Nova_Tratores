@@ -347,38 +347,57 @@ export const TAREFAS: Record<string, Tarefa> = {
     return { resumo };
   },
 
+  // Razão de estoque POR PERÍODO (ListarMovimentoEstoque, todos os produtos; sempre mês a mês
+  // porque a Omie corta janelas longas sem avisar). Ver lib/estoque/movimentos-sync.ts.
+  // Contas em paralelo (chaves diferentes = limites diferentes na Omie).
+  'estoque-movimentos-recentes': async (p) => {
+    if (desligada('ESTOQUE_MOVIMENTOS')) return { pular: 'desligado (ESTOQUE_MOVIMENTOS=off)' };
+    const { sincronizarRecentes, resumoJanela } = await import('@/lib/estoque/movimentos-sync');
+    const { getContasOmie } = await import('@/lib/estoque/conta');
+    const dias = Math.min(31, Math.max(1, Number(p.dias) || 3));
+    const rs = await Promise.all(getContasOmie().map(({ id }) => sincronizarRecentes(id, dias)
+      .catch((e) => ({ conta: id, meses: 0, recebidos: 0, inseridos: 0, atualizados: 0, apagados: 0, recusados: [], erro: (e as Error).message }))));
+    if (rs.every((r) => r.erro)) throw new Error(rs.map(resumoJanela).join(' | '));
+    return { resumo: rs.map(resumoJanela).join(' · ') };
+  },
+
+  'estoque-movimentos-noite': async (p) => {
+    if (desligada('ESTOQUE_MOVIMENTOS')) return { pular: 'desligado (ESTOQUE_MOVIMENTOS=off)' };
+    const { sincronizarNoite, resumoJanela } = await import('@/lib/estoque/movimentos-sync');
+    const { getContasOmie } = await import('@/lib/estoque/conta');
+    const dias = Math.min(400, Math.max(30, Number(p.dias) || 120));
+    const maxMs = Math.min(40, Math.max(2, Number(p.max_min) || 15)) * 60_000;
+    const rs = await Promise.all(getContasOmie().map(({ id }) => sincronizarNoite(id, dias, maxMs)
+      .catch((e) => ({ conta: id, meses: 0, recebidos: 0, inseridos: 0, atualizados: 0, apagados: 0, recusados: [], erro: (e as Error).message }))));
+    if (rs.every((r) => r.erro)) throw new Error(rs.map(resumoJanela).join(' | '));
+    return { resumo: rs.map(resumoJanela).join(' · ') };
+  },
+
+  // Histórico inteiro, mês a mês desde `desde` (2022-11-01), retomável; parametros: { desde, max_min (50) }.
+  'estoque-movimentos-completo': async (p) => {
+    if (desligada('ESTOQUE_MOVIMENTOS')) return { pular: 'desligado (ESTOQUE_MOVIMENTOS=off)' };
+    const { sincronizarCompleto, resumoJanela } = await import('@/lib/estoque/movimentos-sync');
+    const { getContasOmie } = await import('@/lib/estoque/conta');
+    const desde = /^\d{4}-\d{2}-\d{2}$/.test(String(p.desde || '')) ? String(p.desde) : '2022-11-01';
+    const maxMs = Math.min(170, Math.max(5, Number(p.max_min) || 50)) * 60_000;
+    const progresso: Record<string, string> = {};
+    const rs = await Promise.all(getContasOmie().map(async ({ id }) => {
+      try {
+        const r = await sincronizarCompleto(id, desde, maxMs);
+        const txt = `${resumoJanela(r)}${r.terminou ? ' · terminou' : r.proximoMes ? ` · continua em ${r.proximoMes.slice(0, 7)}` : ''}`;
+        progresso[id] = txt;
+        return { txt, erro: r.erro };
+      } catch (e) { return { txt: `${id} erro: ${(e as Error).message}`, erro: (e as Error).message }; }
+    }));
+    if (rs.every((r) => r.erro)) throw new Error(rs.map((r) => r.txt).join(' | '));
+    return { resumo: rs.map((r) => r.txt).join(' · '), progresso };
+  },
+
   // Livro-razão de estoque (estoque_movimentos): janela recente das peças que se moveram
   // no mês, as duas contas (~11 min). Veio do GitHub (estoque-sync-movimentos.yml: 02:20
   // no papel, 07h–08h de fato, e morria no deploy do site). Retomada por conta.
   // parametros: { dias (60), max_min (13) }.
-  'estoque-sync-movimentos': async (p, ctx) => {
-    if (desligada('ESTOQUE_SYNC_MOVIMENTOS')) return { pular: 'desligado (ESTOQUE_SYNC_MOVIMENTOS=off)' };
-    const { sincronizarIncremental } = await import('@/lib/estoque/movimentos-sync');
-    const { getContasOmie } = await import('@/lib/estoque/conta');
-    const { lerRetomada, marcarFeito, limparRetomada } = await import('./retomada');
-    const feitas = await lerRetomada(ctx.chave);
-    const faltam = getContasOmie().map((c) => c.id).filter((c) => !feitas.includes(c));
-    if (!faltam.length) { await limparRetomada(ctx.chave); return { pular: `já feito hoje (${feitas.join(', ')})` }; }
-    const janelaDias = Math.min(180, Math.max(15, Number(p.dias) || 60));
-    const maxMs = Math.min(20, Math.max(1, Number(p.max_min) || 13)) * 60_000;
-    const partes: string[] = [];
-    const erros: string[] = [];
-    const progresso: Record<string, string> = {};
-    for (const c of faltam) {
-      try {
-        const r = await sincronizarIncremental(c, { grupo: 'peca', janelaDias, maxMs });
-        progresso[c] = `${r.feitos}/${r.candidatos} peças · ${r.movimentos} movimentos · ${r.segundos} s`;
-        partes.push(`${c} ${r.feitos}/${r.candidatos} peças, ${r.movimentos} movimentos${r.restantes ? ` (${r.restantes} ficaram pra amanhã)` : ''}`);
-        await marcarFeito(ctx.chave, c);
-      } catch (e) {
-        erros.push(`${c}: ${(e as Error).message}`);
-      }
-    }
-    for (const c of feitas) progresso[c] = 'já feito antes (retomada)';
-    if (erros.length && !partes.length) throw new Error(erros.join(' | '));
-    if (!erros.length) await limparRetomada(ctx.chave);
-    return { resumo: [...partes, ...erros.map((x) => 'erro ' + x)].join(' · '), progresso };
-  },
+  'estoque-sync-movimentos': async () => ({ pular: 'aposentada em 04/12/2026: substituída por estoque-movimentos-recentes/-noite/-completo (por período)' }),
 
   // Custo (CMC) das vendas_itens que ainda não têm, em lotes até esgotar (~45 min).
   // Veio do GitHub (estoque-backfill-cmc.yml: 02:45 no papel, 07h–08h de fato, e morria
