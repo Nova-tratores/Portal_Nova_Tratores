@@ -12,7 +12,7 @@ import { authHeaders, fetchAuth } from '@/lib/auth/client';
 export interface FreteItem {
   idReceb: number; numero: string | null; chave: string | null; emissao: string | null;
   valor: number; status: string | null; fornecedor: string | null;
-  ligado?: boolean; ligadoOutra?: boolean;
+  ligado?: boolean; ligadoOutra?: boolean; auto?: boolean;
 }
 export interface EscolhaCte { nfes: number[]; semNota: string }
 
@@ -68,7 +68,7 @@ export function FretesDaNotaAba({ conta, idReceb, onMarcados, onContagem }: {
       });
       const d = await r.json();
       if (!d.ok) { alert(d.erro || 'não gravou'); return; }
-      setFretes((fs) => (fs || []).map((x) => (x.idReceb === f.idReceb ? { ...x, ligado: !f.ligado, ligadoOutra: false } : x)));
+      setFretes((fs) => (fs || []).map((x) => (x.idReceb === f.idReceb ? { ...x, ligado: !f.ligado, ligadoOutra: false, auto: false } : x)));
     } finally { setGravando(null); }
   };
 
@@ -78,7 +78,7 @@ export function FretesDaNotaAba({ conta, idReceb, onMarcados, onContagem }: {
       <div style={{ fontSize: '.78rem', color: '#1e3a8a', marginBottom: 10, lineHeight: 1.45 }}>
         Marque o(s) <b>CT-e (frete) desta carga</b>. Os marcados que ainda estão pendentes entram <b>logo depois da nota</b>,
         com a data de registro igual ou depois da dela — assim a Omie soma o frete no custo das peças.
-        A sugestão vem do mesmo remetente com emissão até 10 dias depois da nota (confira o valor e a data).
+        O portal já marca sozinho o frete da <b>mesma transportadora</b> da nota (selo &quot;ligado pelo portal&quot;); os outros são sugestões do mesmo remetente com emissão até 10 dias depois da nota (confira o valor e a data).
       </div>
       {faltaTabela && <div style={{ ...caixa, background: '#fffbeb', borderColor: '#fde68a', color: '#92400e', fontSize: '.74rem' }}>Falta aplicar <b>sql/recebimento-frete-vinculos.sql</b>: dá para marcar, mas não fica salvo.</div>}
       {erro && <div style={{ color: '#dc2626', fontSize: '.76rem', marginBottom: 8 }}>{erro}</div>}
@@ -93,6 +93,7 @@ export function FretesDaNotaAba({ conta, idReceb, onMarcados, onContagem }: {
               <span style={{ color: '#475569' }}>{brl(f.valor)}</span>
               <span style={{ color: '#64748b', fontSize: '.74rem' }}>emitido {dia(f.emissao)}</span>
               {f.status === 'Recebida' ? <span style={selo('#dcfce7', '#166534')}>já recebido</span> : <span style={selo('#fef3c7', '#92400e')}>pendente</span>}
+              {f.auto && <span style={selo('#e0e7ff', '#3730a3')} title="Mesma transportadora e data perto da nota. Desmarque se não for desta carga.">ligado pelo portal</span>}
               {f.ligadoOutra && <span style={selo('#f1f5f9', '#475569')}>ligado a outra nota</span>}
             </label>
           ))}
@@ -108,6 +109,7 @@ export function NotaDaCarga({ conta, idReceb, valor, onChange }: {
 }) {
   const [cands, setCands] = useState<FreteItem[] | null>(null);
   const [semNotaAberto, setSemNotaAberto] = useState(false);
+  const [auto, setAuto] = useState(false);
 
   useEffect(() => {
     let cancel = false;
@@ -118,6 +120,7 @@ export function NotaDaCarga({ conta, idReceb, valor, onChange }: {
         const lista: FreteItem[] = d.candidatas || [];
         setCands(lista);
         const ligadas: number[] = d.ligadas || [];
+        setAuto(!!d.auto && ligadas.length > 0);
         if (ligadas.length) onChange({ nfes: ligadas, semNota: '' });
         else if (d.semNota) { setSemNotaAberto(true); onChange({ nfes: [], semNota: d.semNota }); }
         else if (lista.length === 1) onChange({ nfes: [lista[0].idReceb], semNota: '' });
@@ -128,6 +131,7 @@ export function NotaDaCarga({ conta, idReceb, valor, onChange }: {
 
   const marcar = (id: number) => {
     const nfes = valor.nfes.includes(id) ? valor.nfes.filter((x) => x !== id) : [...valor.nfes, id];
+    setAuto(false);
     onChange({ nfes, semNota: '' });
     if (nfes.length) setSemNotaAberto(false);
   };
@@ -139,6 +143,11 @@ export function NotaDaCarga({ conta, idReceb, valor, onChange }: {
       <div style={{ fontSize: '.74rem', color: '#1e40af', marginBottom: 8 }}>
         O frete só entra <b>depois</b> da nota de produto da carga, e com data de registro igual ou depois da dela — senão a Omie pode não somar o frete no custo das peças.
       </div>
+      {auto && (
+        <div style={{ fontSize: '.74rem', color: '#3730a3', background: '#e0e7ff', borderRadius: 6, padding: '6px 8px', marginBottom: 8 }}>
+          Ligada pelo portal: a nota marcada tem a <b>mesma transportadora</b> deste frete e data perto. Confira; se não for, troque a marcação.
+        </div>
+      )}
       {!cands ? <div style={{ fontSize: '.76rem', color: '#64748b' }}>procurando as notas deste remetente…</div> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {cands.length === 0 && <div style={{ fontSize: '.76rem', color: '#64748b' }}>Nenhuma nota deste remetente até 10 dias antes do frete.</div>}

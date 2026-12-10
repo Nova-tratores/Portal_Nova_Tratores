@@ -44,3 +44,45 @@ describe('frete ↔ nota', () => {
       .toEqual({ ok: true, dRegistro: '20/11/2026', ajustada: false });
   });
 });
+
+describe('ligação automática pela transportadora', () => {
+  const TRANSP = '57634677000107'; // emitente do CTE_CHAVE (posições 7–20)
+  const nt = (id: number, emissao: string, transpCnpj: string | null, extra: Partial<NotaEspelho> = {}) => ({ ...n(id, emissao, extra), transpCnpj });
+
+  it('lê o CNPJ da transportadora na chave do CT-e e no XML', async () => {
+    const { cnpjEmitenteCte, transportadoraDoXml } = await import('../frete-vinculo');
+    expect(cnpjEmitenteCte(CTE_CHAVE)).toBe(TRANSP);
+    expect(cnpjEmitenteCte(NFE_CHAVE)).toBe('');
+    expect(transportadoraDoXml('<transp><modFrete>1</modFrete><transporta><CNPJ>01721991000326</CNPJ><xNome>X</xNome></transporta></transp>')).toBe('01721991000326');
+    expect(transportadoraDoXml('<transp><modFrete>9</modFrete></transp>')).toBe('');
+  });
+
+  it('liga as notas da mesma transportadora; outra transportadora e fora da janela ficam de fora', async () => {
+    const { atribuirFretesPorTransportadora } = await import('../frete-vinculo');
+    const r = atribuirFretesPorTransportadora([cte], [
+      nt(1, '2026-11-18', TRANSP), nt(2, '2026-11-17', '57.634.677/0001-07'),
+      nt(3, '2026-11-18', '99999999000199'), nt(4, '2026-11-10', TRANSP), nt(5, '2026-11-18', null),
+    ]);
+    expect(r.porCte.get(900)).toEqual([1, 2]);
+  });
+
+  it('cada nota vai para o CT-e mais perto; empate não liga', async () => {
+    const { atribuirFretesPorTransportadora } = await import('../frete-vinculo');
+    const cte2 = { ...cte, idReceb: 901, emissao: '2026-11-20', status: 'Recebida' };
+    const r = atribuirFretesPorTransportadora([cte, cte2], [nt(1, '2026-11-18', TRANSP), nt(2, '2026-11-20', TRANSP)]);
+    expect(r.porCte.get(900)).toEqual([1]);
+    expect(r.porCte.get(901)).toEqual([2]);
+    const gemeo = { ...cte, idReceb: 902 };
+    const e = atribuirFretesPorTransportadora([cte, gemeo], [nt(1, '2026-11-18', TRANSP)]);
+    expect(e.empatadas).toEqual([1]);
+    expect(e.porCte.size).toBe(0);
+  });
+
+  it('mesma empresa em outra filial vale menos que o CNPJ igual', async () => {
+    const { atribuirFretesPorTransportadora } = await import('../frete-vinculo');
+    const filial = { ...cte, idReceb: 903, chave: CTE_CHAVE.slice(0, 14) + '0299' + CTE_CHAVE.slice(18) };
+    const r = atribuirFretesPorTransportadora([cte, filial], [nt(1, '2026-11-18', TRANSP)]);
+    expect(r.porCte.get(900)).toEqual([1]);
+    expect(r.porCte.has(903)).toBe(false);
+  });
+});

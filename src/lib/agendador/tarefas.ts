@@ -178,8 +178,10 @@ export const TAREFAS: Record<string, Tarefa> = {
     const erros = res.sync.filter((s) => s.erro).map((s) => `${s.conta}: ${s.erro}`);
     if (erros.length === res.sync.length && erros.length > 0) throw new Error(erros.join(' | '));
     const a = res.alocacao;
-    if (a.pulado) return { resumo: a.pulado };
-    return { resumo: `abertas ${a.abertas} (${a.pecasNovas} peças) · fechadas ${a.fechadas}${erros.length ? ` · ${erros.join(' | ')}` : ''}` };
+    // fretes (CT-e) pendentes ligados sozinhos à nota da carga pela transportadora (10/12/2026)
+    const fretes = await ligarFretesDasContas();
+    if (a.pulado) return { resumo: `${a.pulado}${fretes}` };
+    return { resumo: `abertas ${a.abertas} (${a.pecasNovas} peças) · fechadas ${a.fechadas}${fretes}${erros.length ? ` · ${erros.join(' | ')}` : ''}` };
   },
 
   // Marketing (Fase 2, 23/11/2026): desliga promoção vencida, avisa a que vence em 3 dias e a campanha parada.
@@ -1034,3 +1036,20 @@ export const TAREFAS: Record<string, Tarefa> = {
     return { resumo: 'ok' };
   },
 };
+
+/** Liga os CT-e pendentes à nota da carga (NOVA e CASTRO). Nunca derruba a tarefa. */
+async function ligarFretesDasContas(): Promise<string> {
+  if (desligada('FRETES_LIGAR')) return '';
+  try {
+    const { ligarFretesAutomatico } = await import('@/lib/ajustes/frete-vinculo-server');
+    const partes: string[] = [];
+    for (const conta of ['NOVA', 'CASTRO']) {
+      const r = await ligarFretesAutomatico(conta, { maxOmie: 10 }).catch((e) => ({ erro: (e as Error).message }));
+      if ('erro' in r) partes.push(`${conta}: ${r.erro}`);
+      else if (r.ligados) partes.push(`${conta}: ${r.ligados} frete(s) ligado(s)`);
+    }
+    return partes.length ? ` · ${partes.join(' · ')}` : '';
+  } catch (e) {
+    return ` · fretes: ${(e as Error).message}`;
+  }
+}
