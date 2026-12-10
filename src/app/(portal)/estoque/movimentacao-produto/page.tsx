@@ -61,6 +61,30 @@ function textoFonte(d: MovPayload): string {
 
 // ---------- helpers ----------
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** O movimento mexeu no custo médio? (compra, CT-e/frete, ajuste…) — venda/remessa não mexem. */
+function cmcMudou(m: { cancelado?: boolean; qtdeEntrada: number | null; cmcAnterior: number | null; cmcAtual: number | null }): boolean {
+  if (m.cancelado || m.cmcAtual == null) return false;
+  if (m.qtdeEntrada) return true;
+  return Math.abs((m.cmcAtual || 0) - (m.cmcAnterior || 0)) >= 0.005;
+}
+
+/** Célula "CMC depois": o custo médio que ficou + quanto subiu/desceu (o frete do CT-e aparece aqui). */
+function CelulaCmcDepois({ m, riscado }: { m: { cancelado?: boolean; qtdeEntrada: number | null; cmcAnterior: number | null; cmcAtual: number | null }; riscado?: React.CSSProperties }) {
+  if (!cmcMudou(m)) return <td style={{ ...tdStyle, ...riscado }} />;
+  const antes = m.cmcAnterior || 0;
+  const depois = m.cmcAtual || 0;
+  const dif = depois - antes;
+  const titulo = `Custo médio antes: ${fmtBRL(antes)} → depois: ${fmtBRL(depois)}${Math.abs(dif) >= 0.005 ? ` (${dif > 0 ? '+' : ''}${fmtBRL(dif)})` : ''}`;
+  return (
+    <td title={titulo} style={{ ...tdStyle, textAlign: 'right', fontSize: '.76rem', whiteSpace: 'nowrap', ...riscado }}>
+      <div style={{ fontWeight: 600 }}>{fmtBRL(depois)}</div>
+      {Math.abs(dif) >= 0.005 && (
+        <div style={{ fontSize: '.68rem', color: dif > 0 ? '#b45309' : '#15803d' }}>{dif > 0 ? '+' : ''}{fmtBRL(dif)}</div>
+      )}
+    </td>
+  );
+}
+
 function fmtBRL(n: number | null | undefined): string {
   if (n == null || isNaN(Number(n))) return '-';
   return brl.format(Number(n));
@@ -100,6 +124,7 @@ const ACESSO: Record<string, (m: Movimento) => string | number> = {
   saida: (m) => Math.abs(m.qtdeSaida || 0),
   saldo: (m) => m.qtdeAtual ?? -1,
   cmc: (m) => m.entradaCMC || 0,
+  cmcDepois: (m) => cmcMudou(m) ? (m.cmcAtual || 0) : 0,
   vendaUnit: (m) => m.valorVendaUnit || 0,
   vendaTotal: (m) => m.valorVendaTotal || 0,
 };
@@ -378,13 +403,13 @@ export default function MovimentacaoProdutoPage() {
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const linhas: string[] = [];
     const num = (v: number | null | undefined) => (v != null ? String(v).replace('.', ',') : '');
-    linhas.push(['Data', 'Origem', 'Cliente/Fornecedor', 'NF', 'Operacao', 'Entrada', 'Saida', 'Saldo', 'CMC entrada', 'Vlr venda unit', 'Vlr venda total', 'Cancelado', 'Devolucao'].join(sep));
+    linhas.push(['Data', 'Origem', 'Cliente/Fornecedor', 'NF', 'Operacao', 'Entrada', 'Saida', 'Saldo', 'CMC entrada', 'CMC depois', 'Vlr venda unit', 'Vlr venda total', 'Cancelado', 'Devolucao'].join(sep));
     for (const m of movsView) {
       linhas.push([
         esc(m.data), esc(m.origem), esc(m.clienteFornecedor), esc(m.numDoc), esc(m.operacao),
         num(m.qtdeEntrada), num(m.qtdeSaida != null ? Math.abs(m.qtdeSaida) : null),
         m.cancelado ? '' : num(m.qtdeAtual),
-        num(m.entradaCMC), num(m.valorVendaUnit), num(m.valorVendaTotal),
+        num(m.entradaCMC), cmcMudou(m) ? num(m.cmcAtual) : '', num(m.valorVendaUnit), num(m.valorVendaTotal),
         m.cancelado ? 'S' : 'N', m.devolucao ? 'S' : 'N',
       ].join(sep));
     }
@@ -622,14 +647,15 @@ export default function MovimentacaoProdutoPage() {
                   <th style={thSortR} onClick={() => toggleOrdem('entrada')}>Entrada{setaCol('entrada')}</th>
                   <th style={thSortR} onClick={() => toggleOrdem('saida')}>Saída{setaCol('saida')}</th>
                   <th style={thSortR} onClick={() => toggleOrdem('saldo')}>Saldo{setaCol('saldo')}</th>
-                  <th style={thSortR} onClick={() => toggleOrdem('cmc')}>CMC unit.{setaCol('cmc')}</th>
+                  <th style={thSortR} onClick={() => toggleOrdem('cmc')} title="Custo unitário da entrada (vem da nota)">CMC unit.{setaCol('cmc')}</th>
+                  <th style={thSortR} onClick={() => toggleOrdem('cmcDepois')} title="Custo médio que ficou depois do movimento e quanto mudou (compra, frete do CT-e, ajuste)">CMC depois{setaCol('cmcDepois')}</th>
                   <th style={thSortR} onClick={() => toggleOrdem('vendaUnit')}>Vlr venda un.{setaCol('vendaUnit')}</th>
                   <th style={thSortR} onClick={() => toggleOrdem('vendaTotal')}>Vlr venda tot.{setaCol('vendaTotal')}</th>
                 </tr>
               </thead>
               <tbody>
                 {!dados ? (
-                  <tr><td colSpan={11} style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Busque um produto (código ou descrição) para ver as entradas e saídas do período.</td></tr>
+                  <tr><td colSpan={12} style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Busque um produto (código ou descrição) para ver as entradas e saídas do período.</td></tr>
                 ) : (
                   <>
                     {/* Linha fixa: saldo/custo inicial do período (kardex) */}
@@ -638,11 +664,11 @@ export default function MovimentacaoProdutoPage() {
                         <td style={tdSaldoRow} colSpan={7}>SALDO INICIAL em {dados.dataDeBR}</td>
                         <td style={{ ...tdSaldoRow, textAlign: 'right' }}>{fmtNum(resumo.saldoAnterior)}</td>
                         <td style={{ ...tdSaldoRow, textAlign: 'right' }}>{resumo.custoInicial != null ? fmtBRL(resumo.custoInicial) : '—'}</td>
-                        <td style={tdSaldoRow} colSpan={2}></td>
+                        <td style={tdSaldoRow} colSpan={3}></td>
                       </tr>
                     )}
                     {movsView.length === 0 ? (
-                      <tr><td colSpan={11} style={{ padding: 30, textAlign: 'center', color: '#94a3b8' }}>Nenhum movimento no período.</td></tr>
+                      <tr><td colSpan={12} style={{ padding: 30, textAlign: 'center', color: '#94a3b8' }}>Nenhum movimento no período.</td></tr>
                     ) : (
                       movsView.map((m, i) => {
                         const riscado: React.CSSProperties = m.cancelado ? { textDecoration: 'line-through', color: '#94a3b8' } : {};
@@ -679,6 +705,7 @@ export default function MovimentacaoProdutoPage() {
                             <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600, color: m.cancelado ? '#94a3b8' : '#dc2626', ...riscado }}>{m.qtdeSaida ? '-' + fmtNum(Math.abs(m.qtdeSaida)) : ''}</td>
                             <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, ...riscado }}>{m.cancelado ? '' : fmtNum(m.qtdeAtual)}</td>
                             <td style={{ ...tdStyle, textAlign: 'right', fontSize: '.76rem', ...riscado }}>{m.entradaCMC ? fmtBRL(m.entradaCMC) : ''}</td>
+                            <CelulaCmcDepois m={m} riscado={riscado} />
                             <td style={{ ...tdStyle, textAlign: 'right', fontSize: '.76rem', ...riscado }}>{m.valorVendaUnit ? fmtBRL(m.valorVendaUnit) : ''}</td>
                             <td style={{ ...tdStyle, textAlign: 'right', fontSize: '.76rem', fontWeight: 600, ...riscado }}>{m.valorVendaTotal ? fmtBRL(m.valorVendaTotal) : ''}</td>
                           </tr>
@@ -691,7 +718,7 @@ export default function MovimentacaoProdutoPage() {
                         <td style={tdSaldoRow} colSpan={7}>SALDO FINAL em {dados.dataAteBR}</td>
                         <td style={{ ...tdSaldoRow, textAlign: 'right' }}>{fmtNum(resumo.saldoFinal)}</td>
                         <td style={{ ...tdSaldoRow, textAlign: 'right' }}>{resumo.custoFinal != null ? fmtBRL(resumo.custoFinal) : '—'}</td>
-                        <td style={tdSaldoRow} colSpan={2}></td>
+                        <td style={tdSaldoRow} colSpan={3}></td>
                       </tr>
                     )}
                   </>

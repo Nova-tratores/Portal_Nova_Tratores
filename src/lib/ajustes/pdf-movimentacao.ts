@@ -54,13 +54,18 @@ export function gerarPDFMovimentacao(payload: MovimentacaoPayload, incluirCancel
       const cols: Col[] = [
         { label: 'Data', w: 52, fmt: (m) => m.data || '' },
         { label: 'Origem', w: 118, fmt: (m) => (m.origem || m.codOrigem || '') + (m.devolucao ? ' (devol.)' : '') + (m.cancelado ? ' (CANCELADO)' : '') },
-        { label: 'Cliente / Fornecedor', w: 160, fmt: (m) => m.clienteFornecedor || '' },
+        { label: 'Cliente / Fornecedor', w: 130, fmt: (m) => m.clienteFornecedor || '' },
         { label: 'NF', w: 55, fmt: (m) => m.numDoc || '' },
-        { label: 'Operação', w: 110, fmt: (m) => limpaOperacao(m.operacao || '') },
+        { label: 'Operação', w: 82, fmt: (m) => limpaOperacao(m.operacao || '') },
         { label: 'Entrada', w: 42, alignR: true, fmt: (m) => (m.qtdeEntrada ? '+' + fmtQtd(Math.abs(m.qtdeEntrada)) : '') },
         { label: 'Saída', w: 42, alignR: true, fmt: (m) => (m.qtdeSaida ? '-' + fmtQtd(Math.abs(m.qtdeSaida)) : '') },
         { label: 'Saldo', w: 42, alignR: true, fmt: (m) => (m.cancelado ? '' : (fmtQtd(m.qtdeAtual) || '0')) },
         { label: 'CMC unit.', w: 58, alignR: true, fmt: (m) => (m.entradaCMC ? fmtBRL(m.entradaCMC) : '') },
+        { label: 'CMC depois', w: 58, alignR: true, fmt: (m) => {
+          if (m.cancelado || m.cmcAtual == null) return '';
+          const mudou = !!m.qtdeEntrada || Math.abs((m.cmcAtual || 0) - (m.cmcAnterior || 0)) >= 0.005;
+          return mudou ? fmtBRL(m.cmcAtual) : '';
+        } },
         { label: 'Vlr venda un.', w: 60, alignR: true, fmt: (m) => (m.valorVendaUnit ? fmtBRL(m.valorVendaUnit) : '') },
         { label: 'Vlr venda tot.', w: 62, alignR: true, fmt: (m) => (m.valorVendaTotal ? fmtBRL(m.valorVendaTotal) : '') },
       ];

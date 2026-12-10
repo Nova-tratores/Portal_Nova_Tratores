@@ -597,8 +597,15 @@ export const TAREFAS: Record<string, Tarefa> = {
     await Promise.all(contas.map(async (c) => {
       if (api.getSyncState(c)?.rodando) { progresso[c] = 'pulada (já rodando)'; partes.push(`${c} pulada`); return; }
       try {
-        if (leve) await api.sincronizarTudoLeve(c, alteradoDe); else await api.sincronizarTudo(c, de, ate);
-        await api.sincronizarMovimentosCC(c, deMov, ateMov, { leve });
+        // As funções do DRE não lançam: devolvem { ok:false, mensagem } por fase (e gravam
+        // o erro no cp_sync_log). Antes o resumo dizia "nova ok" com a chave da Omie recusada.
+        type Fase = { ok?: boolean; mensagem?: string } | undefined;
+        const t = (leve ? await api.sincronizarTudoLeve(c, alteradoDe) : await api.sincronizarTudo(c, de, ate)) as Record<string, Fase> & { ok?: boolean };
+        const mov = (await api.sincronizarMovimentosCC(c, deMov, ateMov, { leve })) as Fase;
+        const falhas = ([['pagar', t?.pagar], ['receber', t?.receber], ['baixas', t?.baixas], ['reconciliação', t?.reconciliacao], ['movimentos', mov]] as Array<[string, Fase]>)
+          .filter(([, f]) => f && f.ok === false)
+          .map(([nome, f]) => `${nome}: ${String(f?.mensagem || 'falhou').slice(0, 160)}`);
+        if (falhas.length) throw new Error(falhas.join(' | '));
         progresso[c] = 'ok'; partes.push(`${c} ok`);
       } catch (e) {
         progresso[c] = `erro: ${(e as Error).message}`; partes.push(`${c} erro: ${(e as Error).message}`);
