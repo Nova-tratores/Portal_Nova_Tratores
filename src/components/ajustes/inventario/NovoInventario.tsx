@@ -2,7 +2,7 @@
 // Janela "Novo inventário" / "Editar inventário": o que contar (famílias + produtos avulsos),
 // quem conta, quem aprova (chefe → responsável pelo sistema), recorrência e prazo.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Search, Tractor, Plus } from 'lucide-react';
+import { X, Search, Tractor, Plus, Users } from 'lucide-react';
 import { RECORRENCIAS, type Recorrencia } from '@/lib/ajustes/inventario-programado/regras';
 import { api, apiMetodo, fmtBRL } from './comum';
 
@@ -10,7 +10,8 @@ export interface UsuarioOpcao { id: string; nome: string; avatar_url: string | n
 interface Familia { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string; maquina: boolean; produtos: number; comSaldo: number }
 interface ProdutoSel { conta: 'NOVA' | 'CASTRO'; codigo_produto: number; codigo: string | null; descricao: string | null }
 export interface ProgramaEdicao {
-  id: string; nome: string; instrucoes: string | null; escopo: { familias?: { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string }[]; produtos?: ProdutoSel[]; so_com_saldo?: boolean; foto_plaqueta?: boolean; incluir_demos?: boolean; valor_minimo?: number | null };
+  id: string; nome: string; instrucoes: string | null; escopo: { familias?: { conta: 'NOVA' | 'CASTRO'; codigo: number; nome: string }[]; produtos?: ProdutoSel[]; so_com_saldo?: boolean; foto_plaqueta?: boolean; incluir_demos?: boolean; valor_minimo?: number | null;
+    dupla?: boolean; cego?: boolean; limite_qtd?: number | null; limite_valor?: number | null };
   responsavel_id: string; aprovador1_id: string; aprovador2_id: string; recorrencia: Recorrencia; proxima_em: string | null; prazo_dias: number;
 }
 
@@ -43,6 +44,10 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
   const [fotoPlaqueta, setFotoPlaqueta] = useState(editando?.escopo.foto_plaqueta ?? true);
   const [incluirDemos, setIncluirDemos] = useState(editando?.escopo.incluir_demos ?? false);
   const [valorMin, setValorMin] = useState(editando?.escopo.valor_minimo ? String(editando.escopo.valor_minimo).replace('.', ',') : '');
+  const [dupla, setDupla] = useState(editando?.escopo.dupla ?? false);
+  const [cego, setCego] = useState(editando?.escopo.cego ?? true);
+  const [limQtd, setLimQtd] = useState(String(editando?.escopo.limite_qtd ?? 2));
+  const [limValor, setLimValor] = useState(String(editando?.escopo.limite_valor ?? 200).replace('.', ','));
   const [responsavel, setResponsavel] = useState(editando?.responsavel_id || '');
   const [chefe, setChefe] = useState(editando?.aprovador1_id || '');
   const [sistema, setSistema] = useState(editando?.aprovador2_id || sistemaPadrao || '');
@@ -71,7 +76,27 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
     produtos, so_com_saldo: soComSaldo, incluir_demos: incluirDemos,
     valor_minimo: valorMinNum(valorMin),
   }), [familias, selFam, produtos, soComSaldo, incluirDemos, valorMin]);
-  const escopoSalvar = { ...escopo, foto_plaqueta: fotoPlaqueta };
+  const escopoSalvar = {
+    ...escopo, foto_plaqueta: fotoPlaqueta, dupla, cego: dupla && cego,
+    limite_qtd: limQtd.trim() !== '' && Number(limQtd.replace(',', '.')) >= 0 ? Number(limQtd.replace(',', '.')) : 2,
+    limite_valor: valorMinNum(limValor) ?? 200,
+  };
+
+  /** Atalho: inventário anual de peças de UMA empresa, em dupla e às cegas. */
+  function modeloAnual(conta: 'NOVA' | 'CASTRO') {
+    const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+    const pecas = (familias || []).filter((f) => f.conta === conta && semAcento(f.nome) === 'pecas');
+    if (!pecas.length) { setErro(`Não achei a família "Peças" da ${conta}.`); return; }
+    setErro('');
+    setSelFam(new Set(pecas.map((f) => `${f.conta}:${f.codigo}`)));
+    setContaFam(conta);
+    setProdutos([]); setIncluirDemos(false); setValorMin('');
+    setSoComSaldo(true); setFotoPlaqueta(false);
+    setDupla(true); setCego(true); setLimQtd('2'); setLimValor('200');
+    setPrazo('15');
+    if (nome.trim().length < 3) setNome(`Inventário anual de peças ${hoje().slice(0, 4)} — ${conta}`);
+    if (!instrucoes.trim()) setInstrucoes('Contagem em dupla: uma pessoa conta na prateleira e lê código e quantidade; a outra digita no notebook. Andem prateleira por prateleira e informem o local antes de começar cada uma. Peça fora da lista também entra.');
+  }
 
   // prévia do tamanho
   useEffect(() => {
@@ -155,6 +180,16 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
             <input id="inv-nome" className="nt-input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Máquinas do pátio" maxLength={120} />
           </div>
 
+          {!editando && (
+            <div className="inv-aviso inv-aviso--ok" style={{ display: 'grid', gap: 'var(--sp-2)' }}>
+              <span><Users size="1em" style={{ verticalAlign: '-0.15em' }} aria-hidden /> <b>Inventário anual de peças</b>: preenche tudo para a contagem em dupla (família Peças com saldo, pelo depósito, às cegas).</span>
+              <div className="inv-linha">
+                <button type="button" className="nt-btn nt-btn--secundario nt-btn--sm" disabled={!familias} onClick={() => modeloAnual('NOVA')}>Anual de peças · NOVA</button>
+                <button type="button" className="nt-btn nt-btn--secundario nt-btn--sm" disabled={!familias} onClick={() => modeloAnual('CASTRO')}>Anual de peças · CASTRO</button>
+              </div>
+            </div>
+          )}
+
           <section className="nt-campo">
             <span className="nt-rotulo">O que contar</span>
             <div className="inv-linha">
@@ -224,6 +259,28 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
               {previa ? <>Vai contar <b>{previa.produtos}</b> produto(s) · {previa.comSaldo} com saldo · {fmtBRL(previa.valor)} em estoque{incluirDemos ? <> · <b>{previa.demos ?? 0}</b> em demonstração</> : null}</> : 'Escolha famílias ou produtos para ver o tamanho do inventário.'}
             </span>
           </section>
+
+          <label className="inv-familia">
+            <input type="checkbox" checked={dupla} onChange={(e) => setDupla(e.target.checked)} />
+            <span><b>Contagem em dupla, pelo depósito</b>: uma pessoa conta e lê o código, a outra digita no notebook. Andam prateleira por prateleira, o local onde cada peça foi achada fica gravado (dá para corrigir a locação na Omie no fim) e peça fora da lista também entra. Aceita até 3.000 itens.</span>
+          </label>
+          {dupla && (
+            <div className="nt-campo" style={{ paddingLeft: 'var(--sp-4)' }}>
+              <label className="inv-familia">
+                <input type="checkbox" checked={cego} onChange={(e) => setCego(e.target.checked)} />
+                <span><b>Às cegas</b>: o saldo da Omie não aparece antes de digitar. Diferença pequena grava direto; diferença alta pede para contar de novo e só então mostra o saldo.</span>
+              </label>
+              {cego && (
+                <div className="inv-linha" style={{ alignItems: 'center' }}>
+                  <span>Diferença alta = mais de</span>
+                  <input className="nt-input" inputMode="decimal" style={{ width: '5rem', minHeight: '2.5rem' }} value={limQtd} onChange={(e) => setLimQtd(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Limite em unidades" />
+                  <span>unidade(s) ou mais de R$</span>
+                  <input className="nt-input" inputMode="decimal" style={{ width: '7rem', minHeight: '2.5rem' }} value={limValor} onChange={(e) => setLimValor(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Limite em reais" />
+                  <span className="inv-xs">(pelo custo médio)</span>
+                </div>
+              )}
+            </div>
+          )}
 
           <label className="inv-familia">
             <input type="checkbox" checked={fotoPlaqueta} onChange={(e) => setFotoPlaqueta(e.target.checked)} />

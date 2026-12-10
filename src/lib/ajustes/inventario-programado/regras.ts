@@ -276,7 +276,7 @@ export function idDaVez(r: RodadaPapeis): string | null {
 
 export type AcaoRodada =
   | 'contar' | 'atualizar_saldos' | 'enviar' | 'decidir' | 'concluir_etapa'
-  | 'previa_omie' | 'aplicar' | 'cancelar' | 'anexar';
+  | 'previa_omie' | 'aplicar' | 'cancelar' | 'anexar' | 'locacao';
 
 /**
  * Regra de quem faz cada ação. Admin só cancela e anexa por fora; contar e aprovar
@@ -302,6 +302,8 @@ export function podeAcao(acao: AcaoRodada, r: RodadaPapeis, userId: string, isAd
       return ['contando', 'com_chefe', 'com_sistema'].includes(r.etapa) && (isAdmin || papeis.includes('aprovador2') || papeis.includes('aprovador1'));
     case 'anexar':
       return ETAPAS_ABERTAS.includes(r.etapa) && (isAdmin || papeis.length > 0);
+    case 'locacao': // gravar na Omie a locação achada pela dupla: quem corrige a Omie
+      return ['com_sistema', 'aplicando', 'aplicada', 'aplicada_parcial'].includes(r.etapa) && papeis.includes('aprovador2');
     default:
       return false;
   }
@@ -316,4 +318,111 @@ export function motivoOmie(numero: number, nome: string, chefe: string, sistema:
 export function saldoMudou(i: ItemRegra, saldoAtual: number): boolean {
   const s = num(i.saldo_na_contagem) ?? 0;
   return Math.abs(saldoAtual - s) > 1e-9;
+}
+
+// ---------------------------------------------------------------------------
+// Inventário em DUPLA (um conta na prateleira, outro digita no notebook)
+// A dupla conta pelo depósito: diz "estou no local X", e a cada peça digita
+// código + quantidade. O local achado fica gravado (a locação sai corrigida).
+// ---------------------------------------------------------------------------
+
+/** Limites de contagem cega: até aqui a diferença grava direto; acima, pede recontagem. */
+export const LIMITE_RECONTAR_QTD = 2;
+export const LIMITE_RECONTAR_VALOR = 200;
+
+/** Limite de itens por rodada: o modo dupla conta pelo depósito e aceita o estoque todo de uma empresa. */
+export function limiteItens(dupla: boolean): number {
+  return dupla ? 3000 : 1500;
+}
+
+/** Forma comparável de um código: maiúsculo, sem espaços, sem "RP-" na frente, sem zeros à esquerda. */
+export function chaveCodigo(c: string | null | undefined): string {
+  let s = String(c ?? '').toUpperCase().replace(/\s+/g, '');
+  s = s.replace(/^RP-?/, '');
+  if (/^\d+$/.test(s)) s = s.replace(/^0+(?=\d)/, '');
+  return s;
+}
+
+/** Acha os itens cujo código casa com o digitado (exato primeiro; depois sem RP-/zeros). */
+export function acharPorCodigo<T extends { codigo?: string | null }>(itens: T[], digitado: string): T[] {
+  const alvo = String(digitado || '').trim().toUpperCase();
+  if (!alvo) return [];
+  const exatos = itens.filter((i) => String(i.codigo || '').trim().toUpperCase() === alvo);
+  if (exatos.length) return exatos;
+  const k = chaveCodigo(alvo);
+  return k ? itens.filter((i) => chaveCodigo(i.codigo) === k) : [];
+}
+
+export interface LocalPos { prat: string; andar: string; caixa: string }
+
+export function textoLocal(l: Partial<LocalPos> | null | undefined): string {
+  const p = [l?.prat, l?.andar, l?.caixa].map((x) => String(x ?? '').trim());
+  if (!p.some(Boolean)) return '';
+  return p.map((x) => x || '—').join(' · ');
+}
+
+/** Segmento vazio por último; o resto com números em ordem natural. */
+function cmpSegmento(a: string, b: string): number {
+  const ae = !a.trim(), be = !b.trim();
+  if (ae && be) return 0;
+  if (ae) return 1;
+  if (be) return -1;
+  return a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
+}
+/** Locação "XXX / 000 / ---" não vale (lixo do cadastro). */
+function segValido(v: string): string {
+  const s = String(v ?? '').trim();
+  return /^0+$/.test(s) || /^x+$/i.test(s) || /^-+$/.test(s) ? '' : s;
+}
+export function locacaoValida(l: Partial<LocalPos> | null | undefined): LocalPos {
+  return { prat: segValido(l?.prat || ''), andar: segValido(l?.andar || ''), caixa: segValido(l?.caixa || '') };
+}
+
+/** Ordem de andar pelo depósito: prateleira → andar → caixa → código; sem locação no fim. */
+export function cmpLocacao(
+  a: { locacao?: Partial<LocalPos> | null; codigo?: string | null },
+  b: { locacao?: Partial<LocalPos> | null; codigo?: string | null },
+): number {
+  const la = locacaoValida(a.locacao), lb = locacaoValida(b.locacao);
+  const sa = !textoLocal(la), sb = !textoLocal(lb);
+  if (sa !== sb) return sa ? 1 : -1;
+  return cmpSegmento(la.prat, lb.prat) || cmpSegmento(la.andar, lb.andar) || cmpSegmento(la.caixa, lb.caixa)
+    || String(a.codigo || '').localeCompare(String(b.codigo || ''), 'pt-BR', { numeric: true });
+}
+
+export interface LocalAchado extends LocalPos { qtd: number; por?: string; em?: string }
+
+/** Soma das quantidades achadas nos vários locais. */
+export function totalAchado(locais: LocalAchado[] | null | undefined): number {
+  return Math.round((locais || []).reduce((s, l) => s + (Number(l.qtd) || 0), 0) * 1e6) / 1e6;
+}
+
+/** Onde a peça deve ficar cadastrada: o local onde se achou mais (empate = o primeiro). */
+export function localPrincipal(locais: LocalAchado[] | null | undefined): LocalPos | null {
+  let melhor: LocalAchado | null = null;
+  for (const l of locais || []) {
+    if (!textoLocal(l) || !(Number(l.qtd) > 0)) continue;
+    if (!melhor || Number(l.qtd) > Number(melhor.qtd)) melhor = l;
+  }
+  return melhor ? { prat: melhor.prat, andar: melhor.andar, caixa: melhor.caixa } : null;
+}
+
+/** A locação cadastrada é diferente da achada? (para oferecer atualizar na Omie) */
+export function locacaoMudou(cadastro: Partial<LocalPos> | null | undefined, achado: LocalPos | null): boolean {
+  if (!achado) return false;
+  const a = locacaoValida(cadastro);
+  const n = (s: string) => s.trim().toUpperCase().replace(/^0+(?=\d)/, '');
+  return n(a.prat) !== n(achado.prat) || n(a.andar) !== n(achado.andar) || n(a.caixa) !== n(achado.caixa);
+}
+
+/**
+ * Contagem cega: a diferença é alta o bastante para pedir que contem de novo antes de revelar o saldo?
+ * Alta = passa do limite em quantidade OU em R$ (pelo custo médio).
+ */
+export function precisaRecontar(p: { contado: number; saldo: number; cmc?: number | null; limiteQtd?: number | null; limiteValor?: number | null }): boolean {
+  const dif = Math.abs(Number(p.contado) - Number(p.saldo));
+  if (!(dif > 1e-9)) return false;
+  const lq = p.limiteQtd ?? LIMITE_RECONTAR_QTD;
+  const lv = p.limiteValor ?? LIMITE_RECONTAR_VALOR;
+  return dif > lq || dif * (Number(p.cmc) || 0) > lv;
 }

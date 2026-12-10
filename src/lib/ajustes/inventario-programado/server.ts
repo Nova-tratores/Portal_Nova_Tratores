@@ -19,14 +19,18 @@ import type { Conta } from '../conta';
 import {
   ETAPAS_ABERTAS, aplicaveis, destinoAoConcluir, divergente, idDaVez, lotes, motivoOmie, novaQtd,
   numeroRodada, podeAcao, proximaDataDepoisDe, saldoMudou, somarDias, validarEnvio, resumo,
-  type AcaoRodada, type Decisao, type Etapa, type Recorrencia,
+  acharPorCodigo, chaveCodigo, cmpLocacao, limiteItens, localPrincipal, locacaoMudou, precisaRecontar, textoLocal, totalAchado,
+  type AcaoRodada, type Decisao, type Etapa, type LocalAchado, type LocalPos, type Recorrencia,
 } from './regras';
+import { posDeCar } from '../posicao';
 
 export const BUCKET = 'inventario-anexos';
 export const MSG_MIGRATION =
   'O banco dos inventários programados ainda não foi preparado: rode sql/inventario-programado.sql no SQL Editor do Supabase.';
 export const MSG_MIGRATION_DEMOS =
   'Para incluir as máquinas em demonstração falta rodar sql/inventario-programado-demos.sql no SQL Editor do Supabase.';
+export const MSG_MIGRATION_ANUAL =
+  'Para o inventário em dupla falta rodar sql/inventario-programado-anual.sql no SQL Editor do Supabase.';
 const LINK = (id: string) => `/ajustes/inventario/programados/${id}`;
 const sb = supabaseAdmin as any;
 
@@ -122,7 +126,12 @@ export interface FamiliaEscopo { conta: Conta; codigo: number; nome: string }
 export interface ProdutoEscopo { conta: Conta; codigo_produto: number; codigo?: string | null; descricao?: string | null }
 export interface Escopo { familias: FamiliaEscopo[]; produtos: ProdutoEscopo[]; so_com_saldo: boolean; foto_plaqueta: boolean; incluir_demos: boolean;
   /** Custo unitário mínimo (CMC, R$) dos produtos vindos das FAMÍLIAS; null = todos. Produto avulso entra sempre. */
-  valor_minimo: number | null }
+  valor_minimo: number | null;
+  /** Inventário em DUPLA (anual de peças): conta pelo depósito, grava o local achado, ordena pela locação. */
+  dupla: boolean;
+  /** Contagem cega: o saldo não aparece antes de digitar; diferença alta pede recontagem. */
+  cego: boolean;
+  limite_qtd: number | null; limite_valor: number | null }
 
 const CONTAS_VALIDAS: Conta[] = ['NOVA', 'CASTRO'];
 function normConta(c: unknown): Conta | null {
@@ -145,7 +154,12 @@ export function normalizarEscopo(raw: any): Escopo {
   }
   const vm = Number(raw?.valor_minimo);
   const valor_minimo = Number.isFinite(vm) && vm > 0 ? Math.round(vm * 100) / 100 : null;
-  return { familias, produtos, so_com_saldo: raw?.so_com_saldo === true, foto_plaqueta: raw?.foto_plaqueta === true, incluir_demos: raw?.incluir_demos === true, valor_minimo };
+  const lim = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && v !== '' && v != null ? n : null; };
+  const dupla = raw?.dupla === true;
+  return {
+    familias, produtos, so_com_saldo: raw?.so_com_saldo === true, foto_plaqueta: raw?.foto_plaqueta === true, incluir_demos: raw?.incluir_demos === true, valor_minimo,
+    dupla, cego: dupla && raw?.cego === true, limite_qtd: lim(raw?.limite_qtd), limite_valor: lim(raw?.limite_valor),
+  };
 }
 
 /** Famílias de cada conta com quantos produtos ativos (e com saldo) há em cada. Cache 10 min. */
@@ -176,7 +190,23 @@ export async function familiasComContagem() {
   return out;
 }
 
-interface LinhaProduto { conta: Conta; codigo_produto: number; codigo: string | null; descricao: string | null; familia: string | null; estoque: number; cmc: number }
+interface LinhaProduto { conta: Conta; codigo_produto: number; codigo: string | null; descricao: string | null; familia: string | null; estoque: number; cmc: number; locacao?: LocalPos | null }
+
+/** Locação cadastrada (#PRATELEIRA/#ANDAR/#CAIXA) de cada produto, pelo espelho de características. */
+async function locacoesDe(linhas: { conta: Conta; codigo_produto: number }[]): Promise<Map<string, LocalPos>> {
+  const out = new Map<string, LocalPos>();
+  for (const conta of CONTAS_VALIDAS) {
+    const ids = linhas.filter((l) => l.conta === conta).map((l) => l.codigo_produto);
+    for (const lote of lotes(ids, 300)) {
+      const { data } = await sb.from('produtos_caracteristicas').select('codigo_produto, caracteristicas').eq('conta_omie', conta).in('codigo_produto', lote);
+      for (const c of data || []) {
+        const p = posDeCar(c.caracteristicas || {});
+        if (p.temLoc) out.set(`${conta}:${c.codigo_produto}`, { prat: p.prat, andar: p.andar, caixa: p.caixa });
+      }
+    }
+  }
+  return out;
+}
 
 /** Produtos que o escopo cobre, lidos do espelho (ordem: família, código). */
 export async function produtosDoEscopo(escopoRaw: any): Promise<LinhaProduto[]> {
@@ -206,7 +236,14 @@ export async function produtosDoEscopo(escopoRaw: any): Promise<LinhaProduto[]> 
       for (const p of data || []) mapa.set(`${conta}:${p.codigo_produto}`, linha(conta, p)); // avulso entra mesmo zerado
     }
   }
-  return [...mapa.values()].sort((a, b) =>
+  const lista = [...mapa.values()];
+  if (escopo.dupla) {
+    // dupla anda pelo depósito: ordem da locação cadastrada (sem locação no fim)
+    const locs = await locacoesDe(lista);
+    for (const l of lista) l.locacao = locs.get(`${l.conta}:${l.codigo_produto}`) || null;
+    return lista.sort((a, b) => a.conta.localeCompare(b.conta) || cmpLocacao(a, b));
+  }
+  return lista.sort((a, b) =>
     (a.familia || '').localeCompare(b.familia || '') || (a.codigo || '').localeCompare(b.codigo || '', 'pt-BR', { numeric: true }));
 }
 
@@ -274,7 +311,6 @@ export async function previaEscopo(escopoRaw: any) {
 // ---------------------------------------------------------------------------
 // Programas
 // ---------------------------------------------------------------------------
-const LIMITE_ITENS = 1500;
 
 function validarPrograma(body: any) {
   const nome = String(body?.nome || '').trim();
@@ -391,7 +427,9 @@ export async function abrirRodada(programaId: string, autor: Usuario | null) {
   const emDemo = new Set(demos.map((d) => `${d.conta}:${d.codigo_produto}`));
   const prods = prods0.filter((p) => !emDemo.has(`${p.conta}:${p.codigo_produto}`));
   if (!prods.length && !demos.length) falhar(400, 'O escopo não tem nenhum produto ativo nem máquina em demonstração agora.');
-  if (prods.length + demos.length > LIMITE_ITENS) falhar(400, `O escopo tem ${prods.length} produtos; o limite por rodada é ${LIMITE_ITENS}. Divida em inventários menores.`);
+  const escopo = normalizarEscopo(prog.escopo);
+  const limite = limiteItens(escopo.dupla);
+  if (prods.length + demos.length > limite) falhar(400, `O escopo tem ${prods.length} produtos; o limite por rodada é ${limite}. Divida em inventários menores.`);
   const hoje = hojeBR();
   const rod = await q(sb.from('inv_rodadas').insert({
     programa_id: programaId, etapa: 'contando', responsavel_id: prog.responsavel_id,
@@ -403,12 +441,14 @@ export async function abrirRodada(programaId: string, autor: Usuario | null) {
     // inserção em lote manda as MESMAS colunas em todas as linhas (coluna ausente vira NULL, não o
     // default): com demonstração no lote, a linha de estoque precisa dizer a origem explicitamente.
     ...(demos.length ? { origem: 'estoque', demo: null, saldo_na_contagem: null, local_nome: null } : {}),
+    ...(escopo.dupla ? { locacao_cadastro: p.locacao || null } : {}),
   }));
   // demonstração: saldo esperado 1 = "está no cliente"; quem conta confirma (1) ou não (0)
   const linhasDemo = demos.map((d, i) => ({
     rodada_id: rod.id, conta: d.conta, codigo_produto: d.codigo_produto, codigo: d.codigo, descricao: d.descricao,
     familia: d.familia, saldo_abertura: 1, saldo_na_contagem: 1, cmc: d.cmc, ordem: linhas.length + i,
     local_nome: `Em demonstração · ${d.demo.destinatario}`, origem: 'demo', demo: d.demo,
+    ...(escopo.dupla ? { locacao_cadastro: null } : {}),
   }));
   for (const lote of lotes<any>([...linhas, ...linhasDemo], 500)) {
     const { error } = await sb.from('inv_rodada_itens').insert(lote);
@@ -416,6 +456,7 @@ export async function abrirRodada(programaId: string, autor: Usuario | null) {
       await sb.from('inv_rodadas').delete().eq('id', rod.id);
       const coluna = error.code === '42703' || error.code === 'PGRST204'; // coluna não existe = migration faltando
       if (linhasDemo.length && coluna && /origem|demo/.test(String(error.message || ''))) falhar(503, MSG_MIGRATION_DEMOS);
+      if (escopo.dupla && coluna && /locacao/.test(String(error.message || ''))) falhar(503, MSG_MIGRATION_ANUAL);
       erroBanco(error);
     }
   }
@@ -484,7 +525,7 @@ export async function carregarRodada(id: string, userId: string, isAdmin: boolea
   const eventos = await q(sb.from('inv_eventos').select('*').eq('rodada_id', id).order('criado_em', { ascending: false }).limit(200));
   const urls = await urlsAssinadas((anexos || []).map((a: any) => a.path));
   const pessoas = await nomesDe([rodada.responsavel_id, rodada.aprovador1_id, rodada.aprovador2_id]);
-  const acoes: AcaoRodada[] = ['contar', 'atualizar_saldos', 'enviar', 'decidir', 'concluir_etapa', 'previa_omie', 'aplicar', 'cancelar', 'anexar'];
+  const acoes: AcaoRodada[] = ['contar', 'atualizar_saldos', 'enviar', 'decidir', 'concluir_etapa', 'previa_omie', 'aplicar', 'cancelar', 'anexar', 'locacao'];
   const pode = Object.fromEntries(acoes.map((a) => [a, podeAcao(a, rodada, userId, isAdmin)]));
   return {
     rodada: { ...rodada, nome: programa?.nome || '', daVez: idDaVez(rodada) },
@@ -539,6 +580,210 @@ export async function contarItem(rodadaId: string, body: any, u: Usuario, isAdmi
   if (!Object.keys(patch).length) return { item };
   const novo = await q(sb.from('inv_rodada_itens').update(patch).eq('id', item.id).select('*').single());
   return { item: novo };
+}
+
+// ---------------------------------------------------------------------------
+// Inventário em DUPLA: código + quantidade + local achado, pelo depósito
+// ---------------------------------------------------------------------------
+function colunaFaltou(e: any): boolean {
+  return e?.code === '42703' || e?.code === 'PGRST204' || /locais_achados|locacao_|qtd_contagem1|incluido_na_contagem/.test(String(e?.message || ''));
+}
+async function escopoDaRodada(r: any): Promise<{ escopo: Escopo; contas: Conta[] }> {
+  const prog = await q(sb.from('inv_programas').select('escopo, contas').eq('id', r.programa_id).maybeSingle());
+  const contas = ((prog?.contas || []) as string[]).map(normConta).filter(Boolean) as Conta[];
+  return { escopo: normalizarEscopo(prog?.escopo), contas: contas.length ? contas : [...CONTAS_VALIDAS] };
+}
+
+/** Peça achada no depósito que não estava na lista: procura no cadastro (código com/sem RP-, zeros). */
+async function acharNoCadastro(contas: Conta[], codigo: string): Promise<(LinhaProduto & { conta: Conta }) | null> {
+  const bruto = codigo.trim().toUpperCase();
+  const k = chaveCodigo(bruto);
+  const variantes = [...new Set([bruto, k, `RP-${k}`, ...(/^\d+$/.test(k) ? [k.padStart(10, '0'), k.padStart(13, '0'), `RP-${k.padStart(10, '0')}`] : [])])].filter(Boolean);
+  for (const conta of contas) {
+    const { data } = await sb.from('produtos').select('codigo_produto, codigo, descricao, familia_nome, estoque, cmc, inativo')
+      .eq('conta_omie', conta.toLowerCase()).in('codigo', variantes).limit(5);
+    const p = (data || []).find((x: any) => x.inativo !== true) || (data || [])[0];
+    if (p) return { conta, codigo_produto: Number(p.codigo_produto), codigo: p.codigo, descricao: p.descricao, familia: p.familia_nome || null, estoque: Number(p.estoque || 0), cmc: Number(p.cmc || 0) };
+  }
+  return null;
+}
+
+function lerLocal(raw: any): LocalPos {
+  const t = (v: unknown) => String(v ?? '').trim().toUpperCase().slice(0, 20);
+  return { prat: t(raw?.prat), andar: t(raw?.andar), caixa: t(raw?.caixa) };
+}
+
+/**
+ * Uma leitura da dupla: código + quantidade no local onde estão agora.
+ * Contagem cega: se a soma achada até aqui diverge muito do saldo, NÃO grava e pede para
+ * contarem de novo (sem revelar o saldo); a 2ª contagem grava e revela.
+ * "Tem mais em outro lugar" grava sem conferir (a conferência vale quando o último local entrar).
+ */
+export async function contarDupla(rodadaId: string, body: any, u: Usuario, isAdmin: boolean) {
+  const r = await lerRodada(rodadaId);
+  exigir('contar', r, u, isAdmin);
+  const { escopo, contas } = await escopoDaRodada(r);
+  const qtd = numeroBR(body?.qtd);
+  if (qtd == null || qtd < 0) falhar(400, 'Quantidade inválida.');
+  const local = lerLocal(body?.local);
+
+  let item: any = null;
+  if (body?.itemId) {
+    item = await q(sb.from('inv_rodada_itens').select('*').eq('id', body.itemId).eq('rodada_id', rodadaId).maybeSingle());
+    if (!item) falhar(404, 'Item não encontrado.');
+  } else {
+    const codigo = String(body?.codigo || '').trim();
+    if (!codigo) falhar(400, 'Digite o código da peça.');
+    const { data: leves, error } = await paginar<any>((de, ate) => sb.from('inv_rodada_itens')
+      .select('id, codigo, conta, descricao, origem').eq('rodada_id', rodadaId).order('id').range(de, ate));
+    if (error) erroBanco(error);
+    let achados = acharPorCodigo(leves, codigo).filter((i: any) => i.origem !== 'demo');
+    if (body?.conta) achados = achados.filter((i: any) => i.conta === normConta(body.conta));
+    if (achados.length > 1) return { escolher: achados.map((i: any) => ({ id: i.id, conta: i.conta, codigo: i.codigo, descricao: i.descricao })) };
+    if (achados.length === 1) {
+      item = await q(sb.from('inv_rodada_itens').select('*').eq('id', achados[0].id).single());
+    } else {
+      const prod = await acharNoCadastro(body?.conta ? [normConta(body.conta) as Conta].filter(Boolean) : contas, codigo);
+      if (!prod) falhar(404, `O código ${codigo} não está na lista nem no cadastro da Omie. Confira o código na etiqueta.`);
+      const ja = (leves as any[]).find((i) => i.conta === prod!.conta && chaveCodigo(i.codigo) === chaveCodigo(prod!.codigo));
+      if (ja) item = await q(sb.from('inv_rodada_itens').select('*').eq('id', ja.id).single());
+      else {
+        const locs = await locacoesDe([prod!]);
+        const { data: novo, error: e2 } = await sb.from('inv_rodada_itens').insert({
+          rodada_id: rodadaId, conta: prod!.conta, codigo_produto: prod!.codigo_produto, codigo: prod!.codigo, descricao: prod!.descricao,
+          familia: prod!.familia, saldo_abertura: prod!.estoque, cmc: prod!.cmc, ordem: 900000,
+          incluido_na_contagem: true, locacao_cadastro: locs.get(`${prod!.conta}:${prod!.codigo_produto}`) || null,
+        }).select('*').single();
+        if (e2) { if (colunaFaltou(e2)) falhar(503, MSG_MIGRATION_ANUAL); erroBanco(e2); }
+        item = novo;
+        await evento({ rodadaId, tipo: 'item_incluido', descricao: `Incluiu ${prod!.codigo} (achado no depósito, fora da lista)`, autor: u });
+      }
+    }
+  }
+  if (item.origem === 'demo') falhar(400, 'Máquina em demonstração: marque na lista se está no cliente.');
+
+  const s = await saldoAoVivo(item.conta, Number(item.codigo_produto), item.cod_local ? Number(item.cod_local) : null);
+  const cmc = s.cmc || Number(item.cmc || 0);
+  const locais: LocalAchado[] = Array.isArray(item.locais_achados) ? item.locais_achados : [];
+  const total = Math.round((totalAchado(locais) + (qtd as number)) * 1e6) / 1e6;
+  const bruto1 = body?.recontagem;
+  const contagem1 = bruto1 == null || String(bruto1).trim() === '' ? null : numeroBR(bruto1);
+  const alta = precisaRecontar({ contado: total, saldo: s.saldo, cmc, limiteQtd: escopo.limite_qtd, limiteValor: escopo.limite_valor });
+  const resumoItem = { id: item.id, conta: item.conta, codigo: item.codigo, descricao: item.descricao, local: textoLocal(local) };
+  if (escopo.cego && alta && contagem1 == null && body?.maisEmOutroLocal !== true) {
+    return { recontar: true, item: resumoItem }; // nada gravado; o saldo não sai daqui
+  }
+  const agora = new Date().toISOString();
+  const patch: any = {
+    locais_achados: [...locais, { ...local, qtd, por: u.nome, em: agora }],
+    qtd_contada: total, saldo_na_contagem: s.saldo, cod_local: s.codLocal, local_nome: s.localNome, cmc,
+    contado_por: u.nome, contado_em: agora,
+  };
+  if (contagem1 != null) patch.qtd_contagem1 = Math.round((totalAchado(locais) + contagem1) * 1e6) / 1e6;
+  const { data: novo, error } = await sb.from('inv_rodada_itens').update(patch).eq('id', item.id).select('*').single();
+  if (error) { if (colunaFaltou(error)) falhar(503, MSG_MIGRATION_ANUAL); erroBanco(error); }
+  // revela o saldo: fora do modo cego sempre; no cego, só depois da recontagem de uma diferença alta
+  const revelar = !escopo.cego || (contagem1 != null && alta);
+  return { item: novo, revelar, alta, maisEmOutroLocal: body?.maisEmOutroLocal === true };
+}
+
+/** Tira uma leitura errada (ex.: digitou 50 em vez de 5). */
+export async function desfazerLocal(rodadaId: string, body: any, u: Usuario, isAdmin: boolean) {
+  const r = await lerRodada(rodadaId);
+  exigir('contar', r, u, isAdmin);
+  const item = await q(sb.from('inv_rodada_itens').select('*').eq('id', body?.itemId).eq('rodada_id', rodadaId).maybeSingle());
+  if (!item) falhar(404, 'Item não encontrado.');
+  const locais: LocalAchado[] = Array.isArray(item.locais_achados) ? [...item.locais_achados] : [];
+  const idx = Number(body?.indice);
+  if (!(idx >= 0 && idx < locais.length)) falhar(400, 'Leitura não encontrada.');
+  const [tirada] = locais.splice(idx, 1);
+  if (!locais.length && item.incluido_na_contagem) {
+    await q(sb.from('inv_rodada_itens').delete().eq('id', item.id));
+    await evento({ rodadaId, tipo: 'item_removido', descricao: `Tirou ${item.codigo} (incluído por engano)`, autor: u });
+    return { removido: true };
+  }
+  const patch: any = locais.length
+    ? { locais_achados: locais, qtd_contada: totalAchado(locais) }
+    : { locais_achados: [], qtd_contada: null, saldo_na_contagem: null, contado_por: null, contado_em: null, qtd_contagem1: null };
+  const novo = await q(sb.from('inv_rodada_itens').update(patch).eq('id', item.id).select('*').single());
+  await evento({ rodadaId, tipo: 'leitura_desfeita', descricao: `Desfez a leitura de ${item.codigo}: ${fmtQtd(tirada?.qtd)} em ${textoLocal(tirada) || 'local não informado'}`, autor: u });
+  return { item: novo };
+}
+const fmtQtd = (n: unknown) => String(Number(n) || 0).replace('.', ',');
+
+/**
+ * Fim da contagem: o que a dupla não achou em lugar nenhum vira "contado 0" de uma vez,
+ * com a explicação "Não encontrada na contagem" (o chefe vê e decide item a item).
+ * O saldo de comparação é o da abertura (para reler, "Atualizar saldos" antes).
+ */
+export async function zerarNaoEncontradas(rodadaId: string, body: any, u: Usuario, isAdmin: boolean) {
+  const r = await lerRodada(rodadaId);
+  exigir('contar', r, u, isAdmin);
+  if (body?.confirmar !== true) falhar(400, 'Confirme para marcar as não encontradas.');
+  const faltam = (await lerItens(rodadaId)).filter((i) => i.qtd_contada == null && i.origem !== 'demo');
+  if (!faltam.length) return { marcadas: 0 };
+  const agora = new Date().toISOString();
+  const grupos = new Map<string, string[]>();
+  for (const i of faltam) {
+    const chave = `${Number(i.saldo_abertura || 0)}|${String(i.observacao || '').trim() ? 1 : 0}`;
+    grupos.set(chave, [...(grupos.get(chave) || []), i.id]);
+  }
+  for (const [chave, ids] of grupos) {
+    const [saldo, temObs] = chave.split('|');
+    for (const lote of lotes(ids, 300)) {
+      await q(sb.from('inv_rodada_itens').update({
+        qtd_contada: 0, saldo_na_contagem: Number(saldo), contado_por: u.nome, contado_em: agora,
+        ...(temObs === '1' ? {} : { observacao: 'Não encontrada na contagem' }),
+      }).in('id', lote));
+    }
+  }
+  await evento({ rodadaId, tipo: 'nao_encontradas', descricao: `Marcou ${faltam.length} item(ns) não encontrado(s) como contado 0`, autor: u });
+  return { marcadas: faltam.length };
+}
+
+/** Valores permitidos de Prateleira/Andar/Caixa (lista fixa da Omie) das empresas do inventário. */
+const cacheOpcoes = new Map<string, { em: number; dados: any }>();
+export async function opcoesLocacaoRodada(rodadaId: string) {
+  const r = await lerRodada(rodadaId);
+  const { contas } = await escopoDaRodada(r);
+  const { opcoesLocacao } = await import('../localizacao');
+  const porEmpresa: Record<string, any> = {};
+  for (const c of contas) {
+    const cache = cacheOpcoes.get(c);
+    if (cache && Date.now() - cache.em < 30 * 60_000) { porEmpresa[c] = cache.dados; continue; }
+    try { const d = await opcoesLocacao(c); porEmpresa[c] = d; cacheOpcoes.set(c, { em: Date.now(), dados: d }); }
+    catch { porEmpresa[c] = { prat: [], andar: [], caixa: [] }; }
+  }
+  return { porEmpresa };
+}
+
+/**
+ * Grava na Omie a locação onde a dupla achou cada peça (o local com mais peças).
+ * Em partes de 12 por clique (cada peça são até 3 características na Omie, que tem freio).
+ */
+export async function aplicarLocacoes(rodadaId: string, u: Usuario, isAdmin: boolean) {
+  const r = await lerRodada(rodadaId);
+  exigir('locacao', r, u, isAdmin);
+  const itens = await lerItens(rodadaId);
+  const fila = itens.filter((i) => !i.locacao_aplicada_em && locacaoMudou(i.locacao_cadastro, localPrincipal(i.locais_achados)));
+  const { definirLocalizacao } = await import('../localizacao');
+  let feitos = 0; const erros: { item: string; erro: string }[] = [];
+  for (const i of fila.slice(0, 12)) {
+    const destino = localPrincipal(i.locais_achados)!;
+    try {
+      await definirLocalizacao({ empresa: i.conta, codigo_produto: i.codigo_produto }, { prateleira: destino.prat, andar: destino.andar, caixa: destino.caixa }, { userId: u.id, userName: u.nome });
+      await sb.from('inv_rodada_itens').update({ locacao_aplicada_em: new Date().toISOString(), locacao_erro: null, locacao_cadastro: destino }).eq('id', i.id);
+      feitos++;
+    } catch (e: any) {
+      const erro = String(e?.message || e).slice(0, 400);
+      await sb.from('inv_rodada_itens').update({ locacao_erro: erro }).eq('id', i.id);
+      erros.push({ item: i.codigo || String(i.codigo_produto), erro });
+    }
+  }
+  if (feitos || erros.length) {
+    await evento({ rodadaId, tipo: 'locacao_omie', descricao: `Gravou a locação de ${feitos} peça(s) na Omie${erros.length ? `; ${erros.length} com erro` : ''}`, detalhes: { erros }, autor: u });
+  }
+  return { feitos, erros, restantes: Math.max(0, fila.length - feitos - erros.length) };
 }
 
 export async function atualizarSaldos(rodadaId: string, u: Usuario, isAdmin: boolean) {

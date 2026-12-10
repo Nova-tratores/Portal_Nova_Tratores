@@ -6,12 +6,14 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, Camera, Paperclip, Send, Check, X, RotateCcw, RefreshCw, Eye, Ban, Trash2, FileText, Search, Printer,
+  ArrowLeft, Camera, Paperclip, Send, Check, X, RotateCcw, RefreshCw, Eye, Ban, Trash2, FileText, Search, Printer, MapPin, PackageX,
 } from 'lucide-react';
 import {
   ETAPA_INFO, diferenca, divergente, valorDiferenca, validarEnvio, precisaFoto, ehDemo, pendentesDeDecisao, numeroRodada, rotuloRecorrencia,
-  type Decisao, type Etapa, type ItemRegra,
+  textoLocal, locacaoValida, localPrincipal, locacaoMudou,
+  type Decisao, type Etapa, type ItemRegra, type LocalAchado, type LocalPos,
 } from '@/lib/ajustes/inventario-programado/regras';
+import DigitacaoDupla from './DigitacaoDupla';
 import TabelaFiltravel, { useListaFiltrada, type ColunaTabela } from '@/components/opa/pecas/TabelaFiltravel';
 import { htmlFolha, imprimirHtml } from './folhaImpressao';
 import { api, ComoLer, fmtBRL, fmtData, fmtDataHora, fmtNum, InventarioAbas, Pessoa, SeloEtapa } from './comum';
@@ -21,6 +23,26 @@ interface Item extends ItemRegra {
   local_nome: string | null; saldo_abertura: number | null; contado_por: string | null; contado_em: string | null;
   motivo_chefe: string | null; motivo_sistema: string | null; ajuste_erro: string | null; aplicado_em: string | null;
   demo?: { id_remessa: number; numero: string; destinatario: string; emissao: string | null; prazo: string | null; situacao: string; situacao_rotulo: string } | null;
+  // inventário em dupla
+  locais_achados?: LocalAchado[] | null; locacao_cadastro?: Partial<LocalPos> | null; incluido_na_contagem?: boolean;
+  qtd_contagem1?: number | null; locacao_aplicada_em?: string | null; locacao_erro?: string | null;
+}
+
+/** Locação que falta gravar na Omie: achada num lugar diferente do cadastro. */
+const locacaoPendente = (i: Item) => !i.locacao_aplicada_em && locacaoMudou(i.locacao_cadastro, localPrincipal(i.locais_achados));
+function LinhaLocacao({ i }: { i: Item }) {
+  const cad = textoLocal(locacaoValida(i.locacao_cadastro));
+  const achados = (i.locais_achados || []).filter((l) => Number(l.qtd) > 0 || textoLocal(l));
+  return (
+    <div className="inv-xs">
+      <MapPin size="0.9em" style={{ verticalAlign: '-0.1em' }} aria-hidden /> Cadastro: {cad || 'sem locação'}
+      {achados.length > 0 && <> · Achado: {achados.map((l) => `${textoLocal(l) || 'local não informado'} (${fmtNum(l.qtd)})`).join(', ')}</>}
+      {i.qtd_contagem1 != null && <> · 1ª contagem {fmtNum(i.qtd_contagem1)}</>}
+      {i.incluido_na_contagem && <> · <span className="nt-badge nt-badge--info">Fora da lista</span></>}
+      {i.locacao_aplicada_em ? <> · <span className="nt-badge nt-badge--ok">Locação gravada na Omie</span></>
+        : locacaoPendente(i) ? <> · <span className="nt-badge nt-badge--atencao" title={i.locacao_erro || ''}>{i.locacao_erro ? 'Locação: erro na Omie' : 'Locação mudou'}</span></> : null}
+    </div>
+  );
 }
 
 /** Ficha da demonstração no módulo de remessas (Proposta Comercial › Demonstrações). */
@@ -34,7 +56,7 @@ interface Dados {
     responsavel_id: string; aprovador1_id: string; aprovador2_id: string; daVez: string | null; cancelada_motivo: string | null;
     resultado: { aplicados?: number; falhas?: { item: string; erro: string }[] } | null;
   };
-  programa: { instrucoes: string | null; recorrencia: string; escopo?: { foto_plaqueta?: boolean } | null } | null;
+  programa: { instrucoes: string | null; recorrencia: string; escopo?: { foto_plaqueta?: boolean; dupla?: boolean; cego?: boolean } | null } | null;
   itens: Item[]; anexos: Anexo[]; eventos: Evento[];
   resumo: { total: number; contados: number; divergentes: number; valorSobra: number; valorFalta: number; valorLiquido: number; aplicados: number; demos?: number; demosForaDoCliente?: number };
   pessoas: Record<string, { nome: string; avatar_url: string | null }>;
@@ -43,7 +65,7 @@ interface Dados {
 }
 interface LinhaPrevia { itemId: string; conta: string; codigo: string | null; descricao: string | null; local?: string; saldoNaContagem?: number; contado?: number; saldoHoje?: number; novaQtd?: number; mudou?: boolean; erro?: string | null }
 
-type Filtro = 'todos' | 'diferencas' | 'sem' | 'decidir' | 'recusados';
+type Filtro = 'todos' | 'diferencas' | 'sem' | 'decidir' | 'recusados' | 'fora' | 'locacao';
 const ETAPAS_TRILHA: { etapa: Etapa; rotulo: string }[] = [
   { etapa: 'contando', rotulo: '1 · Contagem' }, { etapa: 'com_chefe', rotulo: '2 · Chefe do setor' },
   { etapa: 'com_sistema', rotulo: '3 · Responsável pelo sistema' }, { etapa: 'aplicada', rotulo: '4 · Omie corrigida' },
@@ -157,6 +179,12 @@ export default function RodadaTela({ id }: { id: string }) {
   }, [d]);
   const pendentes = useMemo(() => new Set(pendentesDeDecisao(itens, etapa).map((i) => (i as Item).id)), [itens, etapa]);
   const fotoObrigatoria = d?.programa?.escopo?.foto_plaqueta === true;
+  const dupla = d?.programa?.escopo?.dupla === true;
+  const cego = dupla && d?.programa?.escopo?.cego === true;
+  // às cegas: enquanto conta, o saldo do que ainda não foi contado não aparece
+  const esconderSaldo = (i: Item) => cego && etapa === 'contando' && i.qtd_contada == null;
+  const nLocacao = useMemo(() => itens.filter((i) => locacaoPendente(i as Item)).length, [itens]);
+  const nFora = useMemo(() => itens.filter((i) => (i as Item).incluido_na_contagem).length, [itens]);
   const fotosPorItem = useMemo(() => {
     const m: Record<string, number> = {};
     for (const a of d?.anexos || []) if (a.item_id && a.tipo.startsWith('image/')) m[a.item_id] = (m[a.item_id] || 0) + 1;
@@ -170,6 +198,8 @@ export default function RodadaTela({ id }: { id: string }) {
     if (filtro === 'sem' && i.qtd_contada != null) return false;
     if (filtro === 'decidir' && !pendentes.has(i.id)) return false;
     if (filtro === 'recusados' && i.decisao_chefe !== 'recusado' && i.decisao_sistema !== 'recusado') return false;
+    if (filtro === 'fora' && !i.incluido_na_contagem) return false;
+    if (filtro === 'locacao' && !locacaoPendente(i)) return false;
     const t = busca.trim().toLowerCase();
     return !t || `${i.codigo} ${i.descricao} ${i.familia}`.toLowerCase().includes(t);
   });
@@ -186,6 +216,32 @@ export default function RodadaTela({ id }: { id: string }) {
       setD((x) => x ? { ...x, itens: x.itens.map((y) => (y.id === novo.id ? { ...y, ...novo } : y)) } : x);
       setRascunho((m) => { const n = { ...m }; delete n[i.id]; return n; });
     }
+  }
+
+  // ---- dupla ----
+  const aoGravarDupla = useCallback((novo: Item) => {
+    setD((x) => {
+      if (!x) return x;
+      const existe = x.itens.some((y) => y.id === novo.id);
+      return { ...x, itens: existe ? x.itens.map((y) => (y.id === novo.id ? { ...y, ...novo } : y)) : [...x.itens, novo] };
+    });
+  }, []);
+  const aoRemoverDupla = useCallback((idItem: string) => {
+    setD((x) => (x ? { ...x, itens: x.itens.filter((y) => y.id !== idItem) } : x));
+  }, []);
+  async function zerarNaoEncontradas() {
+    const n = itens.filter((i) => i.qtd_contada == null && !ehDemo(i)).length;
+    if (!n) return;
+    if (!window.confirm(`Marcar as ${n} peça(s) que não foram achadas como contado 0?\n\nCada uma recebe a explicação "Não encontrada na contagem" e o chefe decide item a item. Faça isso só no fim, depois de passar por todas as prateleiras.`)) return;
+    const j = await acao({ acao: 'zerar_nao_encontradas', confirmar: true });
+    if (j) { setMsg(`${j.marcadas} peça(s) marcada(s) como não encontrada(s).`); carregar(); }
+  }
+  async function gravarLocacoes() {
+    const j = await acao({ acao: 'aplicar_locacoes' });
+    if (!j) return;
+    const erros = (j.erros as { item: string; erro: string }[]) || [];
+    setMsg(`Locação gravada na Omie em ${j.feitos} peça(s)${erros.length ? `; ${erros.length} com erro (${erros.slice(0, 3).map((e) => e.item).join(', ')})` : ''}${Number(j.restantes) ? ` · faltam ${j.restantes}, clique de novo` : ''}.`);
+    carregar();
   }
 
   // ---- anexos ----
@@ -245,7 +301,7 @@ export default function RodadaTela({ id }: { id: string }) {
   const idxEtapa = ORDEM.indexOf(etapa === 'aplicada_parcial' ? 'aplicando' : etapa);
   function imprimirLista() {
     const filtros: string[] = [];
-    if (filtro !== 'todos') filtros.push({ diferencas: 'só diferenças', sem: 'só sem contagem', decidir: 'só a decidir', recusados: 'só recusados' }[filtro]);
+    if (filtro !== 'todos') filtros.push(({ diferencas: 'só diferenças', sem: 'só sem contagem', decidir: 'só a decidir', recusados: 'só recusados', fora: 'só fora da lista', locacao: 'só locação mudou' } as Record<string, string>)[filtro]);
     if (busca.trim()) filtros.push(`busca "${busca.trim()}"`);
     if (lista.ativos > 0) filtros.push('filtros do cabeçalho');
     imprimirHtml(htmlFolha({
@@ -253,8 +309,10 @@ export default function RodadaTela({ id }: { id: string }) {
       aberta: fmtData(r!.aberta_em), prazo: r!.prazo ? fmtData(r!.prazo) : null,
       responsavel: p[r!.responsavel_id]?.nome || '—', chefe: p[r!.aprovador1_id]?.nome || '—', sistema: p[r!.aprovador2_id]?.nome || '—',
       instrucoes: d!.programa?.instrucoes || null, totalItens: itens.length, filtro: filtros.join(' · ') || null,
+      semSaldo: cego && etapa === 'contando',
     }, lista.visiveis.map((i) => ({
-      conta: i.conta, codigo: i.codigo || String(i.codigo_produto), descricao: i.descricao, familia: i.familia, local: ehDemo(i) ? null : i.local_nome,
+      conta: i.conta, codigo: i.codigo || String(i.codigo_produto), descricao: i.descricao, familia: i.familia,
+      local: ehDemo(i) ? null : dupla ? (textoLocal(locacaoValida(i.locacao_cadastro)) ? `Locação ${textoLocal(locacaoValida(i.locacao_cadastro))}` : 'sem locação') : i.local_nome,
       saldo: saldoDoItem(i), contado: i.qtd_contada ?? null, observacao: i.observacao ?? null, demo: ehDemo(i),
       demoInfo: i.demo ? `com ${i.demo.destinatario || 'cliente'} · NF ${i.demo.numero}${i.demo.prazo ? ` · prazo ${fmtData(i.demo.prazo)}` : ''}` : null,
     }))));
@@ -325,11 +383,13 @@ export default function RodadaTela({ id }: { id: string }) {
       <div style={{ minWidth: '12rem', overflowWrap: 'anywhere' }}>
         {i.descricao}
         {i.demo ? <InfoDemo i={i} /> : (i.local_nome || i.contado_por) && <div className="inv-xs">{i.local_nome}{i.contado_por ? `${i.local_nome ? ' · ' : ''}contou ${i.contado_por}` : ''}</div>}
+        {dupla && !i.demo && <LinhaLocacao i={i} />}
       </div>
     ),
     familia: (i) => <span className="inv-xs">{i.familia || '—'}</span>,
     conta: (i) => <span className="inv-xs">{i.conta}</span>,
-    saldo: (i) => ehDemo(i) ? <span className="nt-badge nt-badge--info" title="A remessa tira a máquina do estoque: na Omie o saldo é 0">Em demonstração</span> : <span className="inv-num">{fmtNum(saldoDoItem(i))}</span>,
+    saldo: (i) => ehDemo(i) ? <span className="nt-badge nt-badge--info" title="A remessa tira a máquina do estoque: na Omie o saldo é 0">Em demonstração</span>
+      : esconderSaldo(i) ? <span className="inv-xs" title="Contagem às cegas: o saldo aparece depois de contar">oculto</span> : <span className="inv-num">{fmtNum(saldoDoItem(i))}</span>,
     contado: (i) => celQtd(i),
     diferenca: (i) => <Dif i={i} />,
     explicacao: (i) => <div style={{ minWidth: '11rem' }}>{celObs(i)}</div>,
@@ -373,6 +433,8 @@ export default function RodadaTela({ id }: { id: string }) {
             <li>Anexe prints, notas e fotos no clipe de cada item ou no quadro “Documentos” (vale para o inventário inteiro).</li>
             <li>Os aprovadores decidem só os itens com diferença: <b>Aprovar</b>, <b>Recusar</b> (não mexe na Omie) ou <b>Recontar</b> (volta para quem conta).</li>
             <li>Na Omie entra a <b>diferença</b> sobre o saldo do dia da correção — venda feita depois da contagem não se perde.</li>
+            {dupla && <li><b>Em dupla</b>: informe o local (prateleira · andar · caixa), digite código e quantidade de cada peça e tecle Enter. Peça achada em dois lugares soma; peça fora da lista entra sozinha. No fim, “Não encontradas = 0” fecha o que ninguém achou{cego ? '. Às cegas: diferença alta pede para contar de novo antes de mostrar o saldo' : ''}.</li>}
+            {dupla && <li>O responsável pelo sistema pode <b>gravar a locação achada na Omie</b> (o local com mais peças), corrigindo o cadastro.</li>}
           </ul>
         </ComoLer>
 
@@ -417,6 +479,18 @@ export default function RodadaTela({ id }: { id: string }) {
               if (j) { setMsg(`${j.atualizados} saldo(s) relido(s) da Omie${Number(j.restantes) ? ` · faltam ${j.restantes}, clique de novo` : ''}.`); carregar(); }
             }}><RefreshCw size="1em" /> {ocupado === 'atualizar_saldos' ? 'Lendo a Omie…' : 'Atualizar saldos da Omie'}</button>
           )}
+          {dupla && pode.contar && itens.some((i) => i.qtd_contada == null && !ehDemo(i)) && (
+            <button type="button" className="nt-btn nt-btn--secundario" disabled={!!ocupado} onClick={zerarNaoEncontradas}
+              title="No fim da contagem: o que ninguém achou vira contado 0">
+              <PackageX size="1em" /> Não encontradas = 0 ({itens.filter((i) => i.qtd_contada == null && !ehDemo(i)).length})
+            </button>
+          )}
+          {dupla && pode.locacao && nLocacao > 0 && (
+            <button type="button" className="nt-btn nt-btn--secundario" disabled={!!ocupado} onClick={gravarLocacoes}
+              title="Grava na Omie a locação onde a peça foi achada (o local com mais peças). Vai de 12 em 12.">
+              <MapPin size="1em" /> {ocupado === 'aplicar_locacoes' ? 'Gravando na Omie…' : `Gravar locações na Omie (${nLocacao})`}
+            </button>
+          )}
           {pode.enviar && (
             <button type="button" className="nt-btn nt-btn--primario" disabled={!!ocupado || !envio.ok} title={envio.mensagem}
               onClick={async () => { if (await acao({ acao: 'enviar' }, 'Enviado para o chefe do setor.')) carregar(); }}>
@@ -457,12 +531,17 @@ export default function RodadaTela({ id }: { id: string }) {
           )}
         </div>
 
+        {dupla && pode.contar && (
+          <DigitacaoDupla rodadaId={id} cego={cego} itens={itens} onItem={(i) => aoGravarDupla(i as Item)} onRemovido={aoRemoverDupla} />
+        )}
+
         <div className="inv-rodada">
           <section className="nt-card" style={{ padding: 'var(--sp-3)', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--sp-3)', minWidth: 0 }}>
             <div className="inv-linha" style={{ justifyContent: 'space-between' }}>
               <div className="inv-filtros">
-                {([['todos', `Todos (${itens.length})`], ['diferencas', `Diferenças (${d.resumo.divergentes})`], ['sem', `Sem contagem (${itens.length - d.resumo.contados})`],
-                  ...(pendentesN ? [['decidir', `A decidir (${pendentesN})`]] : []), ['recusados', 'Recusados']] as [Filtro, string][]).map(([v, rot]) => (
+                {([['todos', `Todos (${itens.length})`], ['diferencas', `Diferenças (${d.resumo.divergentes})`], ['sem', `${dupla ? 'Não achadas ainda' : 'Sem contagem'} (${itens.length - d.resumo.contados})`],
+                  ...(pendentesN ? [['decidir', `A decidir (${pendentesN})`]] : []), ['recusados', 'Recusados'],
+                  ...(dupla && nFora ? [['fora', `Fora da lista (${nFora})`]] : []), ...(dupla && nLocacao ? [['locacao', `Locação mudou (${nLocacao})`]] : [])] as [Filtro, string][]).map(([v, rot]) => (
                   <button key={v} type="button" className={`inv-chip${filtro === v ? ' inv-chip--ativo' : ''}`} onClick={() => setFiltro(v)}>{rot}</button>
                 ))}
               </div>
@@ -504,8 +583,9 @@ export default function RodadaTela({ id }: { id: string }) {
                   </div>
                   <div style={{ overflowWrap: 'anywhere' }}>{i.descricao}</div>
                   {i.demo ? <InfoDemo i={i} /> : <div className="inv-xs">{i.familia}{i.local_nome ? ` · ${i.local_nome}` : ''}</div>}
+                  {dupla && !i.demo && <LinhaLocacao i={i} />}
                   <div className="inv-linha" style={{ justifyContent: 'space-between' }}>
-                    {ehDemo(i) ? <span className="nt-badge nt-badge--info">Em demonstração</span> : <span>Saldo Omie: <b>{fmtNum(saldoMostrado(i))}</b></span>}
+                    {ehDemo(i) ? <span className="nt-badge nt-badge--info">Em demonstração</span> : esconderSaldo(i) ? <span className="inv-xs">Saldo oculto (às cegas)</span> : <span>Saldo Omie: <b>{fmtNum(saldoMostrado(i))}</b></span>}
                     <Dif i={i} />
                   </div>
                   {ehDemo(i) ? <div className="nt-campo"><span className="nt-rotulo">Está no cliente?</span>{celQtd(i)}</div>

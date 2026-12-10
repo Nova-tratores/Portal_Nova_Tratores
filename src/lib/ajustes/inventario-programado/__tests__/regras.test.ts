@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   proximaData, proximaDataDepoisDe, somarMeses, diferenca, divergente, novaQtd, validarEnvio, precisaFoto,
   pendentesDeDecisao, destinoAoConcluir, aplicaveis, lotes, resumo, podeAcao, papelDaVez,
-  saldoMudou, motivoOmie, numeroRodada, type ItemRegra, type RodadaPapeis,
+  saldoMudou, motivoOmie, numeroRodada, acharPorCodigo, cmpLocacao, totalAchado, localPrincipal, locacaoMudou, precisaRecontar, limiteItens,
+  type ItemRegra, type RodadaPapeis,
 } from '../regras';
 
 const item = (p: Partial<ItemRegra>): ItemRegra => ({ saldo_na_contagem: 2, qtd_contada: null, cmc: 100, ...p });
@@ -150,5 +151,43 @@ describe('textos', () => {
   it('número e motivo', () => {
     expect(numeroRodada(7)).toBe('INV-0007');
     expect(motivoOmie(7, 'Máquinas <loja>', 'Ana', 'Henri')).not.toMatch(/[<>]/);
+  });
+});
+
+describe('inventário em dupla', () => {
+  it('acha a peça pelo código com e sem RP- e sem os zeros da frente', () => {
+    const itens = [{ codigo: 'RP-0734309419' }, { codigo: '0501047895R' }, { codigo: '001264' }];
+    expect(acharPorCodigo(itens, 'rp-0734309419')).toHaveLength(1);
+    expect(acharPorCodigo(itens, '734309419')[0].codigo).toBe('RP-0734309419');
+    expect(acharPorCodigo(itens, '1264')[0].codigo).toBe('001264');
+    expect(acharPorCodigo(itens, '0501047895')).toHaveLength(0);
+  });
+  it('ordena pelo depósito e manda quem não tem locação (ou tem XXX/000) para o fim', () => {
+    const l = [
+      { codigo: 'A', locacao: null },
+      { codigo: 'B', locacao: { prat: 'B', andar: '01', caixa: '02' } },
+      { codigo: 'C', locacao: { prat: 'A', andar: '10', caixa: '01' } },
+      { codigo: 'D', locacao: { prat: 'A', andar: '2', caixa: '01' } },
+      { codigo: 'E', locacao: { prat: 'XXX', andar: '000', caixa: '000' } },
+    ];
+    expect([...l].sort(cmpLocacao).map((x) => x.codigo)).toEqual(['D', 'C', 'B', 'A', 'E']);
+  });
+  it('soma os locais e escolhe o principal pelo maior', () => {
+    const locais = [{ prat: 'A', andar: '1', caixa: '1', qtd: 2 }, { prat: 'C', andar: '3', caixa: '', qtd: 5 }];
+    expect(totalAchado(locais)).toBe(7);
+    expect(localPrincipal(locais)).toEqual({ prat: 'C', andar: '3', caixa: '' });
+    expect(locacaoMudou({ prat: 'C', andar: '03', caixa: '' }, localPrincipal(locais))).toBe(false);
+    expect(locacaoMudou({ prat: 'XXX', andar: '000', caixa: '000' }, localPrincipal(locais))).toBe(true);
+  });
+  it('contagem cega: diferença pequena grava, alta pede recontagem', () => {
+    expect(precisaRecontar({ contado: 10, saldo: 10, cmc: 50 })).toBe(false);
+    expect(precisaRecontar({ contado: 9, saldo: 10, cmc: 50 })).toBe(false);
+    expect(precisaRecontar({ contado: 6, saldo: 10, cmc: 1 })).toBe(true);
+    expect(precisaRecontar({ contado: 9, saldo: 10, cmc: 900 })).toBe(true);
+    expect(precisaRecontar({ contado: 9, saldo: 10, cmc: 900, limiteValor: 1000 })).toBe(false);
+  });
+  it('modo dupla aceita a empresa inteira', () => {
+    expect(limiteItens(true)).toBeGreaterThan(1700);
+    expect(limiteItens(false)).toBe(1500);
   });
 });

@@ -1,6 +1,7 @@
 // Uma rodada do inventário programado.
 // GET: detalhe (participante da rodada ou quem gere os inventários).
-// POST { acao }: contar · atualizar_saldos · enviar · decidir · concluir_etapa · previa_omie ·
+// POST { acao }: contar · contar_dupla · desfazer_local · zerar_nao_encontradas · opcoes_locacao ·
+//   aplicar_locacoes · atualizar_saldos · enviar · decidir · concluir_etapa · previa_omie ·
 //   aprovar_e_aplicar · aplicar · cancelar · upload_url · anexo_salvar · anexo_remover.
 // Quem pode cada ação é decidido em lib/ajustes/inventario-programado/regras.ts (podeAcao).
 import { NextRequest, NextResponse } from 'next/server';
@@ -33,6 +34,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const body = await req.json().catch(() => ({}));
     switch (String(body?.acao || '')) {
       case 'contar': return NextResponse.json({ ok: true, ...(await inv.contarItem(id, body, u, isAdmin)) });
+      case 'contar_dupla': return NextResponse.json({ ok: true, ...(await inv.contarDupla(id, body, u, isAdmin)) });
+      case 'desfazer_local': return NextResponse.json({ ok: true, ...(await inv.desfazerLocal(id, body, u, isAdmin)) });
+      case 'zerar_nao_encontradas': return NextResponse.json({ ok: true, ...(await inv.zerarNaoEncontradas(id, body, u, isAdmin)) });
+      case 'opcoes_locacao': return NextResponse.json({ ok: true, ...(await inv.opcoesLocacaoRodada(id)) });
+      case 'aplicar_locacoes': return NextResponse.json({ ok: true, ...(await inv.aplicarLocacoes(id, u, isAdmin)) });
       case 'atualizar_saldos': return NextResponse.json({ ok: true, ...(await inv.atualizarSaldos(id, u, isAdmin)) });
       case 'enviar': return NextResponse.json(await inv.enviar(id, u, isAdmin));
       case 'decidir': return NextResponse.json(await inv.decidir(id, body, u, isAdmin));

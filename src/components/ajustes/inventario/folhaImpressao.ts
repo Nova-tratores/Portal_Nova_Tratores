@@ -11,6 +11,8 @@ export interface CabecalhoFolha {
   numero: string; nome: string; etapa: string; aberta: string; prazo: string | null;
   responsavel: string; chefe: string; sistema: string; instrucoes: string | null;
   totalItens: number; filtro: string | null;
+  /** Contagem às cegas: a folha de quem conta sai sem o saldo da Omie. */
+  semSaldo?: boolean;
 }
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -25,7 +27,7 @@ export function htmlFolha(cab: CabecalhoFolha, linhas: LinhaFolha[]): string {
       <td>${esc(l.conta)}</td>
       <td class="mono">${esc(l.codigo)}</td>
       <td>${esc(l.descricao)}${l.demo && l.demoInfo ? `<div class="sub">Demonstração: ${esc(l.demoInfo)}</div>` : ''}<div class="sub">${esc([l.familia, l.local].filter(Boolean).join(' · '))}</div></td>
-      <td class="d">${l.demo ? 'Demonstração' : esc(num(l.saldo))}</td>
+      ${cab.semSaldo ? '' : `<td class="d">${l.demo ? 'Demonstração' : esc(num(l.saldo))}</td>`}
       <td class="d caixa">${l.demo
         ? (l.contado == null ? '( ) Sim &nbsp; ( ) Não' : l.contado > 0 ? 'Sim, no cliente' : 'Não está')
         : esc(num(l.contado))}</td>
@@ -71,7 +73,7 @@ export function htmlFolha(cab: CabecalhoFolha, linhas: LinhaFolha[]): string {
     ${cab.instrucoes ? `<div class="instr"><b>Instruções:</b> ${esc(cab.instrucoes)}</div>` : ''}
   </div>
   <table>
-    <thead><tr><th class="n">#</th><th>Empresa</th><th>Código</th><th>Descrição · família · local</th><th class="d">Saldo Omie</th><th class="d">Contado</th><th>Observação</th></tr></thead>
+    <thead><tr><th class="n">#</th><th>Empresa</th><th>Código</th><th>Descrição · família · local</th>${cab.semSaldo ? '' : '<th class="d">Saldo Omie</th>'}<th class="d">Contado</th><th>Observação</th></tr></thead>
     <tbody>${corpo}</tbody>
   </table>
   <div class="assin"><div>Contado por / data</div><div>Conferido por (chefe do setor) / data</div></div>
