@@ -3,6 +3,7 @@ import {
   proximaData, proximaDataDepoisDe, somarMeses, diferenca, divergente, novaQtd, validarEnvio, precisaFoto,
   pendentesDeDecisao, destinoAoConcluir, aplicaveis, lotes, resumo, podeAcao, papelDaVez,
   saldoMudou, motivoOmie, numeroRodada, acharPorCodigo, cmpLocacao, totalAchado, localPrincipal, locacaoMudou, precisaRecontar, limiteItens,
+  unificarLeituras, contagemDobrada, pedeRecontagem, cruzarEmpresas, totaisCruzados,
   type ItemRegra, type RodadaPapeis,
 } from '../regras';
 
@@ -189,5 +190,65 @@ describe('inventário em dupla', () => {
   it('modo dupla aceita a empresa inteira', () => {
     expect(limiteItens(true)).toBeGreaterThan(1700);
     expect(limiteItens(false)).toBe(1500);
+  });
+});
+
+describe('contagem em partes (um notebook por parte)', () => {
+  const L = (p: Record<string, unknown>) => ({ item_id: 'i1', parte_id: 'p1', qtd: 1, prat: 'A', andar: '1', caixa: '', em: '2026-12-20T10:00:00Z', ...p }) as never;
+  it('unifica somando as partes e guarda onde cada uma achou', () => {
+    const m = unificarLeituras([
+      L({ qtd: 3, saldo_omie: 5, cmc: 10 }),
+      L({ parte_id: 'p2', qtd: 2, prat: 'C', em: '2026-12-20T11:00:00Z', saldo_omie: 4 }),
+      L({ qtd: 9, desfeita_em: '2026-12-20T10:05:00Z' }),
+      L({ qtd: 1, em: '2026-12-20T10:30:00Z' }),
+    ], (id) => (id === 'p1' ? 'Notebook 1' : 'Notebook 2'));
+    const u = m.get('i1')!;
+    expect(u.qtd).toBe(6);
+    expect(u.saldo).toBe(4);
+    expect(u.cmc).toBe(10);
+    expect(u.partes).toEqual(['Notebook 1', 'Notebook 2']);
+    expect(u.locais.find((l) => l.prat === 'A')!.qtd).toBe(4);
+  });
+  it('acusa a mesma peça no mesmo local em duas partes', () => {
+    const d = contagemDobrada([L({}), L({ parte_id: 'p2', qtd: 1 }), L({ parte_id: 'p2', prat: 'B' }), L({ item_id: 'i2', prat: '', andar: '' }), L({ item_id: 'i2', parte_id: 'p2', prat: '', andar: '' })]);
+    expect(d).toHaveLength(1);
+    expect(d[0].partes.sort()).toEqual(['p1', 'p2']);
+  });
+  it('recontagem às cegas só depois de unificar e só uma vez', () => {
+    const i = { qtd_contada: 10, saldo_na_contagem: 2, cmc: 1, qtd_contagem1: null };
+    expect(pedeRecontagem(i, { cego: true, unificada: false })).toBe(false);
+    expect(pedeRecontagem(i, { cego: true, unificada: true })).toBe(true);
+    expect(pedeRecontagem({ ...i, qtd_contagem1: 9 }, { cego: true, unificada: true })).toBe(false);
+    expect(pedeRecontagem(i, { cego: false, unificada: true })).toBe(false);
+  });
+  it('limite em dupla aceita as duas empresas', () => {
+    expect(limiteItens(true)).toBeGreaterThanOrEqual(6000);
+  });
+});
+
+describe('relatório NOVA × CASTRO', () => {
+  const it2 = (p: Record<string, unknown>) => ({ id: String(Math.random()), conta: 'NOVA', codigo: 'X1', descricao: 'Filtro', saldo_na_contagem: 5, saldo_abertura: 5, qtd_contada: 5, cmc: 10, ...p }) as never;
+  it('casa o código com e sem RP- e acha peça lançada na empresa errada', () => {
+    const l = cruzarEmpresas([it2({ codigo: 'RP-0123', qtd_contada: 2 }), it2({ conta: 'CASTRO', codigo: '123', saldo_na_contagem: 1, qtd_contada: 4 })]);
+    expect(l).toHaveLength(1);
+    expect(l[0].duas).toBe(true);
+    expect(l[0].sistema).toBe(6);
+    expect(l[0].contado).toBe(6);
+    expect(l[0].situacao).toBe('outra_empresa');
+  });
+  it('classifica sobra, falta, parte compensada e não contada', () => {
+    const l = cruzarEmpresas([
+      it2({ codigo: 'A', qtd_contada: 7 }),
+      it2({ codigo: 'B', qtd_contada: 1 }),
+      it2({ codigo: 'C', qtd_contada: 2 }), it2({ conta: 'CASTRO', codigo: 'C', saldo_na_contagem: 0, qtd_contada: 1 }),
+      it2({ codigo: 'D', qtd_contada: null }),
+      it2({ codigo: 'E', origem: 'demo' }),
+    ]);
+    const s = Object.fromEntries(l.map((x) => [x.codigo, x.situacao]));
+    expect(s).toEqual({ A: 'sobra', B: 'falta', C: 'compensa_parte', D: 'nao_contada' });
+    const t = totaisCruzados(l);
+    expect(t.valorSobra).toBe(30);
+    expect(t.valorFalta).toBe(70);
+    expect(t.porSituacao.sobra).toBe(1);
   });
 });

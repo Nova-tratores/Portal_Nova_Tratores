@@ -24,7 +24,9 @@ export default function DigitacaoDupla({ rodadaId, cego, itens, onItem, onRemovi
   onItem: (i: ItemDupla) => void; onRemovido: (id: string) => void;
 }) {
   const chaveLocal = `inv-dupla-local-${rodadaId}`;
-  const [local, setLocal] = useState<LocalPos>(vazio);
+  const [local, setLocal] = useState<LocalPos>(() => {
+    try { const l = JSON.parse(localStorage.getItem(chaveLocal) || 'null'); return l ? { ...vazio, ...l } : vazio; } catch { return vazio; }
+  });
   const [codigo, setCodigo] = useState('');
   const [qtd, setQtd] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -41,7 +43,6 @@ export default function DigitacaoDupla({ rodadaId, cego, itens, onItem, onRemovi
   const refQtd2 = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try { const l = JSON.parse(localStorage.getItem(chaveLocal) || 'null'); if (l) setLocal({ ...vazio, ...l }); } catch { /* sem local salvo */ }
     api<{ porEmpresa: Opcoes }>(`/api/ajustes/inventario/rodadas/${rodadaId}`, { acao: 'opcoes_locacao' })
       .then((j) => setOpcoes(j.porEmpresa || {})).catch(() => setOpcoes({}));
   }, [rodadaId, chaveLocal]);

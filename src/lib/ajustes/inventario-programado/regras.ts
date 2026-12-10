@@ -330,9 +330,9 @@ export function saldoMudou(i: ItemRegra, saldoAtual: number): boolean {
 export const LIMITE_RECONTAR_QTD = 2;
 export const LIMITE_RECONTAR_VALOR = 200;
 
-/** Limite de itens por rodada: o modo dupla conta pelo depósito e aceita o estoque todo de uma empresa. */
+/** Limite de itens por rodada: o modo dupla conta pelo depósito e aceita o estoque todo das duas empresas. */
 export function limiteItens(dupla: boolean): number {
-  return dupla ? 3000 : 1500;
+  return dupla ? 6000 : 1500;
 }
 
 /** Forma comparável de um código: maiúsculo, sem espaços, sem "RP-" na frente, sem zeros à esquerda. */
@@ -425,4 +425,150 @@ export function precisaRecontar(p: { contado: number; saldo: number; cmc?: numbe
   const lq = p.limiteQtd ?? LIMITE_RECONTAR_QTD;
   const lv = p.limiteValor ?? LIMITE_RECONTAR_VALOR;
   return dif > lq || dif * (Number(p.cmc) || 0) > lv;
+}
+
+// ---------------------------------------------------------------------------
+// Contagem em PARTES: cada notebook tem a sua lista de leituras; no fim o
+// responsável UNIFICA (soma por peça) e sai o relatório NOVA × CASTRO.
+// ---------------------------------------------------------------------------
+
+export interface LeituraRegra {
+  id?: number; item_id: string; parte_id: string; prat?: string | null; andar?: string | null; caixa?: string | null;
+  qtd: number; saldo_omie?: number | null; cmc?: number | null; em?: string | null; desfeita_em?: string | null;
+}
+export interface Unificado {
+  qtd: number; locais: LocalAchado[]; saldo: number | null; cmc: number | null; partes: string[]; ultimaEm: string | null;
+}
+
+/** Soma as leituras válidas de cada peça (todas as partes). Saldo/CMC = os da leitura mais recente. */
+export function unificarLeituras(leituras: LeituraRegra[], nomeParte: (id: string) => string = (id) => id): Map<string, Unificado> {
+  const out = new Map<string, Unificado>();
+  const ordenadas = leituras.filter((l) => !l.desfeita_em).sort((a, b) => String(a.em || '').localeCompare(String(b.em || '')) || (Number(a.id) || 0) - (Number(b.id) || 0));
+  for (const l of ordenadas) {
+    const u = out.get(l.item_id) || { qtd: 0, locais: [], saldo: null, cmc: null, partes: [], ultimaEm: null };
+    const qtd = Number(l.qtd) || 0;
+    u.qtd = Math.round((u.qtd + qtd) * 1e6) / 1e6;
+    const parte = nomeParte(l.parte_id);
+    const loc = { prat: String(l.prat || ''), andar: String(l.andar || ''), caixa: String(l.caixa || '') };
+    const ja = u.locais.find((x) => textoLocal(x) === textoLocal(loc) && x.por === parte);
+    if (ja) ja.qtd = Math.round((Number(ja.qtd) + qtd) * 1e6) / 1e6;
+    else u.locais.push({ ...loc, qtd, por: parte, em: l.em || undefined });
+    if (!u.partes.includes(parte)) u.partes.push(parte);
+    if (l.saldo_omie != null) u.saldo = Number(l.saldo_omie);
+    if (l.cmc != null && Number(l.cmc) > 0) u.cmc = Number(l.cmc);
+    u.ultimaEm = l.em || u.ultimaEm;
+    out.set(l.item_id, u);
+  }
+  return out;
+}
+
+/**
+ * Possível contagem DOBRADA: a mesma peça lida no MESMO local por duas partes diferentes
+ * (dois notebooks passaram na mesma prateleira). Local vazio não conta.
+ */
+export function contagemDobrada(leituras: LeituraRegra[]): { item_id: string; local: string; partes: string[]; qtds: number[] }[] {
+  const grupos = new Map<string, { item_id: string; local: string; porParte: Map<string, number> }>();
+  for (const l of leituras) {
+    if (l.desfeita_em) continue;
+    const local = textoLocal({ prat: l.prat || '', andar: l.andar || '', caixa: l.caixa || '' });
+    if (!local) continue;
+    const k = `${l.item_id}|${local.toUpperCase()}`;
+    const g = grupos.get(k) || { item_id: l.item_id, local, porParte: new Map<string, number>() };
+    g.porParte.set(l.parte_id, (g.porParte.get(l.parte_id) || 0) + (Number(l.qtd) || 0));
+    grupos.set(k, g);
+  }
+  return [...grupos.values()].filter((g) => g.porParte.size > 1)
+    .map((g) => ({ item_id: g.item_id, local: g.local, partes: [...g.porParte.keys()], qtds: [...g.porParte.values()] }));
+}
+
+/** Às cegas, depois de unificar: a peça tem diferença alta e ainda não foi recontada? */
+export function pedeRecontagem(
+  i: { qtd_contada: number | null; saldo_na_contagem: number | null; cmc?: number | null; qtd_contagem1?: number | null; origem?: string | null },
+  o: { cego: boolean; unificada: boolean; limiteQtd?: number | null; limiteValor?: number | null },
+): boolean {
+  if (!o.cego || !o.unificada || i.origem === 'demo' || i.qtd_contada == null || i.qtd_contagem1 != null) return false;
+  return precisaRecontar({ contado: Number(i.qtd_contada), saldo: Number(i.saldo_na_contagem ?? 0), cmc: i.cmc, limiteQtd: o.limiteQtd, limiteValor: o.limiteValor });
+}
+
+export type SituacaoCruzada = 'ok' | 'outra_empresa' | 'compensa_parte' | 'sobra' | 'falta' | 'nao_contada';
+export const SITUACAO_CRUZADA: Record<SituacaoCruzada, string> = {
+  ok: 'Bate',
+  outra_empresa: 'Está na outra empresa',
+  compensa_parte: 'Parte está na outra empresa',
+  sobra: 'Sobra',
+  falta: 'Falta',
+  nao_contada: 'Não contada',
+};
+export interface LadoCruzado { itemId: string; codigo: string | null; sistema: number; contado: number | null; dif: number | null; cmc: number }
+export interface LinhaCruzada {
+  chave: string; codigo: string; descricao: string | null;
+  nova: LadoCruzado | null; castro: LadoCruzado | null;
+  sistema: number; contado: number | null; dif: number | null; valorDif: number; situacao: SituacaoCruzada;
+  /** cadastrada nas duas empresas? */
+  duas: boolean;
+}
+
+/**
+ * Cruza as duas empresas pelo código (com/sem RP-, sem zeros): sistema e contagem de cada uma,
+ * total físico × total do sistema. "Está na outra empresa" = falta numa e sobra na outra na
+ * mesma quantidade (a peça é a mesma, foi lançada na empresa errada).
+ */
+export function cruzarEmpresas(itens: {
+  id: string; conta: string; codigo?: string | null; descricao?: string | null; origem?: string | null;
+  saldo_na_contagem: number | null; saldo_abertura?: number | null; qtd_contada: number | null; cmc?: number | null;
+}[]): LinhaCruzada[] {
+  const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
+  const grupos = new Map<string, LinhaCruzada>();
+  for (const i of itens) {
+    if (i.origem === 'demo') continue;
+    const chave = chaveCodigo(i.codigo) || `#${i.id}`;
+    const g = grupos.get(chave) || { chave, codigo: String(i.codigo || ''), descricao: i.descricao ?? null, nova: null, castro: null, sistema: 0, contado: null, dif: null, valorDif: 0, situacao: 'ok' as SituacaoCruzada, duas: false };
+    const sistema = Number((i.qtd_contada != null ? i.saldo_na_contagem : i.saldo_abertura) ?? i.saldo_abertura ?? 0) || 0;
+    const contado = i.qtd_contada == null ? null : Number(i.qtd_contada);
+    const lado: LadoCruzado = { itemId: i.id, codigo: i.codigo ?? null, sistema, contado, dif: contado == null ? null : r6(contado - sistema), cmc: Number(i.cmc) || 0 };
+    if (String(i.conta).toUpperCase() === 'CASTRO') g.castro = lado; else g.nova = lado;
+    if (!g.descricao && i.descricao) g.descricao = i.descricao;
+    grupos.set(chave, g);
+  }
+  for (const g of grupos.values()) {
+    const lados = [g.nova, g.castro].filter(Boolean) as LadoCruzado[];
+    g.duas = lados.length === 2;
+    g.sistema = r6(lados.reduce((s, l) => s + l.sistema, 0));
+    const contados = lados.filter((l) => l.contado != null);
+    g.contado = contados.length ? r6(contados.reduce((s, l) => s + (l.contado as number), 0)) : null;
+    // lado sem contagem vale como "contado 0"? Não: total só compara quando os lados existentes foram contados
+    const completo = contados.length === lados.length;
+    g.dif = completo && g.contado != null ? r6(g.contado - g.sistema) : null;
+    g.valorDif = r6(contados.reduce((s, l) => s + (l.dif || 0) * l.cmc, 0));
+    if (!completo) g.situacao = 'nao_contada';
+    else {
+      const dn = g.nova?.dif || 0, dc = g.castro?.dif || 0;
+      const opostas = g.duas && ((dn > 0 && dc < 0) || (dn < 0 && dc > 0));
+      if (Math.abs(dn) < 1e-9 && Math.abs(dc) < 1e-9) g.situacao = 'ok';
+      else if (opostas && Math.abs(g.dif as number) < 1e-9) g.situacao = 'outra_empresa';
+      else if (opostas) g.situacao = 'compensa_parte';
+      else g.situacao = (g.dif as number) > 0 ? 'sobra' : 'falta';
+    }
+  }
+  return [...grupos.values()].sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
+}
+
+/** Totais do relatório cruzado (R$ pelo custo médio de cada empresa). */
+export function totaisCruzados(linhas: LinhaCruzada[]) {
+  const t = { codigos: linhas.length, duas: 0, porSituacao: {} as Record<SituacaoCruzada, number>, valorSobra: 0, valorFalta: 0,
+    sistemaNova: 0, contadoNova: 0, sistemaCastro: 0, contadoCastro: 0 };
+  for (const k of Object.keys(SITUACAO_CRUZADA) as SituacaoCruzada[]) t.porSituacao[k] = 0;
+  for (const l of linhas) {
+    t.porSituacao[l.situacao]++;
+    if (l.duas) t.duas++;
+    for (const lado of [l.nova, l.castro]) {
+      if (!lado || lado.dif == null) continue;
+      const v = lado.dif * lado.cmc;
+      if (v > 0) t.valorSobra += v; else t.valorFalta += -v;
+    }
+    if (l.nova) { t.sistemaNova += l.nova.sistema * l.nova.cmc; t.contadoNova += (l.nova.contado ?? 0) * l.nova.cmc; }
+    if (l.castro) { t.sistemaCastro += l.castro.sistema * l.castro.cmc; t.contadoCastro += (l.castro.contado ?? 0) * l.castro.cmc; }
+  }
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  return { ...t, valorSobra: r2(t.valorSobra), valorFalta: r2(t.valorFalta), sistemaNova: r2(t.sistemaNova), contadoNova: r2(t.contadoNova), sistemaCastro: r2(t.sistemaCastro), contadoCastro: r2(t.contadoCastro) };
 }

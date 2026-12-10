@@ -10,10 +10,12 @@ import {
 } from 'lucide-react';
 import {
   ETAPA_INFO, diferenca, divergente, valorDiferenca, validarEnvio, precisaFoto, ehDemo, pendentesDeDecisao, numeroRodada, rotuloRecorrencia,
-  textoLocal, locacaoValida, localPrincipal, locacaoMudou,
+  textoLocal, locacaoValida, localPrincipal, locacaoMudou, pedeRecontagem,
   type Decisao, type Etapa, type ItemRegra, type LocalAchado, type LocalPos,
 } from '@/lib/ajustes/inventario-programado/regras';
 import DigitacaoDupla from './DigitacaoDupla';
+import PartesContagem, { type InfoPartes } from './PartesContagem';
+import RelatorioEmpresas from './RelatorioEmpresas';
 import TabelaFiltravel, { useListaFiltrada, type ColunaTabela } from '@/components/opa/pecas/TabelaFiltravel';
 import { htmlFolha, imprimirHtml } from './folhaImpressao';
 import { api, ComoLer, fmtBRL, fmtData, fmtDataHora, fmtNum, InventarioAbas, Pessoa, SeloEtapa } from './comum';
@@ -56,7 +58,8 @@ interface Dados {
     responsavel_id: string; aprovador1_id: string; aprovador2_id: string; daVez: string | null; cancelada_motivo: string | null;
     resultado: { aplicados?: number; falhas?: { item: string; erro: string }[] } | null;
   };
-  programa: { instrucoes: string | null; recorrencia: string; escopo?: { foto_plaqueta?: boolean; dupla?: boolean; cego?: boolean } | null } | null;
+  programa: { instrucoes: string | null; recorrencia: string; escopo?: { foto_plaqueta?: boolean; dupla?: boolean; cego?: boolean; limite_qtd?: number | null; limite_valor?: number | null } | null } | null;
+  partes?: InfoPartes | null;
   itens: Item[]; anexos: Anexo[]; eventos: Evento[];
   resumo: { total: number; contados: number; divergentes: number; valorSobra: number; valorFalta: number; valorLiquido: number; aplicados: number; demos?: number; demosForaDoCliente?: number };
   pessoas: Record<string, { nome: string; avatar_url: string | null }>;
@@ -146,6 +149,7 @@ export default function RodadaTela({ id }: { id: string }) {
   const [motivoJanela, setMotivoJanela] = useState<{ tipo: 'recusado' | 'recontar' | 'cancelar'; ids: string[] } | null>(null);
   const [previa, setPrevia] = useState<LinhaPrevia[] | null>(null);
   const [rascunho, setRascunho] = useState<Record<string, { qtd?: string; obs?: string }>>({});
+  const [vista, setVista] = useState<'itens' | 'relatorio'>('itens');
   const arquivoRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const alvoAnexo = useRef<string | null>(null);
@@ -181,8 +185,16 @@ export default function RodadaTela({ id }: { id: string }) {
   const fotoObrigatoria = d?.programa?.escopo?.foto_plaqueta === true;
   const dupla = d?.programa?.escopo?.dupla === true;
   const cego = dupla && d?.programa?.escopo?.cego === true;
-  // às cegas: enquanto conta, o saldo do que ainda não foi contado não aparece
-  const esconderSaldo = (i: Item) => cego && etapa === 'contando' && i.qtd_contada == null;
+  // contagem em partes (um notebook por parte): a lista única some quando a migration existe
+  const partes = dupla ? d?.partes || null : null;
+  const usaPartes = !!partes && !partes.migracaoFaltando;
+  const lidos = partes?.lidos || {};
+  const limites = { cego, unificada: !!partes?.unificada, limiteQtd: d?.programa?.escopo?.limite_qtd, limiteValor: d?.programa?.escopo?.limite_valor };
+  const recontar = useMemo(() => (usaPartes ? itens.filter((i) => pedeRecontagem(i, limites)) : []), [itens, usaPartes, limites.cego, limites.unificada, limites.limiteQtd, limites.limiteValor]); // eslint-disable-line react-hooks/exhaustive-deps
+  const idsRecontar = useMemo(() => new Set(recontar.map((i) => i.id)), [recontar]);
+  // às cegas: enquanto conta, o saldo do que ainda não foi contado (ou espera recontagem) não aparece
+  const esconderSaldo = (i: Item) => cego && etapa === 'contando' && (i.qtd_contada == null || idsRecontar.has(i.id));
+  const relatorioLiberado = dupla && (!cego || etapa !== 'contando' || !!partes?.unificada);
   const nLocacao = useMemo(() => itens.filter((i) => locacaoPendente(i as Item)).length, [itens]);
   const nFora = useMemo(() => itens.filter((i) => (i as Item).incluido_na_contagem).length, [itens]);
   const fotosPorItem = useMemo(() => {
@@ -326,6 +338,8 @@ export default function RodadaTela({ id }: { id: string }) {
         <button type="button" className={`inv-chip${i.qtd_contada === 0 ? ' inv-chip--ativo' : ''}`} onClick={() => salvarItem(i, 'qtd', '0')}>Não está</button>
       </span>
     ) : <b>{i.qtd_contada == null ? '—' : i.qtd_contada === 1 ? 'Está no cliente' : 'Não está'}</b>
+  ) : usaPartes && etapa === 'contando' && !partes?.unificada ? (
+    lidos[i.id] ? <span className="inv-xs" title={`Lido nas partes: ${lidos[i.id].partes.join(', ')} (soma ao unificar)`}>lido {fmtNum(lidos[i.id].qtd)}</span> : <span className="inv-xs">—</span>
   ) : pode.contar ? (
     <input
       className="nt-input inv-qtd" inputMode="decimal" aria-label={`Contado de ${i.codigo}`}
@@ -479,7 +493,7 @@ export default function RodadaTela({ id }: { id: string }) {
               if (j) { setMsg(`${j.atualizados} saldo(s) relido(s) da Omie${Number(j.restantes) ? ` · faltam ${j.restantes}, clique de novo` : ''}.`); carregar(); }
             }}><RefreshCw size="1em" /> {ocupado === 'atualizar_saldos' ? 'Lendo a Omie…' : 'Atualizar saldos da Omie'}</button>
           )}
-          {dupla && pode.contar && itens.some((i) => i.qtd_contada == null && !ehDemo(i)) && (
+          {dupla && !usaPartes && pode.contar && itens.some((i) => i.qtd_contada == null && !ehDemo(i)) && (
             <button type="button" className="nt-btn nt-btn--secundario" disabled={!!ocupado} onClick={zerarNaoEncontradas}
               title="No fim da contagem: o que ninguém achou vira contado 0">
               <PackageX size="1em" /> Não encontradas = 0 ({itens.filter((i) => i.qtd_contada == null && !ehDemo(i)).length})
@@ -531,11 +545,26 @@ export default function RodadaTela({ id }: { id: string }) {
           )}
         </div>
 
-        {dupla && pode.contar && (
+        {dupla && partes && etapa === 'contando' && (
+          <PartesContagem rodadaId={id} info={partes} pessoas={p} cego={cego} recontar={recontar} onMudou={carregar} />
+        )}
+        {dupla && !usaPartes && pode.contar && (
           <DigitacaoDupla rodadaId={id} cego={cego} itens={itens} onItem={(i) => aoGravarDupla(i as Item)} onRemovido={aoRemoverDupla} />
         )}
 
-        <div className="inv-rodada">
+        {dupla && (
+          <div className="inv-linha" role="tablist" aria-label="Ver">
+            <button type="button" role="tab" aria-selected={vista === 'itens'} className={`inv-chip${vista === 'itens' ? ' inv-chip--ativo' : ''}`} onClick={() => setVista('itens')}>Itens da contagem</button>
+            <button type="button" role="tab" aria-selected={vista === 'relatorio'} className={`inv-chip${vista === 'relatorio' ? ' inv-chip--ativo' : ''}`} disabled={!relatorioLiberado}
+              title={relatorioLiberado ? '' : 'Às cegas: o relatório (com o saldo) sai depois de unificar as partes'} onClick={() => setVista('relatorio')}>Relatório NOVA × CASTRO</button>
+            {!relatorioLiberado && <span className="inv-xs">Às cegas, o relatório sai depois de unificar as partes.</span>}
+          </div>
+        )}
+        {dupla && vista === 'relatorio' && relatorioLiberado && (
+          <RelatorioEmpresas rodadaId={id} numero={r.numero} nome={r.nome} itens={itens} />
+        )}
+
+        <div className="inv-rodada" style={dupla && vista === 'relatorio' && relatorioLiberado ? { display: 'none' } : undefined}>
           <section className="nt-card" style={{ padding: 'var(--sp-3)', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--sp-3)', minWidth: 0 }}>
             <div className="inv-linha" style={{ justifyContent: 'space-between' }}>
               <div className="inv-filtros">

@@ -20,6 +20,7 @@ import {
   ETAPAS_ABERTAS, aplicaveis, destinoAoConcluir, divergente, idDaVez, lotes, motivoOmie, novaQtd,
   numeroRodada, podeAcao, proximaDataDepoisDe, saldoMudou, somarDias, validarEnvio, resumo,
   acharPorCodigo, chaveCodigo, cmpLocacao, limiteItens, localPrincipal, locacaoMudou, precisaRecontar, textoLocal, totalAchado,
+  unificarLeituras, contagemDobrada, pedeRecontagem, type LeituraRegra,
   type AcaoRodada, type Decisao, type Etapa, type LocalAchado, type LocalPos, type Recorrencia,
 } from './regras';
 import { posDeCar } from '../posicao';
@@ -31,6 +32,8 @@ export const MSG_MIGRATION_DEMOS =
   'Para incluir as máquinas em demonstração falta rodar sql/inventario-programado-demos.sql no SQL Editor do Supabase.';
 export const MSG_MIGRATION_ANUAL =
   'Para o inventário em dupla falta rodar sql/inventario-programado-anual.sql no SQL Editor do Supabase.';
+export const MSG_MIGRATION_PARTES =
+  'Para contar em partes (um notebook por parte) falta rodar sql/inventario-programado-partes.sql no SQL Editor do Supabase.';
 const LINK = (id: string) => `/ajustes/inventario/programados/${id}`;
 const sb = supabaseAdmin as any;
 
@@ -473,10 +476,19 @@ export async function abrirRodada(programaId: string, autor: Usuario | null) {
 // Rodadas: leitura
 // ---------------------------------------------------------------------------
 export async function listarRodadas(opts: { userId: string; minhas?: boolean; participo?: boolean; etapa?: string | null }) {
+  // quem digita uma parte (inventário em partes) também participa daquela rodada
+  const minhasPartes = new Set<string>();
+  if (opts.minhas || opts.participo) {
+    const { data: ps } = await sb.from('inv_partes').select('rodada_id, status').eq('pessoa_id', opts.userId).limit(200);
+    for (const p of ps || []) if (p.status === 'contando') minhasPartes.add(p.rodada_id);
+  }
   const montar = (cols: string) => {
     let query = sb.from('inv_rodadas').select(`*, inv_programas(${cols})`).order('criado_em', { ascending: false }).limit(200);
     if (opts.etapa) query = query.eq('etapa', opts.etapa);
-    if (opts.minhas || opts.participo) query = query.or(`responsavel_id.eq.${opts.userId},aprovador1_id.eq.${opts.userId},aprovador2_id.eq.${opts.userId}`);
+    if (opts.minhas || opts.participo) {
+      const extra = minhasPartes.size ? `,id.in.(${[...minhasPartes].join(',')})` : '';
+      query = query.or(`responsavel_id.eq.${opts.userId},aprovador1_id.eq.${opts.userId},aprovador2_id.eq.${opts.userId}${extra}`);
+    }
     return query;
   };
   let res = await montar('nome, recorrencia, excluido_em');
@@ -498,7 +510,8 @@ export async function listarRodadas(opts: { userId: string; minhas?: boolean; pa
   const pessoas = await nomesDe((rodadas || []).flatMap((r: any) => [r.responsavel_id, r.aprovador1_id, r.aprovador2_id]));
   let lista = (rodadas || []).map((r: any) => ({
     ...r, nome: r.inv_programas?.nome || '', recorrencia: r.inv_programas?.recorrencia || 'unica',
-    contagem: cont.get(r.id) || { total: 0, contados: 0, divergentes: 0 }, daVez: idDaVez(r),
+    contagem: cont.get(r.id) || { total: 0, contados: 0, divergentes: 0 },
+    daVez: r.etapa === 'contando' && minhasPartes.has(r.id) ? opts.userId : idDaVez(r),
   }));
   if (opts.minhas) lista = lista.filter((r: any) => r.daVez === opts.userId);
   return { rodadas: lista, pessoas };
@@ -527,9 +540,11 @@ export async function carregarRodada(id: string, userId: string, isAdmin: boolea
   const pessoas = await nomesDe([rodada.responsavel_id, rodada.aprovador1_id, rodada.aprovador2_id]);
   const acoes: AcaoRodada[] = ['contar', 'atualizar_saldos', 'enviar', 'decidir', 'concluir_etapa', 'previa_omie', 'aplicar', 'cancelar', 'anexar', 'locacao'];
   const pode = Object.fromEntries(acoes.map((a) => [a, podeAcao(a, rodada, userId, isAdmin)]));
+  const partes = programa?.escopo?.dupla === true ? await resumoPartes(rodada, userId, itens) : null;
+  if (partes) Object.assign(pessoas, await nomesDe(partes.partes.map((x: any) => x.pessoa_id)));
   return {
     rodada: { ...rodada, nome: programa?.nome || '', daVez: idDaVez(rodada) },
-    programa, itens, resumo: resumo(itens),
+    programa, itens, resumo: resumo(itens), partes,
     anexos: (anexos || []).map((a: any) => ({ ...a, url: urls[a.path] || null })),
     eventos: eventos || [], pessoas, pode,
   };
@@ -620,6 +635,7 @@ function lerLocal(raw: any): LocalPos {
  * "Tem mais em outro lugar" grava sem conferir (a conferência vale quando o último local entrar).
  */
 export async function contarDupla(rodadaId: string, body: any, u: Usuario, isAdmin: boolean) {
+  if (body?.parteId) return lerNaParte(rodadaId, body, u);
   const r = await lerRodada(rodadaId);
   exigir('contar', r, u, isAdmin);
   const { escopo, contas } = await escopoDaRodada(r);
@@ -815,6 +831,7 @@ export async function enviar(rodadaId: string, u: Usuario, isAdmin: boolean) {
   const r = await lerRodada(rodadaId);
   exigir('enviar', r, u, isAdmin);
   const itens = await lerItens(rodadaId);
+  await exigirUnificada(r, itens);
   const opcoes = await opcoesDeEnvio(r);
   const v = validarEnvio(itens, opcoes);
   if (!v.ok) falhar(400, v.mensagem);
@@ -1089,4 +1106,398 @@ export async function rodarAgendado(): Promise<{ resumo: string }> {
     lembretes++;
   }
   return { resumo: `${abertas} rodada(s) aberta(s), ${lembretes} lembrete(s)${puladas.length ? ` · ${puladas.length} pulada(s): ${puladas.join(' | ').slice(0, 300)}` : ''}` };
+}
+
+
+// ---------------------------------------------------------------------------
+// Contagem em PARTES (inventário anual): cada notebook tem a sua lista.
+// As leituras ficam em inv_leituras (só INSERT, um notebook nunca mexe na linha do outro)
+// e viram a contagem da peça quando o responsável UNIFICA as partes.
+// ---------------------------------------------------------------------------
+function tabelaPartesFaltou(e: any): boolean {
+  return e?.code === '42P01' || e?.code === 'PGRST205' || e?.code === '42703' || e?.code === 'PGRST204'
+    || /inv_partes|inv_leituras|unificada_/.test(String(e?.message || ''));
+}
+async function lerPartes(rodadaId: string): Promise<any[] | null> {
+  const { data, error } = await sb.from('inv_partes').select('*').eq('rodada_id', rodadaId).order('criado_em');
+  if (error) { if (tabelaPartesFaltou(error)) return null; erroBanco(error); }
+  return data || [];
+}
+async function lerLeituras(rodadaId: string, parteId?: string): Promise<any[]> {
+  const { data, error } = await paginar<any>((de, ate) => {
+    let qy = sb.from('inv_leituras').select('*').eq('rodada_id', rodadaId);
+    if (parteId) qy = qy.eq('parte_id', parteId);
+    return qy.order('id').range(de, ate);
+  });
+  if (error) { if (tabelaPartesFaltou(error)) falhar(503, MSG_MIGRATION_PARTES); erroBanco(error); }
+  return data;
+}
+const ehResponsavel = (r: any, u: Usuario) => r.responsavel_id === u.id;
+/** Digitar numa parte: o responsável da rodada ou a pessoa daquela parte, na contagem, antes de unificar. */
+function podeDigitarParte(r: any, parte: any, userId: string): boolean {
+  return r.etapa === 'contando' && !r.unificada_em && parte.status === 'contando'
+    && (r.responsavel_id === userId || (!!parte.pessoa_id && parte.pessoa_id === userId));
+}
+function exigirResponsavelContando(r: any, u: Usuario) {
+  if (r.etapa !== 'contando' || !ehResponsavel(r, u)) falhar(403, 'Só quem responde pela contagem organiza as partes, na etapa de contagem.');
+}
+
+async function resumoPartes(r: any, userId: string, itens: any[]) {
+  const partes = await lerPartes(r.id);
+  if (partes == null) return { migracaoFaltando: true, partes: [], lidos: {}, dobradas: [], unificada: false, organizar: false };
+  const leituras = partes.length ? await lerLeituras(r.id) : [];
+  const nome = new Map(partes.map((p: any) => [p.id, p.nome]));
+  const porParte = new Map<string, { leituras: number; pecas: Set<string> }>();
+  for (const l of leituras) {
+    if (l.desfeita_em) continue;
+    const x = porParte.get(l.parte_id) || { leituras: 0, pecas: new Set<string>() };
+    x.leituras++; x.pecas.add(l.item_id); porParte.set(l.parte_id, x);
+  }
+  // antes de unificar: quanto cada peça já tem lido (soma das partes), para acompanhar
+  const lidos: Record<string, { qtd: number; partes: string[] }> = {};
+  if (!r.unificada_em) {
+    for (const [id, u] of unificarLeituras(leituras as LeituraRegra[], (pid) => nome.get(pid) || '?')) lidos[id] = { qtd: u.qtd, partes: u.partes };
+  }
+  const porId = new Map(itens.map((i) => [i.id, i]));
+  const dobradas = contagemDobrada(leituras as LeituraRegra[]).map((d) => ({
+    ...d, partes: d.partes.map((p) => nome.get(p) || '?'),
+    codigo: porId.get(d.item_id)?.codigo || null, descricao: porId.get(d.item_id)?.descricao || null, conta: porId.get(d.item_id)?.conta || null,
+  }));
+  return {
+    unificada: !!r.unificada_em, unificada_em: r.unificada_em || null, unificada_por: r.unificada_por || null,
+    organizar: r.etapa === 'contando' && r.responsavel_id === userId,
+    partes: partes.map((p: any) => ({
+      ...p, leituras: porParte.get(p.id)?.leituras || 0, pecas: porParte.get(p.id)?.pecas.size || 0,
+      possoDigitar: podeDigitarParte(r, p, userId),
+    })),
+    lidos, dobradas,
+  };
+}
+
+export async function criarParte(rodadaId: string, body: any, u: Usuario) {
+  const r = await lerRodada(rodadaId);
+  exigirResponsavelContando(r, u);
+  if (r.unificada_em) falhar(409, 'As partes já foram unificadas. Desfaça a unificação para mudar as partes.');
+  const nome = String(body?.nome || '').trim().slice(0, 60);
+  if (!nome) falhar(400, 'Dê um nome para a parte (ex.: Notebook 1).');
+  const conta = body?.conta ? normConta(body.conta) : null;
+  const { data, error } = await sb.from('inv_partes').insert({
+    rodada_id: rodadaId, nome, conta, area: String(body?.area || '').trim().slice(0, 200) || null,
+    pessoa_id: body?.pessoaId || null, criado_por: u.nome,
+  }).select('*').single();
+  if (error) { if (tabelaPartesFaltou(error)) falhar(503, MSG_MIGRATION_PARTES); erroBanco(error); }
+  await evento({ rodadaId, tipo: 'parte_criada', descricao: `Criou a parte "${nome}"${conta ? ` (${conta})` : ''}${data.area ? ` · ${data.area}` : ''}`, autor: u });
+  if (data.pessoa_id && data.pessoa_id !== u.id) {
+    await notificar([data.pessoa_id], u.id, `Inventário: você digita a parte "${nome}"`, `${numeroRodada(r.numero)}${data.area ? ` · ${data.area}` : ''}`, LINK(rodadaId));
+  }
+  return { parte: data };
+}
+
+export async function editarParte(rodadaId: string, body: any, u: Usuario) {
+  const r = await lerRodada(rodadaId);
+  exigirResponsavelContando(r, u);
+  const parte = await q(sb.from('inv_partes').select('*').eq('id', body?.parteId).eq('rodada_id', rodadaId).maybeSingle());
+  if (!parte) falhar(404, 'Parte não encontrada.');
+  const patch: any = {};
+  if ('nome' in body) { const n = String(body.nome || '').trim().slice(0, 60); if (!n) falhar(400, 'Nome vazio.'); patch.nome = n; }
+  if ('area' in body) patch.area = String(body.area || '').trim().slice(0, 200) || null;
+  if ('pessoaId' in body) patch.pessoa_id = body.pessoaId || null;
+  if ('conta' in body) patch.conta = body.conta ? normConta(body.conta) : null;
+  if (body?.status === 'finalizada' || body?.status === 'contando') {
+    if (r.unificada_em) falhar(409, 'As partes já foram unificadas.');
+    patch.status = body.status;
+    patch.finalizada_em = body.status === 'finalizada' ? new Date().toISOString() : null;
+    patch.finalizada_por = body.status === 'finalizada' ? u.nome : null;
+  }
+  if (!Object.keys(patch).length) return { parte };
+  const novo = await q(sb.from('inv_partes').update(patch).eq('id', parte.id).select('*').single());
+  if (patch.status) await evento({ rodadaId, tipo: patch.status === 'finalizada' ? 'parte_finalizada' : 'parte_reaberta', descricao: `${patch.status === 'finalizada' ? 'Finalizou' : 'Reabriu'} a parte "${novo.nome}"`, autor: u });
+  if (patch.pessoa_id && patch.pessoa_id !== parte.pessoa_id && patch.pessoa_id !== u.id) {
+    await notificar([patch.pessoa_id], u.id, `Inventário: você digita a parte "${novo.nome}"`, numeroRodada(r.numero), LINK(rodadaId));
+  }
+  return { parte: novo };
+}
+
+/** Quem digita uma parte também pode finalizá-la (o responsável faz tudo). */
+export async function finalizarParte(rodadaId: string, body: any, u: Usuario) {
+  const r = await lerRodada(rodadaId);
+  const parte = await q(sb.from('inv_partes').select('*').eq('id', body?.parteId).eq('rodada_id', rodadaId).maybeSingle());
+  if (!parte) falhar(404, 'Parte não encontrada.');
+  if (!podeDigitarParte(r, parte, u.id)) falhar(403, 'Esta parte não é sua, já foi finalizada ou as partes já foram unificadas.');
+  const novo = await q(sb.from('inv_partes').update({ status: 'finalizada', finalizada_em: new Date().toISOString(), finalizada_por: u.nome }).eq('id', parte.id).select('*').single());
+  await evento({ rodadaId, tipo: 'parte_finalizada', descricao: `Finalizou a parte "${parte.nome}"`, autor: u });
+  if (r.responsavel_id !== u.id) await notificar([r.responsavel_id], u.id, `Parte finalizada: ${parte.nome}`, `${u.nome} terminou a parte "${parte.nome}" do ${numeroRodada(r.numero)}`, LINK(rodadaId));
+  return { parte: novo };
+}
+
+export async function removerParte(rodadaId: string, body: any, u: Usuario) {
+  const r = await lerRodada(rodadaId);
+  exigirResponsavelContando(r, u);
+  const parte = await q(sb.from('inv_partes').select('*').eq('id', body?.parteId).eq('rodada_id', rodadaId).maybeSingle());
+  if (!parte) falhar(404, 'Parte não encontrada.');
+  const { count } = await sb.from('inv_leituras').select('id', { count: 'exact', head: true }).eq('parte_id', parte.id).is('desfeita_em', null);
+  if (count) falhar(409, `A parte "${parte.nome}" já tem ${count} leitura(s). Finalize em vez de apagar.`);
+  await q(sb.from('inv_partes').delete().eq('id', parte.id));
+  await evento({ rodadaId, tipo: 'parte_removida', descricao: `Apagou a parte "${parte.nome}" (sem leituras)`, autor: u });
+  return { ok: true };
+}
+
+/** A lista de UM notebook: as leituras da parte, a mais nova primeiro, com a peça. */
+export async function leiturasDaParte(rodadaId: string, body: any, u: Usuario, isAdmin: boolean) {
+  const r = await lerRodada(rodadaId);
+  const parte = await q(sb.from('inv_partes').select('*').eq('id', body?.parteId).eq('rodada_id', rodadaId).maybeSingle());
+  if (!parte) falhar(404, 'Parte não encontrada.');
+  const pode = isAdmin || ehResponsavel(r, u) || parte.pessoa_id === u.id || [r.aprovador1_id, r.aprovador2_id].includes(u.id);
+  if (!pode) falhar(403, 'Sem acesso a esta parte.');
+  const leituras = await lerLeituras(rodadaId, parte.id);
+  const ids = [...new Set(leituras.map((l) => l.item_id))];
+  const itens = new Map<string, any>();
+  for (const lote of lotes(ids, 300)) {
+    const { data } = await sb.from('inv_rodada_itens').select('id, conta, codigo, descricao, incluido_na_contagem').in('id', lote);
+    for (const i of data || []) itens.set(i.id, i);
+  }
+  const { escopo } = await escopoDaRodada(r);
+  const lista = leituras.slice().reverse().map((l) => ({
+    id: l.id, item_id: l.item_id, prat: l.prat, andar: l.andar, caixa: l.caixa, qtd: Number(l.qtd), por: l.por, em: l.em,
+    desfeita_em: l.desfeita_em, saldo: escopo.cego ? null : l.saldo_omie,
+    conta: itens.get(l.item_id)?.conta || null, codigo: itens.get(l.item_id)?.codigo || null,
+    descricao: itens.get(l.item_id)?.descricao || null, fora: !!itens.get(l.item_id)?.incluido_na_contagem,
+  }));
+  return { parte, leituras: lista, possoDigitar: podeDigitarParte(r, parte, u.id) };
+}
+
+/** Acha a peça da rodada pelo código (ou inclui do cadastro, quando foi achada fora da lista). */
+async function acharOuIncluir(rodadaId: string, codigo: string, contas: Conta[], u: Usuario): Promise<{ item?: any; escolher?: any[] }> {
+  const { data: leves, error } = await paginar<any>((de, ate) => sb.from('inv_rodada_itens')
+    .select('id, codigo, conta, descricao, origem').eq('rodada_id', rodadaId).order('id').range(de, ate));
+  if (error) erroBanco(error);
+  const achados = acharPorCodigo(leves, codigo).filter((i: any) => i.origem !== 'demo' && contas.includes(i.conta));
+  if (achados.length > 1) return { escolher: achados.map((i: any) => ({ id: i.id, conta: i.conta, codigo: i.codigo, descricao: i.descricao })) };
+  if (achados.length === 1) return { item: achados[0] };
+  const prod = await acharNoCadastro(contas, codigo);
+  if (!prod) falhar(404, `O código ${codigo} não está na lista nem no cadastro da Omie${contas.length === 1 ? ` (${contas[0]})` : ''}. Confira o código na etiqueta.`);
+  const ja = (leves as any[]).find((i) => i.conta === prod!.conta && chaveCodigo(i.codigo) === chaveCodigo(prod!.codigo));
+  if (ja) return { item: ja };
+  const locs = await locacoesDe([prod!]);
+  const { data: novo, error: e2 } = await sb.from('inv_rodada_itens').insert({
+    rodada_id: rodadaId, conta: prod!.conta, codigo_produto: prod!.codigo_produto, codigo: prod!.codigo, descricao: prod!.descricao,
+    familia: prod!.familia, saldo_abertura: prod!.estoque, cmc: prod!.cmc, ordem: 900000,
+    incluido_na_contagem: true, locacao_cadastro: locs.get(`${prod!.conta}:${prod!.codigo_produto}`) || null,
+  }).select('id, codigo, conta, descricao, origem').single();
+  if (e2) {
+    // outro notebook incluiu a mesma peça no mesmo instante
+    if (e2.code === '23505') {
+      const outra = await q(sb.from('inv_rodada_itens').select('id, codigo, conta, descricao, origem').eq('rodada_id', rodadaId)
+        .eq('conta', prod!.conta).eq('codigo_produto', prod!.codigo_produto).maybeSingle());
+      if (outra) return { item: outra };
+    }
+    if (colunaFaltou(e2)) falhar(503, MSG_MIGRATION_ANUAL);
+    erroBanco(e2);
+  }
+  await evento({ rodadaId, tipo: 'item_incluido', descricao: `Incluiu ${prod!.codigo} (achado no depósito, fora da lista)`, autor: u });
+  return { item: novo };
+}
+
+/** Uma leitura numa parte: grava SÓ na lista da parte (a recontagem às cegas vem depois de unificar). */
+async function lerNaParte(rodadaId: string, body: any, u: Usuario) {
+  const r = await lerRodada(rodadaId);
+  const parte = await q(sb.from('inv_partes').select('*').eq('id', body.parteId).eq('rodada_id', rodadaId).maybeSingle());
+  if (!parte) falhar(404, 'Parte não encontrada.');
+  if (!podeDigitarParte(r, parte, u.id)) {
+    falhar(403, r.unificada_em ? 'As partes já foram unificadas: não entram mais leituras.' : parte.status !== 'contando' ? `A parte "${parte.nome}" já foi finalizada.` : 'Você não digita esta parte.');
+  }
+  const { escopo, contas } = await escopoDaRodada(r);
+  const qtd = numeroBR(body?.qtd);
+  if (qtd == null || qtd < 0) falhar(400, 'Quantidade inválida.');
+  const local = lerLocal(body?.local);
+  const contasParte: Conta[] = parte.conta ? [parte.conta as Conta] : body?.conta ? ([normConta(body.conta)].filter(Boolean) as Conta[]) : contas;
+  const campos = 'id, codigo, conta, descricao, origem, codigo_produto, cod_local, cmc, incluido_na_contagem';
+  let item: any;
+  if (body?.itemId) {
+    item = await q(sb.from('inv_rodada_itens').select(campos).eq('id', body.itemId).eq('rodada_id', rodadaId).maybeSingle());
+    if (!item) falhar(404, 'Item não encontrado.');
+  } else {
+    const codigo = String(body?.codigo || '').trim();
+    if (!codigo) falhar(400, 'Digite o código da peça.');
+    const a = await acharOuIncluir(rodadaId, codigo, contasParte, u);
+    if (a.escolher) return { escolher: a.escolher };
+    item = await q(sb.from('inv_rodada_itens').select(campos).eq('id', a.item.id).single());
+  }
+  if (item.origem === 'demo') falhar(400, 'Máquina em demonstração: marque na lista se está no cliente.');
+  // saldo AO VIVO na hora da leitura (Omie fora = sem saldo; a unificação usa o da abertura)
+  let saldo: number | null = null; let cmc: number | null = null;
+  try {
+    const s = await saldoAoVivo(item.conta, Number(item.codigo_produto), item.cod_local ? Number(item.cod_local) : null);
+    saldo = s.saldo; cmc = s.cmc || null;
+  } catch { /* Omie fora: segue sem saldo */ }
+  const { data: lida, error } = await sb.from('inv_leituras').insert({
+    rodada_id: rodadaId, parte_id: parte.id, item_id: item.id, prat: local.prat || null, andar: local.andar || null, caixa: local.caixa || null,
+    qtd, saldo_omie: saldo, cmc, por: u.nome, por_id: u.id,
+  }).select('*').single();
+  if (error) { if (tabelaPartesFaltou(error)) falhar(503, MSG_MIGRATION_PARTES); erroBanco(error); }
+  return {
+    leitura: {
+      id: lida.id, item_id: item.id, prat: lida.prat, andar: lida.andar, caixa: lida.caixa, qtd: Number(lida.qtd), por: lida.por, em: lida.em,
+      desfeita_em: null, saldo: escopo.cego ? null : saldo, conta: item.conta, codigo: item.codigo, descricao: item.descricao, fora: !!item.incluido_na_contagem,
+    },
+  };
+}
+
+/** Tira uma leitura da parte (fica no histórico com quem tirou). */
+export async function desfazerLeitura(rodadaId: string, body: any, u: Usuario) {
+  const r = await lerRodada(rodadaId);
+  const l = await q(sb.from('inv_leituras').select('*').eq('id', Number(body?.leituraId)).eq('rodada_id', rodadaId).maybeSingle());
+  if (!l) falhar(404, 'Leitura não encontrada.');
+  const parte = await q(sb.from('inv_partes').select('*').eq('id', l.parte_id).single());
+  if (!podeDigitarParte(r, parte, u.id)) falhar(403, 'Não dá para mexer nesta parte agora.');
+  if (l.desfeita_em) return { ok: true };
+  await q(sb.from('inv_leituras').update({ desfeita_em: new Date().toISOString(), desfeita_por: u.nome }).eq('id', l.id));
+  return { ok: true };
+}
+
+/** O que a unificação vai fazer (nada é gravado). */
+export async function previaUnificar(rodadaId: string, u: Usuario) {
+  const r = await lerRodada(rodadaId);
+  exigirResponsavelContando(r, u);
+  const partes = (await lerPartes(rodadaId)) ?? falhar(503, MSG_MIGRATION_PARTES);
+  const leituras = await lerLeituras(rodadaId);
+  const itens = (await lerItens(rodadaId)).filter((i) => i.origem !== 'demo');
+  const uni = unificarLeituras(leituras as LeituraRegra[]);
+  const nome = new Map(partes.map((p: any) => [p.id, p.nome]));
+  const porId = new Map(itens.map((i) => [i.id, i]));
+  const dobradas = contagemDobrada(leituras as LeituraRegra[]).map((d) => ({
+    ...d, partes: d.partes.map((p) => nome.get(p) || '?'), codigo: porId.get(d.item_id)?.codigo || null, conta: porId.get(d.item_id)?.conta || null, descricao: porId.get(d.item_id)?.descricao || null,
+  }));
+  const emMaisDeUma = [...uni.values()].filter((x) => x.partes.length > 1).length;
+  return {
+    partes: partes.map((p: any) => ({ id: p.id, nome: p.nome, status: p.status })),
+    abertas: partes.filter((p: any) => p.status !== 'finalizada').map((p: any) => p.nome),
+    itens: itens.length, lidas: itens.filter((i) => uni.has(i.id)).length,
+    naoAchadas: itens.filter((i) => !uni.has(i.id) && !i.incluido_na_contagem).length,
+    foraDaLista: itens.filter((i) => i.incluido_na_contagem && uni.has(i.id)).length,
+    emMaisDeUma, dobradas,
+  };
+}
+
+/**
+ * Unifica as listas: cada peça recebe a soma das partes (com os locais e quem achou).
+ * O que nenhuma parte achou fica sem contagem ou vira 0 ("Não encontrada na contagem").
+ * Unificar de novo (depois de desfazer) refaz tudo a partir das leituras.
+ */
+export async function unificar(rodadaId: string, body: any, u: Usuario) {
+  const r = await lerRodada(rodadaId);
+  exigirResponsavelContando(r, u);
+  if (r.unificada_em) falhar(409, 'As partes já estão unificadas.');
+  const partes = (await lerPartes(rodadaId)) ?? falhar(503, MSG_MIGRATION_PARTES);
+  if (!partes.length) falhar(400, 'Não há partes para unificar.');
+  const abertas = partes.filter((p: any) => p.status !== 'finalizada');
+  if (abertas.length && body?.forcar !== true) falhar(409, `Ainda contando: ${abertas.map((p: any) => p.nome).join(', ')}. Finalize as partes (ou confirme unificar assim mesmo).`);
+  const nome = new Map(partes.map((p: any) => [p.id, p.nome]));
+  const leituras = await lerLeituras(rodadaId);
+  const uni = unificarLeituras(leituras as LeituraRegra[], (pid) => nome.get(pid) || '?');
+  const itens = await lerItens(rodadaId);
+  const agora = new Date().toISOString();
+  const zerar = body?.zerarNaoAchadas === true;
+  const linhas: any[] = []; const apagar: string[] = [];
+  let lidas = 0, zeradas = 0, semContagem = 0;
+  for (const i of itens) {
+    if (i.origem === 'demo') continue;
+    const x = uni.get(i.id);
+    const base = { id: i.id, rodada_id: i.rodada_id, conta: i.conta, codigo_produto: i.codigo_produto, qtd_contagem1: null };
+    if (x) {
+      lidas++;
+      linhas.push({ ...base, qtd_contada: x.qtd, locais_achados: x.locais, saldo_na_contagem: x.saldo ?? i.saldo_abertura ?? 0,
+        cmc: x.cmc ?? i.cmc, contado_por: x.partes.join(', ').slice(0, 200), contado_em: x.ultimaEm || agora, observacao: i.observacao ?? null });
+    } else if (i.incluido_na_contagem) {
+      apagar.push(i.id); // entrou por uma leitura que depois foi desfeita
+    } else if (zerar) {
+      zeradas++;
+      linhas.push({ ...base, qtd_contada: 0, locais_achados: [], saldo_na_contagem: i.saldo_abertura ?? 0, cmc: i.cmc,
+        contado_por: 'Nenhuma parte achou', contado_em: agora, observacao: String(i.observacao || '').trim() ? i.observacao : 'Não encontrada na contagem' });
+    } else {
+      semContagem++;
+      linhas.push({ ...base, qtd_contada: null, locais_achados: [], saldo_na_contagem: null, cmc: i.cmc, contado_por: null, contado_em: null, observacao: i.observacao ?? null });
+    }
+  }
+  for (const lote of lotes(linhas, 500)) {
+    const { error } = await sb.from('inv_rodada_itens').upsert(lote, { onConflict: 'id' });
+    if (error) { if (colunaFaltou(error)) falhar(503, MSG_MIGRATION_ANUAL); erroBanco(error); }
+  }
+  for (const lote of lotes(apagar, 300)) await sb.from('inv_rodada_itens').delete().in('id', lote);
+  const { data: marcou, error: eU } = await sb.from('inv_rodadas').update({ unificada_em: agora, unificada_por: u.nome }).eq('id', r.id).is('unificada_em', null).select('id');
+  if (eU) { if (tabelaPartesFaltou(eU)) falhar(503, MSG_MIGRATION_PARTES); erroBanco(eU); }
+  if (!marcou?.length) falhar(409, 'Outra pessoa unificou ao mesmo tempo. Recarregue a página.');
+  const dobradas = contagemDobrada(leituras as LeituraRegra[]).length;
+  await evento({ rodadaId, tipo: 'partes_unificadas', descricao: `Unificou ${partes.length} parte(s): ${lidas} peça(s) contada(s)${zeradas ? `, ${zeradas} não achada(s) = 0` : ''}${semContagem ? `, ${semContagem} sem contagem` : ''}${dobradas ? ` · ${dobradas} possível(is) contagem(ns) dobrada(s)` : ''}`, autor: u });
+  const { escopo } = await escopoDaRodada(r);
+  const recontar = linhas.filter((l) => pedeRecontagem({ ...l, origem: null }, { cego: escopo.cego, unificada: true, limiteQtd: escopo.limite_qtd, limiteValor: escopo.limite_valor })).length;
+  if (r.aprovador1_id !== u.id) await notificar([r.aprovador1_id], u.id, `Contagem unificada: ${numeroRodada(r.numero)}`, `${lidas} peça(s) contada(s); o relatório NOVA × CASTRO já pode ser visto.`, LINK(rodadaId));
+  return { lidas, zeradas, semContagem, removidas: apagar.length, recontar, dobradas };
+}
+
+export async function desfazerUnificacao(rodadaId: string, u: Usuario) {
+  const r = await lerRodada(rodadaId);
+  exigirResponsavelContando(r, u);
+  if (!r.unificada_em) return { ok: true };
+  await q(sb.from('inv_rodadas').update({ unificada_em: null, unificada_por: null }).eq('id', r.id));
+  await evento({ rodadaId, tipo: 'unificacao_desfeita', descricao: 'Desfez a unificação: as partes voltam a receber leituras (unificar de novo refaz a contagem)', autor: u });
+  return { ok: true };
+}
+
+/** Às cegas, depois de unificar: a 2ª contagem de uma peça com diferença alta (revela o saldo). */
+export async function recontarItem(rodadaId: string, body: any, u: Usuario, isAdmin: boolean) {
+  const r = await lerRodada(rodadaId);
+  exigir('contar', r, u, isAdmin);
+  if (!r.unificada_em) falhar(409, 'A recontagem vem depois de unificar as partes.');
+  const { escopo } = await escopoDaRodada(r);
+  const item = await q(sb.from('inv_rodada_itens').select('*').eq('id', body?.itemId).eq('rodada_id', rodadaId).maybeSingle());
+  if (!item) falhar(404, 'Item não encontrado.');
+  if (!pedeRecontagem(item, { cego: escopo.cego, unificada: true, limiteQtd: escopo.limite_qtd, limiteValor: escopo.limite_valor })) falhar(409, 'Esta peça não precisa de recontagem.');
+  const qtd = numeroBR(body?.qtd);
+  if (qtd == null || qtd < 0) falhar(400, 'Quantidade inválida.');
+  const novo = await q(sb.from('inv_rodada_itens').update({
+    qtd_contagem1: item.qtd_contada, qtd_contada: qtd, contado_por: `${item.contado_por || ''} · recontou ${u.nome}`.slice(0, 200), contado_em: new Date().toISOString(),
+  }).eq('id', item.id).select('*').single());
+  await evento({ rodadaId, tipo: 'recontagem', descricao: `Recontou ${item.codigo}: 1ª ${fmtQtd(item.qtd_contada)} → 2ª ${fmtQtd(qtd)}`, autor: u });
+  return { item: novo };
+}
+
+/** Enviar exige as partes unificadas e (às cegas) as recontagens feitas. */
+async function exigirUnificada(r: any, itens: any[]) {
+  const partes = await lerPartes(r.id);
+  if (!partes?.length) return;
+  if (!r.unificada_em) falhar(400, 'Unifique as partes antes de enviar para aprovação.');
+  const { escopo } = await escopoDaRodada(r);
+  const n = itens.filter((i) => pedeRecontagem(i, { cego: escopo.cego, unificada: true, limiteQtd: escopo.limite_qtd, limiteValor: escopo.limite_valor })).length;
+  if (n) falhar(400, `Faltam ${n} recontagem(ns) de peças com diferença alta.`);
+}
+
+/**
+ * Outro inventário para juntar no relatório NOVA × CASTRO (quando cada empresa teve o seu).
+ * Só os campos do relatório; quem vê = quem participa da outra rodada ou gere os inventários.
+ */
+export async function itensParaCruzar(outraId: string, userId: string, gestor: boolean) {
+  const o = await lerRodada(outraId);
+  const participa = [o.responsavel_id, o.aprovador1_id, o.aprovador2_id].includes(userId);
+  if (!participa && !gestor) falhar(403, 'Você não participa desse outro inventário.');
+  const prog = await q(sb.from('inv_programas').select('nome, escopo').eq('id', o.programa_id).maybeSingle());
+  if (prog?.escopo?.cego === true && o.etapa === 'contando' && !o.unificada_em) {
+    // às cegas, o saldo da outra empresa só aparece depois que ela terminar de contar
+    falhar(409, `O ${numeroRodada(o.numero)} ainda está contando às cegas: junte depois de unificar as partes dele.`);
+  }
+  const { data, error } = await paginar<any>((de, ate) => sb.from('inv_rodada_itens')
+    .select('id, conta, codigo, descricao, origem, saldo_na_contagem, saldo_abertura, qtd_contada, cmc').eq('rodada_id', outraId).order('id').range(de, ate));
+  if (error) erroBanco(error);
+  return { rodada: { id: o.id, numero: o.numero, nome: prog?.nome || '' }, itens: data };
+}
+
+/** Rodadas em dupla que dá para juntar no relatório (a não ser esta). */
+export async function rodadasParaCruzar(rodadaId: string, userId: string, gestor: boolean) {
+  const { data } = await sb.from('inv_rodadas').select('id, numero, etapa, responsavel_id, aprovador1_id, aprovador2_id, inv_programas(nome, escopo, contas)')
+    .neq('id', rodadaId).neq('etapa', 'cancelada').order('criado_em', { ascending: false }).limit(60);
+  return {
+    rodadas: (data || []).filter((r: any) => r.inv_programas?.escopo?.dupla === true
+      && (gestor || [r.responsavel_id, r.aprovador1_id, r.aprovador2_id].includes(userId)))
+      .map((r: any) => ({ id: r.id, numero: r.numero, nome: r.inv_programas?.nome || '', contas: r.inv_programas?.contas || [], etapa: r.etapa })),
+  };
 }

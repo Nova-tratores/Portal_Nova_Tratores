@@ -83,10 +83,10 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
   };
 
   /** Atalho: inventário anual de peças de UMA empresa, em dupla e às cegas. */
-  function modeloAnual(conta: 'NOVA' | 'CASTRO') {
+  function modeloAnual(conta: 'NOVA' | 'CASTRO' | 'AMBAS') {
     const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
-    const pecas = (familias || []).filter((f) => f.conta === conta && semAcento(f.nome) === 'pecas');
-    if (!pecas.length) { setErro(`Não achei a família "Peças" da ${conta}.`); return; }
+    const pecas = (familias || []).filter((f) => (conta === 'AMBAS' || f.conta === conta) && semAcento(f.nome) === 'pecas');
+    if (!pecas.length) { setErro(`Não achei a família "Peças"${conta === 'AMBAS' ? '' : ` da ${conta}`}.`); return; }
     setErro('');
     setSelFam(new Set(pecas.map((f) => `${f.conta}:${f.codigo}`)));
     setContaFam(conta);
@@ -94,8 +94,8 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
     setSoComSaldo(true); setFotoPlaqueta(false);
     setDupla(true); setCego(true); setLimQtd('2'); setLimValor('200');
     setPrazo('15');
-    if (nome.trim().length < 3) setNome(`Inventário anual de peças ${hoje().slice(0, 4)} — ${conta}`);
-    if (!instrucoes.trim()) setInstrucoes('Contagem em dupla: uma pessoa conta na prateleira e lê código e quantidade; a outra digita no notebook. Andem prateleira por prateleira e informem o local antes de começar cada uma. Peça fora da lista também entra.');
+    if (nome.trim().length < 3) setNome(`Inventário anual de peças ${hoje().slice(0, 4)} — ${conta === 'AMBAS' ? 'NOVA e CASTRO' : conta}`);
+    if (!instrucoes.trim()) setInstrucoes('Contagem em dupla: uma pessoa conta na prateleira e lê código e quantidade; a outra digita no notebook. Cada notebook tem a sua parte (a sua lista). Andem prateleira por prateleira e informem o local antes de começar cada uma. Peça fora da lista também entra. No fim, o responsável unifica as partes.');
   }
 
   // prévia do tamanho
@@ -182,10 +182,11 @@ export default function NovoInventario({ usuarios, sistemaPadrao, prazoPadrao, e
 
           {!editando && (
             <div className="inv-aviso inv-aviso--ok" style={{ display: 'grid', gap: 'var(--sp-2)' }}>
-              <span><Users size="1em" style={{ verticalAlign: '-0.15em' }} aria-hidden /> <b>Inventário anual de peças</b>: preenche tudo para a contagem em dupla (família Peças com saldo, pelo depósito, às cegas).</span>
+              <span><Users size="1em" style={{ verticalAlign: '-0.15em' }} aria-hidden /> <b>Inventário anual de peças</b>: preenche tudo para a contagem em dupla (família Peças com saldo, pelo depósito, às cegas). Com as duas empresas num inventário só, cada notebook conta a sua parte e o relatório cruza NOVA × CASTRO.</span>
               <div className="inv-linha">
                 <button type="button" className="nt-btn nt-btn--secundario nt-btn--sm" disabled={!familias} onClick={() => modeloAnual('NOVA')}>Anual de peças · NOVA</button>
                 <button type="button" className="nt-btn nt-btn--secundario nt-btn--sm" disabled={!familias} onClick={() => modeloAnual('CASTRO')}>Anual de peças · CASTRO</button>
+                <button type="button" className="nt-btn nt-btn--primario nt-btn--sm" disabled={!familias} onClick={() => modeloAnual('AMBAS')}>Anual de peças · NOVA + CASTRO</button>
               </div>
             </div>
           )}
