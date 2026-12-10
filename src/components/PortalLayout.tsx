@@ -27,7 +27,7 @@ import {
   LayoutGrid, List, CircleDot, Clock, Truck, Bot, Ticket, Cctv, GraduationCap, UserPlus, Tractor,
   ListPlus, CircleCheckBig, MessageSquarePlus, BadgeCheck
 } from 'lucide-react'
-import { MailCheck as IconEnviosEmail, BookOpen, Lightbulb as IconIdeias, CalendarClock, CalendarDays, Radar, Search, EyeOff, Mail, Copy, Globe, Armchair, PackageX, UserSearch } from 'lucide-react'
+import { MailCheck as IconEnviosEmail, BookOpen, Lightbulb as IconIdeias, CalendarClock, CalendarDays, Radar, Search, EyeOff, Mail, Copy, Globe, Armchair, PackageX, UserSearch, Star } from 'lucide-react'
 import BotaoAjuda from '@/components/conhecimento/BotaoAjuda'
 import IlhaNotificacao, { AjustesIlha, type AvisoIlha } from '@/components/notif/IlhaNotificacao'
 import { AvisosAparelho } from '@/components/notif/AvisosAparelho'
@@ -38,7 +38,9 @@ import { podeVerAviso } from '@/lib/avisos/destino'
 import LembreteAlerta from './lembretes/LembreteAlerta'
 import AvisoTarefaConcluida from './trabalho/AvisoTarefaConcluida'
 import OrcamentoVencidoAlerta from './orcamentos/OrcamentoVencidoAlerta'
-import AtalhosTopo, { type ItemAtalho } from './topo/AtalhosTopo'
+import AtalhosTopo, { type ItemAtalho, type TelaAtalho } from './topo/AtalhosTopo'
+import { TELAS } from '@/lib/dashboard/telas'
+import { favDaUrl, hrefDoFav, navDoCaminho, podeAbrirUrl, PREFIXO_URL } from '@/lib/topo/atalhos'
 import OpaLembrete from './opa/OpaLembrete'
 import SatLembrete from './sat/SatLembrete'
 import JornadaQuery from './uso/JornadaQuery'
@@ -176,6 +178,16 @@ for (const item of navItems) {
 
 /** id do menu → rota: a dashboard usa para transformar a contagem de uso (portal-uso-<id>) em atalhos. */
 export const NAV_HREF_POR_ID: Record<string, string> = Object.fromEntries(navItems.map(i => [i.id, i.href]))
+// Menu com endereço INTERNO (/reunioes em vez de /central/reunioes): os favoritos de tela comparam assim.
+const hrefInterno = (href: string) => { const i = href.search(/[?#]/); return i < 0 ? rotaInterna(href) : rotaInterna(href.slice(0, i)) + href.slice(i) }
+const NAV_INTERNO = navItems.filter(i => !i.external && i.id !== 'dashboard').map(i => ({ ...i, href: hrefInterno(i.href) }))
+/** Nome automático de uma tela fora do catálogo: "Financeiro › caixa › vencidos". */
+function nomeDoCaminho(href: string, nav?: { id: string; name: string; href: string }): string {
+  const cam = href.split(/[?#]/)[0]
+  const resto = (nav ? cam.slice(nav.href.length) : cam).split('/').filter(Boolean).map(p => decodeURIComponent(p).replace(/-/g, ' '))
+  const base = nav ? (NOME_NOVO_POR_HREF[NAV_HREF_POR_ID[nav.id]] || nav.name) : ''
+  return [base, ...resto].filter(Boolean).join(' › ').slice(0, 60) || 'Tela'
+}
 // Nomes novos dos módulos (os mesmos da dashboard), por rota — o atalho do topo fala a mesma língua.
 const NOME_NOVO_POR_HREF: Record<string, string> = Object.fromEntries(MODULOS_DASH.map(m => [m.href, m.nome]))
 
@@ -809,6 +821,43 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       curto: NOME_NOVO_POR_HREF[i.href] || i.name.replace(/\s*\(.*?\)\s*/g, '').trim(),
     })), [filteredNavItems])
 
+  // Favorito de QUALQUER tela (10/12/2026): catálogo da busca do dashboard (lib/dashboard/telas.ts) com a
+  // mesma regra de permissão dela, e "Favoritar esta tela" (endereço exato, com ?query). Tudo em endereço interno.
+  const telasAtalho = useMemo(() => TELAS.map(t => ({
+    ...t, href: hrefInterno(t.href),
+    permitida: !t.modulo || (t.acao ? pode(t.modulo, t.acao) : temAcesso(t.modulo)),
+  })), [temAcesso, pode])
+  const navPermitidos = useMemo(() => new Set(filteredNavItems.map(i => i.id)), [filteredNavItems])
+  const itemDaUrl = useCallback((id: string, nome?: string): ItemAtalho | null => {
+    const href = hrefDoFav(id)
+    if (!podeAbrirUrl(href, NAV_INTERNO, navPermitidos, telasAtalho)) return null
+    const tela = telasAtalho.find(t => favDaUrl(t.href) === id)
+    const nav = navDoCaminho(href, NAV_INTERNO)
+    const automatico = tela?.nome || nomeDoCaminho(href, nav)
+    return {
+      id, name: nome || automatico, curto: nome || automatico, href: rotaNova(href),
+      icon: nav?.icon ?? <Star size={18} />,
+      cor: nav ? (nav.cor?.color || GROUP_CONFIG[nav.group]?.color || '#dc2626') : 'var(--c-warning)', // estilo-ok: mesma cor de grupo do itensAtalho
+    }
+  }, [navPermitidos, telasAtalho])
+  const telasCandidatas = useMemo(() => {
+    const lista: TelaAtalho[] = []
+    for (const t of telasAtalho) {
+      if (!t.permitida || NAV_INTERNO.some(n => n.href === t.href)) continue // a tela inicial do módulo já é o próprio módulo
+      const it = itemDaUrl(favDaUrl(t.href))
+      if (it && !lista.some(x => x.id === it.id)) lista.push({ ...it, area: t.area, sinonimos: t.sinonimos })
+    }
+    return lista
+  }, [telasAtalho, itemDaUrl])
+  // Tela aberta agora → id do favorito (o módulo, se for a tela inicial dele sem ?query)
+  const paginaAtual = useCallback((): { id: string; nome: string } => {
+    const href = hrefInterno(window.location.pathname + window.location.search)
+    const id = favDaUrl(href)
+    const modulo = NAV_INTERNO.find(n => PREFIXO_URL + n.href === id)
+    if (modulo && navPermitidos.has(modulo.id)) return { id: modulo.id, nome: modulo.name }
+    return { id, nome: itemDaUrl(id)?.curto || nomeDoCaminho(hrefDoFav(id), navDoCaminho(hrefDoFav(id), NAV_INTERNO)) }
+  }, [navPermitidos, itemDaUrl])
+
   const [navBusca, setNavBusca] = useState('')
   const groupedNav = useMemo(() => {
     const groups: { key: string; config: typeof GROUP_CONFIG[string]; items: NavItem[] }[] = []
@@ -927,6 +976,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           {pathname !== '/dashboard' && userProfile?.id && (
             <AtalhosTopo
               itens={itensAtalho}
+              telas={telasCandidatas}
+              itemDaUrl={itemDaUrl}
+              paginaAtual={paginaAtual}
               pathname={caminhoNavegador}
               userId={userProfile.id}
               usoLocal={uso}
