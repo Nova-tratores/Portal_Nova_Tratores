@@ -6,12 +6,13 @@
 // auditoria), com fallback para a anon — mesmo padrão de lib/estoque/supabase.ts.
 
 import { createClient } from '@supabase/supabase-js';
+import { comMidia } from '@/lib/midia';
 import type { ContaFiltro } from './conta';
 
-export const supabase = createClient(
+export const supabase = comMidia(createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-);
+));
 
 /**
  * Aplica .eq('conta_omie', conta) quando uma conta específica é pedida; em modo
