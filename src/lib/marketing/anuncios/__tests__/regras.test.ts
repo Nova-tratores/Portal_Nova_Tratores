@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   CANAIS_PADRAO, META_PADRAO, agruparMaquinas, alertasDaMaquina, alertasDoAnuncio, canalDoLink, classificarTipo, cobertura,
-  duplicadoDe, kpis, podeAnunciar, statusEfetivo, tarefasDoDia, type Anuncio, type Contexto, type ItemEstoque, type Maquina,
+  duplicadoDe, faltasDaFicha, kpis, podeAnunciar, statusEfetivo, sugerirMaquina, tarefasDoDia, vendidaPelaSaida,
+  type Anuncio, type Contexto, type ItemEstoque, type Maquina,
 } from '../regras';
-import { gerarExemplos } from '../exemplos';
 
 const HOJE = '2026-12-10';
 const item = (o: Partial<ItemEstoque>): ItemEstoque => ({
@@ -122,13 +122,28 @@ describe('canalDoLink', () => {
   });
 });
 
-describe('exemplos', () => {
-  it('determinísticos, com vendida e duplicado garantidos', () => {
-    const ms = agruparMaquinas([item({ codigo: 'A' }), item({ codigo: 'B', modelo: 'PULVERIZADOR 600', descricao: 'PULVERIZADOR 600' })], [], HOJE);
-    const e1 = gerarExemplos(ms, HOJE), e2 = gerarExemplos(ms, HOJE);
-    expect(e1).toEqual(e2);
-    expect(e1.maquinas.some((m) => m.status === 'vendida')).toBe(true);
-    const c = ctx(e1.maquinas, e1.anuncios);
-    expect(e1.anuncios.some((a) => alertasDoAnuncio(a, c).includes('duplicado'))).toBe(true);
+describe('Fase 1', () => {
+  it('limites da configuração mudam o "sem divulgação"', () => {
+    const [m] = agruparMaquinas([item({ dias: 4 })], [], HOJE);
+    expect(alertasDaMaquina(m, ctx([m], []))).toContain('sem_divulgacao');
+    expect(alertasDaMaquina(m, { ...ctx([m], []), limites: { diasSemDivulgacao: 10, diasReservaLonga: 7 } })).not.toContain('sem_divulgacao');
+  });
+  it('saída do estoque: usado vendido na hora, modelo só depois de 24 h', () => {
+    const agora = Date.parse('2026-12-10T12:00:00Z');
+    expect(vendidaPelaSaida('unidade', '2026-12-10T11:00:00Z', agora)).toBe(true);
+    expect(vendidaPelaSaida('modelo', '2026-12-10T11:00:00Z', agora)).toBe(false);
+    expect(vendidaPelaSaida('modelo', '2026-12-09T11:00:00Z', agora)).toBe(true);
+    expect(vendidaPelaSaida('modelo', null, agora)).toBe(false);
+  });
+  it('ficha do usado: campos obrigatórios + 7 fotos', () => {
+    expect(faltasDaFicha({ ano: '2018', horimetro: '3500', estado: 'Bom', pneus: '70%' }, [0, 1, 2, 3, 4, 5, 6])).toEqual([]);
+    const f = faltasDaFicha({ ano: '2018' }, [0, 1]);
+    expect(f).toContain('Horímetro (horas)');
+    expect(f.filter((x) => x.startsWith('Foto:'))).toHaveLength(5);
+  });
+  it('sugere a máquina pelo título (número do modelo pesa mais)', () => {
+    const ms = [{ id: 'a', nome: 'Roçadeira KDD 150 S', status: 'disponivel' as const }, { id: 'b', nome: 'Roçadeira KDD 180 S', status: 'disponivel' as const }];
+    expect(sugerirMaquina('Roçadeira Kamaq KDD 180 S nova a pronta entrega', ms)).toBe('b');
+    expect(sugerirMaquina('Trator usado qualquer', ms)).toBeNull();
   });
 });

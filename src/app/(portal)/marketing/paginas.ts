@@ -38,6 +38,8 @@ export const PAGINAS_MARKETING: PaginaMkt[] = [
   { key: 'marketing:promocoes',  label: 'Promoções',           href: '/marketing/promocoes',  grupo: 'Redes sociais' },
   { key: 'marketing:acessos',    label: 'Acessos',             href: '/marketing/acessos',    grupo: 'Redes sociais' },
   { key: 'marketing:conteudo',   label: 'Conteúdo e publicar', href: '/marketing/conteudo',   grupo: 'Redes sociais' },
+  // 10/12/2026: em quais canais (OLX, ML, Facebook, WhatsApp) cada máquina do estoque está anunciada
+  { key: 'marketing:anuncios',   label: 'Anúncios das máquinas', href: '/marketing/anuncios', grupo: 'Redes sociais' },
   // A roleta (Black Friday…) abre de DENTRO da campanha (botão "Abrir a roleta"); fica aqui só pela permissão
   { key: 'marketing:campanhas',  label: 'Roleta das campanhas', href: '/marketing/campanhas',  grupo: 'Redes sociais' },
   // ── Eventos (era o Marketing & Eventos) ──
@@ -67,6 +69,7 @@ export const ABAS_MARKETING: AbaMkt[] = [
     // 30/11/2026 (José): "coloca o pedido, catálogo e promoção na mesma aba"
     { label: 'Pedidos, catálogo e promoções', telas: ['marketing:pedidos', 'marketing:catalogo', 'marketing:promocoes'] },
     { label: 'Conteúdo e publicar', telas: ['marketing:conteudo'] },
+    { label: 'Anúncios', telas: ['marketing:anuncios'] },
   ].map((a) => ({ ...a, grupo: 'Redes sociais' as GrupoMkt })),
   ...PAGINAS_MARKETING.filter((p) => p.grupo === 'Eventos')
     // 30/11/2026 (José): Leads e Consórcio ficam DENTRO de cada campanha (Leads na aba Vendas;

@@ -50,6 +50,7 @@ export const MODULOS_ADMIN: { id: string; label: string; color: string }[] = [
   // Captura de Leads: tela mobile do estande (feira), sem exigir o módulo
   // Marketing inteiro — mesmo desenho do 'pendencias' em relação ao 'frota'.
   { id: 'lead', label: 'Captura de Leads (celular)', color: '#DB2777' },
+  { id: 'anuncios', label: 'Anúncios das máquinas (vendedor, celular)', color: '#DB2777' },
   { id: 'marketing', label: 'Controle Marketing (site, redes e eventos)', color: '#DB2777' },
   { id: 'inteligencia-vendas', label: 'Inteligência de Vendas', color: '#dc2626' },
   { id: 'mecanicos', label: 'Gestão Pós Vendas', color: '#1d4ed8' },

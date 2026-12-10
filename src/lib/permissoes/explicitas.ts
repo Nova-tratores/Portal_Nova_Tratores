@@ -5,6 +5,8 @@
 // Arquivo pequeno e sem dependências de propósito: é lido pelo usePermissoes
 // (navegador), pelas rotas (servidor) e pelo catálogo do Admin.
 export const ACOES_EXPLICITAS: ReadonlySet<string> = new Set([
+  // preço anunciado da máquina nos Anúncios (10/12/2026): o módulo Marketing inteiro não dá
+  'marketing:anuncios:preco',
   'pos:faturar', // faturar a OS (emite NFS-e) — decisão do José, 10/10/2026
   'pedidos-maquinas:faturar', // faturar o pedido de máquina (emite NF-e) — 13/11/2026
   // Remessas (18/11/2026): emitem NF-e na Omie

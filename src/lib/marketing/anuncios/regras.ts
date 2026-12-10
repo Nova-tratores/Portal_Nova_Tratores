@@ -37,13 +37,11 @@ export interface Canal {
   automatico?: boolean;
 }
 
-/** Lista inicial (vira tabela editável na Fase 1). Os grupos são exemplos de nome. */
+/** Lista inicial (a mesma do seed do sql/marketing-anuncios.sql). Os grupos do Facebook entram pela tela. */
 export const CANAIS_PADRAO: Canal[] = [
   { id: 'olx', nome: 'OLX', tipo: 'gratuito', renovarDias: 15, confereLink: true },
   { id: 'mercadolivre', nome: 'Mercado Livre', tipo: 'pago', renovarDias: 30, confereLink: true },
   { id: 'fb-marketplace', nome: 'Facebook Marketplace', tipo: 'gratuito', renovarDias: 7, confereLink: false },
-  { id: 'fb-grupo-1', nome: 'Grupo FB · Tratores e Implementos SP (exemplo)', tipo: 'grupo', renovarDias: 7, confereLink: false },
-  { id: 'fb-grupo-2', nome: 'Grupo FB · Agro Piraju e região (exemplo)', tipo: 'grupo', renovarDias: 7, confereLink: false },
   { id: 'wa-status', nome: 'WhatsApp · status', tipo: 'gratuito', renovarDias: 3, confereLink: false },
   { id: 'wa-grupos', nome: 'WhatsApp · grupos de clientes', tipo: 'grupo', renovarDias: 7, confereLink: false },
   { id: 'marketing', nome: 'Instagram/Facebook (Marketing)', tipo: 'gratuito', renovarDias: 30, confereLink: false, automatico: true },
@@ -53,8 +51,12 @@ export const CANAIS_PADRAO: Canal[] = [
 export const META_PADRAO: Record<TipoMaquina, string[]> = {
   trator: ['olx', 'mercadolivre', 'fb-marketplace', 'wa-status'],
   implemento: ['olx', 'fb-marketplace', 'wa-status'],
-  usado: ['olx', 'mercadolivre', 'fb-marketplace', 'fb-grupo-1', 'wa-status'],
+  usado: ['olx', 'mercadolivre', 'fb-marketplace', 'wa-status'],
 };
+
+/** Números configuráveis (mkt_anuncio_config). */
+export interface Limites { diasSemDivulgacao: number; diasReservaLonga: number }
+export const LIMITES_PADRAO: Limites = { diasSemDivulgacao: DIAS_SEM_DIVULGACAO, diasReservaLonga: DIAS_RESERVA_LONGA };
 
 /** Item do estoque como sai do servidor (uma linha por produto da Omie). */
 export interface ItemEstoque {
@@ -107,6 +109,7 @@ export interface Anuncio {
   link: string;
   conta: string;           // "Conta da Nova" ou "Perfil de Fulano"
   dono: string;
+  donoId?: string | null;
   donoAtivo: boolean;
   publicadoEm: string;     // AAAA-MM-DD
   renovadoEm: string | null;
@@ -243,7 +246,10 @@ export interface Contexto {
   canais: Canal[];
   meta: Record<TipoMaquina, string[]>;
   hoje: string;
+  limites?: Limites;
 }
+
+const lim = (ctx: Pick<Contexto, 'limites'>) => ctx.limites || LIMITES_PADRAO;
 
 const mapa = <T extends { id: string }>(l: T[]) => new Map(l.map((x) => [x.id, x]));
 
@@ -256,7 +262,7 @@ export function alertasDoAnuncio(a: Anuncio, ctx: Contexto): AlertaAnuncio[] {
   if (precisaRenovar(a, canal, m, ctx.hoje)) out.push('renovar');
   if (s === 'ativo' && !a.donoAtivo) out.push('conta_saiu');
   if (s === 'ativo' && m?.preco != null && a.preco != null && Math.abs(m.preco - a.preco) >= 0.01) out.push('preco_diferente');
-  if (s === 'ativo' && m?.status === 'reservada' && (m.reservadaDias ?? 0) > DIAS_RESERVA_LONGA) out.push('pausar_reserva');
+  if (s === 'ativo' && m?.status === 'reservada' && (m.reservadaDias ?? 0) > lim(ctx).diasReservaLonga) out.push('pausar_reserva');
   if (s === 'ativo' && ctx.anuncios.some((b) => b.id !== a.id && b.maquinaId === a.maquinaId && b.canalId === a.canalId && statusEfetivo(b, m) === 'ativo')) out.push('duplicado');
   return out;
 }
@@ -281,10 +287,10 @@ export function alertasDaMaquina(m: Maquina, ctx: Contexto): AlertaMaquina[] {
   const dela = ctx.anuncios.filter((a) => a.maquinaId === m.id);
   if (dela.some((a) => statusEfetivo(a, m) === 'pendente_remocao')) out.push('pendente_remocao');
   if (m.status === 'vendida') return out;
-  if (ativosDaMaquina(m, ctx) === 0 && m.dias >= DIAS_SEM_DIVULGACAO) out.push('sem_divulgacao');
+  if (ativosDaMaquina(m, ctx) === 0 && m.dias >= lim(ctx).diasSemDivulgacao) out.push('sem_divulgacao');
   if (m.preco == null) out.push('falta_preco');
   if (m.tipo === 'usado' && !m.ficha?.completa) out.push('falta_ficha');
-  if (m.status === 'reservada' && (m.reservadaDias ?? 0) > DIAS_RESERVA_LONGA) out.push('reservada_longa');
+  if (m.status === 'reservada' && (m.reservadaDias ?? 0) > lim(ctx).diasReservaLonga) out.push('reservada_longa');
   const c = cobertura(m, ctx);
   if (c.faltam.length && ativosDaMaquina(m, ctx) > 0) out.push('abaixo_meta');
   return out;
@@ -319,6 +325,7 @@ export interface Tarefa {
   detalhe: string;
   /** de quem é a tarefa (dono do anúncio; null = Marketing/responsável da configuração) */
   dono: string | null;
+  donoId?: string | null;
 }
 
 export const ROTULO_TAREFA: Record<TipoTarefa, string> = {
@@ -335,11 +342,11 @@ export function tarefasDoDia(ctx: Contexto): Tarefa[] {
     if (!m) continue;
     const al = alertasDoAnuncio(a, ctx);
     const onde = canal?.nome || a.canalId;
-    if (al.includes('pendente_remocao')) out.push({ id: `rem:${a.id}`, tipo: 'remover', urgencia: 1, maquinaId: m.id, anuncioId: a.id, canalId: a.canalId, titulo: `Remover de ${onde}`, detalhe: `${m.nome} foi vendida${m.pedido ? ` (${m.pedido})` : ''}`, dono: a.dono });
-    else if (al.includes('pausar_reserva')) out.push({ id: `pau:${a.id}`, tipo: 'pausar', urgencia: 2, maquinaId: m.id, anuncioId: a.id, canalId: a.canalId, titulo: `Pausar em ${onde}`, detalhe: `Reservada há ${m.reservadaDias} dias${m.pedido ? ` (${m.pedido})` : ''}`, dono: a.dono });
-    if (al.includes('renovar')) out.push({ id: `ren:${a.id}`, tipo: 'renovar', urgencia: 4, maquinaId: m.id, anuncioId: a.id, canalId: a.canalId, titulo: `Renovar em ${onde}`, detalhe: `${diasSemRenovar(a, ctx.hoje)} dias sem subir (prazo do canal: ${canal?.renovarDias} dias)`, dono: a.dono });
+    if (al.includes('pendente_remocao')) out.push({ id: `rem:${a.id}`, tipo: 'remover', urgencia: 1, maquinaId: m.id, anuncioId: a.id, canalId: a.canalId, titulo: `Remover de ${onde}`, detalhe: `${m.nome} foi vendida${m.pedido ? ` (${m.pedido})` : ''}`, dono: a.dono, donoId: a.donoId });
+    else if (al.includes('pausar_reserva')) out.push({ id: `pau:${a.id}`, tipo: 'pausar', urgencia: 2, maquinaId: m.id, anuncioId: a.id, canalId: a.canalId, titulo: `Pausar em ${onde}`, detalhe: `Reservada há ${m.reservadaDias} dias${m.pedido ? ` (${m.pedido})` : ''}`, dono: a.dono, donoId: a.donoId });
+    if (al.includes('renovar')) out.push({ id: `ren:${a.id}`, tipo: 'renovar', urgencia: 4, maquinaId: m.id, anuncioId: a.id, canalId: a.canalId, titulo: `Renovar em ${onde}`, detalhe: `${diasSemRenovar(a, ctx.hoje)} dias sem subir (prazo do canal: ${canal?.renovarDias} dias)`, dono: a.dono, donoId: a.donoId });
     if (al.includes('conta_saiu')) out.push({ id: `con:${a.id}`, tipo: 'trocar_conta', urgencia: 6, maquinaId: m.id, anuncioId: a.id, canalId: a.canalId, titulo: `Anúncio em conta de quem saiu (${onde})`, detalhe: `${a.conta}: tire do ar e anuncie numa conta da Nova`, dono: null });
-    if (al.includes('preco_diferente')) out.push({ id: `pre:${a.id}`, tipo: 'corrigir_preco', urgencia: 7, maquinaId: m.id, anuncioId: a.id, canalId: a.canalId, titulo: `Preço diferente em ${onde}`, detalhe: `Anúncio ${moeda(a.preco)} · máquina ${moeda(m.preco)}`, dono: a.dono });
+    if (al.includes('preco_diferente')) out.push({ id: `pre:${a.id}`, tipo: 'corrigir_preco', urgencia: 7, maquinaId: m.id, anuncioId: a.id, canalId: a.canalId, titulo: `Preço diferente em ${onde}`, detalhe: `Anúncio ${moeda(a.preco)} · máquina ${moeda(m.preco)}`, dono: a.dono, donoId: a.donoId });
   }
   for (const m of ctx.maquinas) {
     const al = alertasDaMaquina(m, ctx);
@@ -390,6 +397,62 @@ export function canalDoLink(url: string): string | null {
   if (/facebook\.com\/groups\//.test(u)) return 'fb-grupo';
   if (/wa\.me|whatsapp\.com/.test(u)) return 'wa-grupos';
   return null;
+}
+
+// ------------------------------------------------------------------ usado: ficha + fotos
+
+export interface Ficha { ano?: string; horimetro?: string; estado?: string; pneus?: string; opcionais?: string; observacoes?: string }
+/** Campos obrigatórios da ficha (opcionais e observações podem ficar vazios). */
+export const CAMPOS_FICHA: { id: keyof Ficha; rotulo: string; obrigatorio: boolean }[] = [
+  { id: 'ano', rotulo: 'Ano', obrigatorio: true },
+  { id: 'horimetro', rotulo: 'Horímetro (horas)', obrigatorio: true },
+  { id: 'estado', rotulo: 'Estado geral', obrigatorio: true },
+  { id: 'pneus', rotulo: 'Pneus / rodado', obrigatorio: true },
+  { id: 'opcionais', rotulo: 'Opcionais', obrigatorio: false },
+  { id: 'observacoes', rotulo: 'Observações', obrigatorio: false },
+];
+export const ESTADOS_USADO = ['Ótimo', 'Bom', 'Regular', 'Precisa de reforma'];
+
+/** O que falta para o usado poder anunciar (vazio = completa). */
+export function faltasDaFicha(ficha: Ficha | null | undefined, posicoesComFoto: number[]): string[] {
+  const out: string[] = [];
+  for (const c of CAMPOS_FICHA) if (c.obrigatorio && !String(ficha?.[c.id] ?? '').trim()) out.push(c.rotulo);
+  ROTEIRO_FOTOS_USADO.forEach((r, i) => { if (!posicoesComFoto.includes(i)) out.push(`Foto: ${r}`); });
+  return out;
+}
+
+// ------------------------------------------------------------------ saída do estoque = vendida
+
+/**
+ * A máquina sumiu do estoque: está vendida? Usado (unidade única) = na hora. Modelo novo = só depois de
+ * `esperaHoras` (pode chegar outra unidade ou o estoque ser recalculado), para não pedir remoção à toa.
+ */
+export function vendidaPelaSaida(unidade: Maquina['unidade'], saiuEm: string | null, agoraMs: number, esperaHoras = 24): boolean {
+  if (!saiuEm) return false;
+  if (unidade === 'unidade') return true;
+  const t = Date.parse(saiuEm);
+  return Number.isFinite(t) && agoraMs - t >= esperaHoras * 36e5;
+}
+
+// ------------------------------------------------------------------ carga por links: máquina pelo título
+
+const palavras = (s: string) => semAcento(s).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+
+/** Sugere a máquina pelo título do anúncio (OLX/ML): mais palavras do modelo dentro do título. null = não sei. */
+export function sugerirMaquina(titulo: string, maquinas: Pick<Maquina, 'id' | 'nome' | 'status'>[]): string | null {
+  const t = new Set(palavras(titulo));
+  if (!t.size) return null;
+  let melhor: { id: string; nota: number } | null = null;
+  for (const m of maquinas) {
+    if (m.status === 'vendida') continue;
+    const ws = palavras(m.nome);
+    if (!ws.length) continue;
+    const casadas = ws.filter((w) => t.has(w));
+    // número do modelo (ex.: 6075, 150) pesa mais: é o que diferencia
+    const nota = casadas.reduce((s, w) => s + (/\d/.test(w) ? 3 : 1), 0) / ws.reduce((s, w) => s + (/\d/.test(w) ? 3 : 1), 0);
+    if (nota >= 0.6 && (!melhor || nota > melhor.nota)) melhor = { id: m.id, nota };
+  }
+  return melhor?.id || null;
 }
 
 /** Link de WhatsApp da loja com o código do anúncio (o Tratorilson reconhece "A123" na Fase 3).

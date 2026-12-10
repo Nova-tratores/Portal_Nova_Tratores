@@ -136,6 +136,7 @@ export const TELAS: Tela[] = [
   ...t('Gestão de Vendas', 'gestao-vendas', 'vendas-modelo', [['Vendas por Modelo', '/vendas-modelo', ['modelo', 'vendas por modelo']]]), // aba da Gestão de Vendas (Fase 4)
   ...t('Comercial', 'pedidos-maquinas', 'pedidos-maquinas', [['Pedidos de Máquinas', '/propostas?aba=pedidos', ['pedido de venda', 'trator', 'faturar máquina', 'pvm']]]),
   ...t('Comercial', 'lead', 'lead', [['Captura de Leads', '/lead', ['lead']]]),
+  ...t('Comercial', 'anuncios', 'anuncios', [['Meus anúncios de máquinas', '/anuncios', ['anúncio', 'olx', 'mercado livre', 'marketplace']]]),
   // Marketing: as GUIAS da faixa do módulo (ABAS_MARKETING), na mesma ordem. Mudou a guia lá = muda aqui sozinho (30/11/2026).
   // As telas que não são a 1ª de uma guia (Leads, Consórcio, Roleta, Catálogo…) ficam só na busca.
   ...ABAS_MARKETING.map((a) => ({ nome: a.label, href: a.abre || PAGINAS_MARKETING.find((p) => p.key === a.telas[0])?.href || '/marketing', area: 'Marketing', sistema: 'marketing', modulo: 'marketing', sinonimos: a.label === 'Campanhas' ? ['campanhas de marketing'] : undefined })),

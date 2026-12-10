@@ -64,6 +64,7 @@ export const MODULOS_TELAS: { id: string; nome: string }[] = [
   { id: 'garantias', nome: 'Garantias' },
   { id: 'gestao-vendas', nome: 'Gestão de Vendas' },
   { id: 'lead', nome: 'Captura de Leads (celular)' },
+  { id: 'anuncios', nome: 'Anúncios das máquinas (vendedor, celular)' },
   { id: 'lousa', nome: 'Lousa Virtual' },
   { id: 'mapa', nome: 'Mapeamento Técnico' },
   { id: 'marketing', nome: 'Controle Marketing' },
@@ -133,7 +134,7 @@ const RAIZ: Record<string, string> = {
   'fotos-tecnicos': '/fotos-tecnicos', boletins: '/boletins', lousa: '/lousa', ppv: '/ppv', orcamentos: '/orcamentos',
   requisicoes: '/requisicoes', financeiro: '/financeiro', dre: '/dre-financeiro', propostas: '/propostas',
   feedbacks: '/feedbacks', clientes: '/clientes', 'supervisor-vendas': '/supervisor-vendas',
-  'vendas-modelo': '/vendas-modelo', 'pedidos-maquinas': '/pedidos-maquinas', lead: '/lead', 'consulta-estoque': '/visual-estoque', estoque: '/estoque', remessas: '/remessas',
+  'vendas-modelo': '/vendas-modelo', 'pedidos-maquinas': '/pedidos-maquinas', lead: '/lead', anuncios: '/anuncios', 'consulta-estoque': '/visual-estoque', estoque: '/estoque', remessas: '/remessas',
   pendencias: '/pendencias', atividades: '/atividades', 'dashboard-agro': '/dashboard-agro', tickets: '/tickets',
   tarefas: '/tarefas', 'war-room': '/war-room', planta: '/planta', 'gestao-vendas': '/gestao-vendas',
 };
@@ -144,6 +145,7 @@ const ALTERNATIVAS_RAIZ: Record<string, string[]> = {
   tarefas: ['tickets', 'cronograma'],
   pendencias: ['frota'],
   lead: ['marketing'],
+  anuncios: ['marketing', 'marketing:anuncios'],
   dre: ['financeiro'],
   'vendas-modelo': ['financeiro', 'dre:vendas-modelo'],
   // a aba Pedidos de Máquinas mora em /propostas: quem só tem esse módulo entra e vê só ela

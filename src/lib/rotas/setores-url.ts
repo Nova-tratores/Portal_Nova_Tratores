@@ -23,6 +23,7 @@ export const MAPA_SETORES: [string, string, boolean?][] = [
   ['/comercial/vendas-modelo', '/vendas-modelo'],
   ['/comercial/marketing', '/marketing'],
   ['/comercial/lead', '/lead'],
+  ['/comercial/anuncios', '/anuncios'],
   ['/comercial/agro', '/dashboard-agro'],
   // ── Pós-Vendas
   ['/pos-vendas/os', '/pos'],

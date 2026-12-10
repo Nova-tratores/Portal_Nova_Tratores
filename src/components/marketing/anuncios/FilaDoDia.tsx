@@ -2,13 +2,13 @@
 // Opção 2 · Fila de tarefas do dia: o que fazer hoje, do mais urgente ao menos, com o botão da ação em cada linha.
 import { useState } from 'react';
 import { ROTULO_TAREFA, type Contexto, type Tarefa, type TipoTarefa } from '@/lib/marketing/anuncios/regras';
-import { Foto, Selo, type Acoes } from './kit';
+import { Foto, Selo, podeMexer, type Acoes } from './kit';
 
 const ORDEM: TipoTarefa[] = ['remover', 'pausar', 'anunciar', 'renovar', 'completar_ficha', 'definir_preco', 'trocar_conta', 'corrigir_preco', 'completar_meta'];
 const EXPLICA: Record<TipoTarefa, string> = {
   remover: 'Máquina vendida: tire o anúncio do ar e confirme aqui.',
-  pausar: 'Reservada há mais de 7 dias: pause até o negócio fechar.',
-  anunciar: 'No estoque há 3 dias ou mais sem nenhum anúncio.',
+  pausar: 'Reservada há muito tempo: pause até o negócio fechar.',
+  anunciar: 'No estoque há dias sem nenhum anúncio.',
   renovar: 'Passou do prazo do canal sem subir o anúncio.',
   completar_ficha: 'Usado só anuncia com a ficha e as fotos do roteiro.',
   definir_preco: 'Sem preço anunciado (quem tem a permissão define).',
@@ -20,6 +20,8 @@ const EXPLICA: Record<TipoTarefa, string> = {
 function BotaoDaTarefa({ t, ctx, acoes }: { t: Tarefa; ctx: Contexto; acoes: Acoes }) {
   const [preco, setPreco] = useState('');
   const m = ctx.maquinas.find((x) => x.id === t.maquinaId);
+  const a = t.anuncioId ? ctx.anuncios.find((x) => x.id === t.anuncioId) : undefined;
+  if (a && !podeMexer(a, acoes)) return <span className="anu-sub">Tarefa de {a.dono}</span>;
   switch (t.tipo) {
     case 'remover': return <button type="button" className="anu-btn prim" onClick={() => acoes.remover(t.anuncioId!)}>Já removi</button>;
     case 'pausar': return <button type="button" className="anu-btn" onClick={() => acoes.pausar(t.anuncioId!)}>Pausei</button>;
@@ -27,13 +29,13 @@ function BotaoDaTarefa({ t, ctx, acoes }: { t: Tarefa; ctx: Contexto; acoes: Aco
     case 'anunciar': case 'completar_meta': return <button type="button" className="anu-btn prim" onClick={() => acoes.registrar(t.maquinaId)}>Registrar anúncio</button>;
     case 'trocar_conta': return <button type="button" className="anu-btn" onClick={() => acoes.remover(t.anuncioId!)}>Já tirei do ar</button>;
     case 'corrigir_preco': return <button type="button" className="anu-btn" onClick={() => acoes.corrigirPreco(t.anuncioId!)}>Corrigi no anúncio</button>;
-    case 'definir_preco': return (
+    case 'definir_preco': if (!acoes.poderes.preco) return <span className="anu-sub">Quem tem &quot;Definir preço&quot;</span>; return (
       <span className="anu-acoes">
         <input className="anu-select" inputMode="numeric" style={{ width: '8.5rem' }} value={preco} onChange={(e) => setPreco(e.target.value.replace(/[^\d]/g, ''))} placeholder={m?.valorOmie ? String(m.valorOmie) : 'R$'} aria-label={`Preço de ${m?.nome}`} />
         <button type="button" className="anu-btn" disabled={!preco} onClick={() => acoes.definirPreco(t.maquinaId, Number(preco))}>Salvar</button>
       </span>
     );
-    case 'completar_ficha': return <button type="button" className="anu-btn" onClick={() => acoes.abrirMaquina(t.maquinaId)}>Ver ficha</button>;
+    case 'completar_ficha': return <button type="button" className="anu-btn" onClick={() => acoes.abrirFicha(t.maquinaId)}>Preencher ficha</button>;
   }
 }
 

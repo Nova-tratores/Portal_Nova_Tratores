@@ -139,6 +139,8 @@ const navItems: NavItem[] = [
   // Site (10/11/2026): pedidos do site, catálogo, promoções, acessos e redes sociais. Cor própria amarela (José, 12/11).
   // Tela mobile do estande: quem só captura lead não precisa do módulo inteiro.
   { id: 'lead', name: 'Captura de Leads', href: '/lead', icon: <UserPlus size={18} />, tag: 'FEIRA', gradient: '', group: 'comercial' },
+  // Anúncios das máquinas (10/12/2026): o vendedor vê as tarefas dele (remover, renovar, registrar) sem o Marketing inteiro.
+  { id: 'anuncios', name: 'Meus anúncios', href: '/anuncios', icon: <Megaphone size={18} />, tag: 'CELULAR', gradient: '', group: 'comercial' },
 
   // Estoque (vermelho)
   { id: 'consulta-estoque', name: 'Visual Estoque', href: '/visual-estoque', icon: <BarChart3 size={18} />, tag: 'VISUAL', gradient: '', group: 'estoque' },

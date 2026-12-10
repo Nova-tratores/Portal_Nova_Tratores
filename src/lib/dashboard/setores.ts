@@ -62,6 +62,7 @@ export const MODULOS: ModuloDash[] = [
   // máquina parada no pátio é estoque do Comercial (a tela ainda mora no Visual Estoque — Fase 4)
   { id: 'patio-maquinas', nome: 'Pátio', nomeAntigo: 'Pátio de Máquinas', frase: 'Máquinas no pátio e no showroom', href: '/visual-estoque/patio', icon: Warehouse, setor: 'comercial', modulo: 'consulta-estoque', acao: 'patio' },
   { id: 'marketing', nome: 'Controle Marketing', nomeAntigo: 'Marketing & Eventos', frase: 'Site, redes sociais, campanhas e eventos: investimento, leads e retorno', href: '/marketing', icon: Megaphone, setor: 'comercial', modulo: 'marketing' },
+  { id: 'anuncios', nome: 'Meus anúncios', nomeAntigo: 'Anúncios das máquinas', frase: 'Remover, renovar e registrar anúncios das máquinas, pelo celular', href: '/anuncios', icon: Megaphone, setor: 'comercial', modulo: 'anuncios' },
   { id: 'lead', nome: 'Captura de Leads', nomeAntigo: 'Anotar Lead', frase: 'Anotar o contato no estande, pelo celular', href: '/lead', icon: UserPlus, setor: 'comercial', modulo: 'lead' },
   // prospecção por CAR = Comercial (antes em Adicionais › Painéis)
   { id: 'dashboard-agro', nome: 'Dashboard Agro', frase: 'Prospecção no campo: imóveis rurais (CAR) e culturas', href: '/dashboard-agro', icon: Wheat, setor: 'comercial', modulo: 'dashboard-agro' },

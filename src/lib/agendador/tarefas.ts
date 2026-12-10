@@ -538,6 +538,13 @@ export const TAREFAS: Record<string, Tarefa> = {
     return { resumo: `${total} links trocados${onde ? ` (${onde})` : ''}${erros ? ` · erros: ${erros}` : ''} · ${diag}` };
   },
 
+  // Anúncios das máquinas (Marketing): máquina vendida → sino do dono do anúncio; parado 1 dia → pessoas da configuração.
+  'marketing-anuncios-vendidas': async () => {
+    if (desligada('MKT_ANUNCIOS')) return { pular: 'desligado (MKT_ANUNCIOS=off)' };
+    const { roboVendidas } = await import('@/lib/marketing/anuncios/acoes-server');
+    return { resumo: await roboVendidas() };
+  },
+
   'remessas-avisos-prazo': async () => {
     if (desligada('REMESSAS_AVISOS')) return { pular: 'desligado (REMESSAS_AVISOS=off)' };
     const { avisarPrazos } = await import('@/lib/remessas/server');

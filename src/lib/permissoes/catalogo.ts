@@ -36,7 +36,7 @@ const GRUPO_POR_MODULO: Record<string, string> = {
   financeiro: 'Financeiro', dre: 'Financeiro',
   // Comercial
   propostas: 'Comercial', feedbacks: 'Comercial', clientes: 'Comercial', 'supervisor-vendas': 'Comercial', 'crm-vendas': 'Comercial',
-  'gestao-vendas': 'Comercial', marketing: 'Comercial', lead: 'Comercial', 'inteligencia-vendas': 'Comercial',
+  'gestao-vendas': 'Comercial', marketing: 'Comercial', lead: 'Comercial', anuncios: 'Comercial', 'inteligencia-vendas': 'Comercial',
   // Mesma tela de /dre-financeiro/vendas-modelo, liberável sem o DRE.
   'vendas-modelo': 'Comercial',
   // Pedidos de Máquinas (/pedidos-maquinas): o "PPV" do Comercial (13/11/2026).
@@ -371,6 +371,8 @@ export const ACOES_POR_MODULO: Record<string, AcaoPermissao[]> = {
     { id: 'conteudo:editar', label: 'Conteúdo do site — editar telefones, horário, textos e aviso' },
     { id: 'conteudo:publicar', label: 'Conteúdo do site — publicar o site' },
     { id: 'conteudo:aprovar', label: 'Conteúdo das redes — aprovar post de preço/condição antes de sair' },
+    { id: 'anuncios:preco', label: 'Anúncios — definir o preço anunciado da máquina (explícita: o módulo inteiro não dá)' },
+    { id: 'anuncios:config', label: 'Anúncios — configurar canais, meta e pessoas avisadas' },
     { id: 'campanhas:editar', label: 'Campanhas — dar baixa no prêmio, escolher a foto vencedora e mudar os prêmios da roleta' },
     // Eventos
     { id: 'acoes:criar', label: 'Ações — criar' },
