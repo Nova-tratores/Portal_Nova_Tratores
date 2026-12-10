@@ -332,26 +332,37 @@ export function dataFaturamento(data: string | null, mes: number, ano: number): 
   return `${ref}-01`
 }
 
-/** PPV → valor FATURADO do pedido de venda (vendas_itens, conta NOVA). Só os que já têm nota. */
+/** PPV → valor FATURADO do pedido de venda (vendas_itens). Só os que já têm nota.
+ *  O pedido é lido na conta do Omie que faturou (pedidos.omie_empresa: Castro Peças ou Nova).
+ *  Antes lia sempre a NOVA: quando o PPV era faturado pela Castro, o número batia com um pedido
+ *  antigo da Nova e entrava o valor errado (batimento nov/26: OS 5403 e 5456). */
 async function pecasFaturadasPorPPV(ppvs: string[]): Promise<{ valor: Map<string, number>; desconto: Map<string, number> }> {
   const out = new Map<string, number>(), desc = new Map<string, number>()
   const lista = [...new Set(ppvs)]
-  const pedidoDe = new Map<string, string>()
+  const pedidoDe = new Map<string, { n: string; conta: 'NOVA' | 'CASTRO' }>()
   for (let i = 0; i < lista.length; i += 200) {
-    const { data } = await sb.from('pedidos').select('id_pedido, pedido_omie').in('id_pedido', lista.slice(i, i + 200))
-    for (const p of (data || []) as Rec[]) { const n = semZeros(p.pedido_omie); if (n) pedidoDe.set(String(p.id_pedido), n) }
+    const { data } = await sb.from('pedidos').select('id_pedido, pedido_omie, omie_empresa').in('id_pedido', lista.slice(i, i + 200))
+    for (const p of (data || []) as Rec[]) {
+      const n = semZeros(p.pedido_omie)
+      if (n) pedidoDe.set(String(p.id_pedido), { n, conta: /castro/i.test(String(p.omie_empresa || '')) ? 'CASTRO' : 'NOVA' })
+    }
   }
-  const nums = [...new Set(pedidoDe.values())]
   const porPedido = new Map<string, number>(), descPedido = new Map<string, number>()
-  for (let i = 0; i < nums.length; i += 200) {
-    const fatia = nums.slice(i, i + 200)
-    const ler = (cols: string) => paginar((x, y) => sb.from('vendas_itens').select(cols).eq('conta_omie', 'NOVA').eq('familia', 'Peças').in('numero_pedido', fatia).range(x, y))
-    let l: Rec[]
-    try { l = await ler(semDescVendas ? 'numero_pedido, valor_total' : 'numero_pedido, valor_total, valor_desconto') }
-    catch (e) { if (semDescVendas || !/valor_desconto/.test((e as Error).message)) throw e; semDescVendas = true; l = await ler('numero_pedido, valor_total') }
-    for (const it of l) { const n = semZeros(it.numero_pedido); porPedido.set(n, (porPedido.get(n) || 0) + num(it.valor_total)); descPedido.set(n, (descPedido.get(n) || 0) + num(it.valor_desconto)) }
+  for (const conta of ['NOVA', 'CASTRO'] as const) {
+    const nums = [...new Set([...pedidoDe.values()].filter((p) => p.conta === conta).map((p) => p.n))]
+    for (let i = 0; i < nums.length; i += 200) {
+      const fatia = nums.slice(i, i + 200)
+      const ler = (cols: string) => paginar((x, y) => sb.from('vendas_itens').select(cols).eq('conta_omie', conta).eq('familia', 'Peças').in('numero_pedido', fatia).range(x, y))
+      let l: Rec[]
+      try { l = await ler(semDescVendas ? 'numero_pedido, valor_total' : 'numero_pedido, valor_total, valor_desconto') }
+      catch (e) { if (semDescVendas || !/valor_desconto/.test((e as Error).message)) throw e; semDescVendas = true; l = await ler('numero_pedido, valor_total') }
+      for (const it of l) { const k = `${conta}|${semZeros(it.numero_pedido)}`; porPedido.set(k, (porPedido.get(k) || 0) + num(it.valor_total)); descPedido.set(k, (descPedido.get(k) || 0) + num(it.valor_desconto)) }
+    }
   }
-  for (const [ppv, n] of pedidoDe) if (porPedido.has(n)) { out.set(ppv, Math.round(porPedido.get(n)! * 100) / 100); desc.set(ppv, Math.round((descPedido.get(n) || 0) * 100) / 100) }
+  for (const [ppv, p] of pedidoDe) {
+    const k = `${p.conta}|${p.n}`
+    if (porPedido.has(k)) { out.set(ppv, Math.round(porPedido.get(k)! * 100) / 100); desc.set(ppv, Math.round((descPedido.get(k) || 0) * 100) / 100) }
+  }
   return { valor: out, desconto: desc }
 }
 
