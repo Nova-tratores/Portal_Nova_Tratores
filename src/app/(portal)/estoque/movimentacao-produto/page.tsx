@@ -17,7 +17,7 @@ interface ProdutoSugestao { codigoProduto: number; codigo: string; descricao: st
 interface Movimento {
   data: string | null; codOrigem: string; origem: string | null;
   clienteFornecedor: string | null; numDoc: string | null; idDoc: number | null; operacao: string | null;
-  qtdeEntrada: number | null; entradaCMC: number | null; qtdeSaida: number | null;
+  qtdeEntrada: number | null; entradaCMC: number | null; entradaCMCCalculado?: boolean; qtdeSaida: number | null;
   valorVendaUnit: number | null; valorVendaTotal: number | null;
   cancelado: boolean; devolucao: boolean;
   qtdeAnterior: number | null; qtdeAtual: number | null;
@@ -704,7 +704,10 @@ export default function MovimentacaoProdutoPage() {
                             <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600, color: m.cancelado ? '#94a3b8' : '#16a34a', ...riscado }}>{m.qtdeEntrada ? '+' + fmtNum(Math.abs(m.qtdeEntrada)) : ''}</td>
                             <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600, color: m.cancelado ? '#94a3b8' : '#dc2626', ...riscado }}>{m.qtdeSaida ? '-' + fmtNum(Math.abs(m.qtdeSaida)) : ''}</td>
                             <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, ...riscado }}>{m.cancelado ? '' : fmtNum(m.qtdeAtual)}</td>
-                            <td style={{ ...tdStyle, textAlign: 'right', fontSize: '.76rem', ...riscado }}>{m.entradaCMC ? fmtBRL(m.entradaCMC) : ''}</td>
+                            <td style={{ ...tdStyle, textAlign: 'right', fontSize: '.76rem', ...riscado }}
+                              title={m.entradaCMCCalculado ? 'Calculado pela mudança do custo médio (esta linha veio sem o valor da Omie)' : undefined}>
+                              {m.entradaCMC ? `${m.entradaCMCCalculado ? '≈ ' : ''}${fmtBRL(m.entradaCMC)}` : ''}
+                            </td>
                             <CelulaCmcDepois m={m} riscado={riscado} />
                             <td style={{ ...tdStyle, textAlign: 'right', fontSize: '.76rem', ...riscado }}>{m.valorVendaUnit ? fmtBRL(m.valorVendaUnit) : ''}</td>
                             <td style={{ ...tdStyle, textAlign: 'right', fontSize: '.76rem', fontWeight: 600, ...riscado }}>{m.valorVendaTotal ? fmtBRL(m.valorVendaTotal) : ''}</td>

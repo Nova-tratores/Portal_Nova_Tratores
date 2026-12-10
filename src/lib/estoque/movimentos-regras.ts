@@ -41,6 +41,24 @@ export function classificarBucket(cod: string, des: string): string {
   return 'outro';
 }
 
+/**
+ * Custo unitário de uma ENTRADA tirado da mudança do custo médio, para as linhas que não
+ * trouxeram o valor (a sincronização antiga, produto a produto, não guardava):
+ * (saldo depois × CMC depois − saldo antes × CMC antes) ÷ quantidade que entrou.
+ * Só com saldo anterior ≥ 0 (com estoque negativo a Omie não faz a média assim).
+ */
+export function custoEntradaPeloCmc(r: {
+  qtde_entrada?: unknown; qtde_anterior?: unknown; qtde_atual?: unknown; cmc_anterior?: unknown; cmc_atual?: unknown;
+}): number | null {
+  const q = num(r.qtde_entrada);
+  const antes = num(r.qtde_anterior);
+  const depois = num(r.qtde_atual);
+  const cmcDepois = num(r.cmc_atual);
+  if (q <= 0 || antes < 0 || depois <= 0 || cmcDepois <= 0) return null;
+  const v = (depois * cmcDepois - antes * Math.max(0, num(r.cmc_anterior))) / q;
+  return v > 0 ? Math.round(v * 100) / 100 : null;
+}
+
 /** Linha do banco → o formato que obterMovimentosProduto (Omie ao vivo) devolve. */
 export function movimentoDaLinha(r: Partial<LinhaListar> & { data: string }) {
   const pos = (v: unknown) => { const n = num(v); return n > 0 ? n : null; };
@@ -57,7 +75,9 @@ export function movimentoDaLinha(r: Partial<LinhaListar> & { data: string }) {
     idAjuste: num(r.id_ajuste),
     operacao: r.operacao || null,
     qtdeEntrada: num(r.qtde_entrada),
-    entradaCMC: r.entrada_cmc ?? null,
+    entradaCMC: r.entrada_cmc ?? (r.cancelado ? null : custoEntradaPeloCmc(r)),
+    // true = o custo da entrada foi calculado pela mudança do CMC (a Omie não mandou o valor)
+    entradaCMCCalculado: r.entrada_cmc == null && !r.cancelado && custoEntradaPeloCmc(r) != null,
     qtdeSaida: num(r.qtde_saida),
     cmcAnterior: pos(r.cmc_anterior),
     qtdeAnterior: num(r.qtde_anterior),

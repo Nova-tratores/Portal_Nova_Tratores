@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   mesesDaJanela, chaveMovimento, linhaDoListar, travaJanela, ordenarLinhas, movimentoDaLinha,
-  grupoDaFamilia, ehRespostaSemMovimento, isoParaBR, hojeBR, somarDiasISO,
+  grupoDaFamilia, ehRespostaSemMovimento, custoEntradaPeloCmc, isoParaBR, hojeBR, somarDiasISO,
 } from '../movimentos-regras';
 
 // Linha no formato que o ListarMovimentoEstoque devolveu na CASTRO (04/12/2026).
@@ -111,5 +111,25 @@ describe('miúdos', () => {
     expect(hojeBR(new Date('2026-12-05T01:00:00Z'))).toBe('2026-12-04');
     expect(ehRespostaSemMovimento('Não existem registros para a página [1]')).toBe(true);
     expect(ehRespostaSemMovimento('Bloqueado por consumo indevido')).toBe(false);
+  });
+});
+
+describe('custoEntradaPeloCmc', () => {
+  it('compra sem valor: tira o custo da mudança do CMC (caso RP-008021539N01, NOVA)', () => {
+    expect(custoEntradaPeloCmc({ qtde_entrada: 2, qtde_anterior: 0, qtde_atual: 2, cmc_anterior: 0, cmc_atual: 696.675 })).toBe(696.68);
+    expect(custoEntradaPeloCmc({ qtde_entrada: 1, qtde_anterior: 1, qtde_atual: 2, cmc_anterior: 734.488741, cmc_atual: 447.054371 })).toBe(159.62);
+  });
+  it('CT-e (sem quantidade), saldo anterior negativo e venda não têm custo de entrada', () => {
+    expect(custoEntradaPeloCmc({ qtde_entrada: 0, qtde_anterior: 2, qtde_atual: 2, cmc_anterior: 696.675, cmc_atual: 734.49 })).toBeNull();
+    expect(custoEntradaPeloCmc({ qtde_entrada: 3, qtde_anterior: -1, qtde_atual: 2, cmc_anterior: 10, cmc_atual: 12 })).toBeNull();
+    expect(custoEntradaPeloCmc({ qtde_entrada: 0, qtde_anterior: 2, qtde_atual: 1, cmc_anterior: 5, cmc_atual: 5 })).toBeNull();
+  });
+  it('o valor que veio da Omie vence o calculado', () => {
+    const m = movimentoDaLinha({ data: '2026-12-07', qtde_entrada: 2, qtde_anterior: 0, qtde_atual: 2, cmc_anterior: 0, cmc_atual: 300, entrada_cmc: 273.15 });
+    expect(m.entradaCMC).toBe(273.15);
+    expect(m.entradaCMCCalculado).toBe(false);
+    const c = movimentoDaLinha({ data: '2025-09-18', qtde_entrada: 2, qtde_anterior: 0, qtde_atual: 2, cmc_anterior: 0, cmc_atual: 696.675 });
+    expect(c.entradaCMC).toBe(696.68);
+    expect(c.entradaCMCCalculado).toBe(true);
   });
 });

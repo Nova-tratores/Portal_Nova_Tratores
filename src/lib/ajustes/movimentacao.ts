@@ -80,6 +80,8 @@ export interface MovimentoProduto {
   operacao: string | null;        // numPedido ("Operação nº ...")
   qtdeEntrada: number | null;
   entradaCMC: number | null;
+  /** true = custo da entrada calculado pela mudança do CMC (a linha não trouxe o valor). */
+  entradaCMCCalculado?: boolean;
   qtdeSaida: number | null;
   valorVendaUnit: number | null;  // preço unitário do pedido de venda (só vendas)
   valorVendaTotal: number | null; // total vendido no movimento (só vendas)
@@ -393,6 +395,7 @@ export async function obterMovimentacaoProduto(
       operacao: fixUtf8(m.numPedido || null),
       qtdeEntrada: m.qtdeEntrada ?? null,
       entradaCMC: m.entradaCMC ?? null,
+      entradaCMCCalculado: !!m.entradaCMCCalculado,
       qtdeSaida: m.qtdeSaida ?? null,
       valorVendaUnit: venda ? venda.vu : null,
       valorVendaTotal: venda ? (venda.vt || (venda.vu ? venda.vu * qtdeMov : 0)) || null : null,
