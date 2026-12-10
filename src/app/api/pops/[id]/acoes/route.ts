@@ -25,6 +25,11 @@ import {
 } from '@/lib/pops/regras'
 import { hojeSP } from '@/lib/trabalho/cronograma-server'
 
+// Demanda de POP (fila de redação): enviou/publicou → fecha o ticket e começa o próximo da fila.
+function andarDemandas() {
+  void import('@/lib/pops/demandas-server').then((m) => m.sincronizarDemandas()).catch((e) => console.error('[pops-demandas]', e))
+}
+
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
@@ -98,6 +103,7 @@ async function tratar(req: NextRequest, { params }: { params: Promise<{ id: stri
         await rpc<string>('pops_submeter', { p_versao: v.id, p_autor: auth.userId, p_aprovador: auth.userId, p_changelog: nota })
       }
       await rpc('pops_decidir_revisao', { p_versao: v.id, p_aprovador: auth.userId, p_aprovar: true, p_parecer: nota })
+      andarDemandas()
       return NextResponse.json({ ok: true, numero: v.numero })
     }
 
@@ -164,6 +170,7 @@ async function tratar(req: NextRequest, { params }: { params: Promise<{ id: stri
         await notificarTicket(t.ticket, [aprovador], auth.userId,
           `Aprovar ${pop.codigo} v${v.numero}: ${pop.titulo}`, changelog.slice(0, 160))
       }
+      andarDemandas()
       return NextResponse.json({ ticket_id: ticketId })
     }
 

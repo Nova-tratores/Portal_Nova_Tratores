@@ -32,6 +32,7 @@ export default function PopsNav() {
     { href: '/pops', label: 'Mapa', ativa: noMapa },
     { href: '/pops/minhas', label: 'Minha fila', ativa: path.startsWith('/pops/minhas') || path.startsWith('/pops/aprovar'), n: pendentes },
     ...(cuida || admin ? [{ href: '/pops/fora', label: 'Fora do POP', ativa: path.startsWith('/pops/fora') }] : []),
+    ...(cuida || admin ? [{ href: '/pops/demandas', label: 'Demandas', ativa: path.startsWith('/pops/demandas') }] : []),
     { href: '/pops/roteiros', label: 'Roteiros na OS', ativa: path.startsWith('/pops/roteiros') },
     ...(cuida || admin ? [{ href: '/pops/painel', label: 'Painel', ativa: path.startsWith('/pops/painel') || path.startsWith('/pops/areas') }] : []),
   ]

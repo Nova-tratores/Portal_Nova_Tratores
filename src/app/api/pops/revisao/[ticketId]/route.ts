@@ -53,6 +53,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tic
         ? `${pop?.codigo} v${r.numero} publicado`
         : `${pop?.codigo} v${r.numero} voltou para ajustes`,
       parecer || pop?.titulo || '', 'ticket_concluido')
+    // Demanda de POP: devolvido volta com 1 dia novo; publicado conta como feito.
+    void import('@/lib/pops/demandas-server').then((m) => m.sincronizarDemandas()).catch((e) => console.error('[pops-demandas]', e))
     return NextResponse.json({ ok: true, ...r })
   } catch (e) {
     return erroBanco(e)

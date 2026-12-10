@@ -847,6 +847,15 @@ export const TAREFAS: Record<string, Tarefa> = {
     return { resumo: resumoGatilhos(r) + rot };
   },
 
+  'pops-demandas': async () => {
+    if (desligada('POPS_DEMANDAS')) return { pular: 'desligado (POPS_DEMANDAS=off)' };
+    const { sincronizarDemandas, resumoSync } = await import('@/lib/pops/demandas-server');
+    const r = await sincronizarDemandas();
+    if (r.pulado) return { pular: r.pulado };
+    if (r.erros.length && !r.iniciadas && !r.entregues) throw new Error(r.erros.slice(0, 5).join(' | '));
+    return { resumo: resumoSync(r) };
+  },
+
   'frota-pendencias-sync': async () => {
     if (desligada('FROTA_PENDENCIAS_SYNC')) return { pular: 'desligado (FROTA_PENDENCIAS_SYNC=off)' };
     const { sincronizarPendencias, higieneResponsaveis } = await import('@/lib/frota/pendencias-sync');
