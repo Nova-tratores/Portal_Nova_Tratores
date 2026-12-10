@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp, Copy, ImageOff, Lightbulb, MessageCircle, X } f
 import {
   ROTEIRO_FOTOS_USADO, ROTULO_ALERTA, ROTULO_STATUS, ROTULO_STATUS_MAQUINA, ROTULO_TIPO, alertasDaMaquina, alertasDoAnuncio, canalDoLink,
   cobertura, diasSemRenovar, duplicadoDe, linkWhatsApp, moeda, podeAnunciar, statusEfetivo,
-  type AlertaAnuncio, type AlertaMaquina, type Anuncio, type Contexto, type Maquina, type StatusAnuncio,
+  type AlertaAnuncio, type AlertaMaquina, type Anuncio, type Canal, type Contexto, type Maquina, type StatusAnuncio,
 } from '@/lib/marketing/anuncios/regras';
 
 export interface Acoes {
@@ -183,8 +183,8 @@ export function JanelaMaquina({ m, ctx, acoes, aoFechar }: { m: Maquina; ctx: Co
 }
 
 /** Registro rápido: máquina + vários canais + links colados de uma vez. Duplicado pede motivo. */
-export function JanelaRegistrar({ ctx, maquinaId, aoFechar, aoSalvar }: {
-  ctx: Contexto; maquinaId?: string; aoFechar: () => void;
+export function JanelaRegistrar({ ctx, maquinaId, aoFechar, aoSalvar, aoNovoCanal }: {
+  ctx: Contexto; maquinaId?: string; aoFechar: () => void; aoNovoCanal: (c: Canal) => void;
   aoSalvar: (novos: { maquinaId: string; canalId: string; link: string; conta: string; motivo?: string }[]) => void;
 }) {
   const podem = ctx.maquinas.filter((m) => podeAnunciar(m).ok);
@@ -193,6 +193,16 @@ export function JanelaRegistrar({ ctx, maquinaId, aoFechar, aoSalvar }: {
   const [links, setLinks] = useState('');
   const [conta, setConta] = useState('Conta da Nova');
   const [motivo, setMotivo] = useState('');
+  const [novoNome, setNovoNome] = useState('');
+  const [novoTipo, setNovoTipo] = useState<Canal['tipo']>('grupo');
+  const incluirCanal = () => {
+    const nome = novoNome.trim();
+    if (nome.length < 3) return;
+    if (ctx.canais.some((c) => c.nome.toLowerCase() === nome.toLowerCase())) { setNovoNome(''); return; }
+    const id = `novo-${Date.now().toString(36)}`;
+    aoNovoCanal({ id, nome, tipo: novoTipo, renovarDias: novoTipo === 'pago' ? 30 : 7, confereLink: false });
+    setCanais((v) => [...v, id]); setNovoNome('');
+  };
   const manuais = ctx.canais.filter((c) => !c.automatico);
   // links colados: cada um vira um anúncio no canal reconhecido pelo endereço (grupo do FB cai no 1º grupo marcado)
   const colados = links.split(/\s+/).map((l) => l.trim()).filter((l) => /^https?:\/\//.test(l)).map((l) => {
@@ -221,6 +231,14 @@ export function JanelaRegistrar({ ctx, maquinaId, aoFechar, aoSalvar }: {
               {c.nome}
             </label>
           ))}
+        </div>
+        <div className="anu-novo-canal">
+          <input value={novoNome} onChange={(e) => setNovoNome(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); incluirCanal(); } }}
+            placeholder="Novo grupo ou canal (ex.: Grupo FB · Máquinas Agrícolas Avaré)" aria-label="Nome do novo grupo ou canal" />
+          <select value={novoTipo} onChange={(e) => setNovoTipo(e.target.value as Canal['tipo'])} aria-label="Tipo do canal">
+            <option value="grupo">Grupo</option><option value="gratuito">Gratuito</option><option value="pago">Pago / destaque</option>
+          </select>
+          <button type="button" className="anu-btn" onClick={incluirCanal} disabled={novoNome.trim().length < 3}>+ Incluir</button>
         </div>
       </fieldset>
       <label className="anu-campo">Links dos anúncios (cole vários, um por linha)

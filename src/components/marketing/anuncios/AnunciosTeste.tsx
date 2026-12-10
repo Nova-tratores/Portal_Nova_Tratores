@@ -6,7 +6,7 @@ import { Plus, RefreshCw } from 'lucide-react';
 import { fetchAuth } from '@/lib/auth/client';
 import {
   CANAIS_PADRAO, DIAS_SEM_DIVULGACAO, META_PADRAO, alertasDaMaquina, alertasDoAnuncio, kpis, tarefasDoDia,
-  type Anuncio, type Contexto, type Maquina, type TipoMaquina,
+  type Anuncio, type Canal, type Contexto, type Maquina, type TipoMaquina,
 } from '@/lib/marketing/anuncios/regras';
 import { gerarExemplos } from '@/lib/marketing/anuncios/exemplos';
 import CartoesMaquinas from './CartoesMaquinas';
@@ -56,7 +56,8 @@ export default function AnunciosTeste() {
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2600); return () => clearTimeout(t); }, [toast]);
 
-  const ctx: Contexto = useMemo(() => ({ maquinas, anuncios, canais: CANAIS_PADRAO, meta: META_PADRAO, hoje }), [maquinas, anuncios, hoje]);
+  const [canais, setCanais] = useState<Canal[]>(CANAIS_PADRAO);
+  const ctx: Contexto = useMemo(() => ({ maquinas, anuncios, canais, meta: META_PADRAO, hoje }), [maquinas, anuncios, canais, hoje]);
   const numeros = useMemo(() => kpis(ctx), [ctx]);
 
   const mudarAnuncio = (id: string, p: Partial<Anuncio>, msg: string) => { setAnuncios((l) => l.map((a) => (a.id === id ? { ...a, ...p } : a))); setToast(msg); };
@@ -163,7 +164,7 @@ export default function AnunciosTeste() {
 
       {maquinaAberta && <JanelaMaquina key={maquinaAberta.id} m={maquinaAberta} ctx={ctx} acoes={acoes} aoFechar={() => setAberta(null)} />}
       {registrar && (
-        <JanelaRegistrar ctx={ctx} maquinaId={registrar.maquinaId} aoFechar={() => setRegistrar(null)} aoSalvar={(novos) => {
+        <JanelaRegistrar ctx={ctx} maquinaId={registrar.maquinaId} aoFechar={() => setRegistrar(null)} aoNovoCanal={(c) => { setCanais((l) => [...l.filter((x) => !x.automatico), c, ...l.filter((x) => x.automatico)]); setToast(`Canal "${c.nome}" incluído (só nesta tela)`); }} aoSalvar={(novos) => {
           setAnuncios((l) => [...l, ...novos.map((n, i) => {
             const num = 900 + l.length + i;
             return { id: `novo-${num}`, codigo: `A${num}`, maquinaId: n.maquinaId, canalId: n.canalId, link: n.link, conta: n.conta, dono: 'Você (teste)', donoAtivo: true,

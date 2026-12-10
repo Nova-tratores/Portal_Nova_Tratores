@@ -108,6 +108,9 @@
 .anu-campo textarea, .anu-campo input, .anu-campo select { min-height: 2.75rem; padding: var(--sp-2) var(--sp-3); border: 0.0625rem solid var(--c-border-strong);
   border-radius: var(--radius-md); background: var(--c-surface); color: var(--c-text); font: inherit; font-size: var(--fs-md); }
 .anu-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--sp-2); }
+.anu-novo-canal { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.anu-novo-canal input { flex: 1 1 14rem; min-width: 0; }
+.anu-novo-canal select, .anu-novo-canal input { min-height: 2.75rem; padding: var(--sp-2) var(--sp-3); border: 0.0625rem solid var(--c-border-strong); border-radius: var(--radius-md); background: var(--c-surface); color: var(--c-text); font-size: var(--fs-sm); }
 .anu-check { display: flex; gap: var(--sp-2); align-items: center; min-height: 2.75rem; padding: var(--sp-2) var(--sp-3); border: 0.0625rem solid var(--c-border);
   border-radius: var(--radius-md); cursor: pointer; }
 .anu-aviso { padding: var(--sp-3); border-radius: var(--radius-md); background: var(--c-warning-bg); color: var(--c-warning-fg); }
