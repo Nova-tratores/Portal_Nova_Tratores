@@ -171,6 +171,7 @@ async function resolverFornecedoresPorNF(conta: Conta, nfs: string[]): Promise<R
 const ORIG_VENDA = new Set(['VEN', 'NFV', 'NFS', 'VND', 'RSD']);
 const ORIG_COMPRA = new Set(['COM', 'NFC', 'RRE', 'RDE', 'RDV']);
 const ORIG_REMESSA = new Set(['REM']);
+const ORIG_FRETE = new Set(['CTR']);
 
 const COLS_BANCO = 'mov_hash,id_mov,data,cod_origem,des_origem,num_doc,num_pedido,id_doc,id_recebimento,id_ajuste,devolucao,entrada_cmc,operacao,qtde_anterior,cmc_anterior,qtde_atual,cmc_atual,qtde_entrada,qtde_saida,cancelado,raw';
 
@@ -364,6 +365,25 @@ export async function obterMovimentacaoProduto(
     } catch { /* best-effort */ }
   }
 
+  // Frete (CT-e): o idDoc do movimento é a NF da mercadoria (daria o fornecedor dela);
+  // a transportadora vem do recebimento do CT-e, que o arquivo de notas indexa com
+  // n_cod_nf = id do recebimento (categoria 'cte', parte = transportadora).
+  const idsCte = [...new Set(
+    movs.filter((m: any) => ORIG_FRETE.has(String(m.codOrigem || ''))).map((m: any) => Number(m.idRecebimento)).filter((n: number) => n > 0),
+  )] as number[];
+  const transportadoraPorReceb: Record<string, string> = {};
+  if (idsCte.length > 0) {
+    try {
+      const { data: tRows } = await supabase
+        .from('notas_fiscais_docs').select('n_cod_nf,parte_nome')
+        .eq('conta_omie', conta.toUpperCase()).eq('tipo', 'entrada')
+        .in('n_cod_nf', idsCte.slice(0, 500));
+      for (const r of (tRows || []) as any[]) {
+        if (r.parte_nome) transportadoraPorReceb[String(r.n_cod_nf)] = String(r.parte_nome);
+      }
+    } catch { /* best-effort */ }
+  }
+
   const movimentos: MovimentoProduto[] = movs.map((m: any) => {
     const cod = String(m.codOrigem || '');
     let nome: string | null = null;
@@ -383,7 +403,9 @@ export async function obterMovimentacaoProduto(
         || destinatarioPorNF[chaveNum(m.numDoc)]
         || null;
     }
-    if (!nome && m.idDoc != null) nome = partePorIdDoc[String(m.idDoc)] || null;
+    if (ORIG_FRETE.has(cod)) {
+      nome = m.idRecebimento != null ? transportadoraPorReceb[String(m.idRecebimento)] || null : null;
+    } else if (!nome && m.idDoc != null) nome = partePorIdDoc[String(m.idDoc)] || null;
     const qtdeMov = Math.abs(m.qtdeSaida || m.qtdeEntrada || 0);
     return {
       data: m.data,
