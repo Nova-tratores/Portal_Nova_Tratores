@@ -80,7 +80,7 @@ export default function CompensarDevolucoes() {
     resolvidos: casos.filter((c) => c.situacao === 'compensado' || c.situacao === 'ignorado' || c.situacao === 'fora'),
   }), [casos])
 
-  const filtrar = <T extends Titulo>(xs: T[], pegar: (x: T) => Titulo = (x) => x) => {
+  const filtrar = <T,>(xs: T[], pegar: (x: T) => Titulo) => {
     const q = busca.trim().toLowerCase()
     if (!q) return xs
     return xs.filter((x) => { const t = pegar(x); return [t.pessoaNome, t.nf, nf(t.nf), t.codigo, t.categoria].some((v) => String(v ?? '').toLowerCase().includes(q)) })
@@ -91,7 +91,7 @@ export default function CompensarDevolucoes() {
   const lista = aba === 'zeradas' ? [] : filtrar(grupos[aba], (c) => c.titulo)
   const somaAberto = grupos.abertos.reduce((s, c) => s + c.saldo, 0)
   const somaCredito = grupos.creditos.reduce((s, c) => s + c.saldo, 0)
-  const zer = filtrar((zeradas || []).filter((z) => !soDevolucao || z.devolucao))
+  const zer = filtrar((zeradas || []).filter((z) => !soDevolucao || z.devolucao), (z) => z)
 
   return (
     <div className="dv">
