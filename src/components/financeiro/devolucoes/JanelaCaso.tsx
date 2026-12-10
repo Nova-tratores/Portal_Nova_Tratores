@@ -104,7 +104,7 @@ export default function JanelaCaso({ caso, conta, config, podeCompensar, migraca
         <div className="dv-jtopo">
           <div style={{ flex: 1, minWidth: 0 }}>
             <h2>{t.pessoaNome || 'Devolução'}</h2>
-            <div className="dv-mut">{tipoDev(t)} · {conta}</div>
+            <div className="dv-mut">{tipoDev(t)} · {conta}{caso.casoId ? ` · caso #${caso.casoId}` : ''}</div>
           </div>
           <Selo s={caso.situacao} />
           <button className="dv-fechar" onClick={fechar} disabled={ocupado} title="Fechar (Esc)">✕</button>

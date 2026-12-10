@@ -87,6 +87,7 @@ describe('outros', () => {
   it('observação curta, sem zeros na NF', () => {
     const obs = observacaoCompensacao(t({ nf: '00005758' }), [t({ nf: '00005671' }), t({ codigo: 77, nf: null })])
     expect(obs).toBe('Compensação devolução NF 5758 x NF 5671, título 77 (portal)')
+    expect(observacaoCompensacao(t({ nf: '5758' }), [t({ nf: '5671' })], 12)).toBe('Compensação devolução NF 5758 x NF 5671 (portal, caso #12)')
   })
   it('situação', () => {
     expect(situacaoDoCaso(100, null)).toBe('aberto')

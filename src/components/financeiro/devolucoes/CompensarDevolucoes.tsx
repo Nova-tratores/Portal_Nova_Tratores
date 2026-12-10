@@ -83,7 +83,12 @@ export default function CompensarDevolucoes() {
   const filtrar = <T,>(xs: T[], pegar: (x: T) => Titulo) => {
     const q = busca.trim().toLowerCase()
     if (!q) return xs
-    return xs.filter((x) => { const t = pegar(x); return [t.pessoaNome, t.nf, nf(t.nf), t.codigo, t.categoria].some((v) => String(v ?? '').toLowerCase().includes(q)) })
+    // "caso #12" / "#12" (o que vai na observação da baixa na Omie) acha o caso pelo número
+    const nCaso = q.match(/^(?:caso\s*)?#\s*(\d+)$/)?.[1] ?? q.match(/^caso\s*(\d+)$/)?.[1]
+    return xs.filter((x) => {
+      if (nCaso) return Number((x as { casoId?: number | null }).casoId) === Number(nCaso)
+      const t = pegar(x); return [t.pessoaNome, t.nf, nf(t.nf), t.codigo, t.categoria].some((v) => String(v ?? '').toLowerCase().includes(q))
+    })
   }
 
   if (!permLoading && userProfile && !pode('financeiro', 'devolucoes')) return <SemPermissao />
@@ -102,7 +107,7 @@ export default function CompensarDevolucoes() {
         <button className="dv-chip" aria-pressed={aba === 'creditos'} onClick={() => trocarAba('creditos')}>Créditos em aberto ({grupos.creditos.length})</button>
         <button className="dv-chip" aria-pressed={aba === 'resolvidos'} onClick={() => trocarAba('resolvidos')}>Resolvidas</button>
         <button className="dv-chip" aria-pressed={aba === 'zeradas'} onClick={() => trocarAba('zeradas')}>Zeradas com desconto</button>
-        <input className="dv-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, fornecedor, NF, nº do título…" />
+        <input className="dv-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, fornecedor, NF, nº do título, caso #…" />
         {dados?.podeConfigurar && <button className="dv-btn" onClick={() => setConfig(true)}>Configurar</button>}
         <button className="dv-chip" aria-pressed={ajuda} onClick={() => setAjuda((v) => !v)} title="Como ler esta tela" style={{ width: 'var(--alvo-toque)', padding: 0 }}>?</button>
       </div>

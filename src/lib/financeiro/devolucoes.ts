@@ -134,9 +134,10 @@ export const ROTULO_SOBRA: Record<DecisaoSobra, string> = {
 }
 
 /** Observação gravada nas baixas da Omie (até 200 caracteres, sem < > &). */
-export function observacaoCompensacao(dev: Titulo, originais: Titulo[]): string {
+export function observacaoCompensacao(dev: Titulo, originais: Titulo[], casoId?: number | null): string {
   const nf = (t: Titulo) => (t.nf ? `NF ${String(t.nf).replace(/^0+/, '') || t.nf}` : `título ${t.codigo}`)
-  const txt = `Compensação devolução ${nf(dev)} x ${originais.map(nf).join(', ')} (portal)`
+  const caso = casoId ? `, caso #${casoId}` : ''
+  const txt = `Compensação devolução ${nf(dev)} x ${originais.map(nf).join(', ')} (portal${caso})`
   return txt.replace(/[<>&]/g, ' ').slice(0, 200)
 }
 

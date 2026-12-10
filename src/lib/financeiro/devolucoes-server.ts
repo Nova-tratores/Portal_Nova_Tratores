@@ -89,6 +89,8 @@ export async function salvarConfig(conta: Conta, codigo: number, autor: string) 
 // Lista dos casos
 // ---------------------------------------------------------------------------------------------------------------
 export type Caso = {
+  /** nº do caso no portal (vai na observação das baixas na Omie); null = ainda sem caso gravado */
+  casoId: number | null
   titulo: Titulo
   saldo: number
   situacao: Situacao
@@ -136,7 +138,7 @@ export async function listarCasos(conta: Conta): Promise<{ casos: Caso[]; migrac
       .sort((a, b) => String(a.criado_em).localeCompare(String(b.criado_em)))
       .map((c) => ({ id: c.id, data: c.data_baixa, valor: Number(c.valor), status: c.status, erro: c.erro, feitoPor: c.feito_por, baixas: c.baixas || [] }))
     return {
-      titulo: t, saldo: s, situacao: situacaoDoCaso(s, (l?.status as StatusCaso) || null), status: (l?.status as StatusCaso) || null,
+      casoId: l?.id != null ? Number(l.id) : null, titulo: t, saldo: s, situacao: situacaoDoCaso(s, (l?.status as StatusCaso) || null), status: (l?.status as StatusCaso) || null,
       motivo: l?.motivo || null, decididoPor: l?.decidido_por || null, decididoEm: l?.decidido_em || null, compensacoes: comps,
     }
   })
@@ -244,10 +246,11 @@ export async function compensar(args: {
   const plano = planoCompensacao(dev, escolhidos)
   if (!plano.ok) throw new ErroDevolucao(plano.erro || 'Plano inválido')
   if (plano.sobraDevolucao > 0 && !args.decisaoSobra) throw new ErroDevolucao('Sobra valor na devolução: escolha crédito para a próxima compra ou devolver em dinheiro')
-  const observacao = observacaoCompensacao(dev, escolhidos)
-  if (args.simular) return { ok: true as const, simulacao: true, plano, observacao, contaCorrente: config }
+  if (args.simular) return { ok: true as const, simulacao: true, plano, observacao: observacaoCompensacao(dev, escolhidos), contaCorrente: config }
 
   const casoId = await garantirCaso(conta, dev)
+  // O nº do caso vai na observação das duas baixas: da Omie dá para chegar ao caso no portal.
+  const observacao = observacaoCompensacao(dev, escolhidos, casoId)
   const feitas: BaixaFeita[] = []
   const passos: Omit<BaixaFeita, 'codigo_baixa'>[] = [
     ...plano.originais.map((l) => ({ codigo: l.codigo, lado: l.lado, valor: l.valor, papel: 'original' as const })),

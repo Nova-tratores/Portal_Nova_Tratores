@@ -2,6 +2,7 @@
 import type { Situacao, StatusCaso, Titulo } from '@/lib/financeiro/devolucoes'
 
 export type CasoTela = {
+  casoId: number | null
   titulo: Titulo
   saldo: number
   situacao: Situacao
