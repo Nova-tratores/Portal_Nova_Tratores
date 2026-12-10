@@ -23,6 +23,7 @@
 --   3. notas_fiscais_categorizar(): 'cte' só para chave modelo 57; as linhas de
 --      recebimento NF-e mantêm a categoria que o passo 1 deu.
 --
+-- emissao_nfe vem em dois formatos no espelho (AAAA-MM-DD e DD/MM/AAAA): as datas são lidas pelos dois.
 -- Depende de sql/notas-fiscais-cte.sql. Idempotente. Rodar no SQL Editor.
 -- Sem ela o código só pula (a RPC falha calada) e a tela segue como antes.
 -- =====================================================================
@@ -44,7 +45,8 @@ begin
       regexp_replace(r.chave_nfe, '\D', '', 'g')                              as chave,
       nullif(ltrim(coalesce(r.numero_nfe, ''), '0'), '')                      as numero,
       nullif(r.serie_nfe, '')                                                 as serie,
-      r.emissao_nfe::date                                                     as data_emissao,
+      (case when r.emissao_nfe::text ~ '^\d{4}-\d{2}-\d{2}' then substr(r.emissao_nfe::text, 1, 10)::date
+            when r.emissao_nfe::text ~ '^\d{2}/\d{2}/\d{4}' then to_date(substr(r.emissao_nfe::text, 1, 10), 'DD/MM/YYYY') end)                                                     as data_emissao,
       coalesce(nullif(r.fornecedor_razao, ''), nullif(r.fornecedor, ''), 'Fornecedor ' || substr(regexp_replace(r.chave_nfe, '\D', '', 'g'), 7, 14)) as parte_nome,
       coalesce(nullif(regexp_replace(coalesce(r.fornecedor_cnpj, ''), '\D', '', 'g'), ''), substr(regexp_replace(r.chave_nfe, '\D', '', 'g'), 7, 14)) as parte_doc,
       r.total_nfe::numeric                                                    as valor,
@@ -57,14 +59,16 @@ begin
     where length(regexp_replace(coalesce(r.chave_nfe, ''), '\D', '', 'g')) = 44
       and substr(regexp_replace(r.chave_nfe, '\D', '', 'g'), 21, 2) = '55'
       and r.status in ('Faturada', 'Recebida')
-      and r.emissao_nfe is not null
+      and (case when r.emissao_nfe::text ~ '^\d{4}-\d{2}-\d{2}' then substr(r.emissao_nfe::text, 1, 10)::date
+            when r.emissao_nfe::text ~ '^\d{2}/\d{2}/\d{4}' then to_date(substr(r.emissao_nfe::text, 1, 10), 'DD/MM/YYYY') end) is not null
       -- já entrou pelo caminho normal (notas_entrada): não duplica
       and not exists (
         select 1 from notas_fiscais_docs d
          where d.chave_nfe = regexp_replace(r.chave_nfe, '\D', '', 'g')
            and d.origem_tabela is distinct from 'recebimentos_nfe')
       -- "Recebida" antiga sem linha de notas_entrada (nota fora do ListarNF): não entra
-      and (r.status = 'Faturada' or r.emissao_nfe::date >= current_date - 60)
+      and (r.status = 'Faturada' or (case when r.emissao_nfe::text ~ '^\d{4}-\d{2}-\d{2}' then substr(r.emissao_nfe::text, 1, 10)::date
+            when r.emissao_nfe::text ~ '^\d{2}/\d{2}/\d{4}' then to_date(substr(r.emissao_nfe::text, 1, 10), 'DD/MM/YYYY') end) >= current_date - 60)
   ), ins as (
     insert into notas_fiscais_docs
       (conta_omie, tipo, chave_nfe, n_cod_nf, numero, serie, data_emissao, parte_nome, parte_doc, valor, cancelada,
@@ -108,7 +112,8 @@ begin
             where r.id_receb::text = d.origem_id
               and upper(r.conta_omie) = d.conta_omie
               and (r.status = 'Faturada'
-                   or (r.status = 'Recebida' and r.emissao_nfe::date >= current_date - 60)))
+                   or (r.status = 'Recebida' and (case when r.emissao_nfe::text ~ '^\d{4}-\d{2}-\d{2}' then substr(r.emissao_nfe::text, 1, 10)::date
+            when r.emissao_nfe::text ~ '^\d{2}/\d{2}/\d{4}' then to_date(substr(r.emissao_nfe::text, 1, 10), 'DD/MM/YYYY') end) >= current_date - 60)))
        )
     returning 1
   ) select count(*) into v_del from del;
@@ -140,7 +145,8 @@ begin
       regexp_replace(r.chave_nfe, '\D', '', 'g')                              as chave,
       nullif(ltrim(coalesce(r.numero_nfe, ''), '0'), '')                      as numero,
       nullif(r.serie_nfe, '')                                                 as serie,
-      r.emissao_nfe::date                                                     as data_emissao,
+      (case when r.emissao_nfe::text ~ '^\d{4}-\d{2}-\d{2}' then substr(r.emissao_nfe::text, 1, 10)::date
+            when r.emissao_nfe::text ~ '^\d{2}/\d{2}/\d{4}' then to_date(substr(r.emissao_nfe::text, 1, 10), 'DD/MM/YYYY') end)                                                     as data_emissao,
       substr(regexp_replace(r.chave_nfe, '\D', '', 'g'), 7, 14)               as cnpj,
       r.total_nfe::numeric                                                    as valor,
       coalesce(r.dados_raw->'infoCadastro'->>'cCancelada', 'N') = 'S'         as cancelada,
