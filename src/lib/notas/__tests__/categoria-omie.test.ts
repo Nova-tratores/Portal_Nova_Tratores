@@ -21,7 +21,7 @@ describe('completarCategoria / rotulo', () => {
     expect(completarCategoria({ codigo: null, nome: 'COMPRAS DE PECAS PARA REVENDA' }, nomes, codigos).codigo).toBe('2.01.97')
   })
   it('rótulo com o que tiver', () => {
-    expect(rotuloCategoriaOmie({ codigo: '2.01.97', nome: 'Compras' })).toBe('2.01.97 · Compras')
+    expect(rotuloCategoriaOmie({ codigo: '2.01.97', nome: 'Compras' })).toBe('Compras')
     expect(rotuloCategoriaOmie({ codigo: null, nome: 'Compras' })).toBe('Compras')
     expect(rotuloCategoriaOmie({ codigo: '1.01.02', nome: null })).toBe('1.01.02')
     expect(rotuloCategoriaOmie(null)).toBe('')

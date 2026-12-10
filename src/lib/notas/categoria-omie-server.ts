@@ -3,12 +3,60 @@
 // Tudo só leitura e por lote; qualquer erro devolve sem categoria (a tela mostra "—").
 import { supabaseAdmin } from '@/lib/server/supabase-admin';
 import { emLotes } from '@/lib/db/paginar';
+import { omieRequest } from '@/lib/estoque/omie';
+import type { Conta } from '@/lib/estoque/conta';
 import { chaveNome, completarCategoria, numeroNaConta, rotuloCategoriaOmie, type CategoriaOmie } from './categoria-omie';
 
 let cachePlano: { em: number; nomePorCodigo: Map<string, string>; codigoPorNome: Map<string, string> } | null = null;
 
+// A tabela `categoria` foi importada uma vez por script; sem isto, nome trocado na Omie
+// nunca chegava ao portal. Relê o plano de contas da NOVA (1 chamada) a cada 6 h, em
+// segundo plano — a tela não espera a Omie. Só acrescenta/atualiza, nunca apaga.
+const REFRESCO_PLANO_MS = 6 * 3600_000;
+let planoRelidoEm = 0;
+let relendoPlano = false;
+
+export async function atualizarPlanoDaOmie(): Promise<{ gravadas: number } | { erro: string }> {
+  try {
+    const linhas: Array<{ codigo: string; descricao: string; totalizadora: boolean; inativa: boolean }> = [];
+    for (let pag = 1; pag <= 10; pag++) {
+      const r: any = await omieRequest('/geral/categorias/', 'ListarCategorias', { pagina: pag, registros_por_pagina: 500 }, { conta: 'NOVA' as Conta });
+      if (r?.faultstring) return { erro: String(r.faultstring) };
+      for (const c of (r?.categoria_cadastro || []) as any[]) {
+        if (!c.codigo) continue;
+        linhas.push({
+          codigo: String(c.codigo),
+          descricao: String(c.descricao || c.descricao_padrao || ''),
+          totalizadora: c.totalizadora === true || c.totalizadora === 'S',
+          inativa: c.conta_inativa === true || c.conta_inativa === 'S',
+        });
+      }
+      if (pag >= Number(r?.total_de_paginas || 1)) break;
+    }
+    if (!linhas.length) return { erro: 'a Omie não devolveu categorias' };
+    const { error } = await supabaseAdmin.from('categoria').upsert(linhas, { onConflict: 'codigo' });
+    if (error) return { erro: error.message };
+    cachePlano = null; // próxima leitura já pega os nomes novos
+    return { gravadas: linhas.length };
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
+}
+
+function relerPlanoSeVelho() {
+  if (relendoPlano || Date.now() - planoRelidoEm < REFRESCO_PLANO_MS) return;
+  if (process.env.NODE_ENV !== 'production' && process.env.CATEGORIAS_OMIE !== 'on') return;
+  if (process.env.CATEGORIAS_OMIE === 'off') return;
+  relendoPlano = true;
+  planoRelidoEm = Date.now();
+  atualizarPlanoDaOmie()
+    .then((r) => { if ('erro' in r) console.warn('[notas] plano de contas Omie:', r.erro); })
+    .finally(() => { relendoPlano = false; });
+}
+
 /** Plano de contas da Omie (tabela `categoria`), 1 h no processo. */
 export async function planoDeContas(): Promise<{ nomePorCodigo: Map<string, string>; codigoPorNome: Map<string, string> }> {
+  relerPlanoSeVelho();
   if (cachePlano && Date.now() - cachePlano.em < 3600_000) return cachePlano;
   const nomePorCodigo = new Map<string, string>();
   const codigoPorNome = new Map<string, string>();

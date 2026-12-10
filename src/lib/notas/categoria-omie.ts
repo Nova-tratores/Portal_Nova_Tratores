@@ -25,12 +25,11 @@ export function numeroNaConta(tipo: string, numero: string | number | null | und
   return null;
 }
 
-/** Texto curto da coluna: "2.01.97 · Compras de Peças para Revenda", só o nome ou só o código. */
+/** Texto da coluna: só o NOME ("Compras de Peças para Revenda"); sem nome, o código. */
 export function rotuloCategoriaOmie(c: CategoriaOmie | null | undefined): string {
   if (!c) return '';
   const cod = (c.codigo || '').trim();
   const nome = (c.nome || '').trim();
-  if (cod && nome) return `${cod} · ${nome}`;
   return nome || cod;
 }
 
