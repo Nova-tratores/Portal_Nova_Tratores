@@ -128,6 +128,16 @@ export async function procurarNoEspelho(conta: Conta, termo: string): Promise<an
   return recs.map((r, i) => ({ ...r, situacao: linhas[i].status || null }));
 }
 
+/**
+ * "Não achei a nota" nas DUAS empresas (10/12/2026): quem está na NOVA procurando uma nota da
+ * CASTRO também acha. Cada item vem com `contaNota` (a empresa dele).
+ */
+export async function procurarNasDuasContas(termo: string): Promise<any[]> {
+  const contas: Conta[] = ['NOVA', 'CASTRO'];
+  const listas = await Promise.all(contas.map(async (c) => (await procurarNoEspelho(c, termo)).map((r) => ({ ...r, contaNota: c }))));
+  return listas.flat();
+}
+
 /** Relê na Omie as notas emitidas nos últimos 45 dias (~30 s por empresa). */
 export async function atualizarDaOmie(conta: Conta) {
   return sincronizarRecebimentosRecentes(conta, 45);

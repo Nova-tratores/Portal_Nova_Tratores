@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseConta } from '@/lib/ajustes/conta';
 import { protegerRota } from '@/lib/ajustes/permissao-server';
-import { listarRecebimentosEspelho, procurarNoEspelho, atualizarDaOmie, ACESSO_RECEBIMENTOS } from '@/lib/ajustes/recebimentos-espelho';
+import { listarRecebimentosEspelho, procurarNoEspelho, procurarNasDuasContas, atualizarDaOmie, ACESSO_RECEBIMENTOS } from '@/lib/ajustes/recebimentos-espelho';
 import { fichasPendentes } from '@/lib/estoque/reversao-server';
 
 export const dynamic = 'force-dynamic';
@@ -32,9 +32,13 @@ export async function POST(req: NextRequest) {
   if (g.resposta) return g.resposta;
   const conta = parseConta(req.nextUrl.searchParams.get('conta'));
   if (!conta) return NextResponse.json({ erro: 'Escolha NOVA ou CASTRO.' }, { status: 400 });
-  const body = (await req.json().catch(() => ({}))) as { acao?: string; termo?: string };
+  const body = (await req.json().catch(() => ({}))) as { acao?: string; termo?: string; todas?: boolean };
   try {
-    if (body.acao === 'procurar') return NextResponse.json({ encontrados: await procurarNoEspelho(conta, String(body.termo || '')) });
+    if (body.acao === 'procurar') {
+      // todas = as duas empresas (a tela de Recebimentos manda assim desde 10/12/2026)
+      const termo = String(body.termo || '');
+      return NextResponse.json({ encontrados: body.todas ? await procurarNasDuasContas(termo) : await procurarNoEspelho(conta, termo) });
+    }
     if (body.acao === 'atualizar') {
       const r = await atualizarDaOmie(conta);
       if (r.pulado) return NextResponse.json({ ok: true, pulado: true, msg: 'Já há uma atualização rodando; a lista se atualiza em instantes.' });

@@ -21,6 +21,8 @@ import ModalRetornoGarantia from '@/components/garantias/ModalRetornoGarantia';
 import { fatorDoTipo, sugerirPreco } from '@/lib/estoque/preco-venda-entrada';
 import { FretesDaNotaAba, NotaDaCarga, type FreteItem, type EscolhaCte } from '@/components/estoque/FreteDaNota';
 import FretesForaDoCusto from '@/components/estoque/FretesForaDoCusto';
+import Link from 'next/link';
+import { linkNotas, termoDeNota } from '@/lib/notas/no-recebimento';
 
 // nota revertida com pagamentos guardados para relançar (recebimento_reversoes)
 interface ReversaoPendente { id: string; idReceb: number; numeroNfe: string | null; fornecedor: string | null; status: string; criadoEm: string; quem: string | null; aRelancar: number; valorARelancar: number }
@@ -281,6 +283,7 @@ export default function RecebimentosPage() {
   const [modalReceb, setModalReceb] = useState<Recebimento | null>(null);
   const [prodAlvo, setProdAlvo] = useState<number | null>(null);
   const notaDoLink = useRef<string | null>(null);
+  const pedidoLista = useRef(0);
 
   // mostrar/esconder a descricao dos produtos (default: compacto). Lembra no localStorage.
   const [mostrarProdutos, setMostrarProdutos] = useState(false);
@@ -305,6 +308,11 @@ export default function RecebimentosPage() {
       if (idade === 'esquecidas') setIdadeFiltro('esquecida');
       else if (idade === 'antigas') setIdadeFiltro('antiga');
       if (sp.get('fretes') === '1') setAbrirFretes(true);
+      // ?q= já procura · ?aba=concluidos|entradas (links "Ver em Recebimentos" da tela de Notas, 10/12/2026)
+      const q = sp.get('q');
+      if (q) setBusca(q);
+      const a = sp.get('aba');
+      if (a === 'concluidos' || a === 'entradas') setAba(a);
     } catch { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -321,11 +329,13 @@ export default function RecebimentosPage() {
 
   const carregar = useCallback(async () => {
     if (!conta || aba === 'entradas') return;
+    const meu = ++pedidoLista.current; // empresa/aba trocada no meio: a resposta velha não sobrescreve a nova
     setCarregando(true);
     setErro('');
     try {
       const r = await fetchAuth(`/api/ajustes/recebimentos/lista?conta=${encodeURIComponent(conta)}&status=${aba}`);
       const d = await r.json();
+      if (meu !== pedidoLista.current) return;
       if (!r.ok || d.erro) { setErro(d.erro || `Erro ${r.status} ao carregar as notas.`); return; }
       setDados({ recebimentos: (d.recebimentos || []) as Recebimento[], atualizadoEm: d.atualizadoEm || null, reversoes: (d.reversoes || []) as ReversaoPendente[] });
     } catch (ex) {
@@ -355,6 +365,9 @@ export default function RecebimentosPage() {
       const full = d.recebimento as Recebimento & { recebido?: boolean; cancelada?: boolean };
       if (full.recebido || full.cancelada) {
         setResultados((s) => ({ ...s, [k]: { tipo: 'ok', texto: full.recebido ? 'Esta nota já entrou na Omie.' : 'Esta nota foi cancelada na Omie.' } }));
+        // aberta pelo link (?nota=) e fora da lista: o aviso do topo diz o que houve
+        const num = String(full.numeroNFe || r.numeroNFe || '').replace(/^0+(?=\d)/, '');
+        setAviso(full.recebido ? `A NF ${num} já deu entrada: está em Concluídos e em Notas (Financeiro).` : `A NF ${num} foi cancelada na Omie.`);
         return;
       }
       setModalReceb(full);
@@ -372,6 +385,8 @@ export default function RecebimentosPage() {
     notaDoLink.current = null;
     const r = dados.recebimentos.find((x) => String(x.idReceb) === alvo);
     if (r) { setBusca(String(r.numeroNFe || '').replace(/^0+(?=\d)/, '')); abrirNota(r); }
+    // fora da aba carregada (já recebida, ou mudou de situação): consulta direto pelo id
+    else if (/^\d+$/.test(alvo)) abrirNota({ idReceb: Number(alvo) } as Recebimento);
   }, [dados, abrirNota]);
 
   const onEntradaConcluida = useCallback((reck: string, res: ResultadoCard) => {
@@ -441,7 +456,7 @@ export default function RecebimentosPage() {
     setProcurando(true);
     try {
       const resp = await fetchAuth(`/api/ajustes/recebimentos/lista?conta=${encodeURIComponent(conta)}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'procurar', termo: busca }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'procurar', termo: busca, todas: true }),
       });
       const d = await resp.json();
       setProcurados((d.encontrados || []) as Recebimento[]);
@@ -497,6 +512,22 @@ export default function RecebimentosPage() {
     return l;
   }, [recs, tipoFiltro, respFiltro, soGarantia, idadeFiltro, busca, filtros, sort, userProfile?.id, aba]);
 
+  // busca por nº/chave que não achou nada nesta aba: procura sozinho em todas as situações e nas duas empresas
+  const buscaEhNota = !!termoDeNota(busca);
+  const listaVazia = !!dados && lista.length === 0;
+  useEffect(() => {
+    if (!listaVazia || !buscaEhNota || procurados !== null || procurando) return;
+    const t = setTimeout(() => { procurar(); }, 600);
+    return () => clearTimeout(t);
+  }, [listaVazia, buscaEhNota, procurados, procurando, procurar]);
+
+  // nota pendente achada na OUTRA empresa: troca a empresa e abre a nota quando a lista chegar
+  const abrirNaOutraConta = useCallback((c: string, idReceb: unknown) => {
+    notaDoLink.current = String(idReceb);
+    setAba('pendentes');
+    setConta(c);
+  }, [setConta]);
+
   const temFiltro = Object.values(filtros).some((v) => v && v.trim());
   const temAtalho = !!tipoFiltro || respFiltro !== 'todas' || soGarantia;
 
@@ -547,7 +578,7 @@ export default function RecebimentosPage() {
               style={{ flex: '1 1 360px', minWidth: 240, border: '1px solid #cbd5e1', borderRadius: 8, padding: '9px 12px', fontSize: '.88rem' }}
             />
             <span style={{ fontSize: '.74rem', color: '#64748b' }}>
-              {carregando ? 'Carregando…' : horaAtualizacao ? `Lista atualizada da Omie às ${horaAtualizacao} (sozinha a cada ~30 min)` : ''}
+              {carregando ? 'Carregando…' : horaAtualizacao ? `Lista atualizada da Omie às ${horaAtualizacao} (sozinha a cada ~10 min, seg–sáb 7h–20h)` : ''}
             </span>
             <button onClick={atualizarDaOmie} disabled={atualizando} title="Relê na Omie as notas emitidas nos últimos 45 dias (~30 s)"
               style={{ padding: '7px 12px', background: '#fff', color: '#334155', border: '1px solid #cbd5e1', borderRadius: 6, fontSize: '.78rem', cursor: atualizando ? 'wait' : 'pointer', opacity: atualizando ? 0.6 : 1 }}>
@@ -621,6 +652,7 @@ export default function RecebimentosPage() {
                     busca={busca} temFiltro={temFiltro} temAtalho={temAtalho} aba={aba}
                     procurados={procurados} procurando={procurando} atualizando={atualizando}
                     onProcurar={procurar} onAtualizar={atualizarDaOmie}
+                    conta={conta} onAbrirAchado={abrirNota} onAbrirNaOutraConta={abrirNaOutraConta}
                   />
                 ) : lista.map((r) => (
                   <CardReceb
@@ -699,10 +731,11 @@ function ComoLer() {
           <b>Como ler esta tela</b>
           <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
             <li><b>Pendentes</b>: notas de fornecedor que ainda não entraram no estoque (na Omie estão em &quot;Faturada&quot;). A mais antiga fica no topo.</li>
-            <li>A lista vem da cópia das notas no portal, que se atualiza sozinha a cada ~30 min. Nota recém-lançada e ainda não aparece? <b>↻ Atualizar da Omie</b>.</li>
+            <li>A lista vem da cópia das notas no portal, que se atualiza sozinha a cada ~10 min (seg–sáb, 7h–20h). Nota recém-lançada e ainda não aparece? <b>↻ Atualizar da Omie</b>.</li>
             <li><b>Dar entrada</b> consulta só aquela nota na Omie, na hora, e mostra o impacto no custo (CMC) quando a nota é de garantia.</li>
             <li><b>Responsável</b>: quem cuida da nota. Sem ninguém escolhido vale o padrão do tipo (&quot;automático&quot;). Ao passar a nota para alguém, a pessoa é avisada no sino.</li>
             <li><b>Concluídos</b>: as 300 últimas que já entraram; dá para <b>reabrir</b> (desfaz a entrada na Omie). Se a nota já tem pagamento, o portal cancela os pagamentos, guarda e mostra a faixa <b>Pagamentos a relançar</b>: depois de dar entrada de novo, é só conferir e relançar (precisa de Baixar contas).</li>
+            <li><b>Onde fica a nota depois?</b> Depois da entrada ela passa a aparecer também em <b>Notas</b> (Financeiro), com PDF e XML — a partir da atualização da noite. Procurou um número e não achou nesta aba? A tela procura sozinha nas outras situações e na outra empresa e mostra o caminho.</li>
           </ul>
         </div>
       )}
@@ -711,10 +744,11 @@ function ComoLer() {
 }
 
 // lista vazia: explica por quê e oferece procurar a nota em todas as situações / atualizar da Omie
-function NadaEncontrado({ busca, temFiltro, temAtalho, aba, procurados, procurando, atualizando, onProcurar, onAtualizar }: {
+function NadaEncontrado({ busca, temFiltro, temAtalho, aba, procurados, procurando, atualizando, onProcurar, onAtualizar, conta, onAbrirAchado, onAbrirNaOutraConta }: {
   busca: string; temFiltro: boolean; temAtalho: boolean; aba: string;
   procurados: Recebimento[] | null; procurando: boolean; atualizando: boolean;
   onProcurar: () => void; onAtualizar: () => void;
+  conta: string; onAbrirAchado: (r: Recebimento) => void; onAbrirNaOutraConta: (conta: string, idReceb: unknown) => void;
 }) {
   const box: React.CSSProperties = { background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 24, textAlign: 'center', color: '#475569', fontSize: '.85rem' };
   const btn: React.CSSProperties = { padding: '7px 14px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer', fontSize: '.8rem', margin: '10px 4px 0' };
@@ -726,14 +760,32 @@ function NadaEncontrado({ busca, temFiltro, temAtalho, aba, procurados, procuran
     <div style={box}>
       <div>Nenhuma nota {aba === 'pendentes' ? 'pendente' : 'concluída'} com <b>&quot;{busca}&quot;</b>{temAtalho || temFiltro ? ' (com os atalhos/filtros de agora)' : ''}.</div>
       {procurados === null ? (
-        <button onClick={onProcurar} disabled={procurando} style={btn}>{procurando ? 'Procurando…' : 'Procurar em todas as notas (inclusive já recebidas e canceladas)'}</button>
+        <button onClick={onProcurar} disabled={procurando} style={btn}>{procurando ? 'Procurando nas duas empresas…' : 'Procurar em todas as notas (já recebidas, canceladas e da outra empresa)'}</button>
       ) : procurados.length > 0 ? (
-        <div style={{ marginTop: 12, textAlign: 'left', display: 'inline-block' }}>
-          {procurados.map((p) => (
-            <div key={String(p.idReceb)} style={{ padding: '4px 0' }}>
-              NF <b>{p.numeroNFe}</b>{p.serieNFe ? `/${p.serieNFe}` : ''} · {p.fornecedorNome} · {fmtBRL(p.valorNFe)} · emitida {p.dataEmissao} → <b>{SIT[String((p as { situacao?: string }).situacao || '')] || String((p as { situacao?: string }).situacao || '?')}</b>
-            </div>
-          ))}
+        <div style={{ marginTop: 12, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 'var(--sp-2, 8px)' }}>
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--c-text-muted)' }}>Encontrada em outra situação{procurados.some((p) => ((p as { contaNota?: string }).contaNota || conta) !== conta) ? ' ou na outra empresa' : ''}:</div>
+          {procurados.map((p) => {
+            const sit = String((p as { situacao?: string }).situacao || '');
+            const cn = String((p as { contaNota?: string }).contaNota || conta);
+            const num = String(p.numeroNFe || '').replace(/^0+(?=\d)/, '');
+            const botao: React.CSSProperties = { minHeight: 40, padding: '0 var(--sp-3, 12px)', borderRadius: 8, border: '1px solid var(--c-border-strong)', background: 'var(--c-surface)', color: 'var(--c-text)', fontWeight: 600, fontSize: 'var(--fs-sm)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', textDecoration: 'none', whiteSpace: 'nowrap' };
+            return (
+              <div key={`${cn}-${String(p.idReceb)}`} style={{ display: 'flex', gap: 'var(--sp-3, 12px)', alignItems: 'center', flexWrap: 'wrap', padding: 'var(--sp-2, 8px) 0', borderTop: '1px solid var(--c-border)' }}>
+                <span style={{ flex: '1 1 260px', minWidth: 0 }}>
+                  NF <b>{num}</b>{p.serieNFe ? `/${p.serieNFe}` : ''}{cn !== conta ? <b> · {cn === 'CASTRO' ? 'Castro' : 'Nova'}</b> : ''} · {p.fornecedorNome} · {fmtBRL(p.valorNFe)} · emitida {p.dataEmissao} → <b>{SIT[sit] || sit || '?'}</b>
+                </span>
+                {sit === 'Faturada' && (cn === conta
+                  ? <button type="button" onClick={() => onAbrirAchado(p)} style={botao}>Abrir / dar entrada</button>
+                  : <button type="button" onClick={() => onAbrirNaOutraConta(cn, p.idReceb)} style={botao}>Abrir na {cn === 'CASTRO' ? 'Castro' : 'Nova'}</button>)}
+                {sit === 'Recebida' && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-2, 8px)', flexWrap: 'wrap' }}>
+                    <Link href={linkNotas(cn, num)} style={botao}>Ver em Notas →</Link>
+                    <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--c-text-muted)' }}>entrada de hoje aparece lá depois da atualização da noite</span>
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div style={{ marginTop: 10, color: '#b45309' }}>

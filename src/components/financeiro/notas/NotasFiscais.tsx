@@ -25,12 +25,15 @@ import {
   type Categoria, type FiltrosColuna, type SituacaoDoc, type Soma,
 } from '@/lib/notas/filtros-relatorios';
 import RelatoriosNotas from './RelatoriosNotas';
+import AvisoNoRecebimento from './AvisoNoRecebimento';
+import type { NotaNoRecebimento } from '@/lib/notas/no-recebimento';
 
 interface Resp {
   notas: LinhaDoc[]; total: number; pagina: number; porPagina: number; totalPaginas: number;
   cobertura: Cobertura; ultimaRodada: { iniciado_em: string; status: string | null; detalhe: unknown } | null;
   podeIndexar: boolean; podeEntrada?: boolean; vinculosFaltando?: boolean; numeroComoTexto?: boolean; erro?: string; migracaoFaltando?: boolean;
   soma?: Soma | null; somaErro?: string | null; podeRelatorios?: boolean; podeTotal?: boolean; categoriaFaltando?: boolean;
+  noRecebimento?: NotaNoRecebimento[]; pendentesRecebimento?: number | null; podeRecebimentos?: boolean;
 }
 
 /** Cabeçalho da tabela: `col` = ordenável clicando (A→Z / Z→A). */
@@ -288,6 +291,14 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
         <div style={{ fontSize: 15.5, color: 'var(--portal-text-secondary, #475569)' }}>
           {mostraEntrada ? 'Entradas e saídas' : 'Notas de saída (NF-e e NFS-e)'} guardadas no portal. Continuam abrindo mesmo com o Omie fora.
           {mostraEntrada && <Link href="/estoque/notas-entrada" style={{ color: AZUL, textDecoration: 'none', marginLeft: 10 }}>Notas de entrada: itens e contas a pagar</Link>}
+          {mostraEntrada && (
+            <div style={{ fontSize: 'var(--fs-sm)', marginTop: 4 }}>
+              Nota de fornecedor só aparece aqui depois da entrada.
+              {resp?.podeRecebimentos
+                ? <> Chegou e ainda não deu entrada? <Link href={`/estoque/recebimentos?conta=${encodeURIComponent(conta || 'NOVA')}`} style={{ color: AZUL, textDecoration: 'none' }}>Recebimentos{resp.pendentesRecebimento ? ` (${resp.pendentesRecebimento} esperando entrada)` : ''} →</Link></>
+                : ' Antes disso ela fica em Recebimentos (Estoque).'}
+            </div>
+          )}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {isAdmin && (
@@ -419,6 +430,12 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
             {q.trim() && campo === 'os' ? <span style={{ color: apagado }}> (NFS-e da OS + NF-e das peças ligadas a ela)</span> : null}
             {resp.numeroComoTexto && ordem.coluna === 'numero' ? <span style={{ color: '#b45309' }}> · nº ordenado como texto (aplicar sql/notas-fiscais-ordem.sql para ordem numérica)</span> : null}
           </div>
+          {resp.notas.length > 0 && (resp.noRecebimento?.length ?? 0) > 0 && (
+            <div>
+              <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, marginBottom: 'var(--sp-2, 8px)' }}>Com esse número também há nota de fornecedor fora desta lista:</div>
+              <AvisoNoRecebimento itens={resp.noRecebimento!} contaTela={conta} podeRecebimentos={!!resp.podeRecebimentos} />
+            </div>
+          )}
           <div style={{ ...cartao, overflowX: 'auto' }}>
             <table style={{ width: '100%', minWidth: 1440, borderCollapse: 'collapse' }}>
               <thead><tr>
@@ -549,7 +566,9 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
                     </tr>
                   );
                 })}
-                {resp.notas.length === 0 && <tr><td style={{ ...td, color: apagado, textAlign: 'center', padding: 24 }} colSpan={10}>Nenhuma nota com esses filtros.{q.trim() && (de || ate) ? ' O período está limitando — clique em "Tudo" no período para procurar em todas.' : ''}</td></tr>}
+                {resp.notas.length === 0 && <tr><td style={{ ...td, color: apagado, textAlign: 'center', padding: 24 }} colSpan={10}>Nenhuma nota com esses filtros.{q.trim() && (de || ate) ? ' O período está limitando — clique em "Tudo" no período para procurar em todas.' : ''}
+                  {(resp.noRecebimento?.length ?? 0) > 0 && <div style={{ marginTop: 'var(--sp-3, 12px)' }}><AvisoNoRecebimento itens={resp.noRecebimento!} contaTela={conta} podeRecebimentos={!!resp.podeRecebimentos} /></div>}
+                </td></tr>}
               </tbody>
             </table>
           </div>

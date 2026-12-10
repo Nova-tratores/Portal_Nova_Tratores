@@ -10,6 +10,7 @@ import { fmtD, fmtCnpjBR, sleep } from './utils';
 import { getIgnorarFiltro } from './ignorar-clientes';
 import { getCredentials, getContasOmie, CONTA_DEFAULT, type Conta, type ContaFiltro } from './conta';
 import { filtrarPendentes, type NotaPendenteRecebimento, type RecebimentoPendenteRow } from './notas-entrada-pendentes';
+import { mesmoNumero, termoDeNota } from '@/lib/notas/no-recebimento';
 
 const num = (v: unknown): number => parseFloat(String(v ?? 0)) || 0;
 
@@ -341,19 +342,21 @@ export async function listarNotasEntrada(
 // pendência para a tela explicar em vez de "nenhuma nota". Erro aqui nunca
 // derruba a listagem (devolve []). `conta_omie` do espelho é MINÚSCULA.
 export async function pendentesRecebimentoPorNF(nf: string, conta: ContaFiltro): Promise<NotaPendenteRecebimento[]> {
-  const termo = String(nf || '').trim();
-  if (!termo) return [];
+  // nº exato sem zeros à esquerda (10/12/2026: antes "contém" — 123 trazia a 1234) ou a chave de 44
+  const t = termoDeNota(nf);
+  if (!t) return [];
   try {
     let q = supabase
       .from('recebimentos_nfe')
       .select('id_receb,conta_omie,numero_nfe,serie_nfe,fornecedor,fornecedor_razao,emissao_nfe,etapa,status,total_nfe,qtd_itens')
-      .ilike('numero_nfe', '%' + termo + '%')
       .neq('etapa', '60')
       .limit(10);
+    q = t.tipo === 'chave' ? q.eq('chave_nfe', t.valor) : q.like('numero_nfe', '%' + t.valor);
     if (conta) q = q.eq('conta_omie', conta.toLowerCase());
     const { data, error } = await q;
     if (error) return [];
-    return filtrarPendentes((data || []) as RecebimentoPendenteRow[]);
+    const linhas = (data || []) as RecebimentoPendenteRow[];
+    return filtrarPendentes(t.tipo === 'chave' ? linhas : linhas.filter((l) => mesmoNumero(l.numero_nfe, t.valor)));
   } catch {
     return [];
   }
