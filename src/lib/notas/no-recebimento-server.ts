@@ -51,3 +51,15 @@ export async function contarPendentesRecebimento(conta: string): Promise<number 
     return null;
   }
 }
+
+/** Quantas notas "Em recebimento" já estão na lista de Notas (0 = migration ainda não aplicada). */
+export async function contarEmRecebimentoNaLista(conta: string): Promise<number> {
+  try {
+    let qb = supabaseAdmin.from('notas_fiscais_docs').select('id', { count: 'exact', head: true }).eq('categoria', 'em_recebimento');
+    if (conta) qb = qb.eq('conta_omie', conta.toUpperCase());
+    const { count, error } = await qb;
+    return error ? 0 : count ?? 0;
+  } catch {
+    return 0;
+  }
+}

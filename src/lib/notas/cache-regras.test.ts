@@ -67,6 +67,11 @@ describe('selo', () => {
     expect(selo({ ...base, ultimo_erro: 'NF ainda não concluída na Omie' })).toBe('pendente_omie');
     expect(selo({ ...base, tentativas: MAX_TENTATIVAS })).toBe('sem_documento');
   });
+  it('nota do Recebimento: aguarda a entrada / entrada de hoje na fila', () => {
+    expect(selo({ ...base, tentativas: MAX_TENTATIVAS, categoria: 'em_recebimento', origem_tabela: 'recebimentos_nfe' })).toBe('aguarda_entrada');
+    expect(selo({ ...base, tentativas: MAX_TENTATIVAS, categoria: 'entrada', origem_tabela: 'recebimentos_nfe' })).toBe('na_fila');
+    expect(selo({ ...base, tentativas: MAX_TENTATIVAS, categoria: 'cte', origem_tabela: 'recebimentos_nfe' })).toBe('sem_documento');
+  });
 });
 
 describe('erros da Omie', () => {

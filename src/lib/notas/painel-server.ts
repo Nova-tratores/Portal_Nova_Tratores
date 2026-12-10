@@ -72,6 +72,8 @@ export async function lerProblemas(empresa: Empresa, agora = new Date()): Promis
       .select('conta_omie,tipo,numero,ultimo_erro,tentativas,atualizado_em')
       .not('ultimo_erro', 'is', null)
       .gte('tentativas', 3)
+      // CT-e e "Em recebimento" vêm do espelho dos Recebimentos e não têm PDF/XML por natureza: não é problema
+      .or('origem_tabela.is.null,origem_tabela.neq.recebimentos_nfe')
       .order('id')
       .range(de, ate) as unknown as PromiseLike<{ data: NotaSemDocRow[] | null; error: { message: string } | null }>, { max: 5000 })).data),
   ]);

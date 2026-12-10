@@ -11,7 +11,7 @@ import { podeVerEntrada } from '@/lib/notas/cache-regras';
 import { somar, type LinhaSoma } from '@/lib/notas/filtros-relatorios';
 import { buscarTodasNotas, colsSoma, comFallback, lerParamsNotas, montarConsultaNotas, ordenar } from '@/lib/notas/consulta-server';
 import { categoriasDasNotas } from '@/lib/notas/categoria-omie-server';
-import { contarPendentesRecebimento, procurarNoRecebimento } from '@/lib/notas/no-recebimento-server';
+import { contarEmRecebimentoNaLista, contarPendentesRecebimento, procurarNoRecebimento } from '@/lib/notas/no-recebimento-server';
 import { ACESSO_RECEBIMENTOS } from '@/lib/ajustes/recebimentos-espelho';
 
 export const dynamic = 'force-dynamic';
@@ -33,11 +33,12 @@ export async function GET(req: NextRequest) {
   const offset = (pagina - 1) * POR_PAGINA;
 
   try {
-    const [lista, cob, rodada, pendentesRecebimento] = await Promise.all([
+    const [lista, cob, rodada, pendentesRecebimento, emRecebimentoNaLista] = await Promise.all([
       comFallback<RespLista>((f) => ordenar(montarConsultaNotas(p, f, { contar: true }), p, f).range(offset, offset + POR_PAGINA - 1)),
       cobertura(p.conta || undefined, { semEntrada: !podeEntrada }),
       ultimaRodada(),
       podeEntrada ? contarPendentesRecebimento(p.conta) : Promise.resolve(null),
+      podeEntrada ? contarEmRecebimentoNaLista(p.conta) : Promise.resolve(0),
     ]);
     const { res, faltando } = lista;
     if (res.error) throw new Error(res.error.message);
@@ -49,7 +50,10 @@ export async function GET(req: NextRequest) {
     const achadasNoRecebimento = podeEntrada && pagina === 1 && (p.campo === 'auto' || p.campo === 'nota') && p.q.trim()
       ? await procurarNoRecebimento(p.q)
       : [];
-    const noRecebimento = total === 0 ? achadasNoRecebimento : achadasNoRecebimento.filter((n) => n.situacao !== 'recebida_aqui');
+    // com resultado na lista, não repete o que já está guardado aqui (inclusive as "Em recebimento")
+    const noRecebimento = total === 0
+      ? achadasNoRecebimento
+      : achadasNoRecebimento.filter((n) => !n.contaEmNotas || (!!p.conta && n.contaEmNotas !== p.conta));
 
     // Total dos filtros (todas as páginas): soma o valor de cada nota do filtro.
     // Só para quem tem financeiro:notas-total (explícita, 04/12/2026) — sem ela nem é calculado.
@@ -84,6 +88,7 @@ export async function GET(req: NextRequest) {
       podeIndexar: guarda.user.isAdmin,
       noRecebimento,
       pendentesRecebimento,
+      emRecebimentoNaLista,
       podeRecebimentos: ACESSO_RECEBIMENTOS.some((a) => permite(guarda.user.modulos, guarda.user.isAdmin, a.modulo, a.acao)),
       podeEntrada,
       podeTotal,

@@ -16,7 +16,9 @@ const TITULO: Record<NotaNoRecebimento['situacao'], string> = {
 function explicacao(n: NotaNoRecebimento, contaTela: string): string {
   if (n.situacao === 'pendente') {
     const ha = n.dias == null ? '' : n.dias === 0 ? ' (emitida hoje)' : ` há ${n.dias} dia${n.dias === 1 ? '' : 's'}`;
-    return `Está em Recebimentos esperando a entrada${ha}. Aqui só aparecem notas com a entrada feita.`;
+    return n.contaEmNotas
+      ? `Está em Recebimentos esperando a entrada${ha}. Aqui ela aparece como "Em recebimento" (aba Entrada).`
+      : `Está em Recebimentos esperando a entrada${ha}. Aqui só aparecem notas com a entrada feita.`;
   }
   if (n.situacao === 'recebida_atraso') return `Entrada feita${n.recebidoEm ? ` em ${n.recebidoEm}` : ''}. Ela aparece aqui depois da atualização da noite.`;
   if (n.situacao === 'recebida_aqui') {

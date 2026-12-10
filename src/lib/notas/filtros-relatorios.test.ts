@@ -20,7 +20,9 @@ describe('tipo da nota', () => {
     expect(rotuloCategoria({ tipo: 'saida_produto', categoria: 'nfe_mista' })).toBe('NF-e Peças e Máquinas');
   });
   it('categorias da aba', () => {
-    expect(categoriasDaAba('entrada', true)).toEqual(['entrada', 'cte']);
+    expect(categoriasDaAba('entrada', true)).toEqual(['entrada', 'em_recebimento', 'cte']);
+    expect(categoriasDaAba('saida', true)).not.toContain('em_recebimento');
+    expect(tipoDaCategoria('em_recebimento')).toBe('entrada');
     expect(categoriasDaAba('saida', true)).not.toContain('cte');
     expect(categoriasDaAba('todas', false)).not.toContain('cte');
     expect(tipoDaCategoria('cte')).toBe('entrada');
@@ -93,6 +95,14 @@ describe('total e relatórios', () => {
     expect(s.canceladas).toBe(1);
     expect(s.valorCanceladas).toBe(999);
     expect(s.porCategoria.map((c) => c.id)).toEqual(['nfs', 'nfe_pecas', 'nfe_maquinas']);
+  });
+  it('nota em recebimento (sem entrada) fica fora do total, à parte', () => {
+    const s = somar([...linhas, L({ tipo: 'entrada', categoria: 'em_recebimento', valor: 231.01 })]);
+    expect(s.valor).toBe(200450.5);
+    expect(s.emRecebimento).toBe(1);
+    expect(s.valorEmRecebimento).toBe(231.01);
+    expect(s.porCategoria.map((c) => c.id)).not.toContain('em_recebimento');
+    expect(somar(linhas).emRecebimento).toBeUndefined();
   });
   it('por mês', () => {
     const r = montarRelatorio('mes', linhas);

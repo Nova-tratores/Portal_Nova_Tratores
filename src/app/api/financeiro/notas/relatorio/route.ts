@@ -33,7 +33,8 @@ export async function POST(req: NextRequest) {
   if (!ehFormatoRelatorio(formato)) return NextResponse.json({ erro: 'Formato inválido' }, { status: 400 });
 
   const sp = new URLSearchParams(typeof body?.filtros === 'string' ? body.filtros : '');
-  const p = lerParamsNotas(sp, podeVerEntrada(u.isAdmin, u.modulos));
+  // nota "Em recebimento" (ainda sem entrada) não entra no relatório, salvo se o filtro de tipo pedir
+  const p = { ...lerParamsNotas(sp, podeVerEntrada(u.isAdmin, u.modulos)), semEmRecebimento: true };
 
   try {
     // descobre quais migrations opcionais existem com uma consulta barata

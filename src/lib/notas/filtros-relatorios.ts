@@ -12,12 +12,12 @@ import { type LinhaDoc, type TipoNota, chassiPrincipal, semZeros } from './cache
 // ---------------------------------------------------------------------------
 // Tipo da nota
 // ---------------------------------------------------------------------------
-export type Categoria = 'nfs' | 'nfe_pecas' | 'nfe_maquinas' | 'nfe_mista' | 'nfe_outras' | 'entrada' | 'cte';
+export type Categoria = 'nfs' | 'nfe_pecas' | 'nfe_maquinas' | 'nfe_mista' | 'nfe_outras' | 'entrada' | 'em_recebimento' | 'cte';
 
-export const CATEGORIAS: Categoria[] = ['nfs', 'nfe_pecas', 'nfe_maquinas', 'nfe_mista', 'nfe_outras', 'entrada', 'cte'];
+export const CATEGORIAS: Categoria[] = ['nfs', 'nfe_pecas', 'nfe_maquinas', 'nfe_mista', 'nfe_outras', 'entrada', 'em_recebimento', 'cte'];
 
 /** Categorias que moram em tipo = 'entrada' (só quem tem Recebimentos vê). */
-export const CATEGORIAS_ENTRADA: Categoria[] = ['entrada', 'cte'];
+export const CATEGORIAS_ENTRADA: Categoria[] = ['entrada', 'em_recebimento', 'cte'];
 
 export const ROTULO_CATEGORIA: Record<Categoria, string> = {
   nfs: 'NFS-e',
@@ -26,6 +26,7 @@ export const ROTULO_CATEGORIA: Record<Categoria, string> = {
   nfe_mista: 'NF-e Peças e Máquinas',
   nfe_outras: 'NF-e outras',
   entrada: 'Entrada',
+  em_recebimento: 'Em recebimento',
   cte: 'CT-e (frete)',
 };
 
@@ -36,6 +37,7 @@ export const DICA_CATEGORIA: Record<Categoria, string> = {
   nfe_mista: 'Nota de produto com peças e máquinas juntas',
   nfe_outras: 'Nota de produto sem itens de venda no portal (remessa, devolução, pedido fora da pasta…)',
   entrada: 'Nota de entrada (compra)',
+  em_recebimento: 'Nota de fornecedor que chegou e ainda não deu entrada (está em Recebimentos). Fica fora do total; o PDF e o XML vêm depois da entrada',
   cte: 'Conhecimento de transporte recebido (só os dados: a Omie não entrega o PDF/XML do CT-e de terceiros)',
 };
 
@@ -46,6 +48,7 @@ export const COR_CATEGORIA: Record<Categoria, string> = {
   nfe_mista: '#9333ea',
   nfe_outras: '#64748b',
   entrada: '#047857',
+  em_recebimento: '#b45309', // estilo-ok: paleta fixa dos tipos (mesma do resto da lista)
   cte: '#a16207',
 };
 
@@ -208,15 +211,18 @@ export interface Soma {
   valor: number;          // soma SEM as canceladas
   canceladas: number;
   valorCanceladas: number;
+  emRecebimento?: number;         // notas que ainda não deram entrada: fora do total
+  valorEmRecebimento?: number;
   porCategoria: Array<{ id: Categoria | 'nfe'; rotulo: string; notas: number; valor: number }>;
 }
 
 export function somar(linhas: LinhaSoma[]): Soma {
-  let valor = 0, canceladas = 0, valorCanceladas = 0;
+  let valor = 0, canceladas = 0, valorCanceladas = 0, emRecebimento = 0, valorEmRecebimento = 0;
   const por = new Map<string, { id: Categoria | 'nfe'; rotulo: string; notas: number; valor: number }>();
   for (const l of linhas) {
     const v = Number(l.valor) || 0;
     if (l.cancelada) { canceladas++; valorCanceladas += v; continue; }
+    if (l.categoria === 'em_recebimento') { emRecebimento++; valorEmRecebimento += v; continue; }
     valor += v;
     const c = categoriaDe(l);
     const id = c ?? 'nfe';
@@ -227,6 +233,7 @@ export function somar(linhas: LinhaSoma[]): Soma {
   const ordem = [...CATEGORIAS, 'nfe'];
   return {
     notas: linhas.length, valor: arred(valor), canceladas, valorCanceladas: arred(valorCanceladas),
+    ...(emRecebimento ? { emRecebimento, valorEmRecebimento: arred(valorEmRecebimento) } : {}),
     porCategoria: [...por.values()].map((g) => ({ ...g, valor: arred(g.valor) })).sort((a, b) => ordem.indexOf(a.id) - ordem.indexOf(b.id)),
   };
 }

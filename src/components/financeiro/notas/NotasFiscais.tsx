@@ -33,7 +33,7 @@ interface Resp {
   cobertura: Cobertura; ultimaRodada: { iniciado_em: string; status: string | null; detalhe: unknown } | null;
   podeIndexar: boolean; podeEntrada?: boolean; vinculosFaltando?: boolean; numeroComoTexto?: boolean; erro?: string; migracaoFaltando?: boolean;
   soma?: Soma | null; somaErro?: string | null; podeRelatorios?: boolean; podeTotal?: boolean; categoriaFaltando?: boolean;
-  noRecebimento?: NotaNoRecebimento[]; pendentesRecebimento?: number | null; podeRecebimentos?: boolean;
+  noRecebimento?: NotaNoRecebimento[]; pendentesRecebimento?: number | null; podeRecebimentos?: boolean; emRecebimentoNaLista?: number;
 }
 
 /** Cabeçalho da tabela: `col` = ordenável clicando (A→Z / Z→A). */
@@ -54,7 +54,11 @@ const COR_SELO: Record<Selo, { bg: string; fg: string; bd: string }> = {
   na_fila: { bg: '#f5f5f5', fg: '#737373', bd: '#e5e5e5' },
   pendente_omie: { bg: '#eff6ff', fg: '#1e40af', bd: '#bfdbfe' },
   sem_documento: { bg: '#fef2f2', fg: '#991b1b', bd: '#fecaca' },
+  aguarda_entrada: { bg: 'var(--c-warning-bg)', fg: 'var(--c-warning-fg)', bd: 'var(--c-border)' },
 };
+
+/** Sem PDF/XML por natureza: CT-e de terceiros e nota que ainda não deu entrada. */
+const semDocumento = (n: Pick<LinhaDoc, 'categoria'>) => n.categoria === 'cte' || n.categoria === 'em_recebimento';
 
 function isoDia(d: Date) { return d.toISOString().slice(0, 10); }
 function hojeLocal() { return isoDia(new Date(Date.now() - 3 * 3600 * 1000)); }
@@ -211,6 +215,8 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
   const setF = (patch: Partial<FiltrosColuna>) => { setFiltros((f) => ({ ...f, ...patch })); setPagina(1); };
   const limparFiltros = () => { setFiltros((f) => ({ ...FILTROS_VAZIOS, canceladas: f.canceladas })); setVminTxt(''); setVmaxTxt(''); setPagina(1); };
   const alternarCat = (c: Categoria) => setF({ cat: filtros.cat.includes(c) ? filtros.cat.filter((x) => x !== c) : [...filtros.cat, c] });
+  // atalho da frase do topo: só as notas que chegaram e ainda não deram entrada
+  const verEmRecebimento = () => { setTipo('entrada'); setDe(''); setAte(''); setF({ cat: ['em_recebimento'] }); };
   const trocarAba = (valor: string) => {
     setTipo(valor); setPagina(1);
     const da = categoriasDaAba(valor === 'entrada' ? 'entrada' : valor === '' ? 'todas' : 'saida', true);
@@ -293,10 +299,13 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
           {mostraEntrada && <Link href="/estoque/notas-entrada" style={{ color: AZUL, textDecoration: 'none', marginLeft: 10 }}>Notas de entrada: itens e contas a pagar</Link>}
           {mostraEntrada && (
             <div style={{ fontSize: 'var(--fs-sm)', marginTop: 4 }}>
-              Nota de fornecedor só aparece aqui depois da entrada.
+              {resp?.emRecebimentoNaLista
+                ? <>Nota de fornecedor que chegou e ainda não deu entrada aparece como{' '}
+                    <button type="button" onClick={verEmRecebimento} style={{ background: 'none', border: 'none', padding: 0, color: AZUL, cursor: 'pointer', font: 'inherit' }}>Em recebimento ({resp.emRecebimentoNaLista})</button>: fica fora do total e o PDF vem depois da entrada.</>
+                : 'Nota de fornecedor só aparece aqui depois da entrada.'}
               {resp?.podeRecebimentos
-                ? <> Chegou e ainda não deu entrada? <Link href={`/estoque/recebimentos?conta=${encodeURIComponent(conta || 'NOVA')}`} style={{ color: AZUL, textDecoration: 'none' }}>Recebimentos{resp.pendentesRecebimento ? ` (${resp.pendentesRecebimento} esperando entrada)` : ''} →</Link></>
-                : ' Antes disso ela fica em Recebimentos (Estoque).'}
+                ? <> {resp.emRecebimentoNaLista ? 'Para dar entrada:' : 'Chegou e ainda não deu entrada?'} <Link href={`/estoque/recebimentos?conta=${encodeURIComponent(conta || 'NOVA')}`} style={{ color: AZUL, textDecoration: 'none' }}>Recebimentos{resp.pendentesRecebimento ? ` (${resp.pendentesRecebimento} esperando entrada)` : ''} →</Link></>
+                : resp?.emRecebimentoNaLista ? '' : ' Antes disso ela fica em Recebimentos (Estoque).'}
             </div>
           )}
         </div>
@@ -397,6 +406,7 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
               <small>
                 {resp.total.toLocaleString('pt-BR')} nota(s)
                 {soma && soma.canceladas > 0 ? <> · {soma.canceladas} cancelada(s) fora do total ({fmtRS(soma.valorCanceladas)})</> : null}
+                {soma?.emRecebimento ? <> · {soma.emRecebimento} em recebimento fora do total ({fmtRS(soma.valorEmRecebimento || 0)})</> : null}
                 {resp.somaErro ? <span style={{ color: '#b45309' }}> · {resp.somaErro}</span> : null}
               </small>
             </div>
@@ -553,7 +563,11 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
                         </span>
                       </td>
                       <td style={{ ...td, whiteSpace: 'nowrap' }}>
-                        {n.categoria === 'cte' ? (
+                        {n.categoria === 'em_recebimento' ? (
+                          resp.podeRecebimentos && n.origem_id
+                            ? <Link href={`/estoque/recebimentos?conta=${n.conta_omie}&nota=${n.origem_id}&q=${encodeURIComponent(n.numero || '')}`} style={{ ...linkBtn, textDecoration: 'none' }} title="A nota ainda não deu entrada: abre em Recebimentos">Abrir em Recebimentos →</Link>
+                            : <span style={{ fontSize: 'var(--fs-sm)', color: apagado }} title="O PDF e o XML ficam guardados depois da entrada">depois da entrada</span>
+                        ) : n.categoria === 'cte' ? (
                           <span style={{ fontSize: 13.5, color: apagado }} title="A Omie não entrega o PDF/XML do CT-e de terceiros. O DACTE fica com quem recebeu o frete.">só os dados</span>
                         ) : (
                         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
@@ -585,8 +599,9 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
           <div style={{ position: 'fixed', inset: 0, zIndex: 60 }} onClick={() => setMenuNf(null)} />
           <div role="menu" className="nf-menu" style={{ left: menuNf.x, top: menuNf.y }}>
             {menuNf.n.categoria === 'cte' && <div style={{ fontSize: 13, padding: '6px 11px', color: apagado }}>CT-e: a Omie não entrega PDF/XML</div>}
-            {menuNf.n.categoria !== 'cte' && <button type="button" role="menuitem" onClick={() => { verPdf(menuNf.n); setMenuNf(null); }}><FileText size={15} /> Ver PDF</button>}
-            {podeXml && menuNf.n.categoria !== 'cte' && <button type="button" role="menuitem" disabled={ocupado === menuNf.n.id} onClick={() => { baixarXml(menuNf.n); setMenuNf(null); }}><Download size={15} /> Baixar XML</button>}
+            {menuNf.n.categoria === 'em_recebimento' && <div style={{ fontSize: 'var(--fs-sm)', padding: '6px 11px', color: apagado }}>Em recebimento: o PDF/XML vem depois da entrada</div>}
+            {!semDocumento(menuNf.n) && <button type="button" role="menuitem" onClick={() => { verPdf(menuNf.n); setMenuNf(null); }}><FileText size={15} /> Ver PDF</button>}
+            {podeXml && !semDocumento(menuNf.n) && <button type="button" role="menuitem" disabled={ocupado === menuNf.n.id} onClick={() => { baixarXml(menuNf.n); setMenuNf(null); }}><Download size={15} /> Baixar XML</button>}
           </div>
         </>
       )}

@@ -26,6 +26,8 @@ export interface LinhaDoc {
   tentativas: number;
   proxima_tentativa_em: string | null;
   ultimo_erro: string | null;
+  origem_tabela?: string | null; // notas_entrada | portal_nt_notas_saida | recebimentos_nfe (CT-e e "Em recebimento")
+  origem_id?: string | null;     // em recebimentos_nfe = id_receb
   // Vínculos (sql/notas-fiscais-vinculos.sql) — só notas de SAÍDA; ausentes sem a migration
   parte_cod?: number | null;   // código do cliente na Omie
   pedido_num?: string | null;  // nº do pedido de venda (sem zeros à esquerda)
@@ -104,7 +106,7 @@ export function desescaparXml(v: string | null | undefined): string | null {
   return ehXml(s) ? s : null;
 }
 
-export type Selo = 'completa' | 'so_pdf' | 'so_xml' | 'na_fila' | 'pendente_omie' | 'sem_documento';
+export type Selo = 'completa' | 'so_pdf' | 'so_xml' | 'na_fila' | 'pendente_omie' | 'sem_documento' | 'aguarda_entrada';
 
 export const ROTULO_SELO: Record<Selo, string> = {
   completa: 'Guardada (PDF + XML)',
@@ -113,10 +115,15 @@ export const ROTULO_SELO: Record<Selo, string> = {
   na_fila: 'Na fila (só na Omie)',
   pendente_omie: 'Aguardando a Omie concluir',
   sem_documento: 'Sem documento na Omie',
+  aguarda_entrada: 'Aguardando a entrada',
 };
 
 /** Classifica a linha para a tela. */
-export function selo(l: Pick<LinhaDoc, 'pdf_path' | 'xml_path' | 'tentativas' | 'ultimo_erro'>): Selo {
+export function selo(l: Pick<LinhaDoc, 'pdf_path' | 'xml_path' | 'tentativas' | 'ultimo_erro'> & Partial<Pick<LinhaDoc, 'categoria' | 'origem_tabela'>>): Selo {
+  // nota de fornecedor que chegou e ainda não deu entrada: o PDF/XML vem depois (sql/notas-fiscais-em-recebimento.sql)
+  if (l.categoria === 'em_recebimento') return 'aguarda_entrada';
+  // entrada feita hoje, ainda sem a linha de notas_entrada: o documento chega com a atualização da noite
+  if (l.origem_tabela === 'recebimentos_nfe' && l.categoria === 'entrada') return 'na_fila';
   if (l.pdf_path && l.xml_path) return 'completa';
   if (l.pdf_path) return 'so_pdf';
   if (l.xml_path) return 'so_xml';

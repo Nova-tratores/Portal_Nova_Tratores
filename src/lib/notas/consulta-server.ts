@@ -23,6 +23,8 @@ export interface ParamsNotas {
   filtros: FiltrosColuna;
   ordem: Ordem;
   podeEntrada: boolean;
+  /** Relatórios exportados: nota "Em recebimento" (sem entrada) fica fora, salvo se o filtro de tipo pedir. */
+  semEmRecebimento?: boolean;
 }
 
 export interface Faltando { semVinculos: boolean; semCategoria: boolean; semNumeroN: boolean }
@@ -61,6 +63,7 @@ export function montarConsultaNotas(p: ParamsNotas, f: Faltando, opts: { cols?: 
   const or = filtroBusca(p.q, p.campo, { semVinculos: f.semVinculos });
   if (or) query = query.or(or);
   if (p.soMaquinas && !f.semVinculos) query = query.not('maquina', 'is', null);
+  if (p.semEmRecebimento && !f.semCategoria && !p.filtros.cat.includes('em_recebimento')) query = query.or('categoria.is.null,categoria.neq.em_recebimento');
   for (const op of opsFiltrosColuna(p.filtros, f)) {
     if (op.op === 'in') query = query.in(op.col, op.val);
     else if (op.op === 'or') query = query.or(op.val);
