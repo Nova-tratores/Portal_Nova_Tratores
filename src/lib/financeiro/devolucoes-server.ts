@@ -5,8 +5,8 @@
 // Regras puras em ./devolucoes.ts. Sem sql/financeiro-devolucoes.sql: lista só leitura, ações 503.
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin'
 import { paginar } from '@/lib/db/paginar'
-import { baixarTitulo, obterContasCorrentes } from '@/lib/ajustes/contas'
-import { cancelarBaixaConta, consultarConta } from '@/lib/ajustes/omie'
+import { baixarTitulo } from '@/lib/ajustes/contas'
+import { cancelarBaixaConta, consultarConta, listarContasCorrentes } from '@/lib/ajustes/omie'
 import {
   ORIGENS_DEVOLUCAO, ehDevolucao, ladoDaDevolucao, ladoDoOriginal, observacaoCompensacao, planoCompensacao, saldo,
   situacaoDoCaso, sugerirOriginais, zeradoComDesconto,
@@ -73,7 +73,8 @@ export async function lerConfig(conta: Conta): Promise<{ config: Config; migraca
 }
 
 export async function contasCorrentes(conta: Conta): Promise<{ codigo: number; descricao: string }[]> {
-  return (await obterContasCorrentes(conta)).map((c: any) => ({ codigo: Number(c.codigo), descricao: String(c.descricao || '') }))
+  // Direto da Omie, sem o cache de 12 h: a conta "Compensação" acabou de ser criada quando alguém abre o Configurar.
+  return (await listarContasCorrentes(conta)).map((c: any) => ({ codigo: Number(c.codigo), descricao: String(c.descricao || '') }))
 }
 
 export async function salvarConfig(conta: Conta, codigo: number, autor: string) {
