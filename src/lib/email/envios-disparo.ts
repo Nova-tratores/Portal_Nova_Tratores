@@ -9,6 +9,7 @@ import { cronRelatorioListaSemanal } from '@/lib/dre-financeiro/cron-relatorio-l
 import { cronApoiosVencendo } from '@/lib/marketing/apoios-vencendo'
 import { enviarContrapartida } from '@/lib/marketing/relatorio-contrapartida'
 import { enviarMahindraMensal } from '@/lib/ajustes/mahindra-mensal'
+import { enviarQualidadeSemanal } from '@/lib/vendas-app/qualidade-semanal-server'
 import { envioDef, getConfigEnvio } from './envios-config'
 
 export interface DispararArgs {
@@ -39,6 +40,8 @@ export async function dispararEnvio(a: DispararArgs): Promise<any> {
       return cronApoiosVencendo(comum)
     case 'mahindra_mensal':
       return enviarMahindraMensal(comum)
+    case 'vendas_qualidade_semanal':
+      return enviarQualidadeSemanal(comum)
     case 'marketing_contrapartida': {
       // O envio de verdade sai da ficha da ação (é lá que se sabe QUAL apoio).
       // Aqui só dá pra testar, apontando o apoio nos parâmetros da tela.

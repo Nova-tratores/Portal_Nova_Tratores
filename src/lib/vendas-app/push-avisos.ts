@@ -2,7 +2,7 @@
 // Regras PURAS: o que cada vendedor recebe de manhã e no fim do dia.
 //   manhã (07:30): retornos combinados para hoje (+ atrasados dos últimos 30 dias)
 //   tarde (17:30): visitas de hoje sem próximo contato (nem data, nem "Sem retorno: motivo")
-// Mesma régua do app (vendas-pwa/src/lib/completudeVisita.js → semRetornoJustificado).
+// Mesma régua do app (vendas-pwa/src/lib/regrasVisita.js → semRetornoJustificado).
 
 export interface VisitaAviso {
   id: number;
@@ -15,15 +15,9 @@ export interface VisitaAviso {
 
 export interface Aviso { vendedorId: number; chave: string; titulo: string; corpo: string; link: string }
 
-const PREFIXO = 'sem retorno:';
-
-/** "Sem retorno: <motivo com 3+ letras>" na 1ª linha — o mesmo critério do app. */
-export function semRetornoJustificado(passos: string | null | undefined): boolean {
-  const t = String(passos || '').trim();
-  if (!t.toLowerCase().startsWith(PREFIXO)) return false;
-  const motivo = t.split(/\r?\n/)[0].slice(PREFIXO.length);
-  return (motivo.match(/\p{L}/gu) || []).length >= 3;
-}
+// "Sem retorno" com motivo vago ("vamos conversar") não conta desde 10/12/2026 — regra única em regras-visita.ts
+export { semRetornoJustificado } from './regras-visita';
+import { semRetornoJustificado } from './regras-visita';
 
 /** Dia em Brasília (YYYY-MM-DD) de um instante. */
 export function diaBR(iso: string | Date): string {

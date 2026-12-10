@@ -758,6 +758,19 @@ export const TAREFAS: Record<string, Tarefa> = {
     return { resumo: [('resumo' in visitas ? visitas.resumo : `visitas: ${visitas.pular}`), props.resumo].filter(Boolean).join(' · ') };
   },
 
+  // Qualidade das visitas (José, 10/12/2026): e-mail de segunda ao supervisor e sino dos negócios parados.
+  'vendas-qualidade-semanal': async () => {
+    if (desligada('VENDAS_QUALIDADE')) return { pular: 'desligado (VENDAS_QUALIDADE=off)' };
+    const { enviarQualidadeSemanal } = await import('@/lib/vendas-app/qualidade-semanal-server');
+    const r = await enviarQualidadeSemanal({ origem: 'cron' });
+    return r.pulado ? { pular: String(r.pulado) } : { resumo: String(r.resumo) };
+  },
+  'vendas-funil-supervisor': async () => {
+    if (desligada('VENDAS_QUALIDADE')) return { pular: 'desligado (VENDAS_QUALIDADE=off)' };
+    const { avisarFunilSupervisor } = await import('@/lib/vendas-app/qualidade-semanal-server');
+    return avisarFunilSupervisor();
+  },
+
   'recebimentos-esquecidos': async () => {
     if (desligada('RECEB_ESQUECIDOS')) return { pular: 'desligado (RECEB_ESQUECIDOS=off)' };
     const { vigiarRecebimentosEsquecidos } = await import('@/lib/estoque/recebimentos-esquecidos-server');

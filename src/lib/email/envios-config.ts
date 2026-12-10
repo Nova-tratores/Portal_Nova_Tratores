@@ -70,6 +70,15 @@ export const ENVIOS: EnvioDef[] = [
     rota: '—',
     parametros: [{ k: 'contas', label: 'Contas', tipo: 'text', padrao: 'NOVA', ajuda: 'NOVA, CASTRO ou "NOVA,CASTRO" (um anexo por conta).' }],
   },
+  {
+    chave: 'vendas_qualidade_semanal',
+    nome: 'Comercial — Qualidade das visitas dos vendedores (semanal)',
+    descricao: 'Toda segunda: por vendedor, as visitas da semana anterior com o que ficou fora da meta grifado (frota marcada, data de retorno, "vamos conversar", interesse sem negócio, "implemento" genérico, pessoas citadas), negócios parados/vencidos e missões. Os mesmos usuários recebem no sino do portal, de segunda a sábado às 08:00, os negócios que venceram ou ficaram 15 dias parados.',
+    agenda: 'Segunda 07:40 (e-mail) · seg–sáb 08:00 (sino) — agendador interno',
+    workflow: '— (agendador interno: vendas-qualidade-semanal e vendas-funil-supervisor)',
+    rota: '—',
+    parametros: [{ k: 'avisar', label: 'Quem recebe o aviso no sino', tipo: 'text', padrao: '', ajuda: 'E-mails de usuários do portal, separados por vírgula. Vazio = os destinatários deste e-mail que têm login no portal.' }],
+  },
 ]
 
 export function envioDef(chave: string): EnvioDef | undefined {
