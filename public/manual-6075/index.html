@@ -1,0 +1,1243 @@
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><base href="/manual-6075/"><title>Seu Mahindra 6075 · Manual e entrega técnica</title><link rel="stylesheet" href="cliente.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: oficina técnica — seções e conjuntos no topo, visor 3D grande à esquerda, ficha de peças à direita (empilha no celular) */
+:root{
+  --bg:#e9ece9; --panel:#f6f7f5; --ink:#1a1f22; --muted:#5d6a6f; --line:#cdd3d0;
+  --accent:#e07a00; --accent-ink:#ffffff; --pick:#1f6fd1; --scene:#e1e5e2; --bubble:#ffffff;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14181a; --panel:#1b2023; --ink:#e7ebe9; --muted:#9aa7ab; --line:#2f373b;
+  --accent:#ff9a1f; --accent-ink:#1a1206; --pick:#5aa2ff; --scene:#1d2326; --bubble:#262d31; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14181a; --panel:#1b2023; --ink:#e7ebe9; --muted:#9aa7ab; --line:#2f373b;
+  --accent:#ff9a1f; --accent-ink:#1a1206; --pick:#5aa2ff; --scene:#1d2326; --bubble:#262d31; color-scheme:dark}
+html,body{height:100%}
+[hidden]{display:none!important}
+#aVozSel option{color:#111;background:#fff}
+#aula{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+#aula .chap{display:flex;gap:3px;padding:10px 12px 0;pointer-events:auto}
+#aula .chap i{flex:1;height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 20%,transparent);cursor:pointer;position:relative;overflow:hidden}
+#aula .chap i b{position:absolute;inset:0;width:0;background:var(--accent)}
+#aula .card0{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);background:rgba(18,22,24,.82);color:#fff;border-radius:8px;padding:18px 26px;text-align:center;max-width:80%}
+#aula .card0 small{display:block;font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#ffb35c;margin-bottom:6px}
+#aula .card0 strong{font:700 26px/1.2 var(--display)}
+#aula .card0 span{display:block;margin-top:6px;font-size:14px;color:#d6dbd9}
+#aula .cap{margin:0 14px 12px;background:rgba(18,22,24,.84);color:#fff;border-radius:8px;padding:12px 16px;display:flex;flex-direction:column;gap:4px;pointer-events:auto}
+#aula .cap .st{font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#ffb35c}
+#aula .cap .tt{font:700 18px/1.25 var(--display)}
+#aula .cap .dd{font-size:14px;line-height:1.45;color:#e3e7e5}
+#aula .cap .dd em{font-style:normal;font-weight:700;color:#ffd08a}
+#aula .ctl{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+#aula .ctl button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff;padding:4px 10px}
+#aula .ctl label{display:flex;align-items:center;gap:6px;font-size:12px;color:#cfd5d3;margin-left:auto}
+#aula .ctl input{accent-color:#ffb35c;width:110px}
+.aulab{border-color:var(--accent)!important;color:var(--accent)!important;font-weight:700}
+.conjs .animb{border-color:var(--accent);color:var(--accent);font-weight:700}
+.anim-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.anim-ctl label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);flex:1;min-width:150px}
+.anim-ctl input{flex:1;accent-color:var(--accent)}
+.anim-txt{margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:var(--ink)}
+.anim-txt li{margin-bottom:4px}
+.vtag{color:var(--accent);font-weight:700}
+.vbox{display:flex;flex-direction:column;gap:6px;border:1px solid var(--accent);border-radius:6px;padding:10px;margin-top:6px;background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.vbox .k{color:var(--accent)}
+.vbox .opts{display:flex;flex-wrap:wrap;gap:6px}
+.vbox .opts button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.vbox p{margin:0;font-size:13px;line-height:1.4}
+.vers{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.secs .diagb{margin-left:6px}
+.secs .diagb[aria-pressed=true]{background:var(--pick);border-color:var(--pick);color:#fff}
+#diag h2{font:700 18px var(--display);margin:0 0 4px;text-wrap:balance}
+#diag .muted{font-size:13px;color:var(--muted);margin:0 0 10px;line-height:1.45}
+#diag input{width:100%;font:14px var(--body,inherit);padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);margin-bottom:10px}
+.dlist{display:flex;flex-direction:column;gap:6px}
+.dlist button{display:flex;justify-content:space-between;gap:10px;text-align:left;padding:10px;font-size:14px}
+.dlist button small{font:12px var(--mono);color:var(--muted);white-space:nowrap}
+.causes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.causes li{border:1px solid var(--line);border-radius:6px;padding:9px 10px;display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;cursor:pointer}
+.causes li:hover{border-color:var(--ink)}
+.causes li.cur{border-color:var(--pick);background:color-mix(in srgb,var(--pick) 10%,transparent)}
+.causes li.ok{opacity:.6}
+.causes li.hit{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.lv{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:600 12px var(--mono);border:1.5px solid var(--ink)}
+.causes b{display:block;font-weight:600;line-height:1.3}
+.causes small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.chip{display:inline-block;font:600 11px var(--display);text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:3px;margin-left:6px;vertical-align:1px}
+.chip.ok{background:color-mix(in srgb,var(--muted) 25%,transparent)}
+.chip.hit{background:var(--accent);color:var(--accent-ink)}
+.dcard{border:1px solid var(--pick);border-radius:6px;padding:12px;margin:10px 0;display:flex;flex-direction:column;gap:6px}
+.dcard .k{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.dcard p{margin:0;font-size:14px;line-height:1.45}
+.dcard .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.models{display:flex;gap:4px}
+.models button{font-weight:700;padding:4px 12px}
+.models button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.bub.est,.row .r.est{border-style:dashed}
+.vars{display:flex;flex-direction:column;gap:6px;margin-top:2px}
+.var{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-top:1px dashed var(--line);padding-top:6px}
+.var .code{font-size:14px}
+.var small{display:block;font-size:12px;color:var(--muted)}
+.var button{padding:4px 8px}
+.nodraw{font-size:13px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:16px}
+body{background:var(--bg);color:var(--ink);font-family:var(--display);font-size:15px;padding-inline:16px;padding-block:12px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+*{box-sizing:border-box}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+header h1{font-size:22px;font-weight:700;margin:0;letter-spacing:.01em;text-wrap:balance}
+header .meta{font-family:var(--mono);font-size:12px;color:var(--muted)}
+header .tag{margin-left:auto;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:600}
+.secs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.secs button{padding:5px 10px;font-weight:600}
+.secs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.secs .trator{margin-left:auto}
+.secs .trator[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.conjs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.conjs button{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 12px;text-align:left;max-width:240px}
+.conjs button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.conjs button small{font:11px var(--mono);color:var(--muted)}
+.conjs button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
+.conjs button:disabled{opacity:.45;cursor:default}
+.app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:12px}
+.viewer{position:relative;min-height:0;min-width:0;border:1px solid var(--line);background:var(--scene);border-radius:6px;overflow:hidden}
+#c{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+#ov{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+#ov line{stroke:var(--muted);stroke-width:1}
+.bub{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:1.5px solid var(--ink);background:var(--bubble);color:var(--ink);font:600 11px/23px var(--mono);text-align:center;cursor:pointer;pointer-events:auto;user-select:none;transition:background .15s,color .15s}
+.bub.sel{background:var(--pick);border-color:var(--pick);color:#fff}
+.bub.off{opacity:.25}
+#fps{position:absolute;top:8px;right:10px;font:600 12px var(--mono);color:var(--muted);background:color-mix(in srgb,var(--panel) 80%,transparent);border:1px solid var(--line);border-radius:4px;padding:2px 7px;pointer-events:none;font-variant-numeric:tabular-nums}
+#fps.low{color:#c2410c}
+#tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 8px;font-size:13px;font-weight:600;transform:translate(12px,-120%);white-space:nowrap}
+.toolbar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.toolbar label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px;flex:1;min-width:160px}
+.toolbar input[type=range]{flex:1;accent-color:var(--accent)}
+button{font:500 13px var(--display);border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;padding:6px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:focus-visible,.bub:focus-visible,.row:focus-visible{outline:2px solid var(--pick);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.hint{position:absolute;top:10px;left:12px;right:12px;font-size:12px;color:var(--muted)}
+.loading{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:var(--muted);pointer-events:none}
+aside{min-height:0;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel);border-radius:6px;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:transparent;padding:10px 6px;color:var(--muted);border-bottom:2px solid transparent;font-weight:600}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.pane{flex:1;overflow:auto;padding:12px}
+.card{border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px}
+.card .k{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.card .n{font-size:17px;font-weight:600;line-height:1.25}
+.card .code{font:600 15px var(--mono);word-break:break-all}
+.card .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.card .note{font-size:12px;color:var(--muted)}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px;border-radius:4px;cursor:pointer}
+.row:hover{background:color-mix(in srgb,var(--pick) 10%,transparent)}
+.row.sel{background:color-mix(in srgb,var(--pick) 18%,transparent)}
+.row .r{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ink);font:600 11px/21px var(--mono);text-align:center}
+.row .t{font-size:14px;line-height:1.25;min-width:0}
+.row .t small{display:block;font:12px var(--mono);color:var(--muted);word-break:break-all}
+.row .q{font:12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+ol.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ol.steps li{border:1px solid var(--line);border-radius:6px;padding:10px;display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;cursor:pointer}
+ol.steps li .i{font:600 13px var(--mono);color:var(--muted)}
+ol.steps li.done .i{color:var(--accent)}
+ol.steps li.cur{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+ol.steps li b{font-weight:600;display:block;margin-bottom:2px}
+ol.steps li span{font-size:13px;color:var(--muted);line-height:1.4}
+ol.steps li em{font-style:normal;font-family:var(--mono);font-size:12px;color:var(--ink);background:color-mix(in srgb,var(--accent) 18%,transparent);padding:0 4px;border-radius:3px}
+.stepnav{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.src{font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+.draw img{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}
+.tlist .row{grid-template-columns:minmax(0,1fr) auto}
+.tlist h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 4px}
+@media (max-width:820px){
+  body{height:auto}
+  .app{grid-template-columns:minmax(0,1fr)}
+  .viewer{height:62vh;min-height:360px}
+  header .tag{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header>
+  <h1 id="ttl">Catálogo 3D — Mahindra 6075 P2</h1>
+  <div class="models" id="models" role="group" aria-label="Modelo"></div>
+  <span class="meta" id="meta"></span>
+  <span class="tag">Teste</span>
+</header>
+<nav class="secs" id="secs" aria-label="Seções"></nav>
+<nav class="conjs" id="conjs" aria-label="Conjuntos"></nav>
+
+<div class="app">
+  <div class="viewer" id="viewer">
+    <canvas id="c" aria-label="Modelo 3D"></canvas>
+    <svg id="ov" aria-hidden="true"></svg>
+    <div id="bubs"></div>
+    <div id="tip" hidden></div>
+    <div id="aula" hidden><div class="chap" id="aChap"></div><div class="card0" id="aCard" hidden></div><div class="cap" id="aCap"><span class="st" id="aSt"></span><span class="tt" id="aTt"></span><span class="dd" id="aDd"></span>
+      <div class="ctl"><button id="aPrev" title="Voltar">⏮</button><button id="aPP" title="Pausar">⏸</button><button id="aNext" title="Avançar">⏭</button><button id="aExit">Sair da aula</button><button id="aVoz" title="Narração">🔊 Som</button><select id="aVozSel" aria-label="Voz da narração" style="max-width:170px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:4px;padding:3px 6px;font-size:12px"></select><button id="aModo" title="Trocar entre aula completa e rápida">⚡ Rápida</button><label for="aVel">Velocidade <input id="aVel" type="range" min="40" max="250" value="100"></label></div></div></div>
+    <div id="fps" aria-hidden="true">– FPS</div>
+    <div class="loading" id="loading" hidden>Carregando…</div>
+    <div class="hint" id="hint">Arraste para girar · roda/pinça para zoom · botão direito arrasta · clique numa peça</div>
+    <div class="toolbar">
+      <button id="bMont">Montado</button>
+      <label for="ex">Explodir <input id="ex" type="range" min="0" max="100" value="100"></label>
+      <button id="bExp">Explodido</button>
+      <button id="bNum" aria-pressed="true">Números</button>
+      <button id="bAula" class="aulab" hidden>▶ Assistir aula</button>
+      <button id="bAulaR" class="aulab" hidden title="Contínua, sem pausas">⚡ Aula rápida</button>
+      <button id="bOfi" hidden aria-pressed="true" title="Mostrar o box da oficina">🏭 Oficina</button>
+      <button id="bCorte" hidden title="Tirar a carenagem para ver os componentes">◐ Corte: completo</button>
+      <button id="bCapo" hidden title="Levantar o capô para ver o motor">⤒ Capô: fechado</button>
+      <button id="bCab" hidden title="Trocar entre plataformado (com arco) e cabinado">Plataformado</button>
+    </div>
+  </div>
+
+  <aside>
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" aria-selected="true" data-tab="pecas">Peças</button>
+      <button role="tab" aria-selected="false" data-tab="mont">Montagem</button>
+      <button role="tab" aria-selected="false" data-tab="des">Desenho original</button>
+    </div>
+    <div class="pane" data-pane="pecas">
+      <div class="card" id="det"></div>
+      <div id="list"></div>
+    </div>
+    <div class="pane" data-pane="mont" hidden>
+      <div class="stepnav">
+        <button id="sPrev">◀ Anterior</button>
+        <button id="sNext" class="primary">Próximo passo ▶</button>
+        <button id="sReset">Recomeçar</button>
+      </div>
+      <ol class="steps" id="steps"></ol>
+      <p class="src" id="fonte"></p>
+    </div>
+    <div class="pane" data-pane="diag" hidden><div id="diag"></div></div>
+    <div class="pane draw" data-pane="des" hidden>
+      <img id="img" alt="">
+      <p class="nodraw" id="nodraw" hidden>Este conjunto não tem desenho no catálogo da fábrica. O 3D foi feito pelos nomes das peças.</p>
+      <p class="src">Desenho da fábrica usado como base do modelo. O 3D é aproximado: proporções estimadas pelo desenho e pelo manual, sem medidas de fábrica.</p>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>window.MODO_CLIENTE=true;document.documentElement.classList.add("cliente");{const rs=history.replaceState.bind(history);history.replaceState=(st,t,u)=>rs(st,t,typeof u==="string"&&u.charAt(0)==="#"?location.pathname+location.search+u:u);}if(!location.hash)history.replaceState(null,"","#trator");</script>
+<script src="lib.js"></script>
+<script>
+let diagRefs = new Set(), diagOn = false, ANIMRUN = null, AULA = null, REV = null;
+let dirty = 2; /* desenho sob demanda: >0 = desenhar nos próximos quadros (criado antes de qualquer chamada a wake) */
+const MODELS = {"P2":{"manifest":[{"id":"03335c36-279a-4087-9d65-adb6b072fb22","name":"CONJUNTO CAPUZ Part 1","code":"MSE6SMSAS0001X1","secao":"Estação do operador","n":30,"img":true,"ok":true},{"id":"034cbc34-2f72-40f6-b9ab-138098dc12c9","name":"CONJUNTO DO PARA-LAMA DIREITO","code":"MSE8SMFND0001","secao":"Lataria","n":35,"img":true,"ok":true},{"id":"049d5dbc-943b-49c6-9178-9ebfdba7ba35","name":"CONJUNTO CHICOTE","code":"MSE8ELWAA0002","secao":"ELÉTRICA","n":24,"img":true,"ok":true},{"id":"08f96578-51b7-467b-a2f7-51ef9fbb3555","name":"Volante de Direção","code":"MSE8SMSTW0001","secao":"Estação do operador","n":2,"img":true,"ok":true},{"id":"098cddc4-22f3-4869-a41d-8757579fc3f4","name":"SISTEMA DO TREM DE VÁLVULAS","code":"MSD2ENVTA0001","secao":"Motor","n":25,"img":true,"ok":true},{"id":"09ed1e0d-e704-43c5-b3fb-c928a7b78dba","name":"Suporte da Bateria","code":"MSE2SMBTT0002","secao":"ELÉTRICA","n":28,"img":true,"ok":true},{"id":"0b2c6bd0-71fb-4db5-977e-850eace625d1","name":"CONJUNTO DO ALOJAMENTO DO ELEVADOR","code":"MSD5HYLHG0003","secao":"Hidráulica","n":17,"img":true,"ok":true},{"id":"117dea21-26fa-4eec-a407-da76e822727e","name":"SUB-CONJUNTO DO EIXO DE ENTRADA","code":"MSD5TNCSA0002","secao":"Transmissão","n":20,"img":true,"ok":true},{"id":"118a2238-88ff-4b4e-ae7e-3bd22339b977","name":"CONJUNTO VÁLVULA AUXILIAR","code":"MSE8HYAVA0001","secao":"Hidráulica","n":18,"img":true,"ok":true},{"id":"14ba2bba-3c84-4977-837c-534240e9e232","name":"CONJUNTO LUZ DE TRABALHO","code":"MSELWLA0001X2","secao":"ELÉTRICA","n":5,"img":true,"ok":true},{"id":"187ff038-1ee8-4554-981b-38f81c6cd6fd","name":"SUBCONJUNTO CARCAÇA DO DIFERENCIAL","code":"MSTNDFC0001","secao":"Transmissão","n":14,"img":true,"ok":true},{"id":"1c312c17-d780-49fb-9413-1bc9fdcbc491","name":"SUBCONJUNTO HSG TRASEIRO E DE GRUPOS","code":"MSD2TNRNH0002","secao":"Transmissão","n":39,"img":true,"ok":true},{"id":"1d4f9e27-6b4a-43ed-a7f8-1adddf532464","name":"TOOL BOX ASSEMBLY","code":"MSE8SMTLB0001","secao":"Lataria","n":6,"img":true,"ok":true},{"id":"1e884b0b-1609-44e0-86f2-5c645a71c588","name":"CONJUNTO ASSENTO","code":"MSE8SMSET0001","secao":"Estação do operador","n":9,"img":true,"ok":true},{"id":"21a87794-a757-4a1f-bcdf-4940ffbbd865","name":"SISTEMA DE EXAUSTÃO","code":"MSD2ENEXH0001","secao":"Motor","n":5,"img":true,"ok":true},{"id":"230e3be7-c0d1-4a04-8408-03ce82ac81f9","name":"CONJUNTO TREM DE FORÇA","code":"MSE7HYPTA0001","secao":"Direção e ligações","n":22,"img":true,"ok":true},{"id":"24e73dca-da38-4aaa-9473-a49cf84a7107","name":"SUBCONJUNTO DO BLOQUEIO DO DIFERENCIAL","code":"MSTNDLA0001","secao":"Transmissão","n":23,"img":true,"ok":true},{"id":"259a1946-450d-4e83-95fb-88b7e1cfecf7","name":"CONJUNTO RADA TRASEIRA","code":"MSE2TRRWA0002","secao":"Roda","n":2,"img":true,"ok":true},{"id":"26f48bbe-a022-45db-962d-2fa8d31bef79","name":"PAINÉIS de PISO - Parte 2","code":"MSE8SMFLP0001","secao":"Estação do operador","n":32,"img":true,"ok":true},{"id":"2772b3f3-e435-452c-8be4-0f198b80f9de","name":"SUBCONJUNTO TDP","code":"MSE8TNPTO0002","secao":"Transmissão","n":45,"img":true,"ok":true},{"id":"27855d66-d5ce-4817-8c1f-54b3e126f093","name":"SISTEMA DE INJEÇÃO DE COMBUSTÍVEL","code":"MSE8ENFIS0001","secao":"Motor","n":42,"img":true,"ok":true},{"id":"2957746b-7929-4007-bf1e-e42bd72fdabc","name":"EGR SYSTEM","code":"MSD2ENEGR0001","secao":"Motor","n":18,"img":true,"ok":true},{"id":"31bfa699-03b3-4e27-a7e7-cdda80203930","name":"CONJUNTO DO PEDAL DA FREIO","code":"MSE6TRBRP0001","secao":"Direção e ligações","n":34,"img":true,"ok":true},{"id":"35df5b13-be6a-4085-85c0-167ad5b66e48","name":"INTEGRAÇÃO SISTEMA DE ARREFECIMENTO","code":"MSD2TRCLA0004","secao":"Motor","n":28,"img":true,"ok":true},{"id":"360b257a-fb6c-4257-a4be-90dd3fd9ec88","name":"CONJUNTO TUBULAÇÃO DE COMBUSTÍVEL","code":"MSE8TRFLS0001","secao":"Motor","n":11,"img":true,"ok":true},{"id":"36bc1157-3366-426f-b6e8-06ae32c1033c","name":"CONJUNTO DO QUADRANTE","code":"MSE6HYQDR0001","secao":"Transmissão","n":45,"img":true,"ok":true},{"id":"3965446c-8fea-4c64-a386-fe8640694336","name":"CONJUNTO TIRANTES DA TDP","code":"MSE8TRPLA0001","secao":"Direção e ligações","n":13,"img":true,"ok":true},{"id":"39a2d151-71bb-4f02-88a5-9396326c26a6","name":"CONJUNTO DO ESTRIBO","code":"MSE6SMFTP0001","secao":"Lataria","n":6,"img":true,"ok":true},{"id":"3cc3627e-7d8b-4542-bf23-9ae107e1c7b6","name":"CONJUNTO SENSOR","code":"MSE8ELSNA0001","secao":"ELÉTRICA","n":9,"img":true,"ok":true},{"id":"3d6227b9-501c-4419-a1a5-6f08deb4483e","name":"CONJUNTO LEVANTE TRASEIRO","code":"MSE8TRRHA0001","secao":"Lataria","n":19,"img":true,"ok":true},{"id":"3d6a366a-e882-4cb0-a693-221a1d51625b","name":"CONJUNTO INTERRUPTOR","code":"MSE8ELSWA0002","secao":"ELÉTRICA","n":21,"img":true,"ok":true},{"id":"41b04414-fbfe-4a97-b7fc-60d9f8593d65","name":"Conjunto Extrangulador","code":"MSTRPTS0001X1","secao":"Direção e ligações","n":3,"img":true,"ok":true},{"id":"4269e741-f089-44dc-858e-68eb306c24f9","name":"Conjunto do freio","code":"MSTNBRK0001","secao":"Freio","n":23,"img":true,"ok":true},{"id":"448b0152-c267-4b97-bbea-db4f89319283","name":"CONJUNTO ECU","code":"MSE8ELECU0003","secao":"Motor","n":3,"img":true,"ok":true},{"id":"4775b8ba-5932-4064-b670-2988329982b5","name":"CONJUNTO MOTOR DE PARTIDA","code":"MSD2ELRMA0001","secao":"ELÉTRICA","n":5,"img":true,"ok":true},{"id":"4c0557c2-c03f-43b9-8c2e-90abb848a823","name":"TANQUE DE COMBUSTÍVEL","code":"MSE6SMFSB0001","secao":"Lataria","n":29,"img":true,"ok":true},{"id":"4d913865-91a7-4be1-aa53-3f0e26e14fed","name":"CONJUNTO VEDAÇÃO","code":"MSE8SMSEA0002","secao":"Lataria","n":17,"img":true,"ok":true},{"id":"4f5c8087-10e5-4809-ab67-acaa2b3bf087","name":"CONJUNTO DO ESPELHO","code":"MSE2SMMIR0001","secao":"Estação do operador","n":5,"img":true,"ok":true},{"id":"5cf6c552-22f4-47f7-bf97-090a5a4348f2","name":"SUB-CONJUNTO DO EIXO SUPERIOR DOS GRUPOS","code":"MSTNRSA0001","secao":"Transmissão","n":8,"img":true,"ok":true},{"id":"5e4ae0a5-e412-46b6-8adb-1a6f1763d3fa","name":"CONJUNTO TOMADA","code":"MSE8ELSOA0001","secao":"ELÉTRICA","n":5,"img":true,"ok":true},{"id":"5fb62563-f9fb-48ef-af48-de1796308201","name":"CABEÇOTE","code":"MSD2ENCHA0003","secao":"Motor","n":21,"img":true,"ok":true},{"id":"63a04110-1490-41ca-9a4e-4e4bcd2af36b","name":"Subconjunto seletor de velocidades","code":"MSD5TNSPS0001","secao":"Transmissão","n":32,"img":true,"ok":true},{"id":"6550f130-d0fe-4fda-9744-c536383b07f0","name":"CONJUNTO TIRANTES DA TRAÇÃO","code":"MSTRFWL0001","secao":"Direção e ligações","n":18,"img":true,"ok":true},{"id":"6fb6ac77-b911-415c-a727-f823707d0e60","name":"CONJUNTO DO PARA-LAMA ESQUERDO","code":"MSE8SMFND0001a","secao":"Lataria","n":35,"img":true,"ok":true},{"id":"702defe3-3044-4903-921e-0fca28a6d90b","name":"SISTEMA DE ARREFECIMENTO","code":"MSD2ENCLA0006","secao":"Motor","n":18,"img":true,"ok":true},{"id":"73575844-75f0-4b80-af8c-a9bb9fa8e922","name":"CONJUNTO ROPS","code":"MSE2SMROA0005","secao":"Lataria","n":21,"img":true,"ok":true},{"id":"74b657ce-7e79-4d85-a167-3d79cb19792f","name":"CONJUNTO TROMBETA DO EIXO TRASEIRO","code":"MSTNRAC0001","secao":"Transmissão","n":26,"img":true,"ok":true},{"id":"769967e6-5e82-4a58-b5f9-3826694771bc","name":"GRÁFICOS E CONJUNTO LOGOTIPOS","code":"MSE2SMGRP0021","secao":"Lataria","n":22,"img":false,"ok":true},{"id":"772f8aa5-b700-4020-9794-9cab09fd1ae4","name":"CONJUNTO DO ACELERADOR DE PÉ","code":"MSD2TRFAC0001","secao":"Direção e ligações","n":21,"img":true,"ok":true},{"id":"775c0c48-b63c-40d9-8523-3f62d185d04d","name":"CONJUNTO DEFLETOR DE CALOR","code":"MSE2SMFIR0004","secao":"Lataria","n":18,"img":true,"ok":true},{"id":"78d878f2-71e5-4b85-bdf3-869ab066ef17","name":"Carcaça Eixo Dianteiro","code":"MSE2TNFAA0001","secao":"Transmissão","n":1,"img":true,"ok":true},{"id":"7a4f931a-3d12-47af-8d06-1e851297123f","name":"PROTEÇÃO DO EIXO PROPULSOR","code":"MSD2SMPSG0001","secao":"Lataria","n":19,"img":true,"ok":true},{"id":"7d72ecf7-12c6-4175-baeb-ce7459ae0992","name":"CONJUNTO BLOCO","code":"MSD2ENCCA0001","secao":"Motor","n":30,"img":true,"ok":true},{"id":"803c6ec3-f483-4afd-8cef-efccbba3aa4e","name":"SUB-CONJUNTO DO CREEPER (SUPER REDUTOR)","code":"MSTNCRA0001","secao":"Transmissão","n":7,"img":true,"ok":true},{"id":"8921ff74-5c43-4334-b24e-a597ef393dea","name":"CONJUNTO CAIXA DE DESCIDA","code":"MSD3TNDBA0001","secao":"Transmissão","n":35,"img":true,"ok":true},{"id":"89973d59-3d45-47d6-bb9d-70f1d9afcec6","name":"CONJUNTO SENSIBILIDADE DC","code":"MSE7HYDSA0001","secao":"Transmissão","n":25,"img":true,"ok":true},{"id":"95f3467d-ad7f-463c-bbe0-24a733350da0","name":"SUB-CONJUNTO DO EIXO PROPULSOR","code":"MSE2TNPSA0001","secao":"Transmissão","n":9,"img":true,"ok":true},{"id":"9601ecfe-6a01-437a-839d-832a80309eca","name":"PAINÉIS de PISO - Parte 1","code":"MSE8SMFLP0001a","secao":"Estação do operador","n":31,"img":true,"ok":true},{"id":"97895336-9916-4847-bfcf-ab6b402e5a50","name":"CONJUNTO VÁLVULA AUXILIAR","code":"MSE2TRAVL0002","secao":"Direção e ligações","n":16,"img":true,"ok":true},{"id":"99495857-d1a9-4abf-9c66-69e9bc602f53","name":"Conjunto farol","code":"MSE1ELHLA0001","secao":"ELÉTRICA","n":5,"img":true,"ok":true},{"id":"9b57d3d1-144c-486b-a940-873682ceb5b6","name":"SISTEMA DE ALIMENTAÇÃO","code":"MSD2ENFDS0001","secao":"Motor","n":12,"img":true,"ok":true},{"id":"9c40230d-9d5e-4f6b-a92b-2b8be9a41278","name":"CONJUNTO CAPUZ PART 2","code":"6065P225CJ075","secao":"Lataria","n":33,"img":true,"ok":true},{"id":"9c95df4a-b02b-4a8a-b24c-d0b7939c208a","name":"CONJUNTO PESOS DIANTEIROS","code":"MSTRDWA0002","secao":"Pesos","n":5,"img":true,"ok":true},{"id":"a2bad9d2-d3c4-4ef6-8ead-4079cd4565a0","name":"CONJUNTO DO CAPÔ","code":"MSE2SMHOD0008","secao":"Lataria","n":34,"img":true,"ok":true},{"id":"a5051774-b17b-472a-a897-ae92cd50e4c0","name":"CONJUNTO MANÍPULOS","code":"MSE8SMKNB0002","secao":"Estação do operador","n":13,"img":true,"ok":true},{"id":"ab438b35-733a-46fd-9c7b-17e655043aaf","name":"SUPORTE DA BATERIA","code":"MSE2ELBAA0002","secao":"ELÉTRICA","n":5,"img":true,"ok":true},{"id":"ab455d59-4cc9-4513-9d66-363d43985c19","name":"SISTEMA DE ENTRADA DE AR","code":"MSD2ENARI0002","secao":"Motor","n":14,"img":true,"ok":true},{"id":"acb58e07-30c8-4c41-a689-ccd4c8e11781","name":"ACELERADOR DE MÃO","code":"MSE6TRHAA0001X1","secao":"Direção e ligações","n":17,"img":true,"ok":true},{"id":"ad37b141-aa8e-49e4-a15f-8a90b0ee9811","name":"CONJUNTO FRENTE E REVERSO","code":"MSE6TRFWR0001","secao":"Direção e ligações","n":31,"img":true,"ok":true},{"id":"adb5f22a-bfd7-414a-beb5-bbc7e9b5ecb5","name":"RELÉ DO PISCA","code":"MSE8ELFRA0001","secao":"ELÉTRICA","n":6,"img":true,"ok":true},{"id":"addbfda7-0d2d-49e2-944e-a3c597f5c1d7","name":"CONJUNTO RODA DIANTEIRA","code":"MSE2TRFWA0002","secao":"Roda","n":2,"img":true,"ok":true},{"id":"af52f371-b814-490d-90b2-77323dca27f7","name":"SUB CONJUNTO SELETOR DE VELOCIDADES","code":"MSTNSPH0003","secao":"Transmissão","n":34,"img":true,"ok":true},{"id":"b13b14b4-a970-432c-b56d-090b8e3cee35","name":"CONJUNTO DE TIRANTES","code":"MSE7HYILA0001","secao":"Direção e ligações","n":18,"img":true,"ok":true},{"id":"b29eff1d-9cae-4cac-9607-edfd81933007","name":"CONJUNTO LÂMDADA FRONTAL","code":"MSELFLA0001X1","secao":"ELÉTRICA","n":5,"img":true,"ok":true},{"id":"b3f8a547-cf46-42ea-b28d-f1c3e2c4c76a","name":"SUB-CONJUNTO DO EIXO DE ENTRADA","code":"MSD5TNSSA0001","secao":"Transmissão","n":27,"img":true,"ok":true},{"id":"b8841a9b-7f64-489f-ba45-41efac22ef2b","name":"CONJUNTO LÂMPADA TRASEIRA","code":"MSELRLA0001X1","secao":"ELÉTRICA","n":5,"img":true,"ok":true},{"id":"ba3c34f7-97c8-43c5-a9a6-ac9e6e2b7f2c","name":"CONJUNTO DO FREIO DE MÃO","code":"MSD5TRHNB0002","secao":"Direção e ligações","n":9,"img":true,"ok":true},{"id":"bebe8d42-6c6f-4853-a6b7-a0a8e2f02117","name":"BOMBA HIDRÁULICA","code":"MSD2HYPMP0001","secao":"Motor","n":12,"img":true,"ok":true},{"id":"c316ce3f-dcd5-4e28-b265-1e4e9f1c2ee1","name":"SISTEMA DE LEVANTE DE 3 PONTOS","code":"MSE8HYTPL0002","secao":"Hidráulica","n":18,"img":true,"ok":true},{"id":"c6e39cd4-9268-43d5-be2c-dfa7d00bebc1","name":"CONJUNTO DO VIRABREQUIM","code":"MSD2ENCTS0001","secao":"Motor","n":33,"img":true,"ok":true},{"id":"c71ec7c4-1fd1-4851-877c-453a52ce8535","name":"CONJUNTO PESOS DIANTEIROS","code":"MSE2TRFDW0001","secao":"Pesos","n":14,"img":true,"ok":true},{"id":"c8a8feb7-4c14-4f8d-9cf5-103cceca2b76","name":"INTEGRAÇÃO SISTEMA DE ESCAPE","code":"MSD2TREXH0008","secao":"Motor","n":21,"img":true,"ok":true},{"id":"d1f88ac5-057a-4e49-9223-65b9b6f162a8","name":"MOLDURAS","code":"MSE8SMBKT0001","secao":"Lataria","n":13,"img":true,"ok":true},{"id":"d696e185-aacd-48bc-8222-d9b6700a875b","name":"CONJUNTO DO PEDAL DA EMBREAGEM","code":"MSE6TRCLP0001","secao":"Direção e ligações","n":14,"img":true,"ok":true},{"id":"d8a2605f-b199-4a56-861f-e9ce4f097343","name":"SUB-CONJUNTO DE SELETOR DE GRUPO","code":"MSTNRNS0001","secao":"Transmissão","n":24,"img":true,"ok":true},{"id":"db6ee0d6-59cd-482f-a776-8f57c8d29f9b","name":"CONJUNTO SUPORTE DE CONTROLE","code":"MSE6TRCTA0001","secao":"Lataria","n":2,"img":true,"ok":true},{"id":"ddcc599c-5610-42b6-b91d-a4859a97414c","name":"CONJUNTO BUZINA","code":"MSD2ELHOA0001X1","secao":"ELÉTRICA","n":4,"img":true,"ok":true},{"id":"e042794c-8b2e-4bdd-a597-fdf83b392df1","name":"INTEGRAÇÃO ADMISSÃO DE AR","code":"MSD2TRARI0004","secao":"Motor","n":8,"img":true,"ok":true},{"id":"e0e54164-fbf0-45f7-b020-c15d2cc01fef","name":"SUB-CONJUNTO DO EIXO DE ENTRADA","code":"MSD3TNISA0004","secao":"Transmissão","n":25,"img":true,"ok":true},{"id":"e237d4cd-a1a4-4eb4-87ba-ff4616295a8f","name":"ACESSÓRIOS","code":"MSE2SMACC0001","secao":"Lataria","n":9,"img":true,"ok":true},{"id":"ea6b84fb-76df-4db9-8c9c-2f66e6d08a24","name":"CONJUNTO PAINEL DE INSTRUMENTOS","code":"MSE8ELCLA0002","secao":"Estação do operador","n":3,"img":true,"ok":true},{"id":"ecc057af-2f3e-4ee2-a540-8d5c773c5cef","name":"CAPUZ","code":"MSE8TRSAR0001","secao":"Lataria","n":11,"img":false,"ok":true},{"id":"eec28a84-bb2c-4bdb-b31f-f26e5d0c2b3e","name":"VOLANTE","code":"MSE1TRSTR0001","secao":"Lataria","n":10,"img":true,"ok":true},{"id":"f11e8293-e837-45b4-b2e9-d28eea9244f4","name":"CONJUNTO TUPO HIDRÁULICO PARTE 1","code":"MSE8HYHTP0002","secao":"Hidráulica","n":30,"img":true,"ok":true},{"id":"f4eba861-ee9b-4cde-b637-3e440d6b6457","name":"SISTEMA DA TAMPA FRONTAL","code":"MSD2ENFRC0001","secao":"Motor","n":27,"img":true,"ok":true},{"id":"f72ed28d-fb63-49f4-a4d0-eb5a5bb0677b","name":"CONJUNTO TIRANTES DA TDP DESLIZANTE","code":"MSE6TRSLA0001","secao":"Direção e ligações","n":18,"img":true,"ok":true},{"id":"f8101664-4dae-46b7-861d-78f52c1791b7","name":"SUB-CONJUNTO DO EIXO RANHURADO","code":"MSTNSPL0004","secao":"Transmissão","n":33,"img":true,"ok":true},{"id":"f9d9b200-1256-42fd-b9ec-0bb852af011a","name":"SISTEMA DE LUBRIFICAÇÃO","code":"MSD2ENLUB0002","secao":"Motor","n":33,"img":true,"ok":true},{"id":"faf0d8da-02db-4fc9-a25f-9f54dc851045","name":"SUBCONJUNTO EMBREAGEM HSG","code":"MSE8TNCLH0002","secao":"Transmissão","n":47,"img":true,"ok":true},{"id":"fb1b8c40-9adf-42bc-9330-ceff5e4a8a33","name":"CONJUNTO VÁLVULA DE CONTROLE","code":"MSE8HYCVA0002","secao":"Hidráulica","n":6,"img":true,"ok":true},{"id":"fde291ef-01a2-4a72-90a0-e2baf4116adc","name":"PROTEÇÕES DA TDP","code":"MSE2SMPTG0004","secao":"Lataria","n":6,"img":true,"ok":true}],"place":"place.js","placeVar":"PLACE","extras":"trator-extras.js","extrasVar":"TRATOR_EXTRAS","anims":[{"id":"p2-motor","file":"p2-motor.js","modelo":"P2","secao":"Motor","nome":"Motor MSI 475 funcionando"}]},"P1":{"manifest":[{"id":"013f3f60-8d91-414f-b058-7ac010b2d63f","name":"Carcaça da Articulação e Cilindro de Direção","code":"6075G18","secao":"Eixo Dianteiro","n":24,"img":true,"ok":true},{"id":"0280514f-d9f1-43cd-a03b-a54f6b3bea84","name":"Articulação dupla","code":"FIG90","secao":"Eixo Dianteiro","n":16,"img":true,"ok":true},{"id":"041987b9-8456-4534-870a-718646669492","name":"Conjunto Chicote","code":"6075G101","secao":"Elétrica","n":22,"img":true,"ok":true},{"id":"07ed85d7-3f10-43b6-914a-cf4383ce3266","name":"Eixo Seletor Interno","code":"6075G54","secao":"Transmissão","n":16,"img":true,"ok":true},{"id":"07f37190-c1e5-4f8d-a324-236d825e9dc8","name":"Cubo de Roda","code":"6075FA05","secao":"Eixo Dianteiro","n":36,"img":true,"ok":true},{"id":"0afef5c9-bec0-4731-816a-d66fd7a6de94","name":"Conjunto Bloqueio Diferencial","code":"6075G39","secao":"Transmissão","n":12,"img":true,"ok":true},{"id":"11c9a744-8225-41e2-82b0-69dbdc1e8374","name":"Conjunto diferencial","code":"6075FA03","secao":"Eixo Dianteiro","n":29,"img":true,"ok":true},{"id":"147874b6-a8cf-4c91-b1c2-8da15ebb0826","name":"Conjunto Caixa de Ferramentas","code":"6075G87","secao":"Lataria","n":4,"img":true,"ok":true},{"id":"16dafc0f-7c16-493f-a30b-b2daf188c7df","name":"Carcaça do Eixo","code":"6075CR01","secao":"Eixo Dianteiro","n":20,"img":true,"ok":true},{"id":"1a0c83bf-f8ed-4aa1-b590-bb7e0ad752b4","name":"Sistema de Admissão de Ar","code":"6075G03","secao":"Motor","n":28,"img":true,"ok":true},{"id":"1babcb48-14c4-4132-9cc8-6d1a22ecad4d","name":"Conjunto Para-lamas Esquerdo","code":"6075G78","secao":"Lataria","n":35,"img":true,"ok":true},{"id":"1d8c7a01-b78e-4da9-b1db-1236d965947e","name":"Conjunto Acelerador de Pé.","code":"6075G25","secao":"Direção e Conexões","n":19,"img":true,"ok":true},{"id":"1d9a9b02-f481-4f11-82d1-81e25e6a20bc","name":"Articulações do Terceiro Ponto IMPORTADO","code":"6075G75","secao":"Sistema Hidráulico","n":18,"img":true,"ok":true},{"id":"1e4576cc-2b2b-4f08-b69a-9d09eab1fe81","name":"Conjunto Capuz - Parte B","code":"6075G77","secao":"Lataria","n":27,"img":true,"ok":true},{"id":"1f658600-3ef1-4d94-afca-058a5fef92e5","name":"Conjunto Acelerador Manual","code":"6075G26","secao":"Direção e Conexões","n":14,"img":true,"ok":true},{"id":"22907f8f-d1fb-4d16-845d-2c37f5d075e7","name":"Volante e Retentor de Óleo Traseiro","code":"6075G13","secao":"Motor","n":19,"img":true,"ok":true},{"id":"22aa72d7-ee95-4f90-b9bd-34eebcf62e5f","name":"Trocador de Calor de Óleo e Tubulação","code":"6075G11","secao":"Motor","n":22,"img":true,"ok":true},{"id":"257849eb-abc3-4224-bfa3-9cecf384b13c","name":"Conjunto carcaça de entrada","code":"006516764U91","secao":"Eixo Dianteiro","n":5,"img":true,"ok":true},{"id":"261a71b9-bd7d-4f4d-be54-466e990bde04","name":"Conjunto tipo Puxe para Parar","code":"6075G34","secao":"Direção e Conexões","n":18,"img":true,"ok":true},{"id":"27bf4960-6ae4-4b4b-b4e0-3badc74b5946","name":"Tampa do diferencial","code":"FIG88","secao":"Eixo Dianteiro","n":4,"img":true,"ok":true},{"id":"2c3f4673-5d26-47ed-8ca5-4349507ae724","name":"Não pode ser trocado separado","code":"6075G4912","secao":"Transmissão","n":3,"img":true,"ok":true},{"id":"2d0316c8-a3f3-4d4d-bfbc-b9c9b78f46ea","name":"Conjunto Válvula de Controle -Parte A","code":"6075G71","secao":"Sistema Hidráulico","n":1,"img":true,"ok":true},{"id":"309bcd0f-fedf-4a6e-aad2-ba0395f88f5f","name":"Subconjunto Reversão Frente/Ré","code":"6075G59","secao":"Transmissão","n":15,"img":true,"ok":true},{"id":"31165863-43b0-4468-b56f-8c92fe7b7e0e","name":"Pino da articulação","code":"FIG91","secao":"Eixo Dianteiro","n":6,"img":true,"ok":true},{"id":"31c21790-97a0-49a5-aeec-d5cf94c4f8db","name":"Carcaça de articulação e cilindro de direção 2022","code":"6060 4WD(YHBDBF)-GROUP80","secao":"Eixo Dianteiro","n":21,"img":true,"ok":true},{"id":"33785e10-8ffe-42a5-a747-b46f4ad640d8","name":"Carcaça da articulação","code":"FIG89","secao":"Eixo Dianteiro","n":7,"img":true,"ok":true},{"id":"34266317-abf6-471a-9359-e1f0e4764f46","name":"Bomba de Óleo Código 006046792C91","code":"6075G10","secao":"Motor","n":21,"img":true,"ok":true},{"id":"34307fab-63b2-4843-a02f-122b3bbc4745","name":"Árvore Principal","code":"6075G43","secao":"Transmissão","n":28,"img":true,"ok":true},{"id":"37294fb0-1460-4a8a-a94e-7c5c32d93e92","name":"Conjunto Caixa de Transferência","code":"6075G58","secao":"Transmissão","n":36,"img":true,"ok":true},{"id":"3b829b8c-8a52-4822-9140-5fb291b1eef3","name":"Motor de Partida e Acelerador","code":"6075G100","secao":"Elétrica","n":6,"img":true,"ok":true},{"id":"3d3246bb-eadf-480a-8695-2aeda1252d2d","name":"ECU e Buzina","code":"6075G99","secao":"Elétrica","n":8,"img":true,"ok":true},{"id":"3d70ba20-18d3-47fe-b87f-23f408e2dadc","name":"Eixo de Grupos","code":"6075G51","secao":"Transmissão","n":3,"img":true,"ok":true},{"id":"3dd2fd3a-0e39-435e-8798-8fadda9a7972","name":"Sistema de Escape","code":"6075G02-2","secao":"Motor","n":16,"img":true,"ok":true},{"id":"403c3a5c-c957-4820-ac0f-14dc117c0f9d","name":"Estrutura de Proteção (ROPS)","code":"6075G92","secao":"Lataria","n":1,"img":true,"ok":true},{"id":"422ffa60-4e5f-4b0b-8777-ecb00af4af73","name":"Kit Tubulação para Engate Reboque","code":"6075G65","secao":"Sistema Hidráulico","n":10,"img":true,"ok":true},{"id":"433be8e3-5daa-4aab-8499-666b615ed731","name":"Conjunto Espelho","code":"6075G84","secao":"Lataria","n":4,"img":true,"ok":true},{"id":"445c1dca-8c38-4ce5-b96f-0116f6e81ba0","name":"Conjunto Direção","code":"6075G28","secao":"Direção e Conexões","n":31,"img":true,"ok":true},{"id":"449bc626-da4c-4058-874a-93a55c95bac8","name":"Conjunto ponteira de direção","code":"008021362U91","secao":"Eixo Dianteiro","n":4,"img":true,"ok":true},{"id":"461049ec-81d9-450d-a40a-cf78394a4108","name":"Carcaça do Eixo","code":"6075G17","secao":"Eixo Dianteiro","n":28,"img":true,"ok":true},{"id":"4647e83c-447f-46a4-8af5-bbdb16b856bf","name":"Freio de Estacionamento","code":"6075G31","secao":"Direção e Conexões","n":16,"img":true,"ok":true},{"id":"467b8292-2af7-4e1f-99ef-dc46d0471837","name":"Tubo de Pressão","code":"6075G62","secao":"Sistema Hidráulico","n":17,"img":true,"ok":true},{"id":"4776d672-38a9-467a-b653-a2913015ec59","name":"Conjunto Do Tanque","code":"6075G90","secao":"Lataria","n":33,"img":true,"ok":true},{"id":"4b47d733-90e0-450a-820d-bb815732a8b8","name":"Conjunto Válvula de Controle -Parte D","code":"6075G74","secao":"Sistema Hidráulico","n":20,"img":true,"ok":true},{"id":"4eaf25be-476e-4749-aeb7-921931c332b9","name":"Conjunto Suporte","code":"6075G80","secao":"Lataria","n":10,"img":true,"ok":true},{"id":"4fce5a23-97dc-46e1-9f4c-acfc971c0d58","name":"Mancais de apoio do eixo dianteiro","code":"ZFARTC","secao":"Eixo Dianteiro","n":11,"img":true,"ok":true},{"id":"5133d29d-65f6-4267-9e14-db758ffbc793","name":"Cj. Do Capuz - Parte A","code":"6075G76","secao":"Lataria","n":32,"img":true,"ok":true},{"id":"529918d1-f2bf-4858-b686-0880ee0c64bb","name":"Subconjunto super redutor","code":"6075G103","secao":"Transmissão","n":7,"img":true,"ok":true},{"id":"5366791a-80bc-49b2-ac26-8b6b96fa2780","name":"Tubulação da Direção Hidráulica","code":"6075G63","secao":"Sistema Hidráulico","n":28,"img":true,"ok":true},{"id":"582a101b-4e54-47b9-97b8-0f5b0aa6e084","name":"Conjunto Planetária","code":"6075G55","secao":"Transmissão","n":30,"img":true,"ok":true},{"id":"63b40344-b475-408c-9763-73ea4b327cfd","name":"Luz do Para-lamas e Luz combinada","code":"6075G95","secao":"Elétrica","n":16,"img":true,"ok":true},{"id":"6501ff9d-b5f6-4188-81a5-65c53e30c426","name":"Barra de tração oscilante","code":"6065HY17","secao":"Sistema Hidráulico","n":16,"img":true,"ok":true},{"id":"67203d91-83ca-4b94-bc75-9e47f7b4a4bc","name":"Coroa pinhão","code":"ZFCP","secao":"Eixo Dianteiro","n":8,"img":true,"ok":true},{"id":"69c10444-e37d-4b99-8f9e-2e495f762323","name":"Cubo da roda e redução final","code":"6075CR06","secao":"Eixo Dianteiro","n":18,"img":true,"ok":true},{"id":"69e51c4a-819f-4e2f-a29a-35e612abdc50","name":"Conjunto Válvula de Controle -Parte C","code":"6075G73","secao":"Sistema Hidráulico","n":27,"img":true,"ok":true},{"id":"6c9bd7ef-4ae3-4f0a-a1ce-041446b8444d","name":"Tirantes Frente e Ré","code":"6075G29","secao":"Direção e Conexões","n":20,"img":true,"ok":true},{"id":"6d07d78a-ab5d-4543-80b6-2da3123bbcaa","name":"Conjunto Vedação","code":"6075G81","secao":"Lataria","n":19,"img":true,"ok":true},{"id":"709339b7-89db-4761-a507-f47a3a00b72d","name":"Diferencial","code":"FIG87","secao":"Eixo Dianteiro","n":9,"img":true,"ok":true},{"id":"70c6794f-449d-41d5-905d-d1dc5073c850","name":"Conjunto Eixo de Acionamento sólido e Oco","code":"6075G42","secao":"Transmissão","n":17,"img":true,"ok":true},{"id":"734b7da0-951b-4eb1-87b9-ba5b20fa7222","name":"Pistão, Camisa e Biela e Virabrequim","code":"6075G09","secao":"Motor","n":15,"img":true,"ok":true},{"id":"76a48042-7ff2-418a-83b0-a92ae6156145","name":"Tampa da Caixa de Distribuição","code":"6075G07","secao":"Motor","n":1,"img":true,"ok":true},{"id":"77ad0194-7c02-4ef3-9c71-d657d9d0d166","name":"Direção","code":"FIG19","secao":"Eixo Dianteiro","n":5,"img":true,"ok":true},{"id":"79072984-77e2-4965-b2e5-210816e8f15f","name":"Engrenagem cônica pinhão z13/37","code":"006514831U91","secao":"Eixo Dianteiro","n":7,"img":true,"ok":true},{"id":"7c16fc6d-0786-4b15-b605-7b72eb806d92","name":"Cubo de Roda","code":"6075G22","secao":"Eixo Dianteiro","n":10,"img":true,"ok":true},{"id":"7e4c5af5-8e83-4204-947a-9b6d71dc37f4","name":"Radiador Mstar Importado","code":"006014015C91","secao":"Motor","n":6,"img":true,"ok":true},{"id":"8026a7fe-a2e9-417f-9572-7e20c7e1a99e","name":"Seletor de Grupos Externo","code":"6075G50","secao":"Transmissão","n":2,"img":true,"ok":true},{"id":"840c3487-8d22-46ef-9d23-b98301dc8ebc","name":"Conjunto Válvula de Controle - Parte B","code":"6075G72","secao":"Sistema Hidráulico","n":23,"img":true,"ok":true},{"id":"85f5a00b-fc12-462b-98cb-96e394c0bc2d","name":"Conjunto Hidráulico - Parte B","code":"6075G67","secao":"Sistema Hidráulico","n":16,"img":true,"ok":true},{"id":"86b03530-6ac2-47e3-9d32-68c0c0fd6423","name":"Cj. Eixo cruzeta","code":"006516527U91","secao":"Eixo Dianteiro","n":6,"img":true,"ok":true},{"id":"87212ba6-f461-4900-83b4-987528c11904","name":"Trem de Válvulas","code":"6075G06","secao":"Motor","n":28,"img":true,"ok":true},{"id":"87760c34-6d4c-427b-8a64-674d45932672","name":"Conjunto Eixo Dianteiro e Suporte.","code":"6075G16","secao":"Eixo Dianteiro","n":21,"img":true,"ok":true},{"id":"88f0da98-1176-4e7c-9f41-f7d4c75d51ea","name":"Sistema EGR","code":"6075G04","secao":"Motor","n":20,"img":true,"ok":true},{"id":"89f8f4b2-bd71-497a-bf82-10ff019c6cb4","name":"Tampa da Carcaça de Válvula","code":"6075G01-1","secao":"Motor","n":3,"img":true,"ok":true},{"id":"8b5a094c-dd97-442d-9e19-4fd4a19d2f23","name":"Conjunto Painel do Piso","code":"6075G91","secao":"Lataria","n":18,"img":true,"ok":true},{"id":"8b84d760-c59e-4660-9cb5-a4e8d0b8f53c","name":"Interruptores e Sensores","code":"6075G98","secao":"Elétrica","n":23,"img":true,"ok":true},{"id":"8d743485-3c0b-44ce-b36a-e89b0c26c23d","name":"Sistema de Troca de Marchas","code":"6075G53","secao":"Transmissão","n":3,"img":true,"ok":true},{"id":"8ea3d18c-d67c-4db1-bed3-30f7432112f4","name":"Junta Universal Dupla","code":"6075G21","secao":"Eixo Dianteiro","n":8,"img":true,"ok":true},{"id":"8eb0e3a1-b50d-4ae5-8fd1-d389fc5a7a7e","name":"Conjunto Eixo Estriado","code":"6075G45","secao":"Transmissão","n":41,"img":true,"ok":true},{"id":"8f86f4aa-dd18-4f67-b60d-1aa558780f87","name":"Eixo de Entrada e Saída da TDP e Eixo da Reversão - 3 velocidades","code":"6075G47","secao":"Transmissão","n":23,"img":true,"ok":true},{"id":"9027e5dc-6a16-4296-917e-daf813368d0e","name":"Conjunto Para-lamas Direito","code":"6075G79","secao":"Lataria","n":1,"img":true,"ok":true},{"id":"92809e76-6411-4c75-80e2-3f00aba5ddb6","name":"LOWER QUADRANT ASSEMBLY","code":"007209952C91","secao":"Sistema Hidráulico","n":44,"img":true,"ok":true},{"id":"94176b8d-1de9-43de-8e66-e564a3d86f1c","name":"Carcaça da Articulação e Cilindro de Direção","code":"6075CR02","secao":"Eixo Dianteiro","n":22,"img":true,"ok":true},{"id":"97963b39-7f47-42ab-a290-f910e59bcbf4","name":"Redutor","code":"ZFREDT","secao":"Eixo Dianteiro","n":16,"img":true,"ok":true},{"id":"979c0093-979a-44a7-b6c0-9aa03ba1cf94","name":"Sub-conjunto Eixo Ranhurado","code":"6075G46","secao":"Transmissão","n":18,"img":true,"ok":true},{"id":"99084950-6261-4139-a49a-16b01cbe20ad","name":"Sub-conjunto eixo reversor","code":"6075G60","secao":"Transmissão","n":5,"img":true,"ok":true},{"id":"9b0483e9-dfa1-49a6-807c-f27137d7b71a","name":"Conjunto Vigia","code":"6075G89","secao":"Lataria","n":1,"img":true,"ok":true},{"id":"9dc1d8cb-b027-464c-b745-6801497269df","name":"Conjunto Cabeçote","code":"6075G05","secao":"Motor","n":29,"img":true,"ok":true},{"id":"9e67ef3f-b57e-4aa1-86cd-61903241c1ad","name":"AIR CLEANER ASSEMBLY (MSTAR)","code":"006018741C1","secao":"Motor","n":6,"img":true,"ok":true},{"id":"9fa9217e-f9da-4584-8050-35a2b7a49695","name":"Conj. Radiador Importado","code":"6065MT13","secao":"Motor","n":21,"img":true,"ok":true},{"id":"a6b7ced8-f128-4091-be0e-c999a2de2da6","name":"Cj. Articulações Válvula Auxiliar","code":"6075G37","secao":"Transmissão","n":12,"img":true,"ok":true},{"id":"aed7a1a1-8fdf-4623-946f-e575c8607553","name":"Conjunto Freio","code":"6075G56","secao":"Transmissão","n":20,"img":true,"ok":true},{"id":"af957023-71b7-4027-b34c-89b7a4aa8daf","name":"Conjunto carcaça do eixo dianteiro","code":"6075FA02","secao":"Eixo Dianteiro","n":31,"img":true,"ok":true},{"id":"afdc4d4c-2ef6-4fce-8315-142e40ebf14f","name":"Conjunto Braços de Levante - Parte A","code":"6075G69","secao":"Sistema Hidráulico","n":33,"img":true,"ok":true},{"id":"b20e145e-228c-4e67-a354-fdaeb953ef3d","name":"Farol de serviço","code":"6075G94","secao":"Elétrica","n":8,"img":true,"ok":true},{"id":"b2c10e3c-3de1-4785-8643-c65e9a0e5da2","name":"Conj. Radiador Importado","code":"6075G14","secao":"Motor","n":18,"img":true,"ok":true},{"id":"b3f44d2d-dc58-4ae7-b704-cf80a56f6e18","name":"Conjunto da TDP - 3 velocidades","code":"6075G49","secao":"Transmissão","n":12,"img":true,"ok":true},{"id":"b58a8dd0-c93c-4b35-9678-90243e13c469","name":"Sub-conjunto Árvore Principal","code":"6075G44","secao":"Transmissão","n":26,"img":true,"ok":true},{"id":"b95698c3-d466-4d0b-bb72-27a4444aa295","name":"Adesivos e Decais","code":"6075G93","secao":"Lataria","n":28,"img":true,"ok":true},{"id":"b9fa8a0a-8815-45db-921c-2566e36152e6","name":"Carcaça do eixo","code":"FIG83","secao":"Eixo Dianteiro","n":12,"img":true,"ok":true},{"id":"beec9e76-7df8-45eb-b4d3-c66a5b63be26","name":"Luz do Para-lamas e Luz combinada","code":"6075G96","secao":"Elétrica","n":10,"img":true,"ok":true},{"id":"bf5eeeee-f1ff-4cf0-b232-a00c744092f0","name":"Redutor Final","code":"6075G23","secao":"Eixo Dianteiro","n":8,"img":true,"ok":true},{"id":"bf963cf3-76c1-48a8-876e-2aca24a61cf1","name":"Conjunto Estribo","code":"6075G83","secao":"Lataria","n":5,"img":true,"ok":true},{"id":"c1958dea-7491-42fd-b523-c7d44ee8108f","name":"Conjunto Defletor de Calor","code":"6075G88","secao":"Lataria","n":15,"img":true,"ok":true},{"id":"c5cdc077-be7b-4cf5-9731-8ac8ca106303","name":"Tirantes e Articulações TDP - 3 velocidades","code":"6075G32","secao":"Direção e Conexões","n":11,"img":true,"ok":true},{"id":"c7c9f79d-0a7e-4d5f-b5da-ffd8218fb5be","name":"Conjunto Transmissão Principal","code":"6075G57","secao":"Transmissão","n":29,"img":true,"ok":true},{"id":"c8c1dbea-c6e6-422d-a8bf-51155dbf9345","name":"Diferencial","code":"6075CR04","secao":"Eixo Dianteiro","n":10,"img":true,"ok":true},{"id":"ca0b86a9-f3e8-4617-9c79-0c941f32b317","name":"Direção","code":"FIG34","secao":"Eixo Dianteiro","n":10,"img":true,"ok":true},{"id":"cb0ce907-40a4-4f36-a530-5fb99af92477","name":"Conjunto Hidráulico - Parte A","code":"6075G66","secao":"Sistema Hidráulico","n":1,"img":true,"ok":true},{"id":"cb5253c1-dcec-48a6-a737-b1a115ebf458","name":"Diferencial","code":"6075G20","secao":"Eixo Dianteiro","n":11,"img":true,"ok":true},{"id":"cc9f5fe2-784b-46a2-a8ee-63172d989191","name":"Tanque de combustível P2","code":"6065SM18","secao":"Lataria","n":30,"img":true,"ok":true},{"id":"cccfd459-8d40-4f76-99b4-31b555b1ccfb","name":"Tubo de Sucção","code":"6075G61","secao":"Sistema Hidráulico","n":30,"img":true,"ok":true},{"id":"cd72efc9-9fb8-4341-b677-2675ef36472b","name":"Sistema de Arrefecimento","code":"6075G12","secao":"Motor","n":32,"img":true,"ok":true},{"id":"ce989e33-8c92-4d5a-8bc1-4073f04a10bd","name":"Engates 4x4","code":"6075G30","secao":"Direção e Conexões","n":20,"img":true,"ok":true},{"id":"d03866e1-1892-4f87-ad0c-1b71372f1798","name":"OIL FILTER (6 CYLINDER -CENTRIFUGAL)","code":"006010198H1","secao":"Motor","n":3,"img":true,"ok":true},{"id":"d122f45e-6923-4ebd-9af1-903cc2f6fd86","name":"Conj. Radiador Nacional","code":"FIG_13R","secao":"Motor","n":26,"img":true,"ok":true},{"id":"d14e9a53-76b2-4384-aa2b-1aa1ac8fd123","name":"Painel de Instrumentos","code":"6075G97","secao":"Elétrica","n":8,"img":true,"ok":true},{"id":"d398c5c5-b2b7-485f-8a15-23751bd3d551","name":"Cj. Articulações Externas Bloqueio do Diferencial","code":"6075G40","secao":"Transmissão","n":17,"img":true,"ok":true},{"id":"d4f5e2c6-228c-42ff-8118-7bb51f3177d6","name":"Válvula Auxiliar Dupla Espula","code":"6075G64","secao":"Sistema Hidráulico","n":15,"img":true,"ok":true},{"id":"d762317f-2975-42c2-8940-773ebd0df972","name":"Não pode ser trocado separado","code":"6075G4911","secao":"Transmissão","n":5,"img":true,"ok":true},{"id":"d9371163-546e-438e-b1f8-696031530b01","name":"Conjunto Assento","code":"6075G85","secao":"Lataria","n":4,"img":true,"ok":true},{"id":"d97f587b-df3e-4fbf-a807-7c4763ee935e","name":"Cj. Pinhão e Diferencial","code":"6075G19","secao":"Eixo Dianteiro","n":7,"img":true,"ok":true},{"id":"da84d4b9-49b4-40f8-b121-ed6bc176d603","name":"Eixo Propulsor","code":"6075G86","secao":"Lataria","n":21,"img":true,"ok":true},{"id":"deaae162-5f41-4cf4-9d4a-53188ebf75a2","name":"Conjunto Quadrante","code":"6075G68","secao":"Sistema Hidráulico","n":1,"img":true,"ok":true},{"id":"e1de32ba-e62b-44a8-a318-d1b2d2afd39c","name":"Pesos","code":"6075G24","secao":"Eixo Dianteiro","n":14,"img":true,"ok":true},{"id":"e362c86f-f370-4104-a438-a83498f184e5","name":"Conjunto Braços de Levante - Parte B","code":"6075G70","secao":"Sistema Hidráulico","n":14,"img":true,"ok":true},{"id":"e3a7c9d1-0f96-4b65-acc2-364bcbc57752","name":"Subconjunto eixo intermediário","code":"6075G41","secao":"Transmissão","n":26,"img":true,"ok":true},{"id":"e5ccac9d-5eb7-4172-8807-d8e158c93f39","name":"Conjunto Eixo Dianteiro 4x4","code":"6075FA01","secao":"Eixo Dianteiro","n":4,"img":true,"ok":true},{"id":"e6638880-670d-4520-8d80-c489e5356d1c","name":"Conjunto coletor de admissão MSTAR PL-II","code":"006051336C91","secao":"Motor","n":4,"img":true,"ok":true},{"id":"ea15a962-4f88-47c5-a50d-1c82fc9609ec","name":"Junta Universal Dupla","code":"6075CR05","secao":"Eixo Dianteiro","n":8,"img":true,"ok":true},{"id":"ea675f78-0099-4944-baa2-bafa98242a64","name":"Não pode ser trocado separado","code":"6075G4910","secao":"Transmissão","n":15,"img":true,"ok":true},{"id":"ebd64c8f-87cf-41be-b8f5-62577e10d11a","name":"Conjunto Diferencial","code":"6075G38","secao":"Transmissão","n":26,"img":true,"ok":true},{"id":"ed152395-9188-4ccd-82ad-d3dab9fb88b3","name":"Subconjunto Seletor da TDP 3 velocidades","code":"6075G48","secao":"Transmissão","n":12,"img":true,"ok":true},{"id":"ed1a59a3-92b9-4524-98c7-e0d6a0f5299e","name":"Articulações de Freio","code":"6075G27","secao":"Direção e Conexões","n":31,"img":true,"ok":true},{"id":"edd4e95a-673a-4b9d-b8eb-d2574db5d652","name":"Conjunto Caixa de Bateria","code":"6075G82","secao":"Lataria","n":25,"img":true,"ok":true},{"id":"eeb2687f-b02b-48dc-b3ae-0672093492b6","name":"Bomba Injetora Bicos e Tubulação","code":"6075G15","secao":"Motor","n":1,"img":true,"ok":true},{"id":"f18a5b45-e910-4d61-938f-e072e2d86e8e","name":"Conjunto Ligações da Válvula Auxiliar","code":"6065ST11","secao":"Direção e Conexões","n":11,"img":true,"ok":true},{"id":"f7385e4f-0523-4410-a457-78c03e1fca3d","name":"Sistema de Escape e Turbocompressor","code":"6075G02-1","secao":"Motor","n":20,"img":true,"ok":true},{"id":"f89e314f-715a-4e61-9dca-48bde5c2cb05","name":"Rolamento Desligador da Transmissão","code":"6075G52","secao":"Transmissão","n":18,"img":true,"ok":true},{"id":"f8d162aa-5916-4edd-8bb5-3f1d3e643553","name":"Conjunto tipo Puxe para Parar","code":"6075G33","secao":"Direção e Conexões","n":3,"img":true,"ok":true},{"id":"fb258145-f346-4486-98a8-3291df4e251d","name":"Articulações do Terceiro Ponto NACIONAL","code":"HID_6075NAC","secao":"Sistema Hidráulico","n":13,"img":true,"ok":true},{"id":"fcf1e3e6-05f1-4ffe-acf2-6408451ae0c7","name":"Conjunto Pinhão e Diferencial","code":"6075CR03","secao":"Eixo Dianteiro","n":8,"img":true,"ok":true},{"id":"fd5b4794-2b46-4206-97b0-dae8e9ffd02b","name":"Cárter com Bandeja de Óleo","code":"6075G08","secao":"Motor","n":33,"img":true,"ok":true},{"id":"fe090a3f-610c-45d6-ba06-7105b2f06ef6","name":"Pesos","code":"6075_SD","secao":"Pesos","n":15,"img":true,"ok":true}],"place":"place-p1.js","placeVar":"PLACE_P1","extras":"trator-extras-p1.js","extrasVar":"TRATOR_EXTRAS_P1","anims":[]}};
+let MODEL = "P2", MANIFEST = MODELS.P2.manifest;
+const hashFor = x => (MODEL === "P2" ? "" : MODEL.toLowerCase() + ".") + x;
+const SEC_ORDER = ["Motor","Transmissão","Eixo Dianteiro","Hidráulica","Sistema Hidráulico","Direção e ligações","Direção e Conexões","Freio","ELÉTRICA","Elétrica","Estação do operador","Lataria","Roda","Pesos"];
+/* número da bolinha: no P1 muitas peças vêm sem número; o agente estimou pelo desenho (borda tracejada) */
+const numOf = r => { if(C && C.numDesenho && C.numDesenho[r]) return {t:C.numDesenho[r], est:true}; const p = partsBy[r]; if(p && p.semNumero) return {t:"·", est:true}; return {t:r, est:false}; };
+/* nomes: siglas e medidas ficam como estão; erros de digitação do cadastro corrigidos só na exibição */
+const ACR = new Set(["TDP","ZF","EGR","ECU","ROPS","UHM","PTO","HSG","DC","LD","LE","CSA","SSA","MLS","NEF","OD","DI","RH","LH","EL","MSTAR","PL-II","II","III","IV","4WD","2WD","4X4","PCD","HPP","IPG","FIP","LED","TPS","BSP","UNF","UNS","SAE","DIN","ISO","ABS"]);
+const TYPO = [[/\bRADA\b/g,"RODA"],[/\bLÂMDADA\b/g,"LÂMPADA"],[/\bTUPO\b/g,"TUBO"],[/\bTUDO DE PRESSÃO\b/g,"TUBO DE PRESSÃO"],[/\bEXTRANGULADOR\b/gi,"ESTRANGULADOR"]];
+const NAME_FIX = {"9c95df4a-b02b-4a8a-b24c-d0b7939c208a":"Pesos das rodas traseiras", "ecc057af-2f3e-4ee2-a540-8d5c773c5cef":"Capuz (adesivos)", "eec28a84-bb2c-4bdb-b31f-f26e5d0c2b3e":"Volante (coluna de direção)"};
+const nice = s => { s = String(s).replace(/\s+/g," ").trim(); TYPO.forEach(([a,b])=>{ s = s.replace(a,b); });
+  const w = s.split(" ").map((t,i)=>{ const u = t.toUpperCase(); if(/\d/.test(t) || ACR.has(u.replace(/[(),.;:]/g,""))) return t; return t.toLowerCase(); }).join(" ");
+  const p = w.replace(/\b(mahindra|lucas|carraro|brasil|mstar|m-star)\b/g, x => x === "mstar" || x === "m-star" ? "MSTAR" : x.charAt(0).toUpperCase() + x.slice(1));
+  return p.charAt(0).toUpperCase() + p.slice(1); };
+const conjName = (id, raw) => NAME_FIX[id] || nice(raw);
+const secName = s => s === "ELÉTRICA" ? "Elétrica" : s;
+
+/* ---------- cena ---------- */
+const $ = s => document.querySelector(s);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const canvas = $("#c"), viewer = $("#viewer");
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); /* leve: resolução limitada em telas muito densas */
+/* realismo: cor em sRGB, tom de cinema, sombras suaves e reflexo de ambiente nos metais */
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.82;
+renderer.physicallyCorrectLights = false;
+renderer.shadowMap.enabled = false; /* sem sombras: bem mais leve */
+renderer.localClippingEnabled = true; /* corte da carenagem no trator completo */
+const scene = new THREE.Scene();
+if(THREE.RoomEnvironment){ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new THREE.RoomEnvironment(), .04).texture; pm.dispose(); }
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 5000);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9296, scene.environment ? 0.25 : 0.75));
+const sun = new THREE.DirectionalLight(0xfff6ea, scene.environment ? 1.3 : 0.8); sun.position.set(-200, 300, 250); scene.add(sun); scene.add(sun.target);
+
+const fill = new THREE.DirectionalLight(0xffffff, 0.3); fill.position.set(250, -100, -200); scene.add(fill);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI/2), new THREE.ShadowMaterial({opacity:.22}));
+floor.visible = false;
+let grid = null;
+function applyTheme(){ if(typeof wake === "function") wake();
+  scene.background = new THREE.Color(css("--scene"));
+  if(grid){ const dark = scene.background.getHSL({}).l < .5; grid.material.color = new THREE.Color(dark ? 0x3a4448 : 0xbac2bf); grid.material.vertexColors = false; grid.material.opacity = .6; grid.material.transparent = true; grid.material.needsUpdate = true; }
+}
+applyTheme();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+new MutationObserver(applyTheme).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
+
+/* ---------- carregamento ---------- */
+const scripts = {}, datas = {};
+/* uma falha não fica guardada: a próxima tentativa carrega de novo */
+function loadScript(src){ return scripts[src] || (scripts[src] = new Promise((ok, fail)=>{ const s = document.createElement("script"); s.src = src; s.onload = ok;
+  s.onerror = () => { delete scripts[src]; s.remove(); fail(new Error("não carregou " + src)); }; document.head.appendChild(s); })); }
+/* versões alternativas e marcas (variantes.json): conjuntos inteiros (grupos) e peças dentro do conjunto */
+let VAR = null;
+async function getVar(){ if(VAR) return VAR; try{ VAR = await fetch("variantes.json").then(r=>r.ok ? r.json() : {}); }catch(e){ VAR = {}; } return VAR; }
+const vModel = () => (VAR && VAR[MODEL]) || {grupos:[], pecas:[]};
+function vChoice(g){ let c = null; try{ c = localStorage.getItem("ver:"+MODEL+":"+g.id); }catch(e){} return g.opcoes.find(o=>o.id===c) || g.opcoes.find(o=>o.padrao) || g.opcoes[0]; }
+function vGroupOf(id){ for(const g of vModel().grupos){ const o = g.opcoes.find(o=>(o.figuras||[]).includes(id)); if(o) return {g, o}; } return null; }
+/* subgrupo (dentroDe) só vale quando a opção do grupo-pai está escolhida, ex.: mangas do eixo Carraro */
+function vActive(g, depth = 0){ if(!g.dentroDe || depth > 5) return true; const pai = vModel().grupos.find(x=>x.id===g.dentroDe.grupo); return !!pai && vActive(pai, depth+1) && vChoice(pai).id === g.dentroDe.opcao; }
+const marcaTxt = o => o.marca ? o.marca + (o.confirmado === false ? " (a confirmar)" : "") : "marca a confirmar";
+const vPeca = (conj, ref) => (vModel().pecas || []).find(x=>x.conj===conj && x.ref===ref);
+async function getConj(id){
+  if(!datas[id]) datas[id] = fetch("data/"+id+".json").then(r=>{ if(!r.ok) throw new Error("dados " + r.status); return r.json(); }).catch(e=>{ delete datas[id]; throw e; });
+  const [_, data] = await Promise.all([loadScript("conj/"+id+".js"), datas[id]]); if(!CONJ_DEFS[id]) throw new Error("conjunto vazio"); return {def: CONJ_DEFS[id], data}; }
+let loadSeq = 0;
+
+/* ---------- estado ---------- */
+let C = null, D = null, groups = [], partsBy = {}, anchorOf = {}, selected = null, hovered = null, mode = "slider", step = 0, showNums = true, view = "conj", tractorParts = [];
+const bubWrap = $("#bubs"), ov = $("#ov"), list = $("#list"), stepsEl = $("#steps"), ex = $("#ex");
+let bubs = {}, extras = [];
+/* versão cabinada (cabine.js): escolha guardada no aparelho; ?cabine=1 / ?cabine=0 no endereço manda */
+let CABINE = window.MODO_CLIENTE ? false : (()=>{ const q = new URLSearchParams(location.search).get("cabine"); if(q === "1" || q === "0") return q === "1"; try{ return localStorage.getItem("cabine") === "1"; }catch(e){ return false; } })(); /* página do cliente: sem cabine (pedido do José, 01/12) */
+function aplicarCabBtn(){ const b = document.getElementById("bCab"); if(!b) return; b.textContent = CABINE ? "Cabinado" : "Plataformado"; b.setAttribute("aria-pressed", CABINE); }
+const NS = "http://www.w3.org/2000/svg";
+const expand = r => (C && C.alias && C.alias[r]) ? C.alias[r] : [r];
+
+function clearScene(){ ANIMRUN = null; { const bo = document.getElementById("bOfi"); if(bo) bo.hidden = true; const bc = document.getElementById("bCorte"); if(bc) bc.hidden = true; const bk = document.getElementById("bCapo"); if(bk) bk.hidden = true; const bcb = document.getElementById("bCab"); if(bcb) bcb.hidden = true; } CAPO_G = []; CAPO_ANG = 0; CAPO_H = null; if(REV && !REV.mantendo) revStop(true); if(typeof aulaStop === "function") aulaStop(true); const ba = document.getElementById("bAula"); if(ba) ba.hidden = true; const bar = document.getElementById("bAulaR"); if(bar) bar.hidden = true; const tbar = document.querySelector(".toolbar"); if(tbar) tbar.hidden = false;
+  groups.forEach(g=>{ scene.remove(g); g.traverse(m=>{ if(m.isMesh){ m.geometry.dispose(); m.material.dispose(); } }); });
+  extras.forEach(o=>{ scene.remove(o); o.traverse(m=>{ if(m.isMesh){ m.geometry.dispose(); m.material.dispose(); } }); }); extras = [];
+  groups = []; anchorOf = {}; partsBy = {}; selected = null; hovered = null; mode = "slider"; bubWrap.innerHTML = ""; ov.innerHTML = ""; bubs = {}; tractorParts = [];
+}
+/* tela em pé (celular): afasta a câmera para o trator caber na largura */
+function telaEstreita(){ const a = camera.aspect || 1; return Math.max(1, .95 / Math.max(a, .35)); }
+const revPalavra = () => (REV && REV.rv && REV.rv.rotulo) ? "Passo" : "Tarefa";
+function frame(dirArr, box){
+  const size = Math.max(box.getSize(new THREE.Vector3()).length(), 1), center = box.getCenter(new THREE.Vector3());
+  controls.target.copy(center);
+  camera.position.copy(center).add(new THREE.Vector3(...dirArr).normalize().multiplyScalar(size*1.05*telaEstreita()));
+  controls.minDistance = size*.12; controls.maxDistance = size*4; camera.near = size/300; camera.far = size*30; camera.updateProjectionMatrix();
+  if(grid){ scene.remove(grid); grid.geometry.dispose(); }
+  grid = new THREE.GridHelper(Math.ceil(size*1.6), 40); grid.position.set(center.x, box.min.y - size*.03, center.z); scene.add(grid); applyTheme();
+  /* chão que recebe sombra e sol enquadrado no conjunto */
+  floor.position.set(center.x, box.min.y - size*.03 + .01, center.z); floor.scale.setScalar(size*3);
+  sun.position.copy(center).add(new THREE.Vector3(-.45, .8, .55).multiplyScalar(size*1.2)); sun.target.position.copy(center);
+  wake();
+}
+/* materiais: cor convertida para o espaço linear (com saída sRGB), sombras ligadas */
+function prepMaterials(g){ g.traverse(m=>{ if(m.isMesh){
+  /* peça com vários materiais: usa o principal (o que tem desenho, ou o primeiro) */
+  if(Array.isArray(m.material)){ m.material = m.material.find(x=>x && x.map) || m.material[0]; m.geometry.clearGroups && m.geometry.clearGroups(); }
+  const mt = m.material.clone();
+  if(!mt.userData.lin){ mt.color.convertSRGBToLinear(); mt.userData.lin = true; }
+  if(mt.metalness > .5) mt.envMapIntensity = 1.1; else mt.envMapIntensity = .6;
+  mt.transparent = mt.opacity < 1; mt.userData.op0 = mt.opacity; m.material = mt; m.userData.baseEm = mt.emissive.getHex(); } }); }
+
+async function load(id, opts = {}){
+  const my = ++loadSeq;
+  view = "conj"; setNav(id); list.className = "";
+  $("#loading").textContent = "Carregando…"; $("#loading").hidden = false;
+  let r; try{ r = await getConj(id); } catch(e){ if(my === loadSeq) $("#loading").textContent = "Não foi possível carregar este conjunto. Verifique a conexão e clique de novo."; return; }
+  await getVar();
+  if(my !== loadSeq) return;
+  $("#loading").hidden = true;
+  clearScene();
+  C = r.def; D = r.data;
+  try{ history.replaceState(null, "", "#"+hashFor(id)); }catch(e){}
+  D.parts.forEach(p=>partsBy[p.ref] = p);
+  const P = (ref, obj, base, off, abs) => { ref = String(ref); const g = new THREE.Group(); g.add(obj);
+    const b = new THREE.Vector3(...base), o = abs ? new THREE.Vector3(...off).sub(b) : new THREE.Vector3(...off);
+    g.userData = {ref, base:b, off:o, e:+ex.value/100, te:+ex.value/100, op:1, top:1, q0:g.quaternion.clone()}; g.position.copy(b).addScaledVector(o, g.userData.e);
+    scene.add(g); groups.push(g); if(!anchorOf[ref]) anchorOf[ref] = g; return g; };
+  C.build(P);
+  groups.forEach(prepMaterials);
+  const tmp = new THREE.Box3(), sz = new THREE.Vector3(), ctr = new THREE.Vector3();
+  groups.forEach(g=>{ const keep = g.position.clone(); g.position.copy(g.userData.base); g.updateMatrixWorld(true);
+    tmp.setFromObject(g); tmp.getSize(sz); tmp.getCenter(ctr); g.userData.ctr = ctr.clone().sub(g.position); g.userData.lift = sz.y/2 + Math.max(1.2, sz.length()*.08);
+    g.position.copy(keep); g.updateMatrixWorld(true); });
+  const all = new THREE.Box3();
+  [0,1].forEach(e=>groups.forEach(g=>{ const k = g.position.clone(); g.position.copy(g.userData.base).addScaledVector(g.userData.off, e); g.updateMatrixWorld(true); all.union(tmp.setFromObject(g)); g.position.copy(k); g.updateMatrixWorld(true); }));
+  frame(C.cam || [-1,.7,1.3], all);
+  D.parts.forEach(p=>{
+    const anchor = anchorOf[p.ref] || (C.alias && C.alias[p.ref] && anchorOf[C.alias[p.ref].find(a=>anchorOf[a])]); if(!anchor) return;
+    const b = document.createElement("div"); const nm = numOf(p.ref); b.className = "bub" + (nm.est ? " est" : ""); b.textContent = nm.t; if(nm.est) b.title = "Número estimado pelo desenho"; b.tabIndex = 0; b.setAttribute("role","button"); b.setAttribute("aria-label", "Item "+p.ref+": "+p.name);
+    b.onclick = () => select(p.ref); b.onkeydown = e => { if(e.key==="Enter"||e.key===" "){ e.preventDefault(); select(p.ref);} };
+    bubWrap.appendChild(b); const l = document.createElementNS(NS,"line"); ov.appendChild(l);
+    bubs[p.ref] = {b, l, g:anchor, off: C.loff && C.loff[p.ref] ? new THREE.Vector3(...C.loff[p.ref]) : null};
+  });
+  list.innerHTML = "";
+  D.parts.forEach(p=>{ const r = document.createElement("div"); r.className = "row"; r.tabIndex = 0; r.dataset.ref = p.ref;
+    const pv = vPeca(id, p.ref), temAlt = (vModel().pecas||[]).some(x=>x.conj===id && x.alternativaDe===p.ref);
+    const vtxt = pv ? ` · <b class="vtag">versão: ${escH(pv.versao||"alternativa")}${pv.marca ? " · " + escH(pv.marca) : ""}${pv.confirmado === false ? " (a confirmar)" : ""}</b> · alternativa do item ${numOf(pv.alternativaDe).t}` : temAlt ? ` · <b class="vtag">tem versão alternativa</b>` : "";
+    const sem = (C.semModelo && C.semModelo[p.ref] ? ` · sem 3D: ${C.semModelo[p.ref]}` : "") + vtxt;
+    const nm = numOf(p.ref); r.innerHTML = `<span class="r${nm.est ? " est" : ""}" title="${nm.est ? "Número estimado pelo desenho" : ""}">${nm.t}</span><span class="t">${nice(p.name)}<small>${p.code}${sem}</small></span><span class="q">${p.qtd} un</span>`;
+    r.onclick = () => select(p.ref); r.onkeydown = e => { if(e.key==="Enter") select(p.ref); };
+    r.onmouseenter = () => { hovered = p.ref; paint(); }; r.onmouseleave = () => { hovered = null; paint(); }; list.appendChild(r); });
+  $("#det").innerHTML = `<span class="k">Peça selecionada</span><span class="n">Clique numa peça no 3D ou na lista</span><span class="note">O número da bolinha é o mesmo do catálogo do Portal.</span>`;
+  { const vg = vGroupOf(id); if(vg){ const outras = vg.g.opcoes.filter(o=>o!==vg.o);
+    const box = document.createElement("div"); box.className = "vbox";
+    box.innerHTML = `<span class="k">Atenção: este conjunto tem versões</span><p><b>${escH(vg.g.nome)}</b> — esta é a versão <b>${escH(vg.o.rotulo)}</b> · marca <b>${escH(marcaTxt(vg.o))}</b>.</p><p>${escH(vg.g.porque||"")}</p><p>Confira no trator do cliente antes de vender a peça. Outras versões:</p><div class="opts">${outras.map(o=>`<button data-f="${escH((o.figuras||[])[0]||"")}">${escH(o.rotulo)} · ${escH(marcaTxt(o))}</button>`).join("")}</div>`;
+    $("#det").appendChild(box); box.querySelectorAll("button[data-f]").forEach(b=>b.onclick = () => { if(b.dataset.f) load(b.dataset.f); }); } }
+  stepsEl.innerHTML = "";
+  C.steps.forEach((s,i)=>{ const li = document.createElement("li"); li.innerHTML = `<span class="i">${String(i+1).padStart(2,"0")}</span><div><b>${s.t}</b><span>${s.d}</span></div>`; li.onclick = () => goStep(i+1); stepsEl.appendChild(li); });
+  $("#fonte").textContent = C.fonte;
+  const img = $("#img"), man = MANIFEST.find(m=>m.id===id) || {};
+  $("#nodraw").hidden = man.img !== false; img.hidden = man.img === false;
+  if(man.img !== false){ img.onerror = () => { img.hidden = true; $("#nodraw").hidden = false; }; img.src = "img/"+id+".jpg"; img.alt = "Desenho original do catálogo: " + conjName(id, D.name); }
+  $("#meta").textContent = `${D.code} · ${secName(D.secao)} · ${D.parts.length} itens` + (NAME_FIX[id] ? ` · no catálogo: ${nice(D.name)}` : "");
+  if(opts.diag){ diagOn = true; setDiagBtn(); $("#tabs").hidden = true; document.querySelectorAll(".pane").forEach(p=>p.hidden = p.dataset.pane!=="diag");
+    diagRefs = new Set((opts.refs || []).flatMap(expand)); $("#hint").textContent = "Peças da causa piscando em vermelho · gire para ver de outros lados"; paint(); return; }
+  diagOn = false; diagRefs = new Set(); setDiagBtn(); if($('[data-pane="diag"]').hidden === false) showTab("pecas");
+  $("#bAula").hidden = $("#bAulaR").hidden = !(C.steps && C.steps.length);
+  $("#tabs").hidden = false; $("#hint").textContent = "Arraste para girar · roda/pinça para zoom · botão direito arrasta · clique numa peça";
+  if(!$('[data-pane="mont"]').hidden) goStep(0); else renderSteps();
+  paint();
+}
+
+/* ---------- trator completo ---------- */
+/* junta as malhas de um conjunto por material (desenha bem mais rápido no trator completo) */
+const TINY = 1.1; /* cm: peças menores que isso (raio) não aparecem no trator inteiro e ficam de fora */
+function mergeRoot(root){
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(); const buckets = new Map(), sc = new THREE.Vector3(), keep = [];
+  root.traverse(m=>{ if(!m.isMesh) return; const geo = m.geometry;
+    if(!geo.boundingSphere) geo.computeBoundingSphere(); m.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), sc);
+    if(geo.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < TINY) return;
+    const mt = m.material;
+    if(Array.isArray(mt) || !mt || !mt.color){ m.updateMatrixWorld(true); const k = m.clone(); k.geometry = geo.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); k.position.set(0,0,0); k.rotation.set(0,0,0); k.scale.set(1,1,1); keep.push(k); return; } /* material fora do padrão: fica separado */
+    const key = mt.color.getHex()+'|'+mt.side+'|'+(mt.opacity<1?mt.opacity:1)+'|'+mt.metalness+'|'+mt.roughness+'|'+mt.type;
+    const mx = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+    let g = geo.clone(); g.applyMatrix4(mx); if(!g.attributes.normal) g.computeVertexNormals();
+    /* peça espelhada (escala negativa): inverte a ordem dos triângulos para a luz não ficar do lado de dentro */
+    if(mx.determinant() < 0){ if(!g.index){ const c = g.attributes.position.count, ix = new Uint32Array(c); for(let k=0;k<c;k++) ix[k] = k; g.setIndex(new THREE.BufferAttribute(ix,1)); }
+      const a = g.index.array; for(let k=0;k+2<a.length;k+=3){ const s = a[k+1]; a[k+1] = a[k+2]; a[k+2] = s; } }
+    if(mt.map){ keep.push(new THREE.Mesh(g, mt)); return; } /* adesivos e lentes com textura não são juntados */
+    if(!buckets.has(key)) buckets.set(key, {mat:mt, parts:[]}); buckets.get(key).parts.push(g); });
+  const out = new THREE.Group();
+  buckets.forEach(b=>{ let nv = 0, ni = 0; b.parts.forEach(g=>{ const c = g.attributes.position.count; nv += c; ni += g.index ? g.index.count : c; });
+    const P = new Float32Array(nv*3), N = new Float32Array(nv*3), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let ov = 0, oi = 0;
+    b.parts.forEach(g=>{ const c = g.attributes.position.count; P.set(g.attributes.position.array, ov*3); N.set(g.attributes.normal.array, ov*3);
+      if(g.index){ const ix = g.index.array; for(let k=0;k<ix.length;k++) I[oi+k] = ix[k] + ov; oi += ix.length; } else { for(let k=0;k<c;k++) I[oi+k] = ov + k; oi += c; }
+      ov += c; g.dispose(); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P,3)); g.setAttribute('normal', new THREE.BufferAttribute(N,3)); g.setIndex(new THREE.BufferAttribute(I,1));
+    out.add(new THREE.Mesh(g, b.mat)); });
+  keep.forEach(k=>out.add(k));
+  root.traverse(m=>{ if(m.isMesh){ m.geometry.dispose(); } });
+  out.position.copy(root.position); out.rotation.copy(root.rotation); out.scale.copy(root.scale); return out;
+}
+
+async function loadTractor(){
+  const my = ++loadSeq;
+  view = "trator"; setNav(null); diagOn = false; diagRefs = new Set(); setDiagBtn();
+  $("#loading").hidden = false; $("#loading").textContent = "Montando o trator…";
+  clearScene(); C = null;
+  try{ history.replaceState(null, "", "#"+hashFor("trator")); }catch(e){}
+  const MD = MODELS[MODEL];
+  try{ await loadScript(MD.place); }catch(e){}
+  try{ await loadScript(MD.extras); }catch(e){ try{ await loadScript("trator-extras.js"); }catch(_){} }
+  const comCabine = CABINE && MODEL === "P2";
+  if(comCabine){ try{ await loadScript("cabine.js"); }catch(e){} }
+  const ids = MANIFEST.filter(m=>m.ok).map(m=>m.id);
+  let done = 0, failed = 0;
+  await Promise.all(ids.map(id=>getConj(id).then(()=>{ done++; if(my === loadSeq) $("#loading").textContent = `Montando o trator… ${done}/${ids.length}`; }).catch(()=>{ failed++; })));
+  if(my !== loadSeq) return;
+  clearScene();
+  const PL = window[MD.placeVar] || {};
+  await getVar(); if(my !== loadSeq) return;
+  const vShow = new Set(), vHide = new Set();
+  vModel().grupos.forEach(g=>{ const ativo = vActive(g), ch = vChoice(g); g.opcoes.forEach(o=>(o.figuras||[]).forEach(f=>(ativo && o===ch ? vShow : vHide).add(f))); });
+  const bbAll = new THREE.Box3();
+  window.LOD_Q = .3; /* trator inteiro: curvas com menos segmentos */
+  const capoBox = capoCaixa(MD, PL);
+  ids.forEach((id, i)=>{ const def = CONJ_DEFS[id]; if(!def) return; const pl = PL[id];
+    let root = new THREE.Group();
+    const P = (ref, obj, base) => { const g = new THREE.Group(); g.add(obj); g.position.set(...base); g.userData.ref = String(ref); root.add(g); return g; };
+    if(vHide.has(id)) return; /* versão não escolhida */
+    if(pl && pl.hide && !(vShow.has(id) && pl.p)) return;
+    if(comCabine && (window.CABINE_TIRA || []).includes(id)) return; /* cabine no lugar do arco (ROPS) e do toldo */
+    try{ def.build(P); }catch(e){ failed++; return; }
+    if(pl){ root.position.set(...pl.p); root.rotation.set(...(pl.r||[0,0,0]).map(a=>a*Math.PI/180)); root.scale.setScalar(pl.s || 1); }
+    else { const m = MANIFEST.find(x=>x.id===id), k = SEC_ORDER.indexOf(m.secao), j = MANIFEST.filter(x=>x.secao===m.secao).indexOf(m); root.position.set(j*90, 0, k*-90 - 400); }
+    /* com cabine: tira os adesivos que ficavam no toldo (peças do conjunto acima de 2,35 m) */
+    if(comCabine && id === "769967e6-5e82-4a58-b5f9-3826694771bc"){ root.updateMatrixWorld(true);
+      root.children.slice().forEach(ch=>{ if(new THREE.Box3().setFromObject(ch).getCenter(new THREE.Vector3()).y > 235) root.remove(ch); }); }
+    const fechar = (root, capo) => { try{ root = mergeRoot(root); }catch(e){ console.warn("não juntou", id, e); } /* um conjunto com problema não trava o trator */
+      prepMaterials(root); root.userData = {conj:id, base:root.position.clone(), off:new THREE.Vector3(), e:0, te:0, op:1, top:1, ref:id};
+      if(capo){ root.userData.capo = true; CAPO_G.push(root); }
+      scene.add(root); groups.push(root); root.updateMatrixWorld(true); bbAll.union(new THREE.Box3().setFromObject(root)); };
+    const cc = CAPO_CONJ[MODEL] || {};
+    if(id === cc.capo || (cc.junto || []).includes(id)){ fechar(root, true); return; }
+    const refsJunto = (cc.refs || {})[id];
+    if((capoBox && (cc.mistos || []).includes(id)) || refsJunto){ /* peças dentro da caixa do capô (ou da lista de refs) sobem com ele */
+      root.updateMatrixWorld(true); const sobe = new THREE.Group(); sobe.position.copy(root.position); sobe.quaternion.copy(root.quaternion); sobe.scale.copy(root.scale);
+      root.children.slice().forEach(ch=>{ if(refsJunto ? refsJunto.includes(ch.userData.ref) : capoBox.containsPoint(new THREE.Box3().setFromObject(ch).getCenter(new THREE.Vector3()))) sobe.add(ch); });
+      if(sobe.children.length) fechar(sobe, true); }
+    fechar(root, false); });
+  window.LOD_Q = 1;
+  const EXF = window[MD.extrasVar] || window.TRATOR_EXTRAS;
+  if(EXF){ EXF().forEach(o=>{ o.traverse(m=>{ if(m.isMesh){ m.castShadow = m.receiveShadow = true; } }); scene.add(o); extras.push(o); bbAll.union(new THREE.Box3().setFromObject(o)); }); }
+  if(comCabine && window.CABINE_6075){ const cb = window.CABINE_6075(); cb.userData.cabine = true; scene.add(cb); extras.push(cb); bbAll.union(new THREE.Box3().setFromObject(cb)); }
+  $("#bCab").hidden = MODEL !== "P2"; aplicarCabBtn();
+  const center = bbAll.getCenter(new THREE.Vector3());
+  groups.forEach(g=>{ const c = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()); g.userData.off = c.sub(center).multiplyScalar(.9); g.userData.te = g.userData.e = +ex.value/100 * .0; });
+  ex.value = 0;
+  frame([-1.2,.6,1], bbAll);
+  /* box da oficina em volta do trator (oficina.js: window.OFICINA() devolve o cenário em cm, chão em y=0) */
+  $("#bOfi").hidden = false; $("#bOfi").setAttribute("aria-pressed", OFICINA_ON);
+  $("#bCorte").hidden = false; aplicarCorte();
+  $("#bCapo").hidden = !CAPO_G.length; CAPO_ANG = 0; aplicarCapo(true);
+  if(OFICINA_ON){ loadScript("oficina.js").then(()=>{ if(my !== loadSeq || view !== "trator" || !window.OFICINA) return; const of = window.OFICINA(); of.userData.oficina = true;
+    of.traverse(m=>{ if(m.isMesh && m.material && m.material.color){ m.material = m.material.clone(); if(!m.material.map) m.material.color.convertSRGBToLinear(); } });
+    scene.add(of); extras.push(of); if(grid) grid.visible = false; wake(); }).catch(()=>{}); }
+  $("#loading").hidden = true;
+  $("#meta").textContent = `${groups.length} conjuntos posicionados por estimativa` + (failed ? ` · ${failed} não carregaram (abra de novo para tentar)` : "");
+  stepsEl.innerHTML = ""; $("#fonte").textContent = ""; $("#img").removeAttribute("src");
+  $("#hint").textContent = "Passe o mouse para ver o conjunto · clique para abrir · Explodir separa os conjuntos";
+  /* lista de conjuntos no painel */
+  showTab("pecas"); $("#tabs").hidden = true;
+  $("#det").innerHTML = `<span class="k">Trator completo</span><span class="n">Cada conjunto do catálogo no seu lugar aproximado</span><span class="note">As posições são estimadas pela foto do trator e por medidas típicas; o catálogo não informa onde cada conjunto fica. Os pneus não estão no catálogo e aparecem só para completar o trator. Clique num conjunto para abrir as peças.</span>`;
+  list.innerHTML = ""; list.className = "tlist";
+  getRevisoes().then(RV=>{ const rv = RV && RV[MODEL]; if(!rv || view !== "trator") return; const box = document.createElement("div"); box.className = "vbox"; box.style.marginBottom = "12px";
+    box.innerHTML = `<span class="k">Aulas de revisão</span><div class="opts">${Object.keys(rv).map(h=>`<button class="primary" data-h="${escH(h)}">▶ Aula: ${escH(rv[h].titulo || ("Revisão de " + h + " h"))}</button>`).join("")}</div>`;
+    list.prepend(box); box.querySelectorAll("button[data-h]").forEach(b=>b.onclick = () => revStart(b.dataset.h)); });
+  if(vModel().grupos.length){ const vs = document.createElement("div"); vs.className = "vers";
+    vs.innerHTML = vModel().grupos.filter(g=>vActive(g)).map(g=>{ const ch = vChoice(g); return `<div class="vbox"><span class="k">Versão · ${escH(g.nome)}${g.dentroDe ? " (desta versão de eixo)" : ""}</span><p>${escH(g.porque||"")}</p><div class="opts">${g.opcoes.map(o=>`<button data-g="${escH(g.id)}" data-o="${escH(o.id)}" aria-pressed="${o===ch}">${escH(o.rotulo)}<br><small>${escH(marcaTxt(o))}</small></button>`).join("")}</div></div>`; }).join("");
+    list.appendChild(vs); vs.querySelectorAll("button[data-g]").forEach(b=>b.onclick = () => { try{ localStorage.setItem("ver:"+MODEL+":"+b.dataset.g, b.dataset.o); }catch(e){} loadTractor(); }); }
+  SEC_ORDER.forEach(s=>{ const ms = MANIFEST.filter(m=>m.secao===s && m.ok); if(!ms.length) return;
+    const h = document.createElement("h3"); h.textContent = secName(s); list.appendChild(h);
+    ms.forEach(m=>{ const r = document.createElement("div"); r.className = "row"; r.tabIndex = 0; r.dataset.ref = m.id;
+      r.innerHTML = `<span class="t">${conjName(m.id, m.name)}</span><span class="q">${m.n} itens</span>`;
+      r.onclick = () => load(m.id); r.onkeydown = e => { if(e.key==="Enter"||e.key===" "){ e.preventDefault(); load(m.id); } }; r.onmouseenter = () => { hovered = m.id; paint(); }; r.onmouseleave = () => { hovered = null; paint(); }; list.appendChild(r); }); });
+  paint();
+}
+
+let diagMeshes = [];
+function paint(){ wake(); diagMeshes = [];
+  const sel = new Set(selected ? expand(selected) : []), hov = new Set(hovered ? expand(hovered) : []);
+  groups.forEach(g=>{ const r = g.userData.ref, dg = diagRefs.has(r), on = sel.has(r) || dg, hv = hov.has(r) && !on;
+    if(dg) g.traverse(m=>{ if(m.isMesh) diagMeshes.push(m); });
+    g.traverse(m=>{ if(m.isMesh){ /* selecionado: azul; mouse em cima: só clareia (sem mudar a cor da tinta) */
+      m.material.emissive.setHex(on ? 0x1f6fd1 : hv ? 0x3a3a3a : m.userData.baseEm); m.material.emissiveIntensity = on ? .55 : hv ? .6 : .5; } }); });
+  document.querySelectorAll(".row").forEach(r=>r.classList.toggle("sel", r.dataset.ref===selected));
+  Object.entries(bubs).forEach(([r,o])=>o.b.classList.toggle("sel", r===selected || sel.has(r)));
+}
+function select(r){
+  selected = r; paint();
+  const p = partsBy[r], det = $("#det"); if(!p) return;
+  const pvv = vPeca(C.id, r);
+  const inc = (C.alias && C.alias[r] ? `<span class="note">Inclui os itens ${C.alias[r].join(", ")}.</span>` : "") + (pvv ? `<div class="vbox"><span class="k">Versão alternativa</span><p>Esta peça é a versão <b>${escH(pvv.versao||"alternativa")}</b>${pvv.marca ? ` (marca <b>${escH(pvv.marca)}</b>${pvv.confirmado === false ? ", a confirmar" : ""})` : ""} do item ${numOf(pvv.alternativaDe).t}. Confira qual vai no trator do cliente.</p><p class="note">${escH(pvv.evidencia||"")}</p></div>` : "");
+  const vars = p.vars && p.vars.length > 1 ? p.vars : [{code: p.code, name: p.name, qtd: p.qtd}];
+  const many = vars.length > 1;
+  det.innerHTML = `<span class="k">Item ${p.ref} · ${many ? vars.length + " códigos" : p.qtd + " un"}</span><span class="n">${nice(p.name)}</span>
+    ${many ? `<span class="note">Esta posição do desenho tem ${vars.length} códigos no catálogo (versões, calços ou alternativos). Confira qual serve.</span>` : ""}
+    <div class="vars">${vars.map((v,i)=>`<div class="var"><div><span class="code">${v.code}</span>${many ? `<small>${nice(v.name)} · ${v.qtd} un</small>` : ""}</div><button class="${i===0?"primary":""}" data-c="${v.code}">Copiar</button></div>`).join("")}</div>
+    ${inc}<span class="note">No Portal este botão vira "Adicionar ao orçamento", com preço e estoque do Omie.</span>`;
+  det.querySelectorAll("button[data-c]").forEach(btn=>btn.onclick = () => { const code = btn.dataset.c;
+    navigator.clipboard.writeText(code).then(()=>{ btn.textContent = "Copiado"; setTimeout(()=>btn.textContent="Copiar",1400); })
+      .catch(()=>{ const s = btn.parentElement.querySelector(".code"), rg = document.createRange(); rg.selectNodeContents(s); getSelection().removeAllRanges(); getSelection().addRange(rg); }); });
+  const row = document.querySelector(`.row[data-ref="${r}"]`); row && row.scrollIntoView({block:"nearest"});
+}
+
+/* clique e passar o mouse no 3D */
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+function pick(e){ if(window.MODO_CLIENTE) return; /* cliente não abre o catálogo de peças */ const rc = canvas.getBoundingClientRect();
+  ptr.set(((e.clientX-rc.left)/rc.width)*2-1, -((e.clientY-rc.top)/rc.height)*2+1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(groups.filter(g=>g.userData.op>.5), true)[0];
+  if(!hit) return null; let o = hit.object; while(o && !(o.userData && o.userData.ref)) o = o.parent; return o ? o.userData.ref : null; }
+canvas.addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
+canvas.addEventListener("pointerup", e => { if(down && Math.hypot(e.clientX-down[0], e.clientY-down[1]) < 5){ const r = pick(e);
+  if(r && view==="anim") animPick(r); else if(r && view==="trator") load(r); else if(r){ select(r); showTab("pecas"); } } down = null; });
+const tip = $("#tip");
+canvas.addEventListener("pointermove", e => { if(e.buttons) return; const r = pick(e); if(r!==hovered){ hovered = r; paint(); }
+  if(view==="trator" && r){ const m = MANIFEST.find(x=>x.id===r); tip.hidden = false; tip.textContent = conjName(m.id, m.name); const rc = viewer.getBoundingClientRect(); tip.style.left = (e.clientX-rc.left)+"px"; tip.style.top = (e.clientY-rc.top)+"px"; } else tip.hidden = true; });
+canvas.addEventListener("pointerleave", () => tip.hidden = true);
+
+/* explosão */
+function setAll(v){ mode = "slider"; groups.forEach(g=>{ g.userData.te = v; g.userData.top = 1; }); renderSteps(); }
+ex.oninput = () => setAll(ex.value/100);
+$("#bMont").onclick = () => { ex.value = 0; setAll(0); };
+$("#bExp").onclick = () => { ex.value = 100; setAll(1); };
+$("#bNum").onclick = e => { wake(); showNums = !showNums; e.currentTarget.setAttribute("aria-pressed", showNums); };
+function goStep(n){
+  if(!C) return;
+  mode = "steps"; step = Math.max(0, Math.min(C.steps.length, n));
+  const done = new Set(C.steps.slice(0, step).flatMap(s=>s.refs.flatMap(expand)));
+  groups.forEach(g=>{ const r = g.userData.ref; g.userData.te = done.has(r) ? 0 : 1; g.userData.top = done.has(r) ? 1 : .12; });
+  selected = step ? C.steps[step-1].refs[0] : null; paint(); renderSteps();
+}
+function renderSteps(){ if(!C) return; [...stepsEl.children].forEach((li,i)=>{ li.classList.toggle("done", mode==="steps" && i < step); li.classList.toggle("cur", mode==="steps" && i === step-1); });
+  $("#sNext").textContent = mode==="steps" && step>=C.steps.length ? "Concluído ✓" : "Próximo passo ▶"; }
+$("#sNext").onclick = () => goStep(mode==="steps" ? step+1 : 1);
+$("#sPrev").onclick = () => goStep(mode==="steps" ? step-1 : 0);
+$("#sReset").onclick = () => goStep(0);
+function showTab(t){ document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===t)); document.querySelectorAll(".pane").forEach(p=>p.hidden = p.dataset.pane!==t);
+  if(t==="mont" && mode!=="steps") goStep(0); if(t!=="mont" && mode==="steps") setAll(ex.value/100); }
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick = () => showTab(b.dataset.tab));
+
+/* navegação: seções e conjuntos */
+let curSec = null;
+const secsEl = $("#secs"), conjsEl = $("#conjs");
+const dg = document.createElement("button"); dg.className = "diagb"; dg.textContent = "Diagnóstico"; dg.onclick = () => openDiag();
+function setDiagBtn(){ dg.setAttribute("aria-pressed", diagOn); }
+const tb = document.createElement("button"); tb.className = "trator"; tb.textContent = "Trator completo"; tb.onclick = () => { list.className = ""; loadTractor(); };
+function buildNav(){ secsEl.innerHTML = ""; conjsEl.innerHTML = ""; curSec = null;
+  SEC_ORDER.filter(s=>MANIFEST.some(m=>m.secao===s)).forEach(s=>{ const b = document.createElement("button"); b.dataset.sec = s;
+    const n = MANIFEST.filter(m=>m.secao===s), ok = n.filter(m=>m.ok).length; b.textContent = `${secName(s)} ${ok}/${n.length}`; b.onclick = () => showSec(s); secsEl.appendChild(b); });
+  secsEl.appendChild(tb); secsEl.appendChild(dg); }
+/* seletor de modelo: P1 e P2 são catálogos separados, cada um com seus conjuntos e seu trator */
+function setModel(m, startWith){ MODEL = m; MANIFEST = MODELS[m].manifest;
+  $("#ttl").textContent = "Catálogo 3D — Mahindra 6075 " + m;
+  document.querySelectorAll("#models button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.m===m));
+  buildNav(); list.className = "";
+  const first = (MANIFEST.find(x=>x.ok) || {}).id;
+  /* "#diag" ou "#diag.<defeito>.<nº da causa>" abre o diagnóstico (link que a OS do Portal poderá usar) */
+  /* #revisao.1200[.capítulo[.ação]] — com a ação, congela o movimento no meio (para conferir por imagem) */
+  const rvm = startWith && startWith.match(/^revisao\.(\d+)(?:\.(\d+))?(?:\.(\d+))?$/); if(rvm){ loadTractor().then(()=>revStart(rvm[1])).then(()=>{ if(rvm[2] && REV) revGo(+rvm[2]);
+    if(rvm[3] !== undefined && REV && REV.caps[REV.k].tipo === "tarefa"){ const x = REV.rv.tarefas[REV.caps[REV.k].i]; if(x.acoes && x.acoes.length){ revIsolar(); for(let j=0; j<=Math.min(+rvm[3], x.acoes.length-1); j++){ revAcaoIniciar(j); REV.acaoT0 = REV.tt - (+x.acoes[j].dur || 3.5) * (j < +rvm[3] ? 1 : .6); }
+      revAplicarAcoes(); revFluxoTick(.5); revFerramentaTick(); REV.playing = false; falarParar(); REV.cam && (controls.target.copy(REV.cam.target), camera.position.copy(REV.cam.pos)); wake(); } } }); return; }
+  const au = startWith && startWith.match(/^aula(r?)\.([0-9a-f-]{36})(?:\.(\d+))?$/); if(au && MANIFEST.some(x=>x.id===au[2] && x.ok)){ load(au[2]).then(()=>{ aulaStart(au[1] ? "rapida" : "completa"); if(au[3]) aulaGo(+au[3]); }); return; }
+  const am = startWith && startWith.match(/^anim\.(.+)$/); if(am){ const a = (MODELS[m].anims||[]).find(x=>x.id===am[1]); if(a){ showSec(a.secao); playAnim(a); return; } }
+  const dm = startWith && startWith.match(/^diag(?:\.([a-z0-9-]+)(?:\.(\d+))?)?$/);
+  if(dm){ (async () => { if(first) await load(first); await openDiag(dm[1]); if(dm[1] && dm[2] !== undefined && diagDef) await pickCause(+dm[2]); })(); return; }
+  if(startWith === "trator.capo"){ CAPO = true; loadTractor(); }
+  else if(startWith === "trator.meio" || startWith === "trator.sem" || startWith === "trator.completo"){ CORTE = startWith.split(".")[1]; loadTractor(); }
+  else if(startWith === "trator") loadTractor(); else if(startWith && MANIFEST.some(x=>x.id===startWith && x.ok)) load(startWith);
+  else if(first) load(first); else { clearScene(); C = null; $("#meta").textContent = "Este modelo ainda não tem conjuntos em 3D."; } }
+Object.keys(MODELS).sort().forEach(m=>{ const b = document.createElement("button"); b.dataset.m = m; b.textContent = m;
+  const ok = MODELS[m].manifest.filter(x=>x.ok).length; b.title = `${ok} de ${MODELS[m].manifest.length} conjuntos em 3D`;
+  b.onclick = () => { if(m !== MODEL) setModel(m); }; $("#models").appendChild(b); });
+function showSec(s){ curSec = s; secsEl.querySelectorAll("button[data-sec]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.sec===s));
+  conjsEl.innerHTML = "";
+  (MODELS[MODEL].anims || []).filter(a=>a.secao===s).forEach(a=>{ const b = document.createElement("button"); b.className = "animb"; b.dataset.anim = a.id;
+    b.innerHTML = `<span>▶ Ver funcionando</span><small>${escH(a.nome||"animação")}</small>`; b.onclick = () => playAnim(a); conjsEl.appendChild(b); });
+  MANIFEST.filter(m=>m.secao===s).forEach(m=>{ const b = document.createElement("button"); b.dataset.id = m.id; b.disabled = !m.ok;
+    b.innerHTML = `<span>${conjName(m.id, m.name)}</span><small>${m.n} itens${m.ok ? "" : " · sem 3D"}</small>`; b.onclick = () => { list.className = ""; load(m.id); }; conjsEl.appendChild(b); });
+  const cur = conjsEl.querySelector(`[data-id="${C && view==="conj" ? C.id : ""}"]`); cur && cur.setAttribute("aria-pressed", true); }
+function setNav(id){ tb.setAttribute("aria-pressed", id === null);
+  if(id){ const m = MANIFEST.find(x=>x.id===id); if(m && m.secao !== curSec) showSec(m.secao); }
+  conjsEl.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.id===id));
+  const cur = conjsEl.querySelector(`[data-id="${id}"]`); cur && cur.scrollIntoView({inline:"nearest", block:"nearest"}); }
+
+/* ---------- vídeo-aula de montagem ----------
+   Roteiro: abertura (explodido girando) → um capítulo por passo (câmera vai até as peças, elas encaixam, legenda)
+   → volta completa no conjunto montado → funcionamento (C.funcionar(t, api), se o conjunto tiver) → fim.
+   Funcionamento opcional no conjunto: funcionar(t, api) com api.ref(ref) -> grupos (userData.base / userData.q0), api.V, api.THREE;
+   funcionarTexto: legenda do capítulo final. */
+const stripTags = s => String(s||"").replace(/<(?!\/?em>)[^>]*>/g, "");
+function groupsOf(refs){ const s = new Set(refs.flatMap(expand)); return groups.filter(g=>s.has(g.userData.ref)); }
+function boxOf(gs, eList){ const b = new THREE.Box3(), tmp = new THREE.Box3();
+  gs.forEach(g=>{ const k = g.position.clone(); (eList||[0]).forEach(e=>{ g.position.copy(g.userData.base).addScaledVector(g.userData.off, e); g.updateMatrixWorld(true); b.union(tmp.setFromObject(g)); }); g.position.copy(k); g.updateMatrixWorld(true); });
+  return b; }
+function aulaBuild(modo){
+  const rap = modo === "rapida";
+  const caps = [{tipo:"abertura", dur: rap ? 2 : 4}];
+  C.steps.forEach((s,i)=>{ const words = stripTags(s.d).split(/\s+/).length; caps.push({tipo:"passo", i, dur: rap ? 2.4 : Math.max(4.5, 2 + words * .33)}); });
+  caps.push({tipo:"volta", dur: rap ? 3 : 6});
+  if(typeof C.funcionar === "function") caps.push({tipo:"func", dur: rap ? Math.min(7, C.funcionarDur || 10) : (C.funcionarDur || 10)});
+  caps.push({tipo:"fim", dur: rap ? 2.5 : 4});
+  return caps; }
+/* ---------- narração ---------- */
+let VOZ_ON = true; try{ VOZ_ON = localStorage.getItem("aula-voz") !== "0"; }catch(e){}
+let VOZ = null;
+/* voz: a escolhida na lista (guardada); senão, de preferência masculina em português do Brasil */
+const VOZ_HOMEM = /antonio|ant[oô]nio|daniel|donato|fabio|f[aá]bio|humberto|julio|j[uú]lio|nicolau|valerio|val[eé]rio|thiago|ricardo|male|masculin/i;
+function vozesPt(){ if(!("speechSynthesis" in window)) return []; return speechSynthesis.getVoices().filter(v=>/^pt/i.test(v.lang)).sort((a,b)=>(/BR/i.test(b.lang)) - (/BR/i.test(a.lang))); }
+function pickVoice(){ const vs = vozesPt(); if(!vs.length) return null; let nome = null; try{ nome = localStorage.getItem("aula-voz-nome"); }catch(e){}
+  return vs.find(v=>v.name === nome) || vs.find(v=>/pt[-_]BR/i.test(v.lang) && VOZ_HOMEM.test(v.name) && /natural|online/i.test(v.name)) || vs.find(v=>/pt[-_]BR/i.test(v.lang) && VOZ_HOMEM.test(v.name)) || vs.find(v=>VOZ_HOMEM.test(v.name)) || vs.find(v=>/pt[-_]BR/i.test(v.lang)) || vs[0]; }
+function preencherVozes(){ const sel = document.getElementById("aVozSel"); if(!sel) return; const vs = vozesPt();
+  sel.innerHTML = vs.length ? vs.map(v=>`<option value="${escH(v.name)}"${VOZ && v.name === VOZ.name ? " selected" : ""}>${escH(v.name.replace(/^Microsoft\s+/, "").replace(/\s*-\s*Portuguese.*$/i, "").replace(/\s*Online \(Natural\)/i, " (natural)"))}${VOZ_HOMEM.test(v.name) ? " ♂" : ""}</option>`).join("") : `<option>Sem voz em português</option>`; }
+if("speechSynthesis" in window){ VOZ = pickVoice(); speechSynthesis.onvoiceschanged = () => { VOZ = pickVoice(); preencherVozes(); }; }
+const falaLimpa = s => stripTags(s).replace(/<[^>]+>/g, "").replace(/±|\+\/-/g, " mais ou menos ").replace(/(\d)\s*Nm\b/g, "$1 newton metro").replace(/\bN\.m\b/g, "newton metro")
+  .replace(/(\d)\s*mm\b/g, "$1 milímetros").replace(/(\d)\s*cm\b/g, "$1 centímetros").replace(/(\d)\s*°\s*C/g, "$1 graus Celsius").replace(/(\d)\s*°/g, "$1 graus")
+  .replace(/\bp\.\s*(\d+)/g, "página $1").replace(/\(([^)]*)\)/g, ", $1,").replace(/\s+/g, " ").trim();
+/* o Chrome corta falas longas (~15 s) e às vezes "esquece" a fala se ela não estiver guardada: por isso frases curtas em fila */
+let FALAS = [], falaVigia = null;
+/* falas gravadas (MP3 com voz neural): audio/falas.json = { chave: "arquivo.mp3" }; chave = chaveFala(texto limpo).
+   Sem o arquivo da frase, cai na voz do aparelho (speechSynthesis). */
+let FALA_AUDIO = null, FALA_EL = null;
+const chaveFala = t => { t = String(t).replace(/s+/g, " ").trim(); let h = 5381; for(let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return h.toString(36) + t.length.toString(36); };
+fetch("audio/falas.json").then(r=>r.ok ? r.json() : null).then(j=>{ FALA_AUDIO = j; }).catch(()=>{});
+function falaGravada(texto){ if(!FALA_AUDIO) return null; const f = FALA_AUDIO[chaveFala(falaLimpa(texto))]; return f ? "audio/" + f : null; }
+function partesDaFala(s){ const out = []; s.split(/(?<=[.;!?])\s+/).forEach(fr=>{ fr = fr.trim(); if(!fr) return;
+  while(fr.length > 160){ let i = fr.lastIndexOf(",", 160); if(i < 60) i = fr.lastIndexOf(" ", 160); if(i < 30) i = 160; out.push(fr.slice(0, i+1).trim()); fr = fr.slice(i+1).trim(); }
+  if(fr) out.push(fr); });
+  /* junta pedaços curtos (ex.: "Passo 6." + "Bielas.") para a fala não ficar picotada */
+  const junto = []; out.forEach(p=>{ const u = junto[junto.length-1]; if(u !== undefined && (u.length < 60 || p.length < 25) && (u + " " + p).length <= 170) junto[junto.length-1] = u + " " + p; else junto.push(p); });
+  return junto; }
+function falarParar(){ try{ speechSynthesis.cancel(); }catch(e){} if(FALA_EL){ try{ FALA_EL.onended = FALA_EL.onerror = null; FALA_EL.pause(); }catch(e){} } FALAS = []; if(falaVigia){ clearInterval(falaVigia); falaVigia = null; } if(AULA) AULA.falando = false; if(REV) REV.falando = false; }
+function falar(texto, rapida){
+  const CUR = AULA || REV; if(!CUR) return; falarParar();
+  if(!VOZ_ON || !texto) return;
+  { const src = falaGravada(texto); if(src){ const meu = CUR; meu.falando = true; meu.falaT0 = performance.now();
+      if(!FALA_EL) FALA_EL = new Audio(); const el = FALA_EL; el.src = src; el.playbackRate = Math.max(.6, Math.min(2, CUR.speed || 1));
+      const fim = () => { if(meu === AULA || meu === REV) meu.falando = false; }; el.onended = fim; el.onerror = fim;
+      el.play().catch(fim); return; } }
+  if(!("speechSynthesis" in window)) return;
+  const partes = partesDaFala(falaLimpa(texto)); if(!partes.length) return;
+  const meu = CUR; meu.falando = true; meu.falaT0 = performance.now();
+  const rate = Math.min(2, (rapida ? 1.15 : 1.0) * (CUR.speed || 1));
+  partes.forEach((p, i)=>{ const u = new SpeechSynthesisUtterance(p); u.lang = "pt-BR"; if(VOZ) u.voice = VOZ; u.rate = rate;
+    if(i === partes.length - 1) u.onend = u.onerror = () => { if(meu === AULA || meu === REV){ meu.falando = false; } if(falaVigia){ clearInterval(falaVigia); falaVigia = null; } };
+    FALAS.push(u); });
+  /* pequena pausa antes de começar evita o corte da primeira sílaba depois do cancel */
+  setTimeout(()=>{ if(meu !== AULA && meu !== REV) return; FALAS.forEach(u=>speechSynthesis.speak(u)); }, 120);
+  /* sem o truque de pausar/retomar: nas vozes do Windows/Edge ele cortava a fala; as frases curtas já evitam o corte do Chrome */ }
+function falaDoCap(c){ const N = C.steps.length, rap = AULA.modo === "rapida", nome = conjName(C.id, D.name);
+  if(c.tipo === "abertura") return rap ? `Aula rápida: ${nome}.` : `Aula de montagem: ${nome}. São ${N} passos.`;
+  if(c.tipo === "passo"){ const s = C.steps[c.i]; if(rap){ const em = (String(s.d).match(/<em>(.*?)<\/em>/g) || []).map(x=>x.replace(/<\/?em>/g, "")).join(". "); return `Passo ${c.i+1}: ${s.t}. ${em}`; }
+    return `Passo ${c.i+1}. ${s.t}. ${s.d}`; }
+  if(c.tipo === "volta") return rap ? "Conjunto montado." : `Conjunto montado: ${nome}.`;
+  if(c.tipo === "func") return `Funcionando. ${C.funcionarTexto || ""}`;
+  if(c.tipo === "fim") return rap ? "Fim." : "Fim da aula. Revise os torques e a sequência com um técnico antes de executar.";
+  return ""; }
+function aulaStart(modo){
+  if(!C || !C.steps || !C.steps.length) return; modo = modo || "completa";
+  showTab("mont"); mode = "aula";
+  AULA = {caps: aulaBuild(modo), modo, k: -1, t0: 0, tt: 0, last: performance.now(), playing: true, speed: 1, cam: null, falando: false};
+  $("#aModo").textContent = modo === "rapida" ? "▶ Completa" : "⚡ Rápida"; $("#aVoz").textContent = VOZ_ON ? "🔊 Som" : "🔇 Sem som";
+  $("#aula").hidden = false; document.querySelector(".toolbar").hidden = true; $("#hint").hidden = true; showNums = false; controls.enabled = false;
+  $("#aChap").innerHTML = AULA.caps.map((c,i)=>`<i data-k="${i}" title="${c.tipo==="passo" ? "Passo " + (c.i+1) : c.tipo}"><b></b></i>`).join("");
+  $("#aChap").querySelectorAll("i").forEach(el=>el.onclick = () => aulaGo(+el.dataset.k));
+  aulaGo(0); }
+function aulaStop(silent){
+  if(!AULA) return; aulaResetFunc(); AULA = null; controls.enabled = true; falarParar();
+  const a = document.getElementById("aula"); if(a) a.hidden = true; const hn = document.getElementById("hint"); if(hn) hn.hidden = false; const tb2 = document.querySelector(".toolbar"); if(tb2) tb2.hidden = false;
+  showNums = true; if(!silent && C){ mode = "slider"; setAll(ex.value/100); } }
+function aulaResetFunc(){ groups.forEach(g=>{ if(g.userData.q0) g.quaternion.copy(g.userData.q0); g.position.copy(g.userData.base).addScaledVector(g.userData.off, g.userData.e); }); }
+function aulaCam(box, turn, dirFix){ const size = Math.max(box.getSize(new THREE.Vector3()).length(), 8), center = box.getCenter(new THREE.Vector3());
+  center.y -= size * .14; /* mira um pouco abaixo: o conjunto sobe na tela e a legenda não cobre a parte de baixo */
+  const dir = dirFix ? new THREE.Vector3(...dirFix) : camera.position.clone().sub(controls.target); dir.y = Math.max(dir.y, dir.length()*.25); dir.normalize();
+  if(turn) dir.applyAxisAngle(new THREE.Vector3(0,1,0), turn);
+  AULA.cam = {target: center, pos: center.clone().add(dir.multiplyScalar(size * 1.35))}; }
+function aulaGo(k){
+  if(!AULA) return; aulaResetFunc(); k = Math.max(0, Math.min(AULA.caps.length-1, k)); AULA.k = k; AULA.tt = 0;
+  const c = AULA.caps[k], N = C.steps.length;
+  const doneUpTo = c.tipo === "passo" ? c.i : (c.tipo === "abertura" ? -1 : N);
+  C.steps.forEach((s,i)=>{ const st = i < doneUpTo ? "feito" : i === doneUpTo && c.tipo === "passo" ? "agora" : "falta";
+    groupsOf(s.refs).forEach(g=>{ g.userData.te = st === "falta" ? 1 : 0; g.userData.top = st === "falta" && c.tipo === "passo" ? .18 : 1; g.userData.settled = false; }); });
+  const all = boxOf(groups, [0,1]);
+  selected = null; diagRefs = new Set();
+  $("#aCard").hidden = true; $("#aCap").hidden = false;
+  if(c.tipo === "abertura"){ $("#aCard").hidden = false; $("#aCap").hidden = true;
+    $("#aCard").innerHTML = `<small>Aula de montagem · ${MODEL}</small><strong>${escH(conjName(C.id, D.name))}</strong><span>${D.parts.length} itens · ${N} passos${typeof C.funcionar === "function" ? " · funcionamento no final" : ""}</span>`;
+    aulaCam(all, 0); }
+  if(c.tipo === "passo"){ const s = C.steps[c.i], gs = groupsOf(s.refs); diagRefs = new Set(s.refs.flatMap(expand));
+    $("#aSt").textContent = `Passo ${c.i+1} de ${N}`; $("#aTt").textContent = s.t; $("#aDd").innerHTML = stripTags(s.d);
+    aulaCam(gs.length ? boxOf(gs, [0,1]) : all, .35); }
+  if(c.tipo === "volta"){ $("#aSt").textContent = "Conjunto montado"; $("#aTt").textContent = conjName(C.id, D.name); $("#aDd").textContent = C.fonte || ""; aulaCam(boxOf(groups,[0]), 0); }
+  if(c.tipo === "func"){ $("#aSt").textContent = "Funcionando"; $("#aTt").textContent = conjName(C.id, D.name); $("#aDd").innerHTML = stripTags(C.funcionarTexto || "Movimento didático do conjunto."); aulaCam(boxOf(groups,[0]), C.funcionarCam ? 0 : .5, C.funcionarCam); }
+  if(c.tipo === "fim"){ $("#aSt").textContent = "Fim da aula"; $("#aTt").textContent = "Revise os torques e a sequência com um técnico antes de executar"; $("#aDd").textContent = "Aula gerada a partir do catálogo e do Manual de Serviço; o 3D é aproximado."; }
+  [...stepsEl.children].forEach((li,i)=>{ li.classList.toggle("done", i < doneUpTo); li.classList.toggle("cur", c.tipo === "passo" && i === c.i); });
+  if(AULA.playing) falar(falaDoCap(c), AULA.modo === "rapida");
+  paint(); renderAulaChap(); }
+function renderAulaChap(){ if(!AULA) return; $("#aChap").querySelectorAll("i").forEach((el,i)=>{ const b = el.firstChild; b.style.width = i < AULA.k ? "100%" : i > AULA.k ? "0%" : Math.min(100, AULA.tt / AULA.caps[AULA.k].dur * 100) + "%"; });
+  $("#aPP").textContent = AULA.playing ? "⏸" : "▶"; }
+function aulaTick(now){
+  const dt = Math.min(.5, (now - AULA.last) / 1000); AULA.last = now; if(!AULA.playing){ return false; }
+  const c = AULA.caps[AULA.k], dts = dt * AULA.speed; AULA.tt += dts;
+  if(AULA.cam){ const f = 1 - Math.exp(-dts * (AULA.modo === "rapida" ? 3.2 : 2.2)); controls.target.lerp(AULA.cam.target, f); camera.position.lerp(AULA.cam.pos, f); }
+  if(c.tipo === "volta" || c.tipo === "abertura"){ const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(new THREE.Vector3(0,1,0), dts * (Math.PI*2 / (c.tipo === "volta" ? c.dur : 16))); AULA.cam.pos.copy(controls.target).add(off); camera.position.copy(AULA.cam.pos); }
+  if(c.tipo === "func"){ try{ C.funcionar(AULA.tt, {ref: r => groups.filter(g=>g.userData.ref === String(r)), V: (x,y,z)=>new THREE.Vector3(x,y,z), THREE}); }catch(e){ console.warn("funcionar", e); } }
+  const esperaVoz = AULA.falando && (performance.now() - (AULA.falaT0||0)) < 90000; /* espera a voz terminar nos dois modos */
+  if(AULA.tt >= c.dur && !esperaVoz){ if(AULA.k < AULA.caps.length - 1) aulaGo(AULA.k + 1); else { AULA.playing = false; } }
+  if(AULA.modo === "rapida" && c.tipo === "passo"){ const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(new THREE.Vector3(0,1,0), dts * .12); AULA.cam.pos.copy(controls.target).add(off); }
+  renderAulaChap(); return true; }
+/* lista de vozes: preenchida depois do carregamento (as vozes chegam assíncronas) */
+setTimeout(preencherVozes, 0);
+document.getElementById("aVozSel").onchange = e => { const v = vozesPt().find(x=>x.name === e.target.value); if(!v) return; VOZ = v; try{ localStorage.setItem("aula-voz-nome", v.name); }catch(_){}
+  if(VOZ_ON && AULA && AULA.playing) falar(falaDoCap(AULA.caps[AULA.k]), AULA.modo === "rapida");
+  else if(VOZ_ON && REV && REV.playing){ const c = REV.caps[REV.k]; if(c.tipo === "tarefa" && REV.fase === "acoes" && REV.acaoJ >= 0){ const a = REV.rv.tarefas[c.i].acoes[REV.acaoJ]; falar(a.texto || "", false); } else falar(revFala(c), false); } };
+/* corte da carenagem: "completo" | "meio" (o lado da câmera, +Z, sem carenagem) | "sem" (toda a carenagem fora)
+   carenagem = capô, capuz/tampa do painel, para-lamas, molduras, vedações do capô, defletor de calor e adesivos (pelo nome do conjunto) */
+const CARENAGEM = /para-?lama|capuz|cap[oô](?![a-z])|gr[aá]fico|adesivo|decais|moldura|veda[cç][aã]o|defletor/i;
+const CORTE_ROT = {completo: "◐ Corte: completo", meio: "◐ Corte: meio a meio", sem: "◐ Corte: sem carenagem"};
+let CORTE = "completo"; try{ CORTE = localStorage.getItem("corte") || "completo"; }catch(e){}
+const planoCorte = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0); /* mantém z ≤ 0: some a metade virada para a câmera padrão */
+function aplicarCorte(){ const b = document.getElementById("bCorte"); if(b){ b.textContent = CORTE_ROT[CORTE] || CORTE_ROT.completo; b.setAttribute("aria-pressed", CORTE !== "completo"); }
+  if(view !== "trator") return;
+  groups.forEach(g=>{ const m = MANIFEST.find(x=>x.id === g.userData.conj); if(!m || !CARENAGEM.test(m.name)) return;
+    if(REV && g === REV.escondido) return;
+    g.visible = CORTE !== "sem";
+    g.traverse(o=>{ if(o.isMesh){ o.material.clippingPlanes = CORTE === "meio" ? [planoCorte] : null; o.material.clipIntersection = false; o.material.side = CORTE === "meio" ? THREE.DoubleSide : o.material.side; o.material.needsUpdate = true; } }); });
+  wake(); }
+document.getElementById("bCorte").onclick = () => { CORTE = CORTE === "completo" ? "meio" : CORTE === "meio" ? "sem" : "completo"; try{ localStorage.setItem("corte", CORTE); }catch(e){} aplicarCorte(); };
+/* ---------- capô aberto ----------
+   capo = conjunto da casca do capô; mistos = conjuntos com peças do capô e de fora (divididos pela caixa do capô) */
+const CAPO_CONJ = {
+  /* junto = conjunto inteiro sobe (faróis); refs = só essas peças sobem (frente preta grudada no capô; a placa e a trava ficam no radiador) */
+  P2: {capo:"9c40230d-9d5e-4f6b-a92b-2b8be9a41278", mistos:["769967e6-5e82-4a58-b5f9-3826694771bc"], junto:["99495857-d1a9-4abf-9c66-69e9bc602f53"],
+       refs:{"a2bad9d2-d3c4-4ef6-8ead-4079cd4565a0":["1","3","4","10","11","15","16","17","18","19","20","24","25","26"]}},
+  P1: {capo:"5133d29d-65f6-4267-9e14-db758ffbc793", mistos:["b95698c3-d466-4d0b-bb72-27a4444aa295"], junto:["b20e145e-228c-4e67-a354-fdaeb953ef3d"],
+       refs:{"1e4576cc-2b2b-4f08-b69a-9d09eab1fe81":["A1","A2","A3","A19","A26","A27"]}} };
+const CAPO_MAX = -55 * Math.PI / 180; /* frente sobe ~55°, como na foto */
+var CAPO = false; try{ CAPO = localStorage.getItem("capo") === "1"; }catch(e){}
+var CAPO_G = [], CAPO_ANG = 0, CAPO_H = null, CAPO_RAF = 0;
+function capoCaixa(MD, PL){ const cc = CAPO_CONJ[MODEL]; if(!cc) return null; const def = CONJ_DEFS[cc.capo], pl = PL[cc.capo]; if(!def) return null;
+  const root = new THREE.Group(); try{ def.build((ref, obj, base) => { const g = new THREE.Group(); g.add(obj); g.position.set(...base); root.add(g); return g; }); }catch(e){ return null; }
+  if(pl){ root.position.set(...pl.p); root.rotation.set(...(pl.r||[0,0,0]).map(a=>a*Math.PI/180)); root.scale.setScalar(pl.s || 1); }
+  root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(root);
+  root.traverse(m=>{ if(m.isMesh) m.geometry.dispose(); });
+  return b.isEmpty() ? null : b.expandByScalar(2); }
+function capoPose(a){ if(!CAPO_G.length) return;
+  if(!CAPO_H){ const b = new THREE.Box3(); CAPO_G.forEach(g=>{ g.userData.capoP0 = g.userData.base.clone(); g.userData.capoQ0 = g.quaternion.clone(); b.union(new THREE.Box3().setFromObject(g)); });
+    CAPO_H = new THREE.Vector3(b.max.x - 4, b.max.y - 4, 0); } /* dobradiça: em cima, no fim de trás do capô */
+  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1), a);
+  CAPO_G.forEach(g=>{ const u = g.userData; u.base.copy(u.capoP0).sub(CAPO_H).applyQuaternion(q).add(CAPO_H); g.quaternion.copy(q).multiply(u.capoQ0);
+    g.position.copy(u.base).addScaledVector(u.off, u.e); u.settled = false; });
+  wake(); }
+function aplicarCapo(instant){ const b = document.getElementById("bCapo"); if(b){ b.textContent = CAPO ? "⤓ Capô: aberto" : "⤒ Capô: fechado"; b.setAttribute("aria-pressed", CAPO); }
+  if(view !== "trator" || !CAPO_G.length) return;
+  const alvo = CAPO ? CAPO_MAX : 0; cancelAnimationFrame(CAPO_RAF);
+  if(instant || reduce){ CAPO_ANG = alvo; capoPose(alvo); return; }
+  const a0 = CAPO_ANG, t0 = performance.now(), dur = 900;
+  const passo = () => { const s = Math.min(1, (performance.now() - t0) / dur), e = s < .5 ? 2*s*s : 1 - Math.pow(-2*s + 2, 2) / 2;
+    CAPO_ANG = a0 + (alvo - a0) * e; capoPose(CAPO_ANG); if(s < 1) CAPO_RAF = requestAnimationFrame(passo); };
+  passo(); }
+document.getElementById("bCapo").onclick = () => { CAPO = !CAPO; try{ localStorage.setItem("capo", CAPO ? "1" : "0"); }catch(e){} aplicarCapo(false); };
+document.getElementById("bCab").onclick = () => { CABINE = !CABINE; try{ localStorage.setItem("cabine", CABINE ? "1" : "0"); }catch(e){} aplicarCabBtn(); loadTractor(); };
+/* box da oficina: liga/desliga no trator completo (fica guardado) */
+let OFICINA_ON = !window.MODO_CLIENTE; /* página do cliente: sem o box da oficina (mais leve no celular) */ if(!window.MODO_CLIENTE) try{ OFICINA_ON = localStorage.getItem("oficina") !== "0"; }catch(e){}
+document.getElementById("bOfi").onclick = () => { OFICINA_ON = !OFICINA_ON; try{ localStorage.setItem("oficina", OFICINA_ON ? "1" : "0"); }catch(e){}
+  if(REV) return; const of = extras.find(o=>o.userData && o.userData.oficina);
+  if(!OFICINA_ON && of){ scene.remove(of); extras.splice(extras.indexOf(of), 1); if(grid) grid.visible = true; $("#bOfi").setAttribute("aria-pressed", false); wake(); }
+  else if(OFICINA_ON && view === "trator") loadTractor(); };
+document.getElementById("bAula").onclick = () => aulaStart("completa");
+document.getElementById("bAulaR").onclick = () => aulaStart("rapida");
+document.getElementById("aVoz").onclick = e => { VOZ_ON = !VOZ_ON; try{ localStorage.setItem("aula-voz", VOZ_ON ? "1" : "0"); }catch(_){} e.currentTarget.textContent = VOZ_ON ? "🔊 Som" : "🔇 Sem som";
+  if(!VOZ_ON){ falarParar(); } else if(AULA && AULA.playing) falar(falaDoCap(AULA.caps[AULA.k]), AULA.modo === "rapida"); };
+document.getElementById("aModo").onclick = () => { if(!AULA) return; const k = AULA.k, novo = AULA.modo === "rapida" ? "completa" : "rapida"; const stepI = (AULA.caps[k] || {}).i;
+  aulaStart(novo); if(stepI !== undefined){ const kk = AULA.caps.findIndex(c=>c.tipo === "passo" && c.i === stepI); if(kk >= 0) aulaGo(kk); } };
+document.getElementById("aPP").onclick = () => { if(!AULA) return; AULA.playing = !AULA.playing; AULA.last = performance.now(); controls.enabled = !AULA.playing;
+  if(!AULA.playing){ falarParar(); } else falar(falaDoCap(AULA.caps[AULA.k]), AULA.modo === "rapida"); if(AULA.playing && AULA.k === AULA.caps.length-1 && AULA.tt >= AULA.caps[AULA.k].dur) aulaGo(0); renderAulaChap(); wake(); };
+document.getElementById("aPrev").onclick = () => AULA && aulaGo(AULA.k - 1);
+document.getElementById("aNext").onclick = () => AULA && aulaGo(AULA.k + 1);
+document.getElementById("aExit").onclick = () => aulaStop(false);
+document.getElementById("aVel").oninput = e => { if(AULA) AULA.speed = e.target.value / 100; };
+
+/* ---------- aula de revisão (revisoes.json) ---------- */
+let REVDATA = null;
+async function getRevisoes(){ if(REVDATA) return REVDATA; try{ REVDATA = await fetch("revisoes.json").then(r=>r.ok ? r.json() : {}); }catch(e){ REVDATA = {}; } return REVDATA; }
+/* deixa o trator "fantasma": mexe no op0 que o laço de animação usa, senão ele devolve a opacidade */
+function revFantasma(on, op){ if(on && REV && REV.rv && REV.rv.rotulo) on = false; /* entrega técnica: trator sempre sólido; só o que tapa a peça fica transparente (revOclusao) */ op = op || .16; groups.concat(extras.filter(o=>!REV || o !== REV.ov)).forEach(g=>{ if(g.userData) g.userData.settled = false; g.traverse(m=>{ if(!m.isMesh) return; const mt = m.material;
+  if(on){ if(mt.userData.revOp0 === undefined) mt.userData.revOp0 = mt.userData.op0 ?? 1; mt.userData.op0 = op; mt.transparent = true; mt.opacity = op; mt.depthWrite = false; }
+  else if(mt.userData.revOp0 !== undefined){ mt.userData.op0 = mt.userData.revOp0; mt.opacity = mt.userData.revOp0; mt.transparent = mt.userData.revOp0 < 1; mt.depthWrite = true; delete mt.userData.revOp0; }
+  mt.needsUpdate = true; }); }); }
+function revOverlayLimpar(){ if(!REV) return; if(REV.ov){ scene.remove(REV.ov); REV.ov.traverse(m=>{ if(m.isMesh){ m.geometry.dispose(); m.material.dispose(); } }); REV.ov = null; }
+  if(REV.escondido){ REV.escondido.visible = true; REV.escondido = null; } REV.piscar = []; }
+async function revStart(h){
+  const RV = await getRevisoes(); const rv = RV && RV[MODEL] && RV[MODEL][h]; if(!rv) return;
+  if(view !== "trator") await loadTractor();
+  revStop(true);
+  REV = {h, rv, k: -1, tt: 0, last: performance.now(), playing: true, speed: 1, cam: null, falando: false, ov: null, escondido: null, piscar: []};
+  REV.caps = [{tipo:"abertura", dur: 5}, ...rv.tarefas.map((x,i)=>({tipo:"tarefa", i, dur: revDurTarefa(x)})), ...((rv.kit && rv.kit.length) ? [{tipo:"kit", dur: 9}] : []), {tipo:"fim", dur: 4}];
+  revFantasma(true); showNums = false; controls.enabled = false;
+  $("#aula").hidden = false; document.querySelector(".toolbar").hidden = true; $("#hint").hidden = true; $("#tip").hidden = true;
+  $("#aModo").hidden = true; $("#aVoz").textContent = VOZ_ON ? "🔊 Som" : "🔇 Sem som";
+  $("#aChap").innerHTML = REV.caps.map((c,i)=>`<i data-k="${i}" title="${c.tipo === "tarefa" ? rv.tarefas[c.i].t : c.tipo}"><b></b></i>`).join("");
+  $("#aChap").querySelectorAll("i").forEach(el=>el.onclick = () => revGo(+el.dataset.k));
+  /* painel: lista das tarefas e do kit */
+  $("#det").innerHTML = `<span class="k">Aula de revisão · ${MODEL}</span><span class="n">${escH(rv.titulo || ("Revisão de " + h + " h"))}</span><details class="note"><summary style="cursor:pointer;font-weight:600">De onde vem e avisos (manual × plano da revenda)</summary><p>${escH(rv.fonte || "")}</p>${rv.aviso ? `<p>${escH(rv.aviso)}</p>` : ""}</details>`;
+  list.className = ""; list.innerHTML = `<h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:10px 0 6px">Tarefas</h3>
+    <ol class="steps" id="revSteps">${rv.tarefas.map((x,i)=>`<li data-i="${i}"><span class="i">${String(i+1).padStart(2,"0")}</span><div><b>${escH(x.t)}</b><span>${escH(x.tempo || "")}</span></div></li>`).join("")}</ol>
+    <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 6px">Kit da revisão</h3>
+    ${(rv.kit||[]).map(p=>`<div class="row" style="cursor:default"><span class="t">${escH(p.desc)}<small>${escH(p.code)}${p.frequencia ? " · usado em " + escH(p.frequencia) : ""}</small></span><span class="q">${escH(p.qtd)} un</span></div>`).join("")}`;
+  document.querySelectorAll("#revSteps li").forEach(li=>li.onclick = () => { const k = REV.caps.findIndex(c=>c.tipo === "tarefa" && c.i === +li.dataset.i); if(k >= 0) revGo(k); });
+  revGo(0); }
+function revStop(silent){
+  if(!REV) return; oclLimpar(); if(REV.rv.rotulo && CAPO){ CAPO = false; aplicarCapo(false); } falarParar(); revLimparFluxo(); revFerramentaLimpar(); revOverlayLimpar(); revEsconderTrator(false); revFantasma(false); REV = null; controls.enabled = true; showNums = true;
+  const a = document.getElementById("aula"); if(a) a.hidden = true; const tb2 = document.querySelector(".toolbar"); if(tb2) tb2.hidden = false; const hn = document.getElementById("hint"); if(hn) hn.hidden = false;
+  const am = document.getElementById("aModo"); if(am) am.hidden = false;
+  if(!silent) loadTractor(); }
+/* o.min: tamanho mínimo do enquadramento (cm); o.deBaixo: olhar de baixo (peça que sai para baixo, ex.: bujão do cárter) */
+function revCamBox(box, mult, turn, o = {}){ const size = Math.max(box.getSize(new THREE.Vector3()).length(), o.min ?? 20), center = box.getCenter(new THREE.Vector3());
+  const dir = camera.position.clone().sub(controls.target);
+  if(o.deBaixo) dir.y = -Math.max(Math.abs(dir.y), dir.length()*.45); else dir.y = Math.max(dir.y, dir.length()*.3);
+  dir.normalize(); if(turn) dir.applyAxisAngle(new THREE.Vector3(0,1,0), turn);
+  center.y -= size * .08; REV.cam = {target: center, pos: center.clone().add(dir.multiplyScalar(size * mult * telaEstreita()))}; }
+const ONDE_DUR = 3.2;
+function revDurTarefa(x){ const ac = x.acoes || []; return ONDE_DUR + (ac.length ? ac.reduce((s,a)=>s + (+a.dur || 3.5), 0) : Math.max(5, 2.5 + String(x.d||"").split(/\s+/).length * .3)) + 1.5; }
+function revEsconderTrator(on){ groups.forEach(g=>{ if(g === REV.escondido) return; g.visible = !on; }); extras.forEach(o=>{ if(o !== REV.ov) o.visible = !on; }); }
+/* ---------- ferramentas da aula ----------
+   ação com "ferramenta": "chave-cinta" | "saca-filtro" | "chave-boca" | "chave-estria" | "soquete" | "torquimetro" | "calibrador" | "chave-fenda" | "funil" | "mao"
+   A ferramenta é posta no centro da 1ª peça da ação, alinhada ao eixo da ação, e gira/anda junto com a peça. */
+function revFerramentaLimpar(){ if(REV && REV.ferr){ (REV.ferr.parent || scene).remove(REV.ferr); REV.ferr.traverse(m=>{ if(m.isMesh){ m.geometry.dispose(); m.material.dispose(); } }); REV.ferr = null; } }
+function revFerrMesh(tipo, raio, comp){
+  const T = THREE, g = new T.Group(), aco = new T.MeshStandardMaterial({color:0xb8c0c6, metalness:.85, roughness:.3}), cabo = new T.MeshStandardMaterial({color:0xd8261c, metalness:.1, roughness:.5}),
+    preto = new T.MeshStandardMaterial({color:0x1b1d1f, metalness:.2, roughness:.7}), amarelo = new T.MeshStandardMaterial({color:0xf2b705, metalness:.2, roughness:.5});
+  const r = Math.max(raio, .6), L = Math.max(comp, r * 6);
+  /* convenção: eixo da peça = +Y local da ferramenta; cabo sai em +X */
+  if(tipo === "chave-cinta" || tipo === "saca-filtro"){
+    const cinta = new T.Mesh(new T.TorusGeometry(r * 1.04, r * .07, 8, 40), preto); cinta.rotation.x = Math.PI/2; g.add(cinta);
+    const caixa = new T.Mesh(new T.BoxGeometry(r*.6, r*.5, r*.5), aco); caixa.position.x = r * 1.2; g.add(caixa);
+    const h = new T.Mesh(new T.CylinderGeometry(r*.12, r*.12, L, 12).rotateZ(Math.PI/2), cabo); h.position.x = r * 1.3 + L/2; g.add(h); }
+  else if(tipo === "chave-boca" || tipo === "chave-estria" || tipo === "torquimetro" || tipo === "soquete"){
+    const anel = tipo === "chave-boca" ? new T.Mesh(new T.TorusGeometry(r*1.15, r*.28, 6, 6, Math.PI*1.4), aco) : new T.Mesh(new T.TorusGeometry(r*1.15, r*.28, 6, 12), aco);
+    anel.rotation.x = Math.PI/2; if(tipo === "chave-boca") anel.rotation.z = Math.PI*.3; g.add(anel);
+    const Lh = tipo === "torquimetro" ? L * 1.8 : L;
+    const h = new T.Mesh(new T.BoxGeometry(Lh, r*.35, r*.7), aco); h.position.x = r*1.1 + Lh/2; g.add(h);
+    if(tipo === "torquimetro"){ const pega = new T.Mesh(new T.CylinderGeometry(r*.3, r*.3, Lh*.3, 12).rotateZ(Math.PI/2), preto); pega.position.x = r*1.1 + Lh*.85; g.add(pega); } }
+  else if(tipo === "calibrador"){
+    for(let i=0;i<5;i++){ const lam = new T.Mesh(new T.BoxGeometry(L*.8, .04, r*.9), amarelo); lam.position.set(L*.4 + r, i*.05, 0); lam.rotation.y = (i-2) * .08; g.add(lam); }
+    const p = new T.Mesh(new T.CylinderGeometry(r*.25, r*.25, .4, 12), aco); p.position.x = r; g.add(p); }
+  else if(tipo === "chave-fenda"){
+    const ponta = new T.Mesh(new T.CylinderGeometry(r*.12, r*.12, L*.7, 10), aco); ponta.position.y = L*.35 + r*.3; g.add(ponta);
+    const pega = new T.Mesh(new T.CylinderGeometry(r*.35, r*.3, L*.45, 12), cabo); pega.position.y = L*.9; g.add(pega); }
+  else if(tipo === "funil"){
+    const f = new T.Mesh(new T.CylinderGeometry(r*2.4, r*.5, r*3, 24, 1, true), new T.MeshStandardMaterial({color:0xe07a00, roughness:.6, side:T.DoubleSide})); f.position.y = r*3; g.add(f);
+    const bico = new T.Mesh(new T.CylinderGeometry(r*.5, r*.4, r*2, 16), new T.MeshStandardMaterial({color:0xe07a00, roughness:.6})); bico.position.y = r*.8; g.add(bico); }
+  else if(tipo === "mao"){
+    const palma = new T.Mesh(new T.SphereGeometry(r*1.3, 16, 12), new T.MeshStandardMaterial({color:0xd9a37f, roughness:.8})); palma.scale.set(1.2, .6, 1); palma.position.x = r*1.6; g.add(palma); }
+  return g; }
+function revFerramentaCriar(a){ revFerramentaLimpar(); if(!a || !a.ferramenta || !REV.ov) return;
+  const refs = revRefs(a.refs); const gs = (REV.refG[refs[0]] || []); if(!gs.length) return; const g0 = gs[0];
+  const box = new THREE.Box3().setFromObject(g0); const size = box.getSize(new THREE.Vector3());
+  const ax = new THREE.Vector3(...(a.eixo || (a.vetor ? a.vetor : [0,1,0]))).normalize();
+  /* raio = metade da maior medida perpendicular ao eixo (no espaço local do conjunto, aproximado pela caixa) */
+  const sz = REV.ov.worldToLocal(box.max.clone()).sub(REV.ov.worldToLocal(box.min.clone())); sz.set(Math.abs(sz.x), Math.abs(sz.y), Math.abs(sz.z));
+  const perp = [sz.x, sz.y, sz.z].filter((v,i)=>Math.abs([ax.x,ax.y,ax.z][i]) < .7); const raio = (perp.length ? Math.max(...perp) : Math.max(sz.x, sz.y, sz.z)) / 2;
+  const raioF = a.ferramenta === "mao" ? Math.min(raio, 2.5) : raio; /* mão em tampa larga não fica gigante */
+  const f = revFerrMesh(a.ferramenta, raioF, Math.max(size.length() * 1.2, 8));
+  f.userData = {ref: refs[0], g0, eixo: ax, tipo: a.tipo, ferr: a.ferramenta};
+  REV.ov.add(f); REV.ferr = f; }
+function revFerramentaTick(){ const f = REV.ferr; if(!f) return; const g0 = f.userData.g0, c = g0.userData.centro || g0.position;
+  /* posição: segue a peça (centro original + mesmo deslocamento); giro: alinha +Y ao eixo e acompanha o giro da peça */
+  const desloc = g0.position.clone().sub(g0.userData.base); f.position.copy(c).add(desloc);
+  if(f.userData.ferr === "funil"){ f.position.add(f.userData.eixo.clone().multiplyScalar(2)); }
+  const alinha = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), f.userData.eixo);
+  const giro = g0.quaternion.clone().multiply(g0.userData.q0.clone().invert());
+  f.quaternion.copy(giro).multiply(alinha); }
+function revLimparFluxo(){ if(REV && REV.fluxo){ scene.remove(REV.fluxo); REV.fluxo.traverse(m=>{ if(m.isMesh){ m.geometry.dispose(); m.material.dispose(); } }); REV.fluxo = null; } }
+function revGo(k){
+  if(!REV) return; k = Math.max(0, Math.min(REV.caps.length-1, k)); REV.k = k; REV.tt = 0; revLimparFluxo(); revFerramentaLimpar(); revOverlayLimpar(); revEsconderTrator(false); revFantasma(true);
+  REV.fase = null; REV.acaoJ = -1; REV.acoesFim = null; REV.refG = {}; REV.centro = {}; REV.piscaCor = 0xff1a0a;
+  const c = REV.caps[k], rv = REV.rv, N = rv.tarefas.length;
+  $("#aCard").hidden = true; $("#aCap").hidden = false;
+  const tudo = new THREE.Box3(); groups.forEach(g=>tudo.union(new THREE.Box3().setFromObject(g))); REV.tudo = tudo;
+  if(c.tipo === "abertura"){ $("#aCard").hidden = false; $("#aCap").hidden = true;
+    $("#aCard").innerHTML = rv.rotulo ? `<small>${escH(rv.rotulo)}</small><strong>${escH(rv.titulo)}</strong><span>${N} passos</span>` : `<small>Aula de revisão · ${MODEL}</small><strong>${escH(rv.titulo || ("Revisão de " + REV.h + " h"))}</strong><span>${N} tarefas · ${(rv.kit||[]).length} itens no kit${rv.servico ? " · serviço " + escH(rv.servico) : ""}</span>`;
+    revFantasma(false); revCamBox(tudo, .95, 0); }
+  /* entrega técnica: passos do motor abrem o capô sozinhos ("capo": true no roteiro); os outros fecham */
+  if(rv.rotulo && CAPO_G.length){ const quer = c.tipo === "tarefa" && !!rv.tarefas[c.i].capo; if(quer !== CAPO){ CAPO = quer; aplicarCapo(false); } }
+  if(c.tipo === "tarefa"){ const x = rv.tarefas[c.i];
+    const def = CONJ_DEFS[x.conj], pl = (window[MODELS[MODEL].placeVar] || {})[x.conj];
+    const root0 = groups.find(g=>g.userData.conj === x.conj);
+    if(def){ const ov = new THREE.Group();
+      try{ def.build((ref, obj, base) => { const g = new THREE.Group(); g.add(obj); g.position.set(...base); g.userData.base = g.position.clone(); g.userData.q0 = g.quaternion.clone(); ov.add(g); (REV.refG[String(ref)] = REV.refG[String(ref)] || []).push(g); return g; }); }catch(e){ console.warn("revisão", e); }
+      if(pl && pl.p){ ov.position.set(...pl.p); ov.rotation.set(...(pl.r||[0,0,0]).map(a=>a*Math.PI/180)); ov.scale.setScalar(pl.s || 1); }
+      prepMaterials(ov); scene.add(ov); REV.ov = ov; if(root0){ root0.visible = false; REV.escondido = root0; }
+      ov.updateMatrixWorld(true);
+      /* centro de cada peça no espaço local do conjunto (eixo de giro passa por ele) */
+      /* centro de CADA cópia da peça (ex.: 3 bujões com a mesma ref giram cada um no seu eixo) */
+      Object.values(REV.refG).forEach(gs=>gs.forEach(g=>{ g.userData.bbW = new THREE.Box3().setFromObject(g); g.userData.centro = ov.worldToLocal(g.userData.bbW.getCenter(new THREE.Vector3())); }));
+      REV.alias = def.alias || {};
+    }
+    REV.fase = "onde"; REV.piscar = revMeshes(x.refs || []);
+    if(!REV.ov){ /* passo sem peça (boas-vindas, garantia): mostra o trator inteiro, sem fantasma */ revFantasma(false); REV.piscar = []; revCamBox(tudo, .95, 0);
+      $("#aSt").textContent = `Passo ${c.i+1} de ${N}`; $("#aTt").textContent = x.t; $("#aDd").innerHTML = stripTags(x.d);
+      document.querySelectorAll("#revSteps li").forEach((li,i)=>{ li.classList.toggle("done", i < c.i); li.classList.toggle("cur", i === c.i); });
+      if(REV.playing) falar(`${x.t}. ${x.d}`, false); revChap(); wake(); return; }
+    if(!REV.piscar.length && REV.ov) REV.ov.traverse(m=>{ if(m.isMesh) REV.piscar.push(m); });
+    /* "onde fica": trator inteiro clarinho, câmera do lado do conjunto */
+    revFantasma(true, .07);
+    const bo = REV.ov ? new THREE.Box3().setFromObject(REV.ov) : tudo, ct = tudo.getCenter(new THREE.Vector3()), co = bo.getCenter(new THREE.Vector3());
+    const lado = co.clone().sub(ct); lado.y = 0; if(lado.length() < 5) lado.set(-1, 0, 1); lado.normalize(); lado.y = .32;
+    const size = tudo.getSize(new THREE.Vector3()).length(); REV.cam = {target: co.clone(), pos: co.clone().add(lado.normalize().multiplyScalar(size * .85 * telaEstreita()))};
+    /* entrega técnica: plano médio já do lado de onde a peça vai ser mostrada */
+    if(REV.rv.rotulo && REV.piscar.length){ const a0 = (x.acoes || [])[0] || {}; revCamEntrega({cam: a0.cam, zoom: (+a0.zoom || 1.9) * 2.4}); }
+    $("#aSt").textContent = `${revPalavra()} ${c.i+1} de ${N}${REV.rv.rotulo ? "" : " · onde fica"}`; $("#aTt").textContent = x.t;
+    $("#aDd").innerHTML = (x.acoes && x.acoes.length ? "" : stripTags(x.d)) + revPecasHtml(x);
+    document.querySelectorAll("#revSteps li").forEach((li,i)=>{ li.classList.toggle("done", i < c.i); li.classList.toggle("cur", i === c.i); });
+    if(REV.playing) falar(`${REV.rv.rotulo ? "" : "Tarefa " + (c.i+1) + ". "}${x.t}.` + (x.acoes && x.acoes.length ? "" : " " + x.d), false); }
+  if(c.tipo === "kit"){ revFantasma(false); $("#aSt").textContent = "Kit da revisão"; $("#aTt").textContent = (rv.kit||[]).length + " itens";
+    $("#aDd").innerHTML = (rv.kit||[]).map(p=>escH(p.desc) + " · " + escH(p.code) + (p.qtd > 1 ? " x" + p.qtd : "")).join("<br>"); revCamBox(tudo, .95, 0); }
+  if(c.tipo === "fim" && rv.fim){ revFantasma(false); $("#aSt").textContent = rv.fim.st; $("#aTt").textContent = rv.fim.tt; $("#aDd").textContent = rv.fim.dd; revCamBox(tudo, .95, 0); }
+  else if(c.tipo === "fim"){ revFantasma(false); $("#aSt").textContent = "Fim da aula de revisão"; $("#aTt").textContent = "Confira vazamentos, níveis e registre a revisão no cheque"; $("#aDd").textContent = "Conteúdo montado a partir do serviço do Omie, das peças usadas nas revisões e do Manual de Serviço; revise com um técnico."; }
+  if(c.tipo !== "tarefa" && REV.playing) falar(revFala(c), false);
+  revChap(); wake(); }
+function revPecasHtml(x){ return x.pecas && x.pecas.length ? `<br><span style="color:#ffd08a">Peças: ${x.pecas.map(p=>escH(p.desc) + " (" + escH(p.code) + ")" + (p.qtd > 1 ? " x" + p.qtd : "")).join(" · ")}</span>` : ""; }
+function revRefs(refs){ return (refs||[]).flatMap(r=>(REV.alias && REV.alias[r]) ? REV.alias[r] : [String(r)]); }
+function revMeshes(refs){ const out = []; revRefs(refs).forEach(r=>(REV.refG[r]||[]).forEach(g=>g.traverse(m=>{ if(m.isMesh) out.push(m); }))); return out; }
+/* passa da fase "onde fica" para o conjunto isolado */
+function revIsolar(){ const x = REV.rv.tarefas[REV.caps[REV.k].i]; REV.fase = "acoes"; if(REV.ov && !REV.rv.rotulo) revEsconderTrator(true); if(REV.rv.rotulo) revFantasma(true, .12); /* entrega técnica: peça no lugar dela, trator transparente em volta */
+  if(REV.ov && !REV.rv.rotulo){ const bo = new THREE.Box3().setFromObject(REV.ov); revCamBox(bo, 1.5, .5); } /* entrega técnica: vai direto do plano médio para o close da peça */
+  REV.inicioAcoes = REV.tt; REV.acaoJ = -1;
+  if(!(x.acoes && x.acoes.length)){ REV.piscar = revMeshes(x.refs || []); $("#aSt").textContent = "Como fazer"; $("#aDd").innerHTML = stripTags(x.d) + revPecasHtml(x); } }
+function revAcaoIniciar(j){ const x = REV.rv.tarefas[REV.caps[REV.k].i], a = x.acoes[j]; REV.acaoJ = j; REV.acaoT0 = REV.tt; revLimparFluxo(); revFerramentaCriar(a);
+  $("#aSt").textContent = (REV.rv.rotulo ? `Passo ${REV.caps[REV.k].i+1} de ${REV.rv.tarefas.length}` : `Tarefa ${REV.caps[REV.k].i+1} · passo ${j+1} de ${x.acoes.length}`); $("#aDd").innerHTML = stripTags(a.texto || "") + (j === x.acoes.length - 1 ? revPecasHtml(x) : "");
+  REV.piscar = revMeshes(a.refs || []); REV.piscaCor = a.tipo === "trocar" ? 0x22c55e : 0xff1a0a;
+  /* câmera um pouco mais perto da peça da ação */
+  /* peça com várias cópias (ex.: 8 contraporcas): enquadra só a primeira, para a ferramenta aparecer grande */
+  /* peça que sai para baixo (eixo/vetor com y negativo) ou dreno: câmera olha de baixo */
+  if(REV.rv.rotulo && REV.piscar.length && REV.ov) revCamEntrega(a);
+  else if(REV.piscar.length && REV.ov){ const r0 = revRefs(a.refs)[0], g0s = REV.refG[r0] || [], b = new THREE.Box3();
+    if(g0s.length > 1) b.setFromObject(g0s[0]); else REV.piscar.forEach(m=>b.union(new THREE.Box3().setFromObject(m)));
+    const dirA = a.eixo || a.vetor, baixo = (dirA && dirA[1] < 0 && Math.abs(dirA[1]) >= Math.max(Math.abs(dirA[0]), Math.abs(dirA[2]))) || a.tipo === "drenar";
+    const bo = new THREE.Box3().setFromObject(REV.ov); const s1 = b.getSize(new THREE.Vector3()).length(), s2 = bo.getSize(new THREE.Vector3()).length();
+    revCamBox(s1 < s2 * .35 ? b.expandByScalar(Math.max(s1 * .6, 3)) : bo, s1 < s2 * .35 ? 2.2 : 1.6, .25, {min: 10, deBaixo: baixo}); }
+  if(a.tipo === "drenar" || a.tipo === "abastecer") revFluxoCriar(a);
+  if(REV.playing) falar(a.texto || "", false); }
+/* ---------- ação "mover" (entrega técnica): mostra como a peça se mexe ----------
+   { tipo:"mover", refs, eixo:[x,y,z] (MUNDO: x = frente→trás, y = cima, z = lado esquerdo do operador),
+     graus (giro em volta do eixo), pivo:[fx,fy,fz] (ponto do giro: fração da caixa da peça no mundo, 0 = mínimo, 1 = máximo),
+     desloca:[x,y,z] cm (no mundo), vezes (idas e voltas, padrão 2), onda:"seno" (vai para os dois lados) ou padrão (vai e volta),
+     fica:true (termina na posição final), cam:[x,y,z] (de que lado a câmera olha), zoom (distância, padrão 1.9) }
+   Cada cópia da peça (ex.: pedal direito e esquerdo) gira no seu próprio pivô. */
+function revFaseMover(a, p, passou){ const v = +a.vezes || 2;
+  if(a.fica){ const e = p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2; return passou ? 1 : e; }
+  if(passou) return 0;
+  return a.onda === "seno" ? Math.sin(Math.PI * 2 * v * p) : (1 - Math.cos(Math.PI * 2 * v * p)) / 2; }
+function revMoverAplicar(g, m){ const a = m.a, ov = REV.ov; let c = g.userData.mv && g.userData.mv.a === a ? g.userData.mv : null;
+  if(!c){ const bw = g.userData.bbW || new THREE.Box3().setFromObject(g), fr = a.pivo || [.5,.5,.5];
+    const pw = new THREE.Vector3(bw.min.x + (bw.max.x - bw.min.x) * fr[0], bw.min.y + (bw.max.y - bw.min.y) * fr[1], bw.min.z + (bw.max.z - bw.min.z) * fr[2]);
+    /* mundo -> espaço do conjunto pela matriz inversa (vale também para conjunto espelhado, escala negativa);
+       no espelhado o giro sai invertido, então o sinal do ângulo é corrigido pelo determinante */
+    const inv = new THREE.Matrix4().copy(ov.matrixWorld).invert(), lin = new THREE.Matrix3().setFromMatrix4(inv);
+    c = g.userData.mv = {a, piv: ov.worldToLocal(pw), eixo: new THREE.Vector3(...(a.eixo || [0,0,1])).applyMatrix3(lin).normalize(),
+      t: new THREE.Vector3(...(a.desloca || [0,0,0])).applyMatrix3(lin), sinal: ov.matrixWorld.determinant() < 0 ? -1 : 1}; }
+  const R = new THREE.Quaternion().setFromAxisAngle(c.eixo, c.sinal * (+a.graus || 0) * Math.PI / 180 * m.ph);
+  g.position.copy(g.userData.base).sub(c.piv).applyQuaternion(R).add(c.piv).addScaledVector(c.t, m.ph); g.quaternion.copy(R).multiply(g.userData.q0); }
+/* câmera da entrega técnica: fecha nas peças da ação, do lado de onde a peça é vista */
+function revCamEntrega(a){ const b = new THREE.Box3(); REV.piscar.forEach(m=>b.union(new THREE.Box3().setFromObject(m)));
+  if(a.desloca && !b.isEmpty()){ const d = new THREE.Vector3(...a.desloca); b.union(b.clone().translate(d)); } /* enquadra também até onde a peça vai */
+  const center = b.getCenter(new THREE.Vector3()), size = Math.max(b.getSize(new THREE.Vector3()).length(), a.tipo === "mover" ? 22 : 16);
+  let dir; if(a.cam) dir = new THREE.Vector3(...a.cam);
+  else { dir = center.clone().sub(REV.tudo.getCenter(new THREE.Vector3())); dir.y = 0; if(dir.length() < 25) dir.set(-1, 0, 1); dir.normalize(); dir.y = .55; }
+  REV.cam = {target: center, pos: center.clone().add(dir.normalize().multiplyScalar(size * (+a.zoom || 1.9) * telaEstreita()))}; }
+/* fio de óleo: bolinhas caindo */
+function revFluxoCriar(a){ const ms = revMeshes(a.refs || []); if(!ms.length) return; const b = new THREE.Box3(); ms.forEach(m=>b.union(new THREE.Box3().setFromObject(m)));
+  const c = b.getCenter(new THREE.Vector3()), cor = new THREE.Color(a.cor || (a.tipo === "abastecer" ? "#c9a227" : "#8a5a14")).convertSRGBToLinear();
+  const grp = new THREE.Group(), geo = new THREE.SphereGeometry(Math.max(.35, b.getSize(new THREE.Vector3()).length() * .03), 8, 6), mat = new THREE.MeshStandardMaterial({color: cor, roughness: .2, metalness: .1, emissive: cor, emissiveIntensity: .25});
+  for(let i=0;i<26;i++){ const s = new THREE.Mesh(geo, mat); s.userData.f = i / 26; grp.add(s); }
+  grp.userData = {c, tipo: a.tipo, alt: Math.max(25, b.getSize(new THREE.Vector3()).length() * 1.2)}; scene.add(grp); REV.fluxo = grp; }
+function revFluxoTick(dt){ const f = REV.fluxo; if(!f) return; const {c, tipo, alt} = f.userData;
+  f.children.forEach((s,i)=>{ s.userData.f = (s.userData.f + dt * .9) % 1; const y = tipo === "abastecer" ? c.y + alt * (1 - s.userData.f) : c.y - alt * s.userData.f; s.position.set(c.x + Math.sin(i*1.7) * .3, y, c.z + Math.cos(i*2.3) * .3); }); }
+/* estado de cada peça a partir das ações já feitas + a atual (recalcula do zero a cada quadro) */
+function revAplicarAcoes(){ const x = REV.rv.tarefas[REV.caps[REV.k].i], ac = x.acoes || []; if(!REV.ov) return;
+  const st = {}; const S = r => st[r] || (st[r] = {t: new THREE.Vector3(), ang: 0, eixo: new THREE.Vector3(0,1,0), op: 1, novo: false});
+  for(let j=0; j<=REV.acaoJ && j<ac.length; j++){ const a = ac[j], dur = +a.dur || 3.5, p = j < REV.acaoJ ? 1 : Math.min(1, Math.max(0, (REV.tt - REV.acaoT0) / dur)), e = p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2;
+    revRefs(a.refs).forEach(r=>{ const s = S(r);
+      if(a.tipo === "desrosquear" || a.tipo === "rosquear"){ const ax = new THREE.Vector3(...(a.eixo || [0,1,0])).normalize(); s.eixo.copy(ax); const q = a.tipo === "desrosquear" ? e : 1 - e;
+        s.ang = (+a.voltas || 2) * Math.PI * 2 * q; s.t.copy(ax).multiplyScalar((+a.dist || 4) * q); /* + = anti-horário visto da ponta (soltar rosca direita) */ }
+      if(a.tipo === "retirar" || a.tipo === "recolocar"){ const v = new THREE.Vector3(...(a.vetor || [0,0,0])); const q = a.tipo === "retirar" ? e : 1 - e; s.t.copy(v.multiplyScalar(q)); s.ang = 0; }
+      if(a.tipo === "trocar"){ s.op = p < .5 ? 1 - p*2 : (p - .5) * 2; s.novo = p >= .5; }
+      if(a.tipo === "mover"){ s.mov = {a, ph: revFaseMover(a, p, j < REV.acaoJ)}; } }); }
+  Object.entries(REV.refG).forEach(([r, gs])=>{ const s = st[r];
+    gs.forEach(g=>{ const b = g.userData.base, q0 = g.userData.q0, c = g.userData.centro || b; if(!s){ g.position.copy(b); g.quaternion.copy(q0); return; }
+      if(s.mov){ revMoverAplicar(g, s.mov); return; }
+      const R = new THREE.Quaternion().setFromAxisAngle(s.eixo, s.ang); const rel = b.clone().sub(c).applyQuaternion(R); g.position.copy(c).add(rel).add(s.t); g.quaternion.copy(R).multiply(q0);
+      g.traverse(m=>{ if(!m.isMesh) return; m.material.transparent = s.op < .99; m.material.opacity = s.op; if(s.novo && REV.piscar.indexOf(m) < 0){ m.material.emissive.setHex(0x22c55e); m.material.emissiveIntensity = .35; } }); }); }); }
+function revFala(c){ const rv = REV.rv;
+  if(c.tipo === "abertura" && rv.rotulo) return `${rv.titulo}. São ${rv.tarefas.length} passos.`;
+  if(c.tipo === "fim" && rv.fim) return rv.fim.fala || rv.fim.tt;
+  if(c.tipo === "abertura") return `Aula de revisão: ${rv.titulo || ("revisão de " + REV.h + " horas")}, trator 6075 ${MODEL}. São ${rv.tarefas.length} tarefas.`;
+  if(c.tipo === "tarefa"){ const x = rv.tarefas[c.i]; return `${REV.rv.rotulo ? "" : "Tarefa " + (c.i+1) + ". "}${x.t}. ${REV.rv.rotulo ? stripTags(x.d) : x.d}`; }
+  if(c.tipo === "kit") return `Kit da revisão: ${(rv.kit||[]).length} itens. Confira a lista no painel.`;
+  if(c.tipo === "fim") return "Fim da aula. Confira vazamentos e níveis, e registre a revisão no cheque.";
+  return ""; }
+function revChap(){ if(!REV) return; $("#aChap").querySelectorAll("i").forEach((el,i)=>{ el.firstChild.style.width = i < REV.k ? "100%" : i > REV.k ? "0%" : Math.min(100, REV.tt / REV.caps[REV.k].dur * 100) + "%"; }); $("#aPP").textContent = REV.playing ? "⏸" : "▶"; }
+/* ---------- entrega técnica: trator sólido, só o que tapa a peça fica transparente ----------
+   Linhas da câmera até a peça (centro e cantos); o que cruzar a linha antes da peça fica meio transparente.
+   O material é clonado ao apagar (vários conjuntos dividem o mesmo material) e devolvido ao sair. */
+const OCL = {meshes: new Set(), t: 0, ray: new THREE.Raycaster()};
+function visivelDeVerdade(o){ for(let p = o; p; p = p.parent){ if(!p.visible) return false; } return true; }
+function oclApagar(m){ if(m.userData.oclMat) return; m.userData.oclMat = m.material; m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = .18; m.material.depthWrite = false; m.material.userData.op0 = .18; /* o laço de animação usa op0 */ OCL.meshes.add(m); }
+function oclDevolver(m){ if(!m.userData.oclMat) return; m.material.dispose(); m.material = m.userData.oclMat; delete m.userData.oclMat; OCL.meshes.delete(m); }
+function oclLimpar(){ [...OCL.meshes].forEach(oclDevolver); }
+function revOclusao(now){ if(!REV || !REV.rv.rotulo || !REV.piscar.length){ if(OCL.meshes.size) oclLimpar(); return; }
+  if(now - OCL.t < 220) return; OCL.t = now;
+  const b = new THREE.Box3(); REV.piscar.forEach(m=>b.union(new THREE.Box3().setFromObject(m))); if(b.isEmpty()) return;
+  const c = b.getCenter(new THREE.Vector3()), h = b.getSize(new THREE.Vector3()).multiplyScalar(.3);
+  const alvos = [c, c.clone().add(new THREE.Vector3(h.x, h.y, 0)), c.clone().add(new THREE.Vector3(-h.x, -h.y, 0)), c.clone().add(new THREE.Vector3(0, h.y, h.z)), c.clone().add(new THREE.Vector3(0, -h.y, -h.z))];
+  const cand = groups.concat(extras.filter(o=>!(o.userData && o.userData.oficina)), REV.ov ? [REV.ov] : []).filter(o=>o.visible), novos = new Set(); /* inclui as outras peças do próprio conjunto (ex.: suporte na frente do pedal) */
+  alvos.forEach(p=>{ const dir = p.clone().sub(camera.position), dist = dir.length(); OCL.ray.set(camera.position, dir.normalize()); OCL.ray.far = dist - .5;
+    OCL.ray.intersectObjects(cand, true).forEach(hit=>{ const m = hit.object; if(m.isMesh && REV.piscar.indexOf(m) < 0 && visivelDeVerdade(m)) novos.add(m); }); });
+  [...OCL.meshes].forEach(m=>{ if(!novos.has(m)) oclDevolver(m); }); novos.forEach(oclApagar); if(novos.size) wake(); }
+function revTick(now){ revOclusao(now);
+  const dt = Math.min(.5, (now - REV.last) / 1000); REV.last = now;
+  if(REV.piscar.length){ const ent = REV.rv.rotulo, p = ent ? .25 + .45 * (Math.sin(now / 260) * .5 + .5) : .15 + .85 * (Math.sin(now / 180) * .5 + .5); REV.piscar.forEach(m=>{ m.material.emissive.setHex(ent ? 0xffb000 : (REV.piscaCor || 0xff1a0a)); m.material.emissiveIntensity = p; }); }
+  if(!REV.playing) return REV.piscar.length > 0;
+  const c = REV.caps[REV.k], dts = dt * REV.speed; REV.tt += dts;
+  if(REV.cam){ const f = 1 - Math.exp(-dts * 1.8); controls.target.lerp(REV.cam.target, f); camera.position.lerp(REV.cam.pos, f); }
+  const esperaVoz = REV.falando && (performance.now() - (REV.falaT0||0)) < 90000;
+  if(c.tipo === "abertura" || c.tipo === "kit" || (c.tipo === "tarefa" && REV.fase === "acoes")){ const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(new THREE.Vector3(0,1,0), dts * (c.tipo === "tarefa" ? (REV.rv.rotulo ? .025 : .08) : .25)); REV.cam.pos.copy(controls.target).add(off); }
+  if(c.tipo === "tarefa"){ const x = REV.rv.tarefas[c.i], ac = x.acoes || [];
+    if(REV.fase === "onde" && REV.tt >= ONDE_DUR && !esperaVoz) revIsolar();
+    if(REV.fase === "acoes"){
+      if(ac.length){ const cur = ac[REV.acaoJ]; const fimAtual = REV.acaoJ < 0 || (REV.tt - REV.acaoT0 >= (+(cur && cur.dur) || 3.5) && !esperaVoz);
+        if(fimAtual){ if(REV.acaoJ < ac.length - 1) revAcaoIniciar(REV.acaoJ + 1); else if(!REV.acoesFim){ REV.acoesFim = REV.tt; } }
+        revAplicarAcoes(); revFluxoTick(dts); revFerramentaTick();
+        if(REV.acoesFim && REV.tt - REV.acoesFim > 1.5 && !esperaVoz){ REV.acoesFim = null; if(REV.k < REV.caps.length - 1) revGo(REV.k + 1); else REV.playing = false; } }
+      else if(REV.tt - REV.inicioAcoes >= Math.max(5, 2.5 + String(x.d||"").split(/\s+/).length * .3) && !esperaVoz){ if(REV.k < REV.caps.length - 1) revGo(REV.k + 1); else REV.playing = false; } }
+    revChapTarefa(); return true; }
+  if(REV.tt >= c.dur && !esperaVoz){ if(REV.k < REV.caps.length - 1) revGo(REV.k + 1); else REV.playing = false; }
+  revChap(); return true; }
+function revChapTarefa(){ const c = REV.caps[REV.k], x = REV.rv.tarefas[c.i], tot = revDurTarefa(x);
+  $("#aChap").querySelectorAll("i").forEach((el,i)=>{ el.firstChild.style.width = i < REV.k ? "100%" : i > REV.k ? "0%" : Math.min(100, REV.tt / tot * 100) + "%"; }); $("#aPP").textContent = REV.playing ? "⏸" : "▶"; }
+/* os botões da aula também controlam a revisão */
+{ const wrap = (id, fn) => { const el = document.getElementById(id), old = el.onclick; el.onclick = e => { if(REV) return fn(e); return old && old(e); }; };
+  wrap("aPP", () => { REV.playing = !REV.playing; REV.last = performance.now(); controls.enabled = !REV.playing; if(!REV.playing) falarParar(); else falar(revFala(REV.caps[REV.k]), false); revChap(); wake(); });
+  wrap("aPrev", () => revGo(REV.k - 1)); wrap("aNext", () => revGo(REV.k + 1)); wrap("aExit", () => revStop(false));
+  const vel = document.getElementById("aVel"), oldV = vel.oninput; vel.oninput = e => { if(REV){ REV.speed = e.target.value / 100; return; } return oldV && oldV(e); };
+  const voz = document.getElementById("aVoz"), oldVoz = voz.onclick; voz.onclick = e => { if(!REV) return oldVoz && oldVoz(e); VOZ_ON = !VOZ_ON; try{ localStorage.setItem("aula-voz", VOZ_ON ? "1" : "0"); }catch(_){} e.currentTarget.textContent = VOZ_ON ? "🔊 Som" : "🔇 Sem som"; if(!VOZ_ON) falarParar(); else if(REV.playing) falar(revFala(REV.caps[REV.k]), false); }; }
+
+/* ---------- animação de sistema ("Ver funcionando") ----------
+   anim/<modelo>-<sistema>.js: ANIM({ id, modelo, secao, nome, conjuntos:[ids], cam, texto:[...], legenda:[{cor,texto}], setup(api), update(t, api) })
+   api.ref(conj, ref) -> grupos da peça (posição/rotação locais ao conjunto; posição e giro iniciais em userData.base e userData.q0) */
+const ANIMDATA = {};
+async function playAnim(a){
+  const my = ++loadSeq; view = "anim"; setNav(null); tb.setAttribute("aria-pressed", false); diagOn = false; diagRefs = new Set(); setDiagBtn();
+  conjsEl.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.anim === a.id));
+  $("#loading").textContent = "Preparando a animação…"; $("#loading").hidden = false;
+  try{ await loadScript("anim/" + a.file); }catch(e){ $("#loading").textContent = "Não foi possível carregar a animação."; return; }
+  const def = ANIMS[a.id], MD = MODELS[MODEL]; if(!def){ $("#loading").textContent = "Animação vazia."; return; }
+  try{ await loadScript(MD.place); }catch(e){}
+  await Promise.all(def.conjuntos.map(id=>getConj(id).then(r=>{ ANIMDATA[id] = r.data; }).catch(()=>null)));
+  if(my !== loadSeq) return;
+  clearScene(); C = null; try{ history.replaceState(null, "", "#" + hashFor("anim." + a.id)); }catch(e){}
+  const PL = window[MD.placeVar] || {}, parts = {}, roots = {}, bb = new THREE.Box3();
+  def.conjuntos.forEach(id=>{ const cd = CONJ_DEFS[id]; if(!cd) return; const root = new THREE.Group(); parts[id] = {};
+    const P = (ref, obj, base) => { ref = String(ref); const g = new THREE.Group(); g.add(obj); g.position.set(...base);
+      g.userData = {ref: id + "|" + ref, conj: id, pref: ref, base: g.position.clone(), q0: g.quaternion.clone(), off: new THREE.Vector3(), e: 0, te: 0, op: 1, top: 1, settled: true};
+      root.add(g); (parts[id][ref] = parts[id][ref] || []).push(g); return g; };
+    try{ cd.build(P); }catch(e){ console.warn("conjunto", id, e); return; }
+    const pl = PL[id]; if(pl && pl.p){ root.position.set(...pl.p); root.rotation.set(...(pl.r||[0,0,0]).map(x=>x*Math.PI/180)); }
+    prepMaterials(root); scene.add(root); extras.push(root); /* sai da cena ao trocar de tela */ roots[id] = root; root.updateMatrixWorld(true); bb.union(new THREE.Box3().setFromObject(root));
+    root.children.forEach(g=>groups.push(g)); });
+  const api = { THREE, parts, roots, ref: (id, r) => (parts[id] && parts[id][String(r)]) || [], each: (id, fn) => Object.entries(parts[id] || {}).forEach(([r, gs]) => gs.forEach(g=>fn(g, r))), V: (x,y,z) => new THREE.Vector3(x,y,z), scene };
+  try{ def.setup && def.setup(api); }catch(e){ console.warn("setup", e); }
+  ANIMRUN = {def, api, t: 0, speed: 1, playing: true, last: performance.now()};
+  { const tbar = document.querySelector(".toolbar"); if(tbar) tbar.hidden = true; } /* explodir não se aplica à animação */
+  frame(def.cam || [-1,.5,1], bb); bubWrap.innerHTML = ""; ov.innerHTML = "";
+  $("#loading").hidden = true; showTab("pecas"); $("#tabs").hidden = true; list.className = "";
+  $("#meta").textContent = `Animação didática · ${def.conjuntos.length} conjuntos do ${MODEL}`;
+  $("#hint").textContent = "Animação didática (movimentos aproximados) · clique numa peça para ver o nome e o código";
+  $("#det").innerHTML = `<span class="k">Ver funcionando · ${escH(def.secao||"")}</span><span class="n">${escH(def.nome)}</span>
+    <div class="anim-ctl"><button class="primary" id="aPlay">Pausar</button><label for="aSpd">Velocidade <input id="aSpd" type="range" min="5" max="200" value="100"></label></div>
+    <span class="note">Movimentos aproximados, para ensinar o funcionamento; não são medidas de fábrica.</span>`;
+  $("#aPlay").onclick = e => { ANIMRUN.playing = !ANIMRUN.playing; ANIMRUN.last = performance.now(); e.currentTarget.textContent = ANIMRUN.playing ? "Pausar" : "Continuar"; wake(); };
+  $("#aSpd").oninput = e => { ANIMRUN.speed = e.target.value / 100; };
+  const h3 = s => `<h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 6px">${s}</h3>`;
+  list.innerHTML = (def.texto && def.texto.length ? h3("Como funciona") + `<ol class="anim-txt">${def.texto.map(x=>`<li>${escH(x)}</li>`).join("")}</ol>` : "")
+    + (def.legenda && def.legenda.length ? h3("Legenda") + def.legenda.map(l=>`<div class="row" style="cursor:default"><span class="r" style="background:${escH(l.cor)};border-color:${escH(l.cor)}"></span><span class="t">${escH(l.texto)}</span></div>`).join("") : "")
+    + `<div id="aPart" class="card" style="margin-top:12px" hidden></div>`;
+  paint();
+}
+function animPick(r){ const [cid, pr] = r.split("|"), d = ANIMDATA[cid], p = d && d.parts.find(x=>x.ref===pr); selected = r; paint();
+  const box = $("#aPart"); if(!box || !p) return; box.hidden = false;
+  box.innerHTML = `<span class="k">${escH(conjName(cid, d.name))} · item ${escH(pr)}</span><span class="n">${escH(nice(p.name))}</span><span class="code">${escH(p.code)}</span><div class="acts"><button id="aOpen">Abrir este conjunto</button></div>`;
+  $("#aOpen").onclick = () => load(cid); }
+
+/* ---------- diagnóstico guiado (protótipo) ----------
+   diag.json: defeitos -> causas em ordem (simples -> complexa), cada uma com alvo por modelo (conjunto + refs).
+   As marcações "conferido"/"achei" ficam só neste navegador; na OS do Portal elas viram histórico. */
+let DIAG = null, diagDef = null, diagIdx = -1;
+const escH = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dKey = (d, i) => `diag:${MODEL}:${d}:${i}`;
+const dGet = (d, i) => { try{ return localStorage.getItem(dKey(d, i)) || ""; }catch(e){ return ""; } };
+const dSet = (d, i, v) => { try{ v ? localStorage.setItem(dKey(d, i), v) : localStorage.removeItem(dKey(d, i)); }catch(e){} };
+async function openDiag(defId){
+  diagOn = true; setDiagBtn(); tb.setAttribute("aria-pressed", false);
+  $("#tabs").hidden = true; document.querySelectorAll(".pane").forEach(p=>p.hidden = p.dataset.pane!=="diag");
+  const box = $("#diag");
+  if(!DIAG){ box.innerHTML = `<p class="muted">Carregando defeitos…</p>`;
+    try{ DIAG = await fetch("diag.json").then(r=>{ if(!r.ok) throw 0; return r.json(); }); }
+    catch(e){ box.innerHTML = `<p class="muted">Não foi possível carregar a lista de defeitos (diag.json).</p>`; return; } }
+  const d = defId && DIAG.defeitos.find(x=>x.id===defId);
+  if(d) renderDiagDef(d); else renderDiagList("");
+}
+function renderDiagList(q){
+  diagDef = null; diagIdx = -1; diagRefs = new Set(); paint();
+  const box = $("#diag"), norm = s => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const nq = norm(q || "");
+  const list = DIAG.defeitos.filter(d=>!nq || norm(d.titulo + " " + (d.sintomas||"") + " " + (d.palavras||[]).join(" ")).includes(nq));
+  box.innerHTML = `<h2>Diagnóstico guiado</h2><p class="muted">Escolha o defeito da OS. As causas aparecem da mais simples para a mais complexa, ligadas às peças do ${MODEL} no 3D.</p>
+    <input id="dq" type="search" placeholder="Buscar defeito (ex.: vazamento, partida, direção)" value="${escH(q||"")}" aria-label="Buscar defeito">
+    <div class="dlist">${list.map(d=>`<button data-d="${escH(d.id)}"><span>${escH(d.titulo)}</span><small>${d.causas.length} causas</small></button>`).join("") || `<p class="muted">Nenhum defeito encontrado.</p>`}</div>
+    <p class="muted" style="margin-top:12px">${escH(DIAG.aviso || "")}</p>`;
+  const inp = $("#dq"); inp.oninput = () => { const pos = inp.selectionStart; renderDiagList(inp.value); const n = $("#dq"); n.focus(); n.setSelectionRange(pos, pos); };
+  box.querySelectorAll("button[data-d]").forEach(b=>b.onclick = () => renderDiagDef(DIAG.defeitos.find(x=>x.id===b.dataset.d)));
+}
+function renderDiagDef(d, idx){
+  diagDef = d; if(idx !== undefined) diagIdx = idx;
+  const box = $("#diag"), c = diagIdx >= 0 ? d.causas[diagIdx] : null, alvo = c && c.alvo && c.alvo[MODEL];
+  const st = i => dGet(d.id, i);
+  const card = c ? `<div class="dcard"><span class="k">Causa ${diagIdx+1} de ${d.causas.length} · complexidade ${c.nivel}/5 · ${escH(c.tempo||"")} · custo ${escH(c.custo||"")}</span>
+      <b>${escH(c.titulo)}</b>
+      <span class="k">Como verificar</span><p>${escH(c.verificar)}</p>
+      <span class="k">O que fazer</span><p>${escH(c.solucao)}</p>
+      <p class="muted" style="margin:0">Fonte: ${escH(c.fonte||"")}${alvo ? "" : ` · <b>sem conjunto correspondente no catálogo do ${MODEL}</b>`}</p>
+      <div class="acts"><button class="primary" id="dOk">Conferido, está ok</button><button id="dHit">Achei o defeito aqui</button>${alvo ? `<button id="dParts">Ver peças</button>` : ""}<button id="dNext">Próxima causa ▶</button></div></div>` : "";
+  box.innerHTML = `<button id="dBack">◀ Defeitos</button>
+    <h2 style="margin-top:10px">${escH(d.titulo)}</h2><p class="muted">${escH(d.sintomas||"")}</p>${card}
+    <ol class="causes">${d.causas.map((x,i)=>{ const s = st(i);
+      return `<li data-i="${i}" class="${i===diagIdx?"cur":""} ${s}"><span class="lv" title="Complexidade ${x.nivel} de 5">${i+1}</span><div><b>${escH(x.titulo)}${s==="ok"?`<span class="chip ok">ok</span>`:s==="hit"?`<span class="chip hit">achado</span>`:""}</b><small>${escH(x.tempo||"")} · custo ${escH(x.custo||"")}${x.alvo && x.alvo[MODEL] ? "" : " · sem 3D neste modelo"}</small></div></li>`; }).join("")}</ol>
+    <p class="muted" style="margin-top:10px">${escH(DIAG.aviso || "")}</p>`;
+  $("#dBack").onclick = () => renderDiagList("");
+  box.querySelectorAll(".causes li").forEach(li=>li.onclick = () => pickCause(+li.dataset.i));
+  if(c){
+    $("#dOk").onclick = () => { dSet(d.id, diagIdx, st(diagIdx)==="ok" ? "" : "ok"); pickCause(Math.min(diagIdx+1, d.causas.length-1)); };
+    $("#dHit").onclick = () => { dSet(d.id, diagIdx, st(diagIdx)==="hit" ? "" : "hit"); renderDiagDef(d); };
+    $("#dNext").onclick = () => pickCause(Math.min(diagIdx+1, d.causas.length-1));
+    const bp = $("#dParts"); if(bp) bp.onclick = () => { const r = alvo.refs && alvo.refs[0]; diagOn = false; diagRefs = new Set(); setDiagBtn(); $("#tabs").hidden = false; showTab("pecas"); if(r) select(r); };
+  }
+}
+async function pickCause(i){
+  const d = diagDef; if(!d) return; diagIdx = i; const c = d.causas[i], alvo = c.alvo && c.alvo[MODEL];
+  if(alvo && MANIFEST.some(m=>m.id===alvo.conj && m.ok)){
+    if(C && C.id === alvo.conj && view === "conj"){ diagRefs = new Set((alvo.refs||[]).flatMap(expand)); diagOn = true; paint(); }
+    else await load(alvo.conj, {diag:true, refs:alvo.refs});
+  } else { diagRefs = new Set(); paint(); }
+  renderDiagDef(d);
+}
+
+/* laço */
+function resize(){ wake(); const w = viewer.clientWidth, h = viewer.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); ov.setAttribute("viewBox", `0 0 ${w} ${h}`); }
+new ResizeObserver(resize).observe(viewer); resize();
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const pv = new THREE.Vector3(), w2 = new THREE.Vector3(), w3 = new THREE.Vector3();
+function proj(p){ pv.copy(p).project(camera); return [(pv.x+1)/2*viewer.clientWidth, (1-pv.y)/2*viewer.clientHeight, pv.z]; }
+/* desenho sob demanda */
+function wake(){ dirty = 2; }
+controls.addEventListener("change", wake);
+/* contador de quadros por segundo */
+const fpsEl = document.getElementById("fps"); let drawn = 0, fpsT = performance.now(), lastDraw = 0;
+function tick(){
+  requestAnimationFrame(tick);
+  const now = performance.now(); if(now - fpsT >= 500){ if(drawn){ const f = Math.round(drawn*1000/(now-fpsT)); fpsEl.textContent = f + " FPS · " + renderer.info.render.calls + " desenhos"; fpsEl.classList.toggle("low", f < 25); } drawn = 0; fpsT = now; }
+  const k = reduce ? 1 : .12; let moving = false;
+  groups.forEach(g=>{ const u = g.userData; const de = u.te-u.e, dop = u.top-u.op; if(Math.abs(de) < 1e-4 && Math.abs(dop) < 1e-4 && u.settled) return; moving = true;
+    u.e += de*k; u.op += dop*k; u.settled = Math.abs(de) < 1e-4 && Math.abs(dop) < 1e-4;
+    g.position.copy(u.base).addScaledVector(u.off, u.e);
+    g.traverse(m=>{ if(m.isMesh){ const mt = m.material, op0 = mt.userData.op0 ?? 1, tr = u.op < .99 || op0 < 1;
+      if(mt.transparent !== tr){ mt.transparent = tr; mt.needsUpdate = true; }
+      mt.opacity = u.op * op0; mt.depthWrite = u.op > .9 && op0 > .99; } }); });
+  /* peças da causa do diagnóstico piscam (pulso vermelho) */
+  if(diagMeshes.length && !reduce){ const p = .12 + .8 * (Math.sin(now / 180) * .5 + .5); diagMeshes.forEach(m=>{ m.material.emissive.setHex(0xff1a0a); m.material.emissiveIntensity = p; }); moving = true; }
+  if(ANIMRUN && view === "anim"){ const dt = Math.min(.1, (now - ANIMRUN.last) / 1000); ANIMRUN.last = now;
+    if(ANIMRUN.playing){ ANIMRUN.t += dt * ANIMRUN.speed; try{ ANIMRUN.def.update(ANIMRUN.t, ANIMRUN.api); }catch(err){ console.warn("animação", err); ANIMRUN.playing = false; } moving = true; } }
+  if(AULA && view === "conj"){ moving = aulaTick(now) || moving; }
+  if(REV && view === "trator"){ moving = revTick(now) || moving; }
+  const camMoved = controls.update();
+  /* só desenha quando algo muda: câmera, explosão, destaque ou troca de conjunto */
+  if(!moving && !camMoved && dirty <= 0){ if(now - lastDraw > 600 && fpsEl.dataset.idle !== "1"){ fpsEl.textContent = "em repouso · 0 FPS"; fpsEl.classList.remove("low"); fpsEl.dataset.idle = "1"; } return; }
+  if(dirty > 0) dirty--; lastDraw = now; fpsEl.dataset.idle = "0"; drawn++;
+  renderer.render(scene, camera);
+  for(const r in bubs){ const o = bubs[r], u = o.g.userData;
+    w2.copy(o.g.position).add(u.ctr); const a = proj(w2);
+    w3.copy(w2).add(o.off || new THREE.Vector3(0, u.lift, 0)); const bp = proj(w3);
+    const vis = showNums && a[2] < 1 && bp[2] < 1;
+    o.b.hidden = !vis; o.b.style.left = bp[0]+"px"; o.b.style.top = bp[1]+"px"; o.b.classList.toggle("off", u.op < .5);
+    o.l.style.display = vis ? "" : "none"; o.l.setAttribute("x1", a[0]); o.l.setAttribute("y1", a[1]); o.l.setAttribute("x2", bp[0]); o.l.setAttribute("y2", bp[1]); }
+}
+/* endereço: "#id" e "#trator" = P2; "#p1.id" e "#p1.trator" = P1 */
+let startModel = "P2", startWith = null;
+try{ let h = location.hash.slice(1); const mm = h.match(/^(p\d)\.(.*)$/i); if(mm && MODELS[mm[1].toUpperCase()]){ startModel = mm[1].toUpperCase(); h = mm[2]; } startWith = h || null; }catch(e){}
+setModel(startModel, startWith);
+tick();
+</script>
+<script src="cliente.js"></script>

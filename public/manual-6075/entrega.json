@@ -1,0 +1,1337 @@
+{
+ "P2": {
+  "titulo": "Entrega técnica · Mahindra 6075",
+  "fonte": "Manual do Operador Linha 6000 (6065 e 6075), Mahindra do Brasil, código EL0609503727",
+  "tarefas": [
+   {
+    "cap": "Boas-vindas",
+    "t": "Documentos e número de série",
+    "d": "Na pasta do trator vêm o <em>Certificado de Garantia</em>, este Manual do Operador e a garantia da bateria. Guarde o manual em lugar fácil; se perder, peça outro na concessionária pelo código EL0609503727. O número de série do trator fica na plaqueta na base da plataforma, na frente do banco, e o do motor está gravado no bloco, do lado direito: <em>informe esses números</em> sempre que pedir peça ou assistência. Lado direito e lado esquerdo são sempre de quem está sentado no banco, olhando para a frente.",
+    "pg": [
+     3,
+     42,
+     43,
+     190
+    ],
+    "conj": "ecc057af-2f3e-4ee2-a540-8d5c773c5cef",
+    "refs": [
+     "5"
+    ],
+    "check": "Cliente recebeu a pasta (garantia e manual) e sabe onde está o número de série",
+    "acoes": [
+     {
+      "texto": "Esta é a plaqueta com o número de série do trator. Anote e informe sempre que pedir peça ou assistência.",
+      "tipo": "destacar",
+      "refs": [
+       "5"
+      ],
+      "dur": 5
+     }
+    ],
+    "duvidas": [
+     "Onde fica o número de série do trator?",
+     "Perdi o manual, como peço outro?",
+     "O que vem na pasta de entrega?",
+     "Qual é o lado direito do trator?"
+    ]
+   },
+   {
+    "cap": "Segurança",
+    "t": "Arco de proteção e cinto",
+    "d": "O arco de proteção (a estrutura contra capotamento, chamada EPCC) só protege se você usar o <em>cinto de segurança</em>, sempre. Nunca fure, solde, corte ou desempene o arco; se ele amassar ou o trator capotar, troque por um novo e original. Se o trator tombar, <em>segure firme no volante e não pule</em>: só solte o cinto quando tudo parar. A parte de cima do arco com o toldo pode ser rebatida para passar em lugar baixo, com duas pessoas ajudando, mas não trabalhe com ela abaixada. O toldo só protege do sol, não de galho ou objeto que cai.",
+    "pg": [
+     12,
+     13,
+     14,
+     20,
+     57,
+     106
+    ],
+    "conj": "73575844-75f0-4b80-af8c-a9bb9fa8e922",
+    "refs": [
+     "8",
+     "22"
+    ],
+    "check": "Cliente usa o cinto e sabe que não pode furar nem soldar o arco",
+    "acoes": [
+     {
+      "texto": "Este é o arco de proteção contra capotamento. Ele só protege quem está com o cinto afivelado.",
+      "tipo": "mover",
+      "refs": [
+       "8"
+      ],
+      "dur": 6,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": -75,
+      "pivo": [
+       0.5,
+       0,
+       0.5
+      ],
+      "vezes": 1,
+      "cam": [
+       -0.4,
+       0.45,
+       1
+      ],
+      "zoom": 1.5
+     },
+     {
+      "texto": "Estes manípulos soltam a parte de cima do arco, para rebater e passar em lugar baixo. Depois, volte o arco para o lugar.",
+      "tipo": "mover",
+      "refs": [
+       "22"
+      ],
+      "dur": 4,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": 360,
+      "vezes": 1,
+      "cam": [
+       -0.3,
+       0.4,
+       1
+      ],
+      "zoom": 2.6
+     }
+    ],
+    "duvidas": [
+     "Preciso usar o cinto no trator?",
+     "Posso soldar um suporte no arco?",
+     "O que fazer se o trator tombar?",
+     "Como baixar o arco para passar no galpão?"
+    ]
+   },
+   {
+    "cap": "Segurança",
+    "t": "Subir, descer e carona",
+    "d": "Suba e desça <em>sempre de frente para o trator</em>, usando a escada e os pega-mãos. <em>É proibido dar carona</em>: não há lugar seguro para passageiro, e criança nunca anda nem brinca no trator. Para estacionar: abaixe o implemento, deixe em neutro, puxe o freio de estacionamento, desligue, tire a chave e engate uma marcha reduzida. Os adesivos de alerta não podem ser tirados; se estragarem, troque. Numa emergência, desligue o motor, afaste-se e peça ajuda.",
+    "pg": [
+     11,
+     17,
+     19,
+     20,
+     34,
+     57,
+     106
+    ],
+    "conj": "39a2d151-71bb-4f02-88a5-9396326c26a6",
+    "refs": [
+     "1",
+     "2"
+    ],
+    "check": "Cliente sobe de frente, não dá carona e sabe estacionar com segurança",
+    "acoes": [
+     {
+      "texto": "Suba e desça sempre de frente para o trator, pisando nestes degraus e segurando no pega-mão.",
+      "tipo": "destacar",
+      "refs": [
+       "1",
+       "2"
+      ],
+      "dur": 5,
+      "cam": [
+       -0.3,
+       0.35,
+       -1
+      ],
+      "zoom": 1.7
+     }
+    ],
+    "duvidas": [
+     "Posso levar alguém de carona no trator?",
+     "Como estacionar o trator com segurança?",
+     "Como subir e descer do trator?",
+     "Posso tirar os adesivos do trator?"
+    ]
+   },
+   {
+    "cap": "Posto",
+    "t": "Ajuste do banco",
+    "d": "Ajuste o banco <em>antes de ligar o motor</em>, nunca com o trator andando. O manípulo da suspensão deixa o banco mais duro (sentido horário) ou mais macio, conforme o peso de quem senta. Os manípulos dos lados soltam a altura, e a alavanca de baixo, puxada para cima, corre o banco para frente ou para trás. Para conferir, pise a embreagem até o fim: tem que alcançar com folga. Prenda o cinto até ouvir o clique; para soltar, aperte o botão vermelho.",
+    "pg": [
+     57,
+     58,
+     99
+    ],
+    "conj": "1e884b0b-1609-44e0-86f2-5c645a71c588",
+    "refs": [
+     "1",
+     "2"
+    ],
+    "check": "Cliente ajustou o banco e testou a embreagem até o fim",
+    "acoes": [
+     {
+      "texto": "Este é o banco do operador. Ajuste a suspensão, a altura e a distância antes de ligar o motor.",
+      "tipo": "mover",
+      "refs": [
+       "1"
+      ],
+      "dur": 5,
+      "desloca": [
+       -7,
+       0,
+       0
+      ],
+      "onda": "seno",
+      "vezes": 1,
+      "cam": [
+       0.35,
+       0.45,
+       1
+      ],
+      "zoom": 1.6
+     },
+     {
+      "texto": "Esta é a base do banco. Com o banco no lugar, pise a embreagem até o fim para conferir se alcança bem.",
+      "tipo": "mover",
+      "refs": [
+       "1"
+      ],
+      "dur": 5,
+      "desloca": [
+       0,
+       -5,
+       0
+      ],
+      "vezes": 2,
+      "cam": [
+       0.35,
+       0.4,
+       1
+      ],
+      "zoom": 1.6
+     }
+    ],
+    "duvidas": [
+     "Como regular o banco?",
+     "Como deixar o banco mais macio?",
+     "Como soltar o cinto?"
+    ]
+   },
+   {
+    "cap": "Posto",
+    "t": "Comandos e alavancas",
+    "d": "Na frente ficam a embreagem, os pedais de freio, o acelerador de pé, a alavanca do reversor (frente e ré), o acelerador de mão e o manípulo de desligar o motor. Do lado direito: alavanca de marchas, pedal do bloqueio do diferencial, controle remoto hidráulico e as alavancas do levante (posição e esforço). Do lado esquerdo: seletor e alavanca da TDP (tomada de potência, o eixo que gira o implemento), grupos de velocidade, freio de estacionamento e tração dianteira 4WD (o 4x4). Use o <em>acelerador de mão no campo</em> e o <em>acelerador de pé na estrada</em>.",
+    "pg": [
+     55,
+     56,
+     57,
+     109,
+     115
+    ],
+    "conj": "a5051774-b17b-472a-a897-ae92cd50e4c0",
+    "refs": [
+     "4",
+     "11",
+     "2",
+     "14",
+     "12",
+     "13",
+     "1",
+     "5"
+    ],
+    "check": "Cliente localiza cada alavanca e pedal sem ajuda",
+    "acoes": [
+     {
+      "texto": "Esta é a alavanca do reversor: frente, neutro e ré.",
+      "tipo": "mover",
+      "refs": [
+       "4"
+      ],
+      "dur": 5,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": 30,
+      "pivo": [
+       0.5,
+       0,
+       0.5
+      ],
+      "onda": "seno",
+      "vezes": 1,
+      "cam": [
+       0.5,
+       0.55,
+       1
+      ],
+      "zoom": 2.4
+     },
+     {
+      "texto": "Esta é a alavanca de marchas, do lado direito, com cinco marchas.",
+      "tipo": "mover",
+      "refs": [
+       "11"
+      ],
+      "dur": 5,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": 28,
+      "pivo": [
+       0.5,
+       0,
+       0.5
+      ],
+      "onda": "seno",
+      "vezes": 1,
+      "cam": [
+       0.5,
+       0.6,
+       -1
+      ],
+      "zoom": 2.4
+     },
+     {
+      "texto": "Do lado esquerdo ficam a alavanca da tração dianteira e a da tomada de potência.",
+      "tipo": "mover",
+      "refs": [
+       "2",
+       "14"
+      ],
+      "dur": 5,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": 28,
+      "pivo": [
+       0.5,
+       0,
+       0.5
+      ],
+      "vezes": 1,
+      "cam": [
+       0.5,
+       0.6,
+       1
+      ],
+      "zoom": 1.9
+     },
+     {
+      "texto": "Estas são as alavancas do levante: controle de posição e controle de esforço.",
+      "tipo": "mover",
+      "refs": [
+       "12",
+       "13"
+      ],
+      "dur": 5,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": -30,
+      "pivo": [
+       0.5,
+       0,
+       0.5
+      ],
+      "vezes": 1,
+      "cam": [
+       0.4,
+       0.6,
+       -1
+      ],
+      "zoom": 2.2
+     }
+    ],
+    "duvidas": [
+     "Onde fica a alavanca da ré?",
+     "Qual alavanca liga a tração 4x4?",
+     "Onde fica o acelerador de mão?",
+     "Para que servem as alavancas PC e DC?"
+    ]
+   },
+   {
+    "cap": "Posto",
+    "t": "Luzes, pisca e buzina",
+    "d": "A <em>alavanca multifunções</em>, perto do volante, faz quase tudo: girando, acende as luzes de posição e depois os faróis; para frente, pisca para a direita; para trás, pisca para a esquerda. Puxando para cima dá sinal de luz alta, para baixo fica no farol alto, e o botão da ponta é a buzina. O pisca-alerta tem botão próprio, e o farol traseiro do implemento tem interruptor separado. Quando houver controle remoto na chave, ele acende alerta e faróis. Não deixe faróis acesos muito tempo com o motor desligado: a bateria descarrega.",
+    "pg": [
+     55,
+     59,
+     60
+    ],
+    "conj": "3d6a366a-e882-4cb0-a693-221a1d51625b",
+    "refs": [
+     "19",
+     "15",
+     "21"
+    ],
+    "check": "Cliente acende faróis, pisca, pisca-alerta e buzina",
+    "acoes": [
+     {
+      "texto": "Esta é a alavanca multifunções: luzes, pisca e buzina.",
+      "tipo": "mover",
+      "refs": [
+       "19"
+      ],
+      "dur": 4.5,
+      "eixo": [
+       1,
+       0,
+       0
+      ],
+      "graus": 14,
+      "pivo": [
+       0.5,
+       0.5,
+       0
+      ],
+      "onda": "seno",
+      "vezes": 1,
+      "cam": [
+       1,
+       0.55,
+       0.35
+      ],
+      "zoom": 2.2
+     },
+     {
+      "texto": "Este é o botão do pisca-alerta.",
+      "tipo": "mover",
+      "refs": [
+       "15"
+      ],
+      "dur": 3.5,
+      "desloca": [
+       -0.8,
+       0,
+       0
+      ],
+      "vezes": 2,
+      "cam": [
+       1,
+       0.5,
+       0.25
+      ],
+      "zoom": 3
+     },
+     {
+      "texto": "E este é o interruptor de luzes.",
+      "tipo": "mover",
+      "refs": [
+       "21"
+      ],
+      "dur": 3.5,
+      "eixo": [
+       1,
+       0,
+       0
+      ],
+      "graus": 45,
+      "vezes": 1,
+      "cam": [
+       1,
+       0.5,
+       -0.2
+      ],
+      "zoom": 3
+     }
+    ],
+    "duvidas": [
+     "Como ligar o farol alto?",
+     "Como ligar o pisca-alerta?",
+     "Onde fica a buzina?",
+     "Como acender a luz do implemento?"
+    ]
+   },
+   {
+    "cap": "Painel",
+    "t": "Luzes que mandam parar",
+    "d": "Ao ligar a chave, todas as luzes acendem um instante: é o autoteste. Depois da partida, a <em>luz vermelha do óleo</em> tem que apagar em menos de 10 segundos; se acender trabalhando, <em>desligue o motor na hora</em>. A <em>luz vermelha de temperatura</em> acende acima de 108 °C: pare o serviço, desligue por alguns minutos e procure a causa. A luz vermelha da bateria acesa com o motor rodando quer dizer que não está carregando (correia ou alternador). A luz laranja de água no combustível pede parar e drenar o filtro, e a luz CHECK piscando sem parar é caso de concessionária.",
+    "pg": [
+     62,
+     63,
+     100,
+     103,
+     104,
+     134,
+     189
+    ],
+    "conj": "ea6b84fb-76df-4db9-8c9c-2f66e6d08a24",
+    "refs": [
+     "3"
+    ],
+    "check": "Cliente sabe quais luzes mandam parar o motor",
+    "acoes": [
+     {
+      "texto": "Este é o painel. Se acender a luz vermelha do óleo ou da temperatura, pare e desligue o motor.",
+      "tipo": "destacar",
+      "refs": [
+       "3"
+      ],
+      "dur": 6,
+      "cam": [
+       1,
+       0.45,
+       0
+      ],
+      "zoom": 1.35
+     }
+    ],
+    "duvidas": [
+     "Acendeu a luz do óleo, o que eu faço?",
+     "O que significa a luz vermelha de temperatura?",
+     "A luz da bateria acendeu com o motor ligado",
+     "O que é a luz CHECK piscando?"
+    ]
+   },
+   {
+    "cap": "Painel",
+    "t": "Conta-giros e horímetro",
+    "d": "O ponteiro do conta-giros mostra a rotação do motor: multiplique o número por 100 (15 quer dizer 1.500 rpm). O mostrador tem nível de combustível, temperatura do motor e dois horímetros: o total, que <em>conta as horas para as revisões</em> e não zera, e o parcial, que você zera segurando o botão. Antes de pôr força, espere o ponteiro da temperatura chegar na faixa verde. A luz laranja de lembrete de serviço acende sozinha em horas marcadas pela fábrica e só a concessionária apaga; ela <em>não substitui a agenda de revisões</em> da garantia.",
+    "pg": [
+     63,
+     65,
+     104
+    ],
+    "conj": "ea6b84fb-76df-4db9-8c9c-2f66e6d08a24",
+    "refs": [
+     "3"
+    ],
+    "check": "Cliente lê rotação, combustível, temperatura e horímetro",
+    "acoes": [
+     {
+      "texto": "No mostrador estão o combustível, a temperatura e o horímetro, que conta as horas para as revisões.",
+      "tipo": "destacar",
+      "refs": [
+       "3"
+      ],
+      "dur": 6,
+      "cam": [
+       1,
+       0.45,
+       0
+      ],
+      "zoom": 1.35
+     }
+    ],
+    "duvidas": [
+     "Como ver quantas horas o trator tem?",
+     "Como zerar o horímetro parcial?",
+     "O que é a luz de lembrete de serviço?",
+     "Como ler o conta-giros?"
+    ]
+   },
+   {
+    "cap": "Checagem diária",
+    "t": "Óleo do motor",
+    "d": "Todo dia, antes de ligar, com o trator no plano e o motor parado há pelo menos 5 minutos: tire a vareta, limpe com pano (não use estopa), coloque até o fim e tire de novo. O óleo tem que ficar <em>entre as marcas de mínimo e máximo</em>. Se faltar, complete pelo bocal com óleo SAE 15W40 API CI-4. Fique de olho em <em>mancha de óleo, diesel ou água</em> embaixo do trator: vazamento tem que ser consertado.",
+    "pg": [
+     34,
+     99,
+     121,
+     125,
+     132
+    ],
+    "conj": "f9d9b200-1256-42fd-b9ec-0bb852af011a",
+    "refs": [
+     "19",
+     "18"
+    ],
+    "check": "Cliente mediu o óleo do motor na vareta sozinho",
+    "acoes": [
+     {
+      "texto": "Esta é a vareta do óleo do motor. Tire, limpe com pano, coloque até o fim e tire de novo.",
+      "tipo": "mover",
+      "refs": [
+       "19"
+      ],
+      "dur": 6,
+      "desloca": [
+       0,
+       30,
+       0
+      ],
+      "vezes": 1,
+      "cam": [
+       -0.5,
+       0.35,
+       -1
+      ],
+      "zoom": 1.2
+     },
+     {
+      "texto": "O nível tem que ficar entre a marca de mínimo e a de máximo.",
+      "tipo": "destacar",
+      "refs": [
+       "19"
+      ],
+      "dur": 4,
+      "cam": [
+       -0.5,
+       0.35,
+       -1
+      ],
+      "zoom": 1.4
+     }
+    ],
+    "duvidas": [
+     "Como ver o óleo do motor?",
+     "Qual óleo coloco no motor?",
+     "Posso medir o óleo com o motor ligado?"
+    ],
+    "capo": true
+   },
+   {
+    "cap": "Checagem diária",
+    "t": "Diesel e água no filtro",
+    "d": "<em>Todo dia, antes da primeira partida</em>, drene a água do filtro de combustível: tire a proteção, desligue o fio do sensor, abra o bujão de baixo e feche quando sair diesel limpo. Use só <em>diesel limpo, S10 ou S500</em>, sem água; guardado, o S10 dura até 30 dias e o S500 até 90. Abasteça no fim do dia, com o motor desligado, sem encher até a boca (o tanque leva 60 litros). Nunca deixe o diesel acabar com o motor ligado: vai precisar sangrar o sistema e pode estragar a bomba injetora.",
+    "pg": [
+     11,
+     34,
+     35,
+     103,
+     114,
+     122,
+     125,
+     127,
+     142
+    ],
+    "conj": "27855d66-d5ce-4817-8c1f-54b3e126f093",
+    "refs": [
+     "28",
+     "34",
+     "39"
+    ],
+    "check": "Cliente drenou a água do filtro de combustível",
+    "acoes": [
+     {
+      "texto": "Esta é a proteção do filtro de combustível. Tire para chegar no filtro.",
+      "tipo": "mover",
+      "refs": [
+       "28"
+      ],
+      "dur": 4.5,
+      "desloca": [
+       0,
+       0,
+       -12
+      ],
+      "vezes": 1,
+      "cam": [
+       -0.3,
+       0.35,
+       -1
+      ],
+      "zoom": 1.8
+     },
+     {
+      "texto": "Este é o filtro. Desligue o sensor de água e abra o bujão de baixo até sair diesel limpo.",
+      "tipo": "destacar",
+      "refs": [
+       "34",
+       "39"
+      ],
+      "dur": 6,
+      "cam": [
+       -0.3,
+       0.3,
+       -1
+      ],
+      "zoom": 1.8
+     },
+     {
+      "extra": "bujao",
+      "texto": "O bujão de baixo abre girando. Deixe sair a água até vir só diesel e feche de novo.",
+      "tipo": "mover",
+      "refs": [
+       "39"
+      ],
+      "eixo": [
+       0,
+       1,
+       0
+      ],
+      "graus": 540,
+      "desloca": [
+       0,
+       -3,
+       0
+      ],
+      "vezes": 1,
+      "dur": 5,
+      "cam": [
+       -0.3,
+       0.2,
+       -1
+      ],
+      "zoom": 2.4
+     }
+    ],
+    "duvidas": [
+     "Como tirar água do diesel?",
+     "Qual diesel posso usar?",
+     "Quando devo abastecer?",
+     "Acabou o diesel com o motor ligado, e agora?"
+    ],
+    "capo": true
+   },
+   {
+    "cap": "Checagem diária",
+    "t": "Líquido do radiador",
+    "d": "Confira o líquido de arrefecimento <em>só com o motor frio</em>: abra o capô e tire a tampa do radiador. Complete com o líquido recomendado (água desmineralizada com aditivo orgânico de longa duração) e <em>nunca trabalhe com o nível baixo</em>. Mantenha o radiador e a tela da frente limpos de pó e palha, que causam superaquecimento. Na limpeza, jogue ar ou água <em>de dentro para fora</em>, com no máximo 7 bar, e não jogue água fria no motor quente.",
+    "pg": [
+     99,
+     114,
+     122,
+     126,
+     134,
+     135,
+     183,
+     184
+    ],
+    "conj": "35df5b13-be6a-4085-85c0-167ad5b66e48",
+    "refs": [
+     "13",
+     "12",
+     "3"
+    ],
+    "check": "Cliente sabe conferir o líquido com o motor frio e limpar o radiador",
+    "acoes": [
+     {
+      "texto": "Este é o reservatório do líquido de arrefecimento. Só mexa com o motor frio.",
+      "tipo": "destacar",
+      "refs": [
+       "13"
+      ],
+      "dur": 5,
+      "cam": [
+       -0.7,
+       0.6,
+       -0.6
+      ],
+      "zoom": 1.8
+     },
+     {
+      "texto": "Esta é a tampa do radiador.",
+      "tipo": "mover",
+      "refs": [
+       "12"
+      ],
+      "dur": 4.5,
+      "eixo": [
+       0,
+       1,
+       0
+      ],
+      "graus": 180,
+      "desloca": [
+       0,
+       5,
+       0
+      ],
+      "vezes": 1,
+      "cam": [
+       -0.6,
+       0.9,
+       0.3
+      ],
+      "zoom": 2.6
+     },
+     {
+      "texto": "E este é o radiador: mantenha limpo de pó e palha.",
+      "tipo": "destacar",
+      "refs": [
+       "3"
+      ],
+      "dur": 4,
+      "cam": [
+       -1,
+       0.45,
+       0.25
+      ],
+      "zoom": 1.3
+     }
+    ],
+    "duvidas": [
+     "Como ver a água do radiador?",
+     "Posso abrir o radiador quente?",
+     "O motor está esquentando, o que pode ser?",
+     "Como limpar o radiador?"
+    ],
+    "capo": true
+   },
+   {
+    "cap": "Checagem diária",
+    "t": "Filtro de ar",
+    "d": "Todo dia, com o motor parado, aperte a <em>válvula de borracha</em> do filtro de ar para soltar a poeira presa. O elemento principal só deve ser limpo quando acender a <em>luz do filtro de ar</em> no painel ou a cada 300 horas; limpar demais encurta a vida dele. Limpe com ar comprimido seco (no máximo 5 bar), de dentro para fora, e nunca lave. Troque o elemento depois de 3 limpezas, uma vez por ano ou com 1.200 horas, o que vier primeiro. Filtro sujo tira força do motor e faz fumaça.",
+    "pg": [
+     63,
+     121,
+     122,
+     147,
+     148,
+     180,
+     184
+    ],
+    "conj": "e042794c-8b2e-4bdd-a597-fdf83b392df1",
+    "refs": [
+     "6",
+     "4"
+    ],
+    "check": "Cliente sabe esvaziar a válvula de pó e quando limpar o filtro",
+    "acoes": [
+     {
+      "texto": "Aqui fica a entrada de ar do motor, ligada ao filtro de ar. Todo dia, aperte a válvula de pó com o motor parado.",
+      "tipo": "destacar",
+      "refs": [
+       "6",
+       "4"
+      ],
+      "dur": 6,
+      "cam": [
+       -0.7,
+       0.6,
+       0.6
+      ],
+      "zoom": 1.6
+     }
+    ],
+    "duvidas": [
+     "Quando limpar o filtro de ar?",
+     "Acendeu a luz do filtro de ar",
+     "Posso lavar o filtro de ar?",
+     "O trator perdeu força, o que pode ser?"
+    ],
+    "capo": true
+   },
+   {
+    "cap": "Partida",
+    "t": "Ligar e desligar o motor",
+    "d": "Antes de ligar: freio de estacionamento puxado, alavancas em neutro, TDP desligada (senão o trator <em>não dá partida</em>) e levante abaixado. Sentado e de cinto, toque a buzina, gire a chave para contato e, com o motor frio, espere a luz da vela apagar (cerca de 40 a 45 segundos). Dê a partida por no máximo 10 segundos, espere 30 entre tentativas, deixe 1 a 2 minutos em marcha lenta e não passe de 1.500 rpm com o motor frio. Para desligar, deixe 1 a 2 minutos em marcha lenta e puxe o manípulo de desligamento; se ele ficar preso para fora, o motor não pega. <em>Nunca pegue no tranco</em>: estraga a transmissão e o reversor.",
+    "pg": [
+     61,
+     64,
+     99,
+     100,
+     101,
+     102,
+     104,
+     179
+    ],
+    "conj": "3d6a366a-e882-4cb0-a693-221a1d51625b",
+    "refs": [
+     "16",
+     "18"
+    ],
+    "check": "Cliente ligou e desligou o motor do jeito certo",
+    "acoes": [
+     {
+      "texto": "Esta é a chave de partida: desligado, contato e partida. Com o motor frio, espere a luz da vela apagar antes de dar a partida.",
+      "tipo": "mover",
+      "refs": [
+       "16"
+      ],
+      "dur": 5,
+      "eixo": [
+       1,
+       0,
+       0
+      ],
+      "graus": 70,
+      "vezes": 2,
+      "cam": [
+       1,
+       0.5,
+       -0.45
+      ],
+      "zoom": 3
+     }
+    ],
+    "duvidas": [
+     "Por que o trator não dá partida?",
+     "Quanto tempo esperar a vela no frio?",
+     "Como desligar o motor?",
+     "Posso pegar o trator no tranco?"
+    ]
+   },
+   {
+    "cap": "Amaciamento",
+    "t": "Cuidados com o trator novo",
+    "d": "As primeiras 50 horas são o período de amaciamento, com manutenção própria. Com 10 horas, a correia do ventilador deve ser conferida e as porcas das rodas reapertadas. Varie a rotação e a carga (o manual pede isso até cerca de 600 horas), evite o motor parado em marcha lenta ou rodando sem carga e <em>não force o motor no máximo</em> por muito tempo. Não descanse o pé na embreagem, que também está amaciando. Com 50 horas vem a <em>primeira revisão</em>, com troca de óleos e filtros na concessionária.",
+    "pg": [
+     3,
+     115,
+     116,
+     121
+    ],
+    "conj": null,
+    "refs": [],
+    "check": "Cliente sabe os cuidados até as 50 horas e já marcou a primeira revisão",
+    "acoes": [],
+    "duvidas": [
+     "Quais cuidados no trator novo?",
+     "Quando é a primeira revisão?",
+     "Posso trabalhar pesado com o trator novo?"
+    ]
+   },
+   {
+    "cap": "Operação",
+    "t": "Embreagem, marchas e reversor",
+    "d": "Pise a embreagem <em>até o fim</em> para sair, parar e trocar marcha, e solte devagar. Grupo (C super lento, L baixa, M média, H alta) e reversor (frente e ré) <em>só se mudam com o trator parado</em>; as 5 marchas podem ser trocadas andando, sempre com a embreagem no fundo. Não descanse o pé no pedal, não deixe a embreagem patinando e não use a embreagem para segurar o trator em ladeira. Para descer morro, use a mesma marcha que usaria para subir, nunca em neutro.",
+    "pg": [
+     102,
+     106,
+     107,
+     110,
+     111,
+     112
+    ],
+    "conj": "d696e185-aacd-48bc-8222-d9b6700a875b",
+    "refs": [
+     "1"
+    ],
+    "check": "Cliente saiu, trocou de marcha e engatou a ré do jeito certo",
+    "acoes": [
+     {
+      "texto": "Este é o pedal da embreagem. Pise até o fim para sair, parar e trocar de marcha.",
+      "tipo": "mover",
+      "refs": [
+       "1"
+      ],
+      "dur": 5,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": -24,
+      "pivo": [
+       0.5,
+       1,
+       0.5
+      ],
+      "vezes": 2,
+      "cam": [
+       0.15,
+       0.25,
+       1
+      ],
+      "zoom": 1.6
+     }
+    ],
+    "duvidas": [
+     "Posso trocar de marcha com o trator andando?",
+     "Como engatar a ré?",
+     "O que é o grupo C, L, M e H?",
+     "Como descer morro com o trator?"
+    ]
+   },
+   {
+    "cap": "Operação",
+    "t": "Freios e freio de estacionamento",
+    "d": "Cada pedal freia uma roda traseira: no campo, os pedais soltos ajudam nas curvas fechadas, mas nunca com implemento no chão. <em>Na estrada, una os pedais com a trava</em>, senão o trator pode desgovernar e até capotar. O freio de estacionamento trava puxando a alavanca toda para cima; para soltar, puxe um pouco, aperte o botão e abaixe. Não deixe puxado mais de 1 hora com a chave ligada. Se o freio falhar, <em>desligue o motor com a marcha engatada</em> e a embreagem solta.",
+    "pg": [
+     18,
+     63,
+     105,
+     107,
+     108
+    ],
+    "conj": "31bfa699-03b3-4e27-a7e7-cdda80203930",
+    "refs": [
+     "3",
+     "4"
+    ],
+    "check": "Cliente une os pedais para a estrada e usa o freio de estacionamento",
+    "acoes": [
+     {
+      "texto": "Estes são os pedais de freio, direito e esquerdo. Na estrada, una os dois com a trava.",
+      "tipo": "mover",
+      "refs": [
+       "3",
+       "4"
+      ],
+      "dur": 5,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": -20,
+      "pivo": [
+       0.5,
+       1,
+       0.5
+      ],
+      "vezes": 2,
+      "cam": [
+       0.25,
+       0.3,
+       -1
+      ],
+      "zoom": 1.6
+     }
+    ],
+    "duvidas": [
+     "Para que servem dois pedais de freio?",
+     "Como soltar o freio de mão?",
+     "O freio falhou, o que fazer?"
+    ]
+   },
+   {
+    "cap": "Operação",
+    "t": "Bloqueio do diferencial e tração 4x4",
+    "d": "Quando uma roda traseira patina sozinha, pare e pise até o fim o pedal do bloqueio do diferencial, que faz as duas rodas girarem juntas. Ele <em>solta sozinho</em> quando as rodas voltam a pegar; se não soltar, dê toques no freio. <em>Nunca use o bloqueio em curva</em> nem em velocidade. A tração dianteira 4WD (4x4) liga com o trator parado e a embreagem pisada: alavanca para cima liga e acende a luz no painel. Use em serviço pesado e terreno liso, e <em>desligue no asfalto</em> e em serviço leve.",
+    "pg": [
+     106,
+     112,
+     113
+    ],
+    "conj": "24e73dca-da38-4aaa-9473-a49cf84a7107",
+    "refs": [
+     "16"
+    ],
+    "check": "Cliente sabe quando usar o bloqueio e a tração dianteira",
+    "acoes": [
+     {
+      "texto": "Este é o pedal do bloqueio do diferencial. Use só em linha reta, nunca em curva.",
+      "tipo": "mover",
+      "refs": [
+       "16"
+      ],
+      "dur": 4,
+      "desloca": [
+       0,
+       -5,
+       0
+      ],
+      "vezes": 2,
+      "cam": [
+       0.4,
+       0.35,
+       -1
+      ],
+      "zoom": 2
+     }
+    ],
+    "duvidas": [
+     "Quando usar o bloqueio do diferencial?",
+     "Posso andar no asfalto com a 4x4 ligada?",
+     "Como ligar a tração dianteira?",
+     "O bloqueio não desliga, o que faço?"
+    ]
+   },
+   {
+    "cap": "Implementos",
+    "t": "Tomada de potência e barra de tração",
+    "d": "A TDP (tomada de potência) gira o cardan do implemento. Escolha 540 (motor a 1.993 rpm) ou 540E, a econômica (motor a 1.459 rpm), e engate com o motor em marcha lenta ou até 1.000 rpm, empurrando a alavanca devagar. <em>Só encaixe o cardan com o motor desligado</em>, use cardan com proteção e recoloque a tampa do eixo depois. Trave a barra de tração no centro para puxar carreta e num dos lados quando o implemento vai no levante; puxe carga <em>só pela barra</em>, com pino e trava. Trator atolado se reboca pela barra, em linha reta.",
+    "pg": [
+     17,
+     65,
+     78,
+     79,
+     80,
+     82,
+     83,
+     105
+    ],
+    "conj": "fde291ef-01a2-4a72-90a0-e2baf4116adc",
+    "refs": [
+     "1",
+     "5"
+    ],
+    "check": "Cliente engata e desengata a TDP e sabe regular a barra de tração",
+    "acoes": [
+     {
+      "texto": "Esta é a proteção do eixo da tomada de potência. Encaixe o cardan só com o motor desligado.",
+      "tipo": "mover",
+      "refs": [
+       "1"
+      ],
+      "dur": 5,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": 45,
+      "pivo": [
+       0,
+       1,
+       0.5
+      ],
+      "vezes": 1,
+      "cam": [
+       1,
+       0.45,
+       0.7
+      ],
+      "zoom": 1.5
+     },
+     {
+      "texto": "Depois de usar, recoloque a tampa de segurança do eixo.",
+      "tipo": "mover",
+      "refs": [
+       "5"
+      ],
+      "dur": 4,
+      "desloca": [
+       12,
+       0,
+       0
+      ],
+      "vezes": 1,
+      "cam": [
+       1,
+       0.4,
+       0.6
+      ],
+      "zoom": 2
+     }
+    ],
+    "duvidas": [
+     "Qual rotação usar na TDP 540 e na 540E?",
+     "Como encaixar o cardan?",
+     "Como regular a barra de tração?",
+     "Como rebocar o trator atolado?"
+    ]
+   },
+   {
+    "cap": "Implementos",
+    "t": "Levante de 3 pontos e controle remoto",
+    "d": "O levante tem duas alavancas: <em>posição (PC)</em> mantém a altura fixa, para transporte, pulverizador e plataforma; <em>esforço (DC)</em> corrige a profundidade sozinho, para implemento que entra na terra, como o arado. Para engatar implemento, deixe o esforço todo para frente e use só a posição; nunca passe a alavanca de posição do batente de cima. O controle remoto tem 2 alavancas de dupla ação, que voltam sozinhas para o centro. Limpe os engates antes de ligar as mangueiras, desligue o motor e alivie a pressão para soltar, e <em>recoloque as capas</em>.",
+    "pg": [
+     84,
+     90,
+     91,
+     92,
+     93,
+     96,
+     97,
+     115
+    ],
+    "conj": "c316ce3f-dcd5-4e28-b265-1e4e9f1c2ee1",
+    "refs": [
+     "12",
+     "9",
+     "16"
+    ],
+    "check": "Cliente engatou um implemento usando o controle de posição",
+    "acoes": [
+     {
+      "texto": "Estas são as barras inferiores do levante, onde o implemento é engatado.",
+      "tipo": "mover",
+      "refs": [
+       "12"
+      ],
+      "dur": 6,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": 16,
+      "pivo": [
+       0,
+       0.5,
+       0.5
+      ],
+      "vezes": 1,
+      "cam": [
+       1,
+       0.45,
+       1
+      ],
+      "zoom": 1.2
+     },
+     {
+      "texto": "Este é o braço do terceiro ponto. Girando, ele aproxima ou afasta o implemento.",
+      "tipo": "mover",
+      "refs": [
+       "9"
+      ],
+      "dur": 5,
+      "desloca": [
+       7,
+       0,
+       0
+      ],
+      "onda": "seno",
+      "vezes": 1,
+      "cam": [
+       0.8,
+       0.6,
+       0.9
+      ],
+      "zoom": 1.6
+     },
+     {
+      "texto": "E estes são os estabilizadores laterais, que seguram o balanço das barras.",
+      "tipo": "destacar",
+      "refs": [
+       "16"
+      ],
+      "dur": 4,
+      "cam": [
+       1,
+       0.45,
+       1
+      ],
+      "zoom": 1.3
+     }
+    ],
+    "duvidas": [
+     "Qual a diferença entre PC e DC?",
+     "Como engatar um implemento no levante?",
+     "Como ligar as mangueiras do implemento?",
+     "Como soltar as mangueiras sem perder óleo?"
+    ]
+   },
+   {
+    "cap": "Lastro e pneus",
+    "t": "Calibragem e lastro",
+    "d": "Calibre os pneus <em>a cada 50 horas</em>, com manômetro de baixa pressão, e nunca passe da pressão máxima escrita no pneu (a tabela do manual mostra a de cada tamanho). Pneu baixo estraga a lona; pneu cheio demais patina e gasta. Olhe o rastro: marca apagada é patinagem demais (ponha lastro); marca muito nítida é lastro demais (tire peso). Use sempre a mesma combinação de pneus da frente e de trás e troque os 4 juntos, por causa da tração dianteira. Reaperte as porcas das rodas a cada 300 horas, e 10 horas depois de tirar uma roda.",
+    "pg": [
+     66,
+     113,
+     114,
+     124,
+     161,
+     162,
+     163
+    ],
+    "conj": "259a1946-450d-4e83-95fb-88b7e1cfecf7",
+    "refs": [
+     "2",
+     "1"
+    ],
+    "check": "Cliente sabe calibrar os pneus e conferir o lastro pelo rastro",
+    "acoes": [
+     {
+      "texto": "Esta é a roda traseira. Calibre a cada 50 horas, sem passar da pressão escrita no pneu.",
+      "tipo": "mover",
+      "refs": [
+       "2"
+      ],
+      "dur": 5,
+      "eixo": [
+       0,
+       0,
+       1
+      ],
+      "graus": -360,
+      "fica": true,
+      "vezes": 1,
+      "cam": [
+       -0.25,
+       0.35,
+       1
+      ],
+      "zoom": 1.2
+     },
+     {
+      "texto": "Estas são as porcas da roda. Reaperte a cada 300 horas.",
+      "tipo": "destacar",
+      "refs": [
+       "1"
+      ],
+      "dur": 4,
+      "cam": [
+       0,
+       0.2,
+       1
+      ],
+      "zoom": 1.6
+     }
+    ],
+    "duvidas": [
+     "Qual a pressão do pneu?",
+     "Como saber se preciso de lastro?",
+     "Posso trocar só os pneus da frente?",
+     "De quanto em quanto tempo calibrar?"
+    ]
+   },
+   {
+    "cap": "Manutenção",
+    "t": "O que é seu e o que é da concessionária",
+    "d": "O manual separa o que <em>o próprio dono faz</em> (checagens diárias, graxa, calibragem, limpeza de filtros e respiros) do que é <em>só da concessionária</em> (válvulas, bicos injetores, turbo, revisão do arrefecimento). Dê <em>graxa todo dia</em> (ou a cada 10 horas) nos pinos graxeiros, principalmente no eixo dianteiro e no levante, até sair a graxa velha. Capacidades: motor 10 litros com filtro (15W40 API CI-4); transmissão e hidráulico 50 litros (UTTO 10W30); arrefecimento 11 litros; eixo dianteiro 6,5 litros (80W90); tanque 60 litros. Graxa de lítio NLGI-2 com aditivo EP, e <em>não misture marcas de óleo</em>.",
+    "pg": [
+     121,
+     122,
+     123,
+     124,
+     125,
+     126,
+     127,
+     128,
+     129
+    ],
+    "conj": "78d878f2-71e5-4b85-bdf3-869ab066ef17",
+    "refs": [
+     "1"
+    ],
+    "check": "Cliente sabe dar graxa e conhece os óleos certos",
+    "acoes": [
+     {
+      "texto": "Este é o eixo dianteiro. Dê graxa nas graxeiras das pontas e do centro todo dia, ou a cada dez horas.",
+      "tipo": "mover",
+      "refs": [
+       "1"
+      ],
+      "dur": 5,
+      "eixo": [
+       1,
+       0,
+       0
+      ],
+      "graus": 7,
+      "onda": "seno",
+      "vezes": 2,
+      "cam": [
+       -1,
+       0.4,
+       0.7
+      ],
+      "zoom": 1.1
+     }
+    ],
+    "duvidas": [
+     "Quantos litros de óleo leva o motor?",
+     "Qual óleo vai na transmissão?",
+     "De quanto em quanto tempo dar graxa?",
+     "O que eu mesmo posso fazer de manutenção?"
+    ]
+   },
+   {
+    "cap": "Garantia",
+    "t": "Garantia e revisões",
+    "d": "A garantia Mahindra é de <em>5 anos ou 3.000 horas</em>, o que vier primeiro. As revisões são <em>obrigatórias na concessionária</em>: 50 h (ou 6 meses), 300 h (ou 1 ano), 600 h (ou 2 anos), 900 h (3 anos), 1.200 h (4 anos) e depois a cada 300 h até 3.000 h (ou 5 anos). <em>Perder uma revisão faz perder a garantia</em>, e romper o lacre da bomba injetora também anula. Em qualquer problema, fale primeiro com a Nova Tratores; se não resolver, o SAC Mahindra é 0800 494 0004. Tenha em mãos o número de série e as horas do horímetro.",
+    "pg": [
+     3,
+     63,
+     114,
+     121,
+     124,
+     125,
+     190
+    ],
+    "conj": null,
+    "refs": [],
+    "check": "Cliente conhece o prazo da garantia e a agenda de revisões",
+    "acoes": [],
+    "duvidas": [
+     "Quanto tempo dura a garantia?",
+     "Quando são as revisões?",
+     "Se eu perder uma revisão, perco a garantia?",
+     "Qual o telefone da Mahindra?"
+    ]
+   }
+  ]
+ }
+}

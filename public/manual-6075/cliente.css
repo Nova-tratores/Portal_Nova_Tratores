@@ -1,0 +1,153 @@
+/* Página do cliente (entrega.html): o mesmo 3D do catálogo, sem o catálogo de peças.
+   Branco limpo, vermelho Mahindra só no que é ação principal, celular primeiro, letras grandes. */
+html.cliente{
+  --bg:#f3f4f3; --panel:#ffffff; --ink:#16191b; --muted:#5f6a6f; --line:#e3e6e4; --soft:#f6f7f6;
+  --accent:#c8102e; --accent-ink:#ffffff; --pick:#c8102e; --scene:#eceeed; --ok:#1f8a4c;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif; color-scheme:light;
+  --sombra:0 1px 2px rgba(16,24,28,.06),0 8px 24px rgba(16,24,28,.08);
+}
+html.cliente body{font:16px/1.45 var(--display);background:var(--bg);color:var(--ink);margin:0;padding:0;display:flex;flex-direction:column;min-height:100vh;height:auto;-webkit-tap-highlight-color:transparent}
+html.cliente body > header:not(.ct-top), html.cliente #secs, html.cliente #conjs, html.cliente #tip, html.cliente #fps, html.cliente #hint,
+html.cliente #bMont, html.cliente label[for=ex], html.cliente #bExp, html.cliente #bNum, html.cliente #bAula, html.cliente #bAulaR,
+html.cliente #bOfi, html.cliente #bCorte, html.cliente #bCab, html.cliente aside > .tabs, html.cliente aside > .pane,
+html.cliente #aVozSel, html.cliente #aula .ctl label, html.cliente .loading{display:none!important}
+
+/* topo */
+.ct-top{display:flex;align-items:center;gap:12px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--line)}
+.ct-top img{height:32px;width:auto}
+.ct-top .tt{display:flex;flex-direction:column;min-width:0;padding-left:12px;border-left:1px solid var(--line)}
+.ct-top b{font:700 18px/1.1 var(--display);letter-spacing:.01em}
+.ct-top small{font-size:13px;color:var(--muted)}
+.ct-top .tr{margin-left:auto;font-size:13px;color:var(--muted);text-align:right}
+.ct-top .wa{margin-left:12px;display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--ok);color:var(--ok);border-radius:999px;padding:6px 12px;font:600 14px var(--display);text-decoration:none;white-space:nowrap}
+
+/* palco */
+html.cliente .app{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:14px;padding:14px;flex:1;min-height:0;height:calc(100vh - 58px);box-sizing:border-box}
+html.cliente .viewer{border:0;border-radius:16px;box-shadow:var(--sombra);background:radial-gradient(ellipse at 50% 35%,#fbfbfb 0%,#e9ecea 70%)}
+html.cliente .toolbar{left:auto;right:12px;bottom:12px;padding:0;gap:6px;background:none;border:0}
+html.cliente .toolbar button{font:600 14px var(--display);padding:8px 14px;border-radius:999px;border:0;background:rgba(255,255,255,.92);box-shadow:var(--sombra)}
+html.cliente aside{border:0;border-radius:16px;background:var(--panel);box-shadow:var(--sombra)}
+
+/* carregando: barra fina no alto do palco */
+.ct-carga{position:absolute;left:0;right:0;top:0;height:3px;background:rgba(0,0,0,.05);overflow:hidden;z-index:4}
+.ct-carga b{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.ct-carga[hidden]{display:none}
+
+/* convite inicial em cima do trator */
+.ct-hero{position:absolute;left:16px;right:16px;bottom:16px;z-index:3;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);border-radius:14px;padding:14px 16px;box-shadow:var(--sombra)}
+.ct-hero[hidden]{display:none}
+.ct-hero .tx{flex:1;min-width:200px}
+.ct-hero b{display:block;font:700 20px/1.15 var(--display)}
+.ct-hero span{font-size:14px;color:var(--muted)}
+
+/* legenda da aula: cartão branco, botões redondos */
+html.cliente #aula .chap{padding:12px 14px 0;gap:4px}
+html.cliente #aula .chap i{height:4px;background:rgba(22,25,27,.12)}
+html.cliente #aula .card0{background:rgba(255,255,255,.95);color:var(--ink);border-radius:14px;box-shadow:var(--sombra);padding:18px 24px}
+html.cliente #aula .card0 small{color:var(--accent)}
+html.cliente #aula .card0 span{color:var(--muted)}
+html.cliente #aula .cap{margin:0 14px 14px;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);color:var(--ink);border-radius:14px;box-shadow:var(--sombra);padding:12px 14px 10px;gap:3px;max-height:44%;overflow:auto}
+html.cliente #aula .cap .st{color:var(--accent);font:700 12px var(--display);letter-spacing:.08em}
+html.cliente #aula .cap .tt{font:700 20px/1.2 var(--display)}
+html.cliente #aula .cap .dd{font-size:15px;line-height:1.45;color:#3a4246}
+html.cliente #aula .cap .dd em{color:var(--accent)}
+html.cliente #aula .ctl{gap:8px;margin-top:8px}
+html.cliente #aula .ctl button{width:44px;height:44px;border-radius:50%;padding:0;font-size:16px;background:var(--soft);border:1px solid var(--line);color:var(--ink)}
+html.cliente #aula .ctl #aPP{background:var(--accent);border-color:var(--accent);color:#fff;width:52px;height:52px;font-size:18px}
+html.cliente #aula .ctl #aExit,html.cliente #aula .ctl #aVoz{width:auto;border-radius:999px;padding:0 14px;font:600 14px var(--display)}
+html.cliente #aula .ctl #aExit{margin-left:auto}
+
+/* painel */
+.ct{display:flex;flex-direction:column;min-height:0;flex:1}
+.ct-tabs{display:flex;gap:4px;margin:12px 12px 0;padding:4px;background:var(--soft);border-radius:12px;position:sticky;top:0;z-index:2}
+.ct-tabs button{flex:1;border:0;border-radius:9px;background:transparent;padding:10px 6px;font:600 15px var(--display);color:var(--muted);cursor:pointer}
+.ct-tabs button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.ct-pane{flex:1;overflow:auto;padding:14px;scroll-behavior:smooth}
+.ct-pane[hidden]{display:none}
+.ct-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 15px var(--display);padding:11px 16px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;text-decoration:none}
+.ct-btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.ct-btn.full{width:100%}
+.ct-prog{display:flex;align-items:center;gap:10px;margin:2px 2px 6px;font-size:14px;color:var(--muted)}
+.ct-prog i{flex:1;height:6px;border-radius:3px;background:#e9ecea;overflow:hidden}
+.ct-prog i b{display:block;height:100%;background:var(--ok);width:0;transition:width .4s}
+.ct-cap{font:700 12px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 2px 6px}
+.ct-item{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff;transition:border-color .2s,box-shadow .2s}
+.ct-item.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--sombra)}
+.ct-item > .h{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:10px;align-items:center;padding:11px 12px;cursor:pointer}
+.ct-item .n{width:28px;height:28px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font:600 13px var(--display);color:var(--muted)}
+.ct-item.cur .n{background:var(--accent);color:#fff}
+.ct-item .h b{font-weight:600;line-height:1.25;font-size:16px}
+.ct-ok{width:30px;height:30px;border-radius:50%;border:1.5px solid #cfd5d2;background:#fff;display:grid;place-items:center;font-size:15px;color:transparent;cursor:pointer;padding:0}
+.ct-ok[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.ct-item .b{padding:0 14px 14px 54px;font-size:15px;line-height:1.55;color:#2e3539}
+.ct-item .b p{margin:0 0 10px}
+.ct-item .b em{font-style:normal;font-weight:700;color:var(--ink)}
+.ct-item .b .acts{display:flex;flex-wrap:wrap;gap:8px}
+.ct-pg{font-size:14px;color:var(--muted);margin-top:10px}
+.ct-pg button{border:0;background:var(--soft);border-radius:6px;color:var(--ink);font:600 14px var(--display);padding:3px 8px;margin:0 2px;cursor:pointer}
+.ct-q{width:100%;box-sizing:border-box;font:17px var(--display);padding:13px 16px;border:1.5px solid #d3d8d6;border-radius:12px;background:#fff;color:var(--ink)}
+.ct-q:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(200,16,46,.12)}
+.ct-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.ct-chips button{border:0;background:var(--soft);border-radius:999px;padding:8px 13px;font:500 14px var(--display);color:var(--ink);cursor:pointer}
+.ct-res{border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:8px;background:#fff}
+.ct-res .k{font:700 11px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ct-res b{display:block;margin:3px 0 4px;line-height:1.25;font-size:16px}
+.ct-res p{margin:0 0 10px;font-size:15px;line-height:1.5;color:#3a4246}
+.ct-res mark{background:#ffe9a8;color:inherit;padding:0 1px;border-radius:2px}
+.ct-res .acts{display:flex;flex-wrap:wrap;gap:8px}
+.ct-res .acts .ct-btn{padding:8px 12px;font-size:14px}
+.ct-vazio{font-size:15px;color:var(--muted);padding:8px 2px}
+.ct-man details{border-bottom:1px solid var(--line)}
+.ct-man summary{padding:13px 2px;font-weight:600;cursor:pointer;list-style-position:inside}
+.ct-man summary small{color:var(--muted);font-weight:400}
+.ct-man button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;background:none;padding:10px 8px 10px 20px;font:15px var(--display);color:var(--ink);cursor:pointer;border-radius:8px}
+.ct-man button:hover{background:var(--soft)}
+.ct-man button small{color:var(--muted);white-space:nowrap}
+.ct-ajuda{margin-top:18px;padding:14px;border-radius:12px;background:var(--soft);display:flex;flex-direction:column;gap:8px}
+.ct-ajuda p{margin:0;font-size:14px;color:var(--muted)}
+.ct-wa{background:var(--ok);border-color:var(--ok);color:#fff}
+.ct-aviso{font-size:13px;color:var(--muted);margin:14px 2px 0;line-height:1.45}
+
+/* visor de páginas do manual */
+.ct-pv{position:fixed;inset:0;z-index:50;background:rgba(18,20,22,.96);display:flex;flex-direction:column}
+.ct-pv[hidden]{display:none}
+.ct-pv .bar{display:flex;align-items:center;gap:8px;padding:10px 12px;color:#fff}
+.ct-pv .bar span{flex:1;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-pv .bar button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:999px;padding:9px 15px;font:600 15px var(--display);cursor:pointer}
+.ct-pv .pg{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;text-align:center;padding:0 8px 12px}
+.ct-pv img{max-width:100%;width:820px;background:#fff;border-radius:6px}
+.ct-pv.zoom img{max-width:none;width:1600px}
+
+@media (max-width:900px){
+  html.cliente .app{grid-template-columns:minmax(0,1fr);height:auto;padding:0;gap:0}
+  /* 3D fixo no alto; a lista rola por baixo dele, então o trator nunca some durante a aula */
+  html.cliente .viewer{height:52vh;min-height:320px;border-radius:0;box-shadow:0 2px 10px rgba(0,0,0,.08);position:sticky;top:0;z-index:5}
+  html.cliente aside{min-height:60vh;border-radius:0;box-shadow:none;position:relative;z-index:1}
+  .ct-item,.ct-res{scroll-margin-top:calc(52vh + 12px)}
+  .ct-tabs{position:static}
+  .ct-top{padding:8px 12px}
+  .ct-top img{height:26px}
+  .ct-top b{font-size:16px}
+  .ct-top small,.ct-top .tr{display:none}
+  .ct-top .wa{margin-left:auto;padding:5px 10px;font-size:13px}
+  .ct-item .b{padding-left:14px}
+  .ct-hero{left:10px;right:10px;bottom:10px;padding:12px}
+  .ct-hero b{font-size:18px}
+  .ct-hero .ct-btn{width:100%}
+  html.cliente #aula .chap{padding:8px 10px 0}
+  html.cliente #aula .cap{margin:0 8px 8px;padding:9px 11px 8px;max-height:50%}
+  html.cliente #aula .cap .tt{font-size:17px}
+  html.cliente #aula .cap .dd{font-size:14px}
+  html.cliente #aula .ctl{margin-top:5px;gap:6px}
+  html.cliente #aula .ctl button{width:40px;height:40px}
+  html.cliente #aula .ctl #aPP{width:46px;height:46px}
+  html.cliente #aula .card0 strong{font-size:20px}
+}
+/* topo: texto curto do WhatsApp no celular, sem quebrar linha */
+.ct-top{flex-wrap:nowrap}
+.ct-top .wa .cu{display:none}
+@media (max-width:900px){ .ct-top .wa .lg{display:none} .ct-top .wa .cu{display:inline} .ct-top .tt b{white-space:nowrap} }
+/* celular: a página inteira rola (o 3D fica preso no alto); a lista não tem rolagem própria */
+@media (max-width:900px){ html.cliente aside{overflow:visible;min-height:0} html.cliente .ct-pane{overflow:visible;flex:none} html.cliente .ct{min-height:0} }
+/* a página cresce com a lista (sem isso o 3D só fica preso dentro de 100% da altura da tela) */
+@media (max-width:900px){ html.cliente, html.cliente body{height:auto} html.cliente .app{flex:none} }
