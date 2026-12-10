@@ -120,6 +120,8 @@ const ESTILO_NOTAS = `
 .nf-cat-nome { font-size: 13.5px; color: var(--c); font-weight: 600 }
 .nf-cat-val { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums }
 .nf-cat-n { font-size: 12.5px; color: var(--portal-text-secondary, #475569) }
+.nf-cat-fora { border-style: dashed; border-left-style: solid }
+.nf-total-main b.nf-so-receb { color: var(--c-warning, #b45309) }
 @media (max-width: 560px) { .nf-total-main { border-right: none; width: 100% } }
 .nf-tr:hover { background: color-mix(in srgb, #0369a1 4%, var(--surface, #fefefe)) }
 .nf-tr:last-child td { border-bottom: none }
@@ -281,6 +283,8 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
   const catsAba = categoriasDaAba(aba, mostraEntrada);
   const nFiltros = contarFiltrosColuna(filtros);
   const soma = resp?.soma;
+  // Só notas em recebimento no filtro: o número grande mostra o valor delas (senão ficaria R$ 0,00).
+  const soReceb = !!soma?.emRecebimento && soma.porCategoria.length === 0;
   const resumoFiltros = descreverFiltros({ conta, aba, de, ate, q: q.trim(), campo, filtros });
   const abas: Array<{ id: string; nome: string; fa: string; cor: string; valor: string }> = [
     { id: 'saida', nome: 'Saída', fa: 'fa-arrow-up', cor: '#9333ea', valor: 'saida' },
@@ -401,8 +405,8 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
           {resp.podeTotal && (
           <div className="nf-total" style={cartao}>
             <div className="nf-total-main">
-              <span>Total dos filtros{carregando ? ' · atualizando…' : ''}</span>
-              <b>{soma ? fmtRS(soma.valor) : '—'}</b>
+              <span>{soReceb ? 'Aguardando a entrada (fora do total)' : 'Total dos filtros'}{carregando ? ' · atualizando…' : ''}</span>
+              <b className={soReceb ? 'nf-so-receb' : undefined}>{soma ? fmtRS(soReceb ? (soma.valorEmRecebimento || 0) : soma.valor) : '—'}</b>
               <small>
                 {resp.total.toLocaleString('pt-BR')} nota(s)
                 {soma && soma.canceladas > 0 ? <> · {soma.canceladas} cancelada(s) fora do total ({fmtRS(soma.valorCanceladas)})</> : null}
@@ -410,7 +414,7 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
                 {resp.somaErro ? <span style={{ color: '#b45309' }}> · {resp.somaErro}</span> : null}
               </small>
             </div>
-            {soma && soma.porCategoria.length > 0 && (
+            {soma && (soma.porCategoria.length > 0 || !!soma.emRecebimento) && (
               <div className="nf-total-cats">
                 {soma.porCategoria.map((c) => {
                   const cat = ehCategoria(c.id) ? c.id : null;
@@ -425,6 +429,18 @@ export default function NotasFiscais({ podeXml, isAdmin, podeEntrada = true }: {
                     </button>
                   );
                 })}
+                {soma.emRecebimento ? (() => {
+                  const on = filtros.cat.length === 1 && filtros.cat[0] === 'em_recebimento';
+                  return (
+                    <button type="button" onClick={() => setF({ cat: on ? [] : ['em_recebimento'] })}
+                      title={`${DICA_CATEGORIA.em_recebimento} — clique para ${on ? 'tirar o filtro' : 'ver só estas notas'}`}
+                      style={{ ['--c' as string]: COR_CATEGORIA.em_recebimento }} className={`nf-cat nf-cat-fora${on ? ' nf-cat-on' : ''}`}>
+                      <span className="nf-cat-nome">Em recebimento</span>
+                      <span className="nf-cat-val">{fmtRS(soma.valorEmRecebimento || 0)}</span>
+                      <span className="nf-cat-n">{soma.emRecebimento.toLocaleString('pt-BR')} nota(s) · fora do total</span>
+                    </button>
+                  );
+                })() : null}
               </div>
             )}
           </div>
