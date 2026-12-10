@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
-import { supabase } from '@/lib/supabase'
+import { fetchAuth } from '@/lib/auth/client'
 import {
   MapPin, Car, Navigation, Clock, Users, RefreshCw, AlertTriangle, ExternalLink, Zap
 } from 'lucide-react'
@@ -184,29 +184,42 @@ export default function TVPainel() {
   const [viagensPorTec, setViagensPorTec] = useState<Record<string, ViagemGPS>>({})
   const [carAddr, setCarAddr] = useState<Record<string, string>>({})
   const [hora, setHora] = useState(new Date())
-  const hojeStr = new Date().toISOString().split('T')[0]
+  // dia de Brasília (toISOString é UTC: depois das 21h já seria amanhã)
+  const hojeStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
 
-  const carregar = useCallback(async () => {
-    const [{ data: tecs }, { data: ords }, { data: rows }, { data: cams }, { data: vincs }] = await Promise.all([
-      supabase.from('portal_permissoes').select('user_id, mecanico_role, mecanico_tecnico_nome').not('mecanico_role', 'is', null).not('mecanico_tecnico_nome', 'is', null),
-      supabase.from('Ordem_Servico').select('*').eq('Status', 'Execução'),
-      supabase.from('agenda_visao').select('*').eq('data', hojeStr).order('ordem_sequencia'),
-      supabase.from('tecnico_caminhos').select('*').order('created_at', { ascending: false }).limit(50),
-      supabase.from('tecnico_veiculos').select('*'),
-    ])
-    setTecnicos(((tecs || []) as any[]).map(t => ({ user_id: t.user_id, tecnico_nome: t.mecanico_tecnico_nome, mecanico_role: t.mecanico_role })).sort((a: Tecnico, b: Tecnico) => a.tecnico_nome.localeCompare(b.tecnico_nome)))
-    setOrdens((ords || []) as OrdemServico[])
-    setAgenda((rows || []) as AgendaRow[])
-    setCaminhos((cams || []) as Caminho[])
-    setVinculos((vincs || []) as VinculoVeiculo[])
-  }, [hojeStr])
+  // Acesso pelo código do link (?t=). Sem código: se quem abriu está logado como
+  // admin, pega o link certo e entra nele; senão mostra o aviso.
+  const [codigo, setCodigo] = useState<string | null>(null)
+  const [semAcesso, setSemAcesso] = useState(false)
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('t')
+    if (t) { setCodigo(t); return }
+    fetchAuth('/api/tv-painel?link=1')
+      .then(r => r.ok ? r.json() : null)
+      .then(j => { if (j?.link) window.location.replace(j.link); else setSemAcesso(true) })
+      .catch(() => setSemAcesso(true))
+  }, [])
+
+  const carregar = useCallback(async (): Promise<VinculoVeiculo[]> => {
+    if (!codigo) return []
+    const r = await fetch(`/api/tv-painel?t=${encodeURIComponent(codigo)}`, { cache: 'no-store' })
+    if (r.status === 401) { setSemAcesso(true); return [] }
+    if (!r.ok) return []
+    const j = await r.json()
+    setTecnicos(((j.tecnicos || []) as any[]).map(t => ({ user_id: t.user_id, tecnico_nome: t.mecanico_tecnico_nome, mecanico_role: t.mecanico_role })).sort((a: Tecnico, b: Tecnico) => a.tecnico_nome.localeCompare(b.tecnico_nome)))
+    setOrdens((j.ordens || []) as OrdemServico[])
+    setAgenda((j.agenda || []) as AgendaRow[])
+    setCaminhos((j.caminhos || []) as Caminho[])
+    setVinculos((j.vinculos || []) as VinculoVeiculo[])
+    return (j.vinculos || []) as VinculoVeiculo[]
+  }, [codigo])
 
   const carregarGPS = useCallback(async (vincs: VinculoVeiculo[]) => {
-    if (vincs.length === 0) return
+    if (vincs.length === 0 || !codigo) return
     const map: Record<string, ViagemGPS> = {}
     for (const v of vincs) {
       try {
-        const r = await fetch(`/api/pos/rastreamento?acao=viagens&adesao_id=${v.adesao_id}`)
+        const r = await fetch(`/api/pos/rastreamento?acao=viagens&adesao_id=${v.adesao_id}&t=${encodeURIComponent(codigo)}`)
         if (r.ok) { const vs: ViagemGPS[] = await r.json(); const h = vs.find(vi => vi.data === hojeStr); if (h) map[v.tecnico_nome] = h }
       } catch { }
     }
@@ -216,17 +229,16 @@ export default function TVPainel() {
         reverseGeocode(viagem.ultima_posicao.lat, viagem.ultima_posicao.lng).then(addr => { if (addr) setCarAddr(p => ({ ...p, [nome]: addr })) })
       }
     }
-  }, [hojeStr])
+  }, [hojeStr, codigo])
 
   useEffect(() => {
-    carregar().then(() => {
-      supabase.from('tecnico_veiculos').select('*').then(({ data }) => { if (data && data.length > 0) carregarGPS(data as VinculoVeiculo[]) })
-    })
-    const iv1 = setInterval(() => carregar().then(() => { supabase.from('tecnico_veiculos').select('*').then(({ data }) => { if (data && data.length > 0) carregarGPS(data as VinculoVeiculo[]) }) }), 60000)
+    if (!codigo) return
+    const rodar = () => carregar().then(v => carregarGPS(v))
+    rodar()
+    const iv1 = setInterval(rodar, 60000)
     const iv2 = setInterval(() => setHora(new Date()), 30000)
-    const ch = supabase.channel('tv_agenda').on('postgres_changes', { event: '*', schema: 'public', table: 'agenda_visao' }, () => carregar()).subscribe()
-    return () => { clearInterval(iv1); clearInterval(iv2); ch.unsubscribe() }
-  }, [carregar, carregarGPS])
+    return () => { clearInterval(iv1); clearInterval(iv2) }
+  }, [carregar, carregarGPS, codigo])
 
   const tecAtivos = useMemo(() => tecnicos.filter(t => t.mecanico_role === 'tecnico'), [tecnicos])
 
@@ -347,6 +359,22 @@ export default function TVPainel() {
   }, [cardData])
 
   const metade = Math.ceil(cardData.length / 2)
+
+  if (semAcesso) {
+    // estilo-ok: a TV é sempre escura (mesmas cores do resto do painel), fora da moldura do portal
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0f172a', color: '#e2e8f0', fontFamily: 'system-ui, sans-serif', padding: 24, textAlign: 'center' }}>{/* estilo-ok: TV sempre escura */}
+        <div style={{ maxWidth: 520 }}>
+          <AlertTriangle size={40} style={{ color: '#f59e0b', marginBottom: 12 }} />{/* estilo-ok: TV sempre escura */}
+          <h1 style={{ fontSize: '1.5rem', margin: '0 0 8px' }}>Link da TV inválido</h1>
+          <p style={{ fontSize: '1rem', lineHeight: 1.5, margin: 0 }}>
+            Esta tela precisa do link da TV da oficina. Um administrador consegue o link certo abrindo
+            esta página com o login do portal.
+          </p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div style={{ minHeight: '100vh', background: '#F4F3EF', color: '#111', padding: '36px 40px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>

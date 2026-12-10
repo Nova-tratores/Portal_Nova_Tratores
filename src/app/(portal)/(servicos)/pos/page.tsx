@@ -12,6 +12,7 @@ import { registrarRecenteOS } from "@/components/pos/BuscaPOS";
 import dynamic from "next/dynamic";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import LoadingIndicator from "@/components/pos/LoadingIndicator";
+import AvisoTreinamento from "@/components/treinamento/AvisoTreinamento";
 import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
 import { authHeaders, fetchAuth } from "@/lib/auth/client";
 import { supabase } from "@/lib/supabase";
@@ -467,6 +468,8 @@ function PosPageInner() {
   return (
     <div className="pos-container" style={{ height: "calc(100vh - 64px)", overflow: "auto" }}>
       <LoadingIndicator visible={loading || (fechadas === "carregando" && viewMode !== "cards")} />
+      {/* treinamento pendente do POS: quem usa a tela no dia a dia não abria /treinamento */}
+      <AvisoTreinamento modulos={["pos"]} />
       {isMobile ? (
         // ===== CELULAR: tela própria (o desktop abaixo não é usado no mobile) =====
         <PosMobile

@@ -34,6 +34,7 @@ import PecasFabricaPainel from './PecasFabrica';
 import PagoPelaFabrica from './PagoPelaFabrica';
 import { CancelarPorMotivo, AvisoCancelada } from './CancelarGarantia';
 import { EditorPecasGarantia } from './PecasSoPecas';
+import BoletinsDaMaquina from '@/components/boletins/BoletinsDaMaquina';
 
 interface Props {
   garantiaId: string;
@@ -881,6 +882,9 @@ export default function GarantiaDrawer({ garantiaId, userName, userId, onClose, 
                     21/10/2026: a OS vai ao Omie como está na tela do POS e o
                     portal não reescreve mais o lançamento por fora. */}
               </Secao>
+
+              {/* Boletins da fábrica que valem para o modelo/chassi da máquina (some quando não há) */}
+              <BoletinsDaMaquina modelo={g.modelo} chassi={g.chassis} marca={g.montadora?.nome} />
 
               {/* Conversa com a fábrica (e-mails da garantia — enviados + respostas) */}
               {g.status !== 'aberta' && (

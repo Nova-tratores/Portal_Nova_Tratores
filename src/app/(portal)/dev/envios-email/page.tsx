@@ -118,7 +118,10 @@ function EnviosEmailInner() {
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}><MailCheck size={22} style={{ color: '#dc2626' }} /> Envios de e-mail <span style={{ fontSize: 11, fontWeight: 800, background: '#111111', color: '#fefefe', padding: '2px 8px', borderRadius: 999 }}>DEV</span></h1>
           <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--portal-text-secondary, #64748b)' }}>Relatórios que o portal manda por e-mail. A configuração fica no banco (não no Railway): ligado/desligado, destinatários e parâmetros. O horário de cada um é o cron do GitHub Actions.</p>
         </div>
-        <button type="button" onClick={carregar} style={btn('var(--portal-text, #1e293b)', 'var(--portal-bg-card, #fff)', 'var(--portal-border, #e5e7eb)')}><RefreshCw size={14} /> Atualizar</button>
+        <div style={{ display: 'flex', gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
+          <a href="/dev/migrations" style={{ ...btn('var(--c-text)', 'var(--c-surface)', 'var(--c-border)'), textDecoration: 'none', minHeight: 40 }}>Migrations do banco</a>
+          <button type="button" onClick={carregar} style={btn('var(--portal-text, #1e293b)', 'var(--portal-bg-card, #fff)', 'var(--portal-border, #e5e7eb)')}><RefreshCw size={14} /> Atualizar</button>
+        </div>
       </div>
 
       {erro && <div style={{ ...card, borderColor: '#fecaca', background: '#fef2f2', color: '#b91c1c', marginBottom: 14 }}>{erro}</div>}

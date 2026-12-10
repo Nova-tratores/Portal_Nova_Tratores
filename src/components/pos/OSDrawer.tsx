@@ -39,6 +39,7 @@ import EnviarOmieModal, { type FaseEnvioOmie } from "./EnviarOmieModal";
 import AnexosModal from "@/components/ppv/AnexosModal";
 import TarefasModal from "@/components/ppv/TarefasModal";
 import ChequeRevisaoBloco from "./ChequeRevisaoBloco";
+import BoletinsDaMaquina from "@/components/boletins/BoletinsDaMaquina";
 import AssinaturaClienteBloco from "./AssinaturaClienteBloco";
 import ExecucaoAssinaturaLista from "./ExecucaoAssinaturaLista";
 import ChecklistsOSBloco from "./ChecklistsOSBloco";
@@ -1850,6 +1851,12 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                      </div>
                      </div>{/* fim flex do cabeçalho */}
                     </div>
+                  )}
+
+                  {/* Boletins da fábrica que valem para o modelo/chassi desta máquina: fica à vista,
+                      acima das abas (dentro de "Execução e assinatura" ficava fechado). Some quando não há. */}
+                  {mode === "edit" && (
+                    <BoletinsDaMaquina texto={projeto + "\n" + servSolicitado} chassi={dadosTecnico?.chassis} />
                   )}
 
                   {/* ── Abas (edit): Ordem de Serviço / Peças (PPV) ── */}
