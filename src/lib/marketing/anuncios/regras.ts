@@ -99,6 +99,8 @@ export interface Maquina {
   ficha: { completa: boolean; fotos: number } | null;
   /** posts do Marketing (Instagram/Facebook) nos últimos 30 dias */
   postsMarketing: number;
+  /** saiu do estoque, mas há compra para o estoque a caminho na SC (ex.: "SC #36"): não conta como vendida */
+  aCaminho?: string | null;
 }
 
 export interface Anuncio {
@@ -118,6 +120,8 @@ export interface Anuncio {
   observacao?: string;
   /** pago: valor e período */
   custo?: number | null;
+  /** última conferência do link pelo robô (OLX e Mercado Livre) */
+  conferencia?: { situacao: SituacaoLink; em: string; detalhe: string | null } | null;
 }
 
 /** Roteiro fixo das fotos do usado (falta foto = não anuncia). */
@@ -287,12 +291,14 @@ export function alertasDaMaquina(m: Maquina, ctx: Contexto): AlertaMaquina[] {
   const dela = ctx.anuncios.filter((a) => a.maquinaId === m.id);
   if (dela.some((a) => statusEfetivo(a, m) === 'pendente_remocao')) out.push('pendente_remocao');
   if (m.status === 'vendida') return out;
-  if (ativosDaMaquina(m, ctx) === 0 && m.dias >= lim(ctx).diasSemDivulgacao) out.push('sem_divulgacao');
+  // sem unidade no estoque esperando a compra (SC): não cobra anunciar nem a meta
+  const esperando = m.qtd === 0 && !!m.aCaminho;
+  if (!esperando && ativosDaMaquina(m, ctx) === 0 && m.dias >= lim(ctx).diasSemDivulgacao) out.push('sem_divulgacao');
   if (m.preco == null) out.push('falta_preco');
   if (m.tipo === 'usado' && !m.ficha?.completa) out.push('falta_ficha');
   if (m.status === 'reservada' && (m.reservadaDias ?? 0) > lim(ctx).diasReservaLonga) out.push('reservada_longa');
   const c = cobertura(m, ctx);
-  if (c.faltam.length && ativosDaMaquina(m, ctx) > 0) out.push('abaixo_meta');
+  if (!esperando && c.faltam.length && ativosDaMaquina(m, ctx) > 0) out.push('abaixo_meta');
   return out;
 }
 
@@ -463,4 +469,126 @@ export function linkWhatsApp(codigo: string, numeroLoja = '551433516049'): strin
 
 export function moeda(v: number | null | undefined): string {
   return v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+}
+
+
+// =============================================================================
+// Fase 2 (11/12/2026): robôs — conferência dos links, compra a caminho na SC e resumo da manhã.
+// =============================================================================
+
+// ------------------------------------------------------------------ conferência do link
+
+export type SituacaoLink = 'no_ar' | 'fora' | 'incerto';
+export const ROTULO_SITUACAO_LINK: Record<SituacaoLink, string> = { no_ar: 'Link no ar', fora: 'Link fora do ar', incerto: 'Robô não conseguiu conferir' };
+
+/** Frases que OLX e Mercado Livre mostram quando o anúncio acabou (a página às vezes responde 200). */
+const FORA_DO_AR = [
+  /an[uú]ncio\s+(n[aã]o\s+est[aá]\s+mais\s+dispon[ií]vel|foi\s+(removido|exclu[ií]do|desativado)|expirou|inativo)/i,
+  /este\s+an[uú]ncio\s+(j[aá]\s+)?(foi\s+vendido|n[aã]o\s+existe)/i,
+  /publica[cç][aã]o\s+(finalizada|pausada|encerrada|inativa)/i,
+  /an[uú]ncio\s+pausado/i,
+  /item\s+(n[aã]o\s+(est[aá]\s+)?dispon[ií]vel|finalizado)/i,
+  /p[aá]gina\s+n[aã]o\s+encontrada/i,
+];
+
+export interface RespostaLink { status: number; urlFinal: string; html: string }
+
+/**
+ * Lê a resposta do link e diz se o anúncio está no ar. Conservador: na dúvida (bloqueio, erro do servidor,
+ * página sem o anúncio mas sem a frase de "acabou") devolve 'incerto' e o robô não mexe em nada.
+ */
+export function situacaoDoLink(canalId: string, linkOriginal: string, r: RespostaLink | null): { situacao: SituacaoLink; motivo: string } {
+  if (!r) return { situacao: 'incerto', motivo: 'sem resposta (tempo esgotado ou rede)' };
+  if (r.status === 404 || r.status === 410) return { situacao: 'fora', motivo: `a página respondeu ${r.status} (não existe)` };
+  if (r.status === 401 || r.status === 403 || r.status === 429) return { situacao: 'incerto', motivo: `o site bloqueou o robô (${r.status})` };
+  if (r.status >= 500) return { situacao: 'incerto', motivo: `o site estava fora (${r.status})` };
+  if (r.status < 200 || r.status >= 400) return { situacao: 'incerto', motivo: `resposta ${r.status}` };
+  const html = r.html.slice(0, 400_000);
+  if (/captcha|cf-challenge|access denied|robot check/i.test(html) && !/og:title/i.test(html)) return { situacao: 'incerto', motivo: 'o site pediu verificação (captcha)' };
+  const frase = FORA_DO_AR.find((rx) => rx.test(html));
+  if (frase) return { situacao: 'fora', motivo: `a página diz "${(html.match(frase)?.[0] || '').slice(0, 60)}"` };
+  // anúncio da OLX/ML que acabou costuma redirecionar para a busca/lista: o endereço final perde o id do anúncio
+  const id = idDoAnuncio(canalId, linkOriginal);
+  if (id && !r.urlFinal.includes(id) && idDoAnuncio(canalId, r.urlFinal) == null) return { situacao: 'fora', motivo: 'o link voltou para a lista de anúncios (o anúncio sumiu)' };
+  return { situacao: 'no_ar', motivo: 'a página do anúncio abriu' };
+}
+
+/** Número do anúncio no endereço (OLX: "-1234567890"; ML: "MLB-1234567890" ou "MLB1234567890"). */
+export function idDoAnuncio(canalId: string, url: string): string | null {
+  const u = String(url || '');
+  if (canalId === 'mercadolivre') return u.match(/MLB-?(\d{6,})/i)?.[1] || null;
+  if (canalId === 'olx') return u.match(/-(\d{8,})(?:[/?#]|$)/)?.[1] || null;
+  return null;
+}
+
+/**
+ * O que fazer com o resultado: 'fora' só age depois de 2 conferências seguidas (ou na hora quando a página
+ * não existe: 404/410), para um tropeço do site não derrubar um anúncio que está no ar.
+ */
+export function decidirLink(situacao: SituacaoLink, motivo: string, foraVezesAntes: number): { foraVezes: number; agir: boolean } {
+  if (situacao === 'no_ar') return { foraVezes: 0, agir: false };
+  if (situacao === 'incerto') return { foraVezes: foraVezesAntes, agir: false };
+  const foraVezes = foraVezesAntes + 1;
+  return { foraVezes, agir: foraVezes >= 2 || /respondeu 4(04|10)/.test(motivo) };
+}
+
+// ------------------------------------------------------------------ compra a caminho (SC para o estoque)
+
+export interface ScEmAndamento { numero: number; produto: string; modelo?: string | null; marca?: string | null }
+
+/**
+ * O modelo saiu do estoque, mas há SC "Compra para estoque" desse modelo em andamento (ou com PC emitido há
+ * pouco): outra unidade vem aí, então os anúncios do modelo continuam. Só vale para MODELO (usado é único).
+ */
+export function compraACaminho(maquinaNome: string, scs: ScEmAndamento[]): ScEmAndamento | null {
+  const alvo = palavras(maquinaNome);
+  if (!alvo.length) return null;
+  const peso = (w: string) => (/\d/.test(w) ? 3 : 1);
+  const total = alvo.reduce((s, w) => s + peso(w), 0);
+  let melhor: { sc: ScEmAndamento; nota: number } | null = null;
+  for (const sc of scs) {
+    const t = new Set(palavras(`${sc.produto} ${sc.marca || ''} ${sc.modelo || ''}`));
+    const nota = alvo.filter((w) => t.has(w)).reduce((s, w) => s + peso(w), 0) / total;
+    // o número do modelo (6075, 150…) tem de bater: "Roçadeira 150" não é "Roçadeira 180"
+    const numeros = alvo.filter((w) => /\d/.test(w));
+    if (numeros.length && !numeros.every((w) => t.has(w))) continue;
+    if (nota >= 0.6 && (!melhor || nota > melhor.nota)) melhor = { sc, nota };
+  }
+  return melhor?.sc || null;
+}
+
+// ------------------------------------------------------------------ resumo da manhã
+
+export interface PessoasResumo {
+  /** tarefas gerais (anunciar, definir preço, completar a meta, conta de quem saiu) */
+  resumoPara: string[];
+  /** ficha e fotos do usado */
+  responsavelUsado: string | null;
+}
+
+/** Tarefas do dia → por pessoa (id do usuário). Tarefa do dono vai para ele; as gerais para as pessoas do resumo. */
+export function tarefasPorPessoa(tarefas: Tarefa[], pessoas: PessoasResumo): Map<string, Tarefa[]> {
+  const out = new Map<string, Tarefa[]>();
+  const add = (id: string | null | undefined, t: Tarefa) => { if (id) out.set(id, [...(out.get(id) || []), t]); };
+  for (const t of tarefas) {
+    if (t.donoId) { add(t.donoId, t); continue; }
+    if (t.tipo === 'completar_ficha' && pessoas.responsavelUsado) { add(pessoas.responsavelUsado, t); continue; }
+    for (const id of pessoas.resumoPara) add(id, t);
+  }
+  return out;
+}
+
+const ORDEM_RESUMO: TipoTarefa[] = ['remover', 'pausar', 'anunciar', 'renovar', 'completar_ficha', 'definir_preco', 'trocar_conta', 'corrigir_preco', 'completar_meta'];
+const FRASE_RESUMO: Record<TipoTarefa, [string, string]> = {
+  remover: ['para tirar do ar', 'para tirar do ar'], pausar: ['para pausar', 'para pausar'], anunciar: ['máquina sem anúncio', 'máquinas sem anúncio'],
+  renovar: ['para renovar', 'para renovar'], completar_ficha: ['usado sem ficha/fotos', 'usados sem ficha/fotos'], definir_preco: ['sem preço', 'sem preço'],
+  trocar_conta: ['em conta de quem saiu', 'em conta de quem saiu'], corrigir_preco: ['com preço diferente', 'com preço diferente'],
+  completar_meta: ['abaixo da meta', 'abaixo da meta'],
+};
+
+/** "2 para tirar do ar · 3 para renovar" (na ordem de urgência). Vazio = nada a fazer. */
+export function textoResumo(tarefas: Tarefa[]): string {
+  const n = new Map<TipoTarefa, number>();
+  for (const t of tarefas) n.set(t.tipo, (n.get(t.tipo) || 0) + 1);
+  return ORDEM_RESUMO.filter((t) => n.get(t)).map((t) => { const q = n.get(t)!; return `${q} ${FRASE_RESUMO[t][q === 1 ? 0 : 1]}`; }).join(' · ');
 }

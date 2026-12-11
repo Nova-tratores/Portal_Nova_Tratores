@@ -5,11 +5,13 @@
 import { supabaseAdmin as sb } from '@/lib/server/supabase-admin';
 import type { Autenticado } from '@/lib/auth/server';
 import { logMarketing, nomeDoUsuario } from '@/lib/marketing/server';
+import { migrationFaltou } from '@/lib/marketing/erros';
 import {
-  CAMPOS_FICHA, ROTEIRO_FOTOS_USADO, canalDoLink, vendidaPelaSaida,
-  type Canal, type Ficha, type Maquina, type TipoMaquina,
+  CAMPOS_FICHA, ROTEIRO_FOTOS_USADO, canalDoLink, decidirLink, situacaoDoLink, tarefasDoDia, tarefasPorPessoa, textoResumo,
+  vendidaPelaSaida,
+  type Canal, type Ficha, type Maquina, type RespostaLink, type TipoMaquina,
 } from './regras';
-import { BUCKET_FOTOS, lerConfig, lerEstoque, retratoDe, type Poderes } from './server';
+import { BUCKET_FOTOS, aCaminhoDe, hojeSP, lerComprasACaminho, lerConfig, lerDados, lerEstoque, retratoDe, type Poderes } from './server';
 
 export class ErroAnuncio extends Error {
   constructor(msg: string, public status = 400) { super(msg); }
@@ -235,7 +237,7 @@ export async function salvarCanais(auth: Autenticado, poderes: Poderes, canais: 
 
 export async function salvarConfig(auth: Autenticado, poderes: Poderes, c: {
   meta?: Record<TipoMaquina, string[]>; diasSemDivulgacao?: number; diasReservaLonga?: number; diasEscalarRemocao?: number;
-  avisarRemocao?: string[]; responsavelUsadoId?: string | null;
+  avisarRemocao?: string[]; responsavelUsadoId?: string | null; resumoPara?: string[];
 }): Promise<void> {
   if (!poderes.config) throw new ErroAnuncio('Sem permissão para configurar os anúncios.', 403);
   const mudar: Record<string, unknown> = { atualizado_por: await nomeDoUsuario(auth), atualizado_em: new Date().toISOString() };
@@ -251,6 +253,10 @@ export async function salvarConfig(auth: Autenticado, poderes: Poderes, c: {
   if (c.avisarRemocao) {
     if (c.avisarRemocao.length > 2) throw new ErroAnuncio('Escolha até 2 pessoas para o aviso de remoção.');
     mudar.avisar_remocao = c.avisarRemocao.filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+  }
+  if (c.resumoPara) {
+    if (c.resumoPara.length > 3) throw new ErroAnuncio('Escolha até 3 pessoas para o resumo da manhã.');
+    mudar.resumo_para = c.resumoPara.filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   }
   if (c.responsavelUsadoId !== undefined) mudar.responsavel_usado_id = c.responsavelUsadoId && /^[0-9a-f-]{36}$/i.test(c.responsavelUsadoId) ? c.responsavelUsadoId : null;
   const { error } = await sb.from('mkt_anuncio_config').upsert({ id: 1, ...mudar }, { onConflict: 'id' });
@@ -298,6 +304,7 @@ export async function roboVendidas(): Promise<string> {
   const { estoque, faturadas } = await lerEstoque();
   const noEstoque = new Map(estoque.map((m) => [m.id, m]));
   const config = await lerConfig();
+  const scs = await lerComprasACaminho();
 
   // 1) retrato das máquinas do estoque (visto agora; voltou = limpa a saída)
   const { data: ret, error } = await sb.from('mkt_anuncio_maquinas').select('id, nome, tipo, saiu_em, visto_em');
@@ -318,6 +325,8 @@ export async function roboVendidas(): Promise<string> {
   for (const r of retratos) {
     const saiu = noEstoque.has(r.id) ? null : (r.saiu_em || r.visto_em);
     const unidade: Maquina['unidade'] = r.tipo === 'usado' ? 'unidade' : 'modelo';
+    // modelo com compra para o estoque a caminho (SC): outra unidade vem aí, não pede remoção
+    if (!noEstoque.has(r.id) && aCaminhoDe(r, scs)) continue;
     const fat = faturadas.get(r.id);
     const usadoFaturado = fat && unidade === 'unidade';
     if (vendidaPelaSaida(unidade, saiu, agora) || usadoFaturado || (fat && !noEstoque.has(r.id))) vendidas.set(r.id, { nome: r.nome, pedido: fat?.pedido || null });
@@ -352,5 +361,129 @@ export async function roboVendidas(): Promise<string> {
     await sb.from('mkt_anuncios').update({ avisado_remocao_em: null, escalado_em: null }).eq('maquina_id', r.id).in('status', ['ativo', 'pausado']);
   }
 
-  return `${estoque.length} no estoque · ${sairam.length} saíram · ${voltaram.length} voltaram · ${vendidas.size} vendidas · ${avisados} donos avisados · ${escalados} escalados · ${reanunciar} avisos de reanunciar`;
+  // 5) usado no estoque: avisa uma vez o responsável pela ficha e pelas fotos (Fase 2)
+  const usadosAvisados = await avisarUsadosNovos(estoque, config.responsavel_usado_id);
+
+  return `${estoque.length} no estoque · ${sairam.length} saíram · ${voltaram.length} voltaram · ${vendidas.size} vendidas · ${avisados} donos avisados · ${escalados} escalados · ${reanunciar} avisos de reanunciar${usadosAvisados ? ` · ${usadosAvisados} usado(s) novo(s) avisado(s)` : ''}`;
+}
+
+// ------------------------------------------------------------------ Fase 2: "já avisei"
+
+/** Marca a chave como avisada. true = é a primeira vez (pode avisar); false = já tinha; null = falta o SQL da Fase 2. */
+async function primeiraVez(chave: string): Promise<boolean | null> {
+  const { data, error } = await sb.from('mkt_anuncio_avisos').upsert({ chave }, { onConflict: 'chave', ignoreDuplicates: true }).select('chave');
+  if (error) { if (migrationFaltou(error)) return null; throw error; }
+  return (data || []).length > 0;
+}
+
+async function avisarUsadosNovos(estoque: Maquina[], responsavel: string | null): Promise<number> {
+  if (!responsavel) return 0;
+  const usados = estoque.filter((m) => m.tipo === 'usado' && m.status !== 'vendida');
+  if (!usados.length) return 0;
+  const { data: comFicha } = await sb.from('mkt_anuncio_maquinas').select('id, ficha').in('id', usados.map((m) => m.id));
+  const temFicha = new Set(((comFicha || []) as { id: string; ficha: Ficha | null }[]).filter((r) => r.ficha && Object.keys(r.ficha).length).map((r) => r.id));
+  let n = 0;
+  for (const m of usados) {
+    if (temFicha.has(m.id)) continue;
+    const pv = await primeiraVez(`usado-novo:${m.id}`);
+    if (pv === null) return n;
+    if (!pv) continue;
+    n += await sino([responsavel], `Usado no estoque: ${m.nome}`, `${m.codigos[0] || ''} · ${m.empresas.join('/')}. Faça a ficha e as ${ROTEIRO_FOTOS_USADO.length} fotos do roteiro para poder anunciar.`, '/marketing/anuncios');
+  }
+  return n;
+}
+
+// ------------------------------------------------------------------ Fase 2: conferência dos links (OLX e Mercado Livre)
+
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
+async function abrirLink(link: string): Promise<RespostaLink | null> {
+  try {
+    const r = await fetch(link, { signal: AbortSignal.timeout(12_000), redirect: 'follow', headers: { 'user-agent': UA, accept: 'text/html', 'accept-language': 'pt-BR,pt;q=0.9' } });
+    const html = r.status >= 200 && r.status < 400 ? (await r.text()).slice(0, 400_000) : '';
+    return { status: r.status, urlFinal: r.url || link, html };
+  } catch { return null; }
+}
+
+const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+/**
+ * Tarefa 'marketing-anuncios-links' (diária): abre o link de cada anúncio vivo da OLX e do Mercado Livre.
+ * Fora do ar 2 dias seguidos (ou 404/410 na hora): máquina vendida → Removido (confirma a remoção pendente);
+ * senão → Expirado e o dono recebe "renove e cole o link novo". Bloqueio/captcha = 'incerto' (não mexe).
+ */
+export async function roboLinks(opcoes: { limite?: number } = {}): Promise<string> {
+  const limite = Math.min(400, Math.max(1, opcoes.limite ?? 200));
+  const { data: canais, error: eC } = await sb.from('mkt_anuncio_canais').select('id, nome').eq('confere_link', true);
+  if (eC) throw eC;
+  const nomeCanal = new Map((canais || []).map((c) => [c.id as string, c.nome as string]));
+  if (!nomeCanal.size) return 'nenhum canal com conferência de link';
+  const ontem = new Date(Date.now() - 20 * 36e5).toISOString();
+  const { data, error } = await sb.from('mkt_anuncios')
+    .select('id, codigo, maquina_id, canal_id, link, dono_id, status, avisado_remocao_em, link_fora_vezes')
+    .in('canal_id', [...nomeCanal.keys()]).in('status', ['ativo', 'pausado']).not('link', 'is', null)
+    .or(`link_conferido_em.is.null,link_conferido_em.lt.${ontem}`)
+    .order('link_conferido_em', { ascending: true, nullsFirst: true }).limit(limite);
+  if (error) { if (migrationFaltou(error) || (error as { code?: string }).code === '42703') return 'pulado: falta aplicar sql/marketing-anuncios-robos.sql'; throw error; }
+  const lista = (data || []) as { id: string; codigo: string; maquina_id: string; canal_id: string; link: string; dono_id: string | null; status: string; avisado_remocao_em: string | null; link_fora_vezes: number }[];
+  const { data: nomes } = await sb.from('mkt_anuncio_maquinas').select('id, nome').in('id', [...new Set(lista.map((a) => a.maquina_id))]);
+  const nomeMaquina = new Map((nomes || []).map((m) => [m.id as string, m.nome as string]));
+
+  const conta = { no_ar: 0, fora: 0, incerto: 0, expirados: 0, removidos: 0 };
+  for (const a of lista) {
+    const resp = await abrirLink(a.link);
+    const { situacao, motivo } = situacaoDoLink(a.canal_id, a.link, resp);
+    const { foraVezes, agir } = decidirLink(situacao, motivo, a.link_fora_vezes || 0);
+    conta[situacao]++;
+    const agora = new Date().toISOString();
+    const mudar: Record<string, unknown> = { link_conferido_em: agora, link_situacao: situacao, link_detalhe: motivo.slice(0, 300), link_fora_vezes: foraVezes };
+    const onde = nomeCanal.get(a.canal_id) || a.canal_id;
+    const nome = nomeMaquina.get(a.maquina_id) || 'Máquina';
+    if (agir) {
+      if (a.avisado_remocao_em) {
+        Object.assign(mudar, { status: 'removido', removido_em: agora, removido_por: 'Robô (link fora do ar)' });
+        conta.removidos++;
+        await evento(a.id, a.maquina_id, 'remover', `${a.codigo}: remoção confirmada pelo robô (${motivo})`, 'Robô dos links');
+      } else {
+        Object.assign(mudar, { status: 'expirado' });
+        conta.expirados++;
+        await evento(a.id, a.maquina_id, 'expirado', `${a.codigo}: o link saiu do ar (${motivo})`, 'Robô dos links');
+        await sino([a.dono_id || ''], `Anúncio fora do ar: ${nome}`, `${a.codigo} em ${onde}: ${motivo}. Anuncie de novo e cole o link novo (ou marque como removido).`, '/anuncios');
+      }
+    }
+    const { error: eU } = await sb.from('mkt_anuncios').update(mudar).eq('id', a.id);
+    if (eU) console.warn('[anuncios] link:', eU.message);
+    await espera(1500);
+  }
+  return `${lista.length} links conferidos · ${conta.no_ar} no ar · ${conta.fora} fora · ${conta.incerto} sem conseguir abrir · ${conta.expirados} expirados · ${conta.removidos} remoções confirmadas`;
+}
+
+// ------------------------------------------------------------------ Fase 2: resumo da manhã
+
+/**
+ * Tarefa 'marketing-anuncios-resumo' (diária, 07:15): um sino por pessoa com as tarefas de hoje
+ * ("2 para tirar do ar · 3 para renovar"). Uma vez por pessoa por dia. Quem saiu da empresa não recebe.
+ */
+export async function roboResumo(): Promise<string> {
+  const dados = await lerDados();
+  if (dados.migracaoFaltando) return 'pulado: falta aplicar sql/marketing-anuncios.sql';
+  const ctx = { maquinas: dados.maquinas, anuncios: dados.anuncios, canais: dados.canais, meta: dados.meta, hoje: dados.hoje, limites: dados.limites };
+  const tarefas = tarefasDoDia(ctx);
+  const resumoPara = dados.config.resumo_para.length ? dados.config.resumo_para : dados.config.avisar_remocao;
+  const porPessoa = tarefasPorPessoa(tarefas, { resumoPara, responsavelUsado: dados.config.responsavel_usado_id });
+  const ativo = new Map(dados.usuarios.map((u) => [u.id, u.ativo]));
+  const geral = new Set(resumoPara);
+  const dia = hojeSP();
+  let enviados = 0, jaTinha = 0;
+  for (const [id, lista] of porPessoa) {
+    if (ativo.get(id) === false || !lista.length) continue;
+    const pv = await primeiraVez(`resumo:${dia}:${id}`);
+    if (pv === null) return 'pulado: falta aplicar sql/marketing-anuncios-robos.sql';
+    if (!pv) { jaTinha++; continue; }
+    const texto = textoResumo(lista);
+    const link = geral.has(id) || id === dados.config.responsavel_usado_id ? '/marketing/anuncios' : '/anuncios';
+    enviados += await sino([id], `Anúncios de hoje: ${lista.length} tarefa${lista.length === 1 ? '' : 's'}`, texto, link);
+  }
+  const semDono = tarefas.filter((t) => !t.donoId).length;
+  return `${tarefas.length} tarefas · ${enviados} resumos enviados${jaTinha ? ` · ${jaTinha} já enviados hoje` : ''}${semDono && !resumoPara.length ? ' · ⚠️ ninguém configurado para as tarefas gerais' : ''}`;
 }

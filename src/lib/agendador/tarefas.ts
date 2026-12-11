@@ -547,6 +547,19 @@ export const TAREFAS: Record<string, Tarefa> = {
     return { resumo: await roboVendidas() };
   },
 
+  // Anúncios das máquinas, Fase 2 (11/12/2026): confere os links da OLX/ML e manda o resumo da manhã.
+  'marketing-anuncios-links': async () => {
+    if (desligada('MKT_ANUNCIOS')) return { pular: 'desligado (MKT_ANUNCIOS=off)' };
+    const { roboLinks } = await import('@/lib/marketing/anuncios/acoes-server');
+    return { resumo: await roboLinks() };
+  },
+
+  'marketing-anuncios-resumo': async () => {
+    if (desligada('MKT_ANUNCIOS')) return { pular: 'desligado (MKT_ANUNCIOS=off)' };
+    const { roboResumo } = await import('@/lib/marketing/anuncios/acoes-server');
+    return { resumo: await roboResumo() };
+  },
+
   'remessas-avisos-prazo': async () => {
     if (desligada('REMESSAS_AVISOS')) return { pular: 'desligado (REMESSAS_AVISOS=off)' };
     const { avisarPrazos } = await import('@/lib/remessas/server');

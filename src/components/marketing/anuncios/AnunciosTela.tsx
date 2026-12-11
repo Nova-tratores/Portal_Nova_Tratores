@@ -18,7 +18,7 @@ import './anuncios.css';
 
 type Opcao = 'cartoes' | 'fila';
 type FiltroKpi = '' | 'anunciadas' | 'sem_divulgacao' | 'pendente_remocao' | 'renovar';
-type ConfigBanco = { meta: Record<TipoMaquina, string[]>; dias_sem_divulgacao: number; dias_reserva_longa: number; dias_escalar_remocao: number; avisar_remocao: string[]; responsavel_usado_id: string | null };
+type ConfigBanco = { meta: Record<TipoMaquina, string[]>; dias_sem_divulgacao: number; dias_reserva_longa: number; dias_escalar_remocao: number; avisar_remocao: string[]; responsavel_usado_id: string | null; resumo_para?: string[] };
 interface Painel {
   hoje: string; atualizado: string | null; avisos: string[]; migracaoFaltando: boolean;
   maquinas: Maquina[]; anuncios: Anuncio[]; canais: Canal[]; canaisConfig: (Canal & { ativo: boolean; ordem: number })[];
@@ -153,6 +153,7 @@ export default function AnunciosTela({ modo = 'marketing' }: { modo?: 'marketing
     canais: p.canaisConfig.length ? p.canaisConfig : p.canais.map((c, i) => ({ ...c, ativo: true, ordem: i * 10 })),
     meta: p.config.meta, diasSemDivulgacao: p.config.dias_sem_divulgacao, diasReservaLonga: p.config.dias_reserva_longa,
     diasEscalarRemocao: p.config.dias_escalar_remocao, avisarRemocao: p.config.avisar_remocao, responsavelUsadoId: p.config.responsavel_usado_id,
+    resumoPara: p.config.resumo_para || [],
   } : null;
   const lim = ctx.limites || LIMITES_PADRAO;
 
@@ -175,7 +176,8 @@ export default function AnunciosTela({ modo = 'marketing' }: { modo?: 'marketing
         <>Cada cartão é uma <b>máquina do estoque</b> (NOVA e CASTRO). Trator ou implemento novo igual vira um cartão só (o anúncio vale para o modelo); <b>usado</b> é um cartão por unidade e só anuncia com ficha e fotos.</>,
         <>Selos de canal: <b>verde</b> no ar, <b>amarelo</b> renovar, <b>vermelho piscando</b> remover (máquina vendida), azul pausado, riscado removido, <b>tracejado</b> = canal da meta sem anúncio.</>,
         <>A barra é a <b>meta de canais</b> do tipo. &quot;Instagram/Facebook (Marketing)&quot; conta sozinho pelos posts do robô.</>,
-        <>Máquina vendida (pedido faturado ou saiu do estoque) põe os anúncios em <b>Pendente de remoção</b> e avisa o dono no sino.</>,
+        <>Máquina vendida (pedido faturado ou saiu do estoque) põe os anúncios em <b>Pendente de remoção</b> e avisa o dono no sino. Se há <b>compra para o estoque a caminho</b> na SC, o modelo continua anunciado.</>,
+        <>Todo dia cedo o robô abre os links da <b>OLX e do Mercado Livre</b>: o que saiu do ar vira Expirado (ou confirma a remoção da vendida). Às 07:15 cada pessoa recebe no sino o <b>resumo</b> do que fazer.</>,
       ] : [
         <>O que fazer hoje, do mais urgente ao menos: remover (vendida) → pausar (reservada há mais de {lim.diasReservaLonga} dias) → anunciar ({lim.diasSemDivulgacao}+ dias sem anúncio) → renovar → ficha do usado → preço → conta de quem saiu → meta.</>,
         <>Cada linha tem o botão da ação. {vendedor ? 'Aqui aparecem as suas tarefas e as máquinas sem anúncio.' : 'Use "Tarefas de" para ver as de cada pessoa.'}</>,
@@ -239,7 +241,7 @@ export default function AnunciosTela({ modo = 'marketing' }: { modo?: 'marketing
         aoSalvar={async (c) => {
           try {
             await api({ acao: 'canais', canais: c.canais.filter((x) => !x.automatico).map((x) => ({ id: x.id, nome: x.nome, tipo: x.tipo, renovarDias: x.renovarDias, ativo: x.ativo, ordem: x.ordem })) });
-            await api({ acao: 'config', config: { meta: c.meta, diasSemDivulgacao: c.diasSemDivulgacao, diasReservaLonga: c.diasReservaLonga, diasEscalarRemocao: c.diasEscalarRemocao, avisarRemocao: c.avisarRemocao, responsavelUsadoId: c.responsavelUsadoId } });
+            await api({ acao: 'config', config: { meta: c.meta, diasSemDivulgacao: c.diasSemDivulgacao, diasReservaLonga: c.diasReservaLonga, diasEscalarRemocao: c.diasEscalarRemocao, avisarRemocao: c.avisarRemocao, responsavelUsadoId: c.responsavelUsadoId, resumoPara: c.resumoPara } });
             avisar('Configuração salva'); await carregar(true); return true;
           } catch (e) { avisar((e as Error).message, true); return false; }
         }} />}

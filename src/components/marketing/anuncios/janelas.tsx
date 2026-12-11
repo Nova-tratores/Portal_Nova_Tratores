@@ -289,6 +289,8 @@ export interface ConfigTela {
   meta: Record<TipoMaquina, string[]>;
   diasSemDivulgacao: number; diasReservaLonga: number; diasEscalarRemocao: number;
   avisarRemocao: string[]; responsavelUsadoId: string | null;
+  /** resumo da manhã: tarefas gerais (anunciar, preço, meta) */
+  resumoPara: string[];
 }
 
 export function JanelaConfig({ inicial, usuarios, aoFechar, aoSalvar, aoNovoCanal }: {
@@ -367,7 +369,15 @@ export function JanelaConfig({ inicial, usuarios, aoFechar, aoSalvar, aoNovoCana
               {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
             </select>
           ))}
-          <label className="anu-campo">Quem faz a ficha e as fotos do usado
+          <span className="anu-sub">Resumo da manhã (07:15): cada dono recebe as tarefas dele. As gerais (anunciar, definir preço, meta) vão para estas pessoas (até 3; vazio = as do aviso de remoção).</span>
+          {[0, 1, 2].map((i) => (
+            <select key={`r${i}`} className="anu-select" value={c.resumoPara[i] || ''} aria-label={`Pessoa ${i + 1} do resumo da manhã`}
+              onChange={(e) => setC((v) => { const l = [...v.resumoPara]; l[i] = e.target.value; return { ...v, resumoPara: l.filter(Boolean) }; })}>
+              <option value="">{i ? '(ninguém)' : 'Escolha…'}</option>
+              {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+            </select>
+          ))}
+          <label className="anu-campo">Quem faz a ficha e as fotos do usado (recebe o aviso quando entra um usado no estoque)
             <select value={c.responsavelUsadoId || ''} onChange={(e) => setC((v) => ({ ...v, responsavelUsadoId: e.target.value || null }))}>
               <option value="">(ninguém)</option>
               {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}

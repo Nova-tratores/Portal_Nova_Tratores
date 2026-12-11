@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, ClipboardList, Copy, ImageOff, Lightbulb, MessageCircle, X } from 'lucide-react';
 import {
-  ROTEIRO_FOTOS_USADO, ROTULO_ALERTA, ROTULO_STATUS, ROTULO_STATUS_MAQUINA, ROTULO_TIPO, alertasDaMaquina, alertasDoAnuncio,
+  ROTEIRO_FOTOS_USADO, ROTULO_ALERTA, ROTULO_SITUACAO_LINK, ROTULO_STATUS, ROTULO_STATUS_MAQUINA, ROTULO_TIPO, alertasDaMaquina, alertasDoAnuncio,
   cobertura, diasSemRenovar, linkWhatsApp, moeda, podeAnunciar, statusEfetivo,
   type AlertaAnuncio, type AlertaMaquina, type Anuncio, type Contexto, type Ficha, type Maquina, type StatusAnuncio,
 } from '@/lib/marketing/anuncios/regras';
@@ -53,6 +53,7 @@ export function SeloAlerta({ a }: { a: AlertaAnuncio | AlertaMaquina }) {
 
 export function SeloMaquina({ m }: { m: Maquina }) {
   if (m.status === 'vendida') return <Selo cor="vermelho">Vendida{m.pedido ? ` · ${m.pedido}` : ''}</Selo>;
+  if (m.qtd === 0 && m.aCaminho) return <Selo cor="azul" titulo="Saiu do estoque, mas há compra para o estoque a caminho: os anúncios continuam">Compra a caminho · {m.aCaminho}</Selo>;
   if (m.status === 'reservada') return <Selo cor="azul">Reservada {m.reservadaDias} d{m.pedido ? ` · ${m.pedido}` : ''}</Selo>;
   return <Selo cor="verde">{ROTULO_STATUS_MAQUINA[m.status]}</Selo>;
 }
@@ -160,7 +161,7 @@ export function JanelaMaquina({ m, ctx, acoes, aoFechar }: { m: Maquina; ctx: Co
         <SeloMaquina m={m} />
         <Selo cor="cinza">{ROTULO_TIPO[m.tipo]}</Selo>
         {m.empresas.map((e) => <Selo key={e} cor="cinza">{e}</Selo>)}
-        <span className="anu-sub">{m.unidade === 'modelo' ? `${m.qtd} un. · anúncio vale para o modelo` : `Unidade ${m.codigos[0]}`} · {m.dias} dias {m.status === 'vendida' ? 'desde a venda' : 'no estoque'}</span>
+        <span className="anu-sub">{m.unidade === 'modelo' ? (m.qtd === 0 && m.aCaminho ? `sem unidade no estoque · ${m.aCaminho} a caminho` : `${m.qtd} un. · anúncio vale para o modelo`) : `Unidade ${m.codigos[0]}`} · {m.dias} dias {m.status === 'vendida' ? 'desde a venda' : 'no estoque'}</span>
       </div>
       {alertas.length > 0 && <div className="anu-alertas">{alertas.map((a) => <SeloAlerta key={a} a={a} />)}</div>}
 
@@ -215,6 +216,11 @@ export function JanelaMaquina({ m, ctx, acoes, aoFechar }: { m: Maquina; ctx: Co
             </div>
             <span className="anu-sub">{a.dono}{a.donoAtivo ? '' : ' (saiu da empresa)'} · {a.conta} · publicado {a.publicadoEm.split('-').reverse().join('/')} · {diasSemRenovar(a, ctx.hoje)} dias sem subir (prazo {canal?.renovarDias} d) · {moeda(a.preco)}{a.custo ? ` · pago ${moeda(a.custo)}` : ''}</span>
             {a.observacao && <span className="anu-sub">Obs.: {a.observacao}</span>}
+            {a.conferencia && (
+              <span className={`anu-sub anu-conf ${a.conferencia.situacao}`} title={a.conferencia.detalhe || undefined}>
+                {ROTULO_SITUACAO_LINK[a.conferencia.situacao]} · conferido pelo robô em {dataBR(a.conferencia.em)}{a.conferencia.situacao !== 'no_ar' && a.conferencia.detalhe ? ` (${a.conferencia.detalhe})` : ''}
+              </span>
+            )}
             <AcoesAnuncio a={a} m={m} acoes={acoes} />
           </div>
         );

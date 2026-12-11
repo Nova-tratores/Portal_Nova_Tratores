@@ -12,9 +12,10 @@ import { termoFoto } from '@/lib/empresa/maquinas';
 import type { Autenticado } from '@/lib/auth/server';
 import { migrationFaltou } from '@/lib/marketing/erros';
 import {
-  CANAIS_PADRAO, LIMITES_PADRAO, META_PADRAO, ROTEIRO_FOTOS_USADO, agruparMaquinas, chaveModelo, classificarTipo, diasEntre, faltasDaFicha,
-  nomeBonito, vendidaPelaSaida,
-  type Anuncio, type Canal, type Ficha, type ItemEstoque, type Limites, type Maquina, type Reserva, type StatusAnuncio, type TipoMaquina,
+  CANAIS_PADRAO, LIMITES_PADRAO, META_PADRAO, ROTEIRO_FOTOS_USADO, agruparMaquinas, chaveModelo, classificarTipo, compraACaminho, diasEntre,
+  faltasDaFicha, nomeBonito, vendidaPelaSaida,
+  type Anuncio, type Canal, type Ficha, type ItemEstoque, type Limites, type Maquina, type Reserva, type ScEmAndamento, type SituacaoLink,
+  type StatusAnuncio, type TipoMaquina,
 } from './regras';
 
 export const BUCKET_FOTOS = 'anuncios-fotos';
@@ -61,17 +62,20 @@ export type Retrato = {
 type LinhaAnuncio = {
   id: string; codigo: string; maquina_id: string; canal_id: string; link: string | null; conta: string; dono_id: string | null; dono_nome: string | null;
   publicado_em: string; renovado_em: string | null; preco: number | null; custo: number | null; status: StatusAnuncio; observacao: string | null;
+  link_conferido_em?: string | null; link_situacao?: SituacaoLink | null; link_detalhe?: string | null;
 };
 type LinhaCanal = { id: string; nome: string; tipo: Canal['tipo']; renovar_dias: number; confere_link: boolean; automatico: boolean; ativo: boolean; ordem: number };
 export type Config = {
   meta: Record<TipoMaquina, string[]>; dias_sem_divulgacao: number; dias_reserva_longa: number; dias_escalar_remocao: number;
   avisar_remocao: string[]; responsavel_usado_id: string | null;
+  /** Fase 2: quem recebe no resumo da manhã as tarefas gerais (anunciar, preço, meta). Vazio = as pessoas da remoção. */
+  resumo_para: string[];
 };
 export type Usuario = { id: string; nome: string; ativo: boolean };
 
 export const CONFIG_PADRAO: Config = {
   meta: META_PADRAO, dias_sem_divulgacao: LIMITES_PADRAO.diasSemDivulgacao, dias_reserva_longa: LIMITES_PADRAO.diasReservaLonga,
-  dias_escalar_remocao: 1, avisar_remocao: [], responsavel_usado_id: null,
+  dias_escalar_remocao: 1, avisar_remocao: [], responsavel_usado_id: null, resumo_para: [],
 };
 
 // ------------------------------------------------------------------ estoque
@@ -126,6 +130,28 @@ export async function lerEstoque(): Promise<{ estoque: Maquina[]; faturadas: Map
   return { estoque: agruparMaquinas(itens, reservas, hoje), faturadas, atualizado: (painel?.calculado_em as string) || null, avisos };
 }
 
+// ------------------------------------------------------------------ compra a caminho (SC para o estoque)
+
+const DIAS_PC_A_CAMINHO = 75;
+
+/** SCs "Compra para estoque" em andamento ou com PC emitido nos últimos 75 dias (a máquina ainda pode estar vindo). */
+export async function lerComprasACaminho(avisos?: string[]): Promise<ScEmAndamento[]> {
+  const desde = new Date(Date.now() - DIAS_PC_A_CAMINHO * 864e5).toISOString();
+  const { data, error } = await sb.from('tickets').select('numero, sc_etapa, payload, fechado_em')
+    .eq('tipo', 'compras').in('sc_etapa', ['diretoria', 'financeiro', 'comprador', 'concluida']).limit(500);
+  if (error) { avisos?.push(`Solicitações de compra não lidas (${error.message}): "compra a caminho" não aparece.`); return []; }
+  return ((data || []) as { numero: number; sc_etapa: string; payload: Record<string, unknown> | null; fechado_em: string | null }[])
+    .filter((t) => t.payload?.destino === 'estoque' && (t.sc_etapa !== 'concluida' || !t.fechado_em || t.fechado_em >= desde))
+    .map((t) => ({ numero: t.numero, produto: String(t.payload?.produto || ''), modelo: (t.payload?.modelo as string) || null, marca: (t.payload?.marca as string) || null }));
+}
+
+/** Modelo (não usado) que saiu do estoque com compra a caminho: rótulo "SC #36"; senão null. */
+export function aCaminhoDe(r: { nome: string; tipo: TipoMaquina }, scs: ScEmAndamento[]): string | null {
+  if (r.tipo === 'usado') return null;
+  const sc = compraACaminho(r.nome, scs);
+  return sc ? `SC #${sc.numero}` : null;
+}
+
 // ------------------------------------------------------------------ leitura do painel
 
 export interface Painel {
@@ -157,6 +183,7 @@ export async function lerConfig(): Promise<Config> {
     dias_escalar_remocao: Number(data.dias_escalar_remocao) || 1,
     avisar_remocao: (data.avisar_remocao as string[]) || [],
     responsavel_usado_id: (data.responsavel_usado_id as string) || null,
+    resumo_para: (data.resumo_para as string[] | undefined) || [],
   };
 }
 
@@ -167,7 +194,29 @@ export const retratoDe = (m: Maquina) => ({
   id: m.id, nome: m.nome.slice(0, 200), tipo: m.tipo, descricao: m.descricao.slice(0, 400), empresas: m.empresas, codigos: m.codigos.slice(0, 50), foto: m.foto,
 });
 
+const COLUNAS_ANUNCIO = 'id, codigo, maquina_id, canal_id, link, conta, dono_id, dono_nome, publicado_em, renovado_em, preco, custo, status, observacao';
+const COLUNAS_LINK = ', link_conferido_em, link_situacao, link_detalhe';
+
+/** Anúncios vivos + removidos nos últimos 30 dias. Sem o SQL da Fase 2 (colunas do link), relê sem elas. */
+async function lerAnuncios(desdeRemovido: string) {
+  const ler = (cols: string) => sb.from('mkt_anuncios').select(cols).or(`status.neq.removido,removido_em.gte.${desdeRemovido}`).limit(5000);
+  const r = await ler(COLUNAS_ANUNCIO + COLUNAS_LINK);
+  if (r.error && (r.error as { code?: string }).code === '42703') return ler(COLUNAS_ANUNCIO);
+  return r;
+}
+
 export async function carregarPainel(auth: Autenticado, poderes: Poderes): Promise<Painel> {
+  const dados = await lerDados();
+  return {
+    ...dados, usuarios: dados.usuarios.filter((u) => u.ativo), poderes,
+    eu: { id: auth.userId, nome: dados.usuarios.find((u) => u.id === auth.userId)?.nome || auth.email || 'Você' },
+  };
+}
+
+export type Dados = Omit<Painel, 'poderes' | 'eu'>;
+
+/** Tudo o que a tela e os robôs leem (sem login): máquinas, anúncios, canais, configuração, usuários (todos). */
+export async function lerDados(): Promise<Dados> {
   const hoje = hojeSP();
   const agora = Date.now();
   const { estoque, faturadas, atualizado, avisos } = await lerEstoque();
@@ -177,13 +226,13 @@ export async function carregarPainel(auth: Autenticado, poderes: Poderes): Promi
     avisos.push(`${oque} não lido (${(e as Error)?.message || e}).`);
   };
 
-  const [rRet, rAnu, rCan, rFot, rUsu] = await Promise.all([
+  const [rRet, rAnu, rCan, rFot, rUsu, scs] = await Promise.all([
     sb.from('mkt_anuncio_maquinas').select('id, nome, tipo, descricao, empresas, codigos, foto, preco, preco_em, preco_por, ficha, visto_em, saiu_em'),
-    sb.from('mkt_anuncios').select('id, codigo, maquina_id, canal_id, link, conta, dono_id, dono_nome, publicado_em, renovado_em, preco, custo, status, observacao')
-      .or(`status.neq.removido,removido_em.gte.${new Date(agora - 30 * 864e5).toISOString()}`).limit(5000),
+    lerAnuncios(new Date(agora - 30 * 864e5).toISOString()),
     sb.from('mkt_anuncio_canais').select('id, nome, tipo, renovar_dias, confere_link, automatico, ativo, ordem').order('ordem').order('nome'),
     sb.from('mkt_anuncio_fotos').select('maquina_id, posicao'),
     sb.from('financeiro_usu').select('id, nome, ativo').limit(2000),
+    lerComprasACaminho(avisos),
   ]);
   if (rRet.error) naoDeu(rRet.error, 'Preços e fichas');
   if (rAnu.error) naoDeu(rAnu.error, 'Anúncios');
@@ -198,7 +247,7 @@ export async function carregarPainel(auth: Autenticado, poderes: Poderes): Promi
   const retratos = new Map(((rRet.data || []) as Retrato[]).map((r) => [r.id, r]));
   const fotosPor = new Map<string, number[]>();
   for (const f of (rFot.data || []) as { maquina_id: string; posicao: number }[]) fotosPor.set(f.maquina_id, [...(fotosPor.get(f.maquina_id) || []), f.posicao]);
-  const linhas = (rAnu.data || []) as LinhaAnuncio[];
+  const linhas = (rAnu.data || []) as unknown as LinhaAnuncio[];
 
   const comRetrato = (m: Maquina): Maquina => {
     const r = retratos.get(m.id);
@@ -223,6 +272,16 @@ export async function carregarPainel(auth: Autenticado, poderes: Poderes): Promi
     const saiu = r.saiu_em || r.visto_em;
     const fat = faturadas.get(r.id);
     const unidade: Maquina['unidade'] = r.tipo === 'usado' ? 'unidade' : 'modelo';
+    // modelo sem unidade no estoque, mas com compra para o estoque a caminho: os anúncios continuam
+    const aCaminho = aCaminhoDe(r, scs);
+    if (aCaminho) {
+      maquinas.push(comRetrato({
+        id: r.id, unidade, nome: r.nome, descricao: r.descricao || '', tipo: r.tipo, marca: '', empresas: r.empresas || [], qtd: 0,
+        dias: diasEntre(saiu, hoje), foto: r.foto, codigos: r.codigos || [], status: 'disponivel', reservadaDias: null,
+        pedido: fat?.pedido || null, valorOmie: 0, preco: null, ficha: null, postsMarketing: 0, aCaminho,
+      }));
+      continue;
+    }
     if (!fat && !vendidaPelaSaida(unidade, saiu, agora)) continue;
     if (!comAnuncioVivo.has(r.id) && diasEntre(saiu, hoje) > DIAS_VENDIDAS) continue;
     maquinas.push(comRetrato({
@@ -259,6 +318,7 @@ export async function carregarPainel(auth: Autenticado, poderes: Poderes): Promi
       dono: u?.nome || a.dono_nome || 'Sem dono', donoId: a.dono_id, donoAtivo: u ? u.ativo : true,
       publicadoEm: a.publicado_em, renovadoEm: a.renovado_em, preco: a.preco != null ? Number(a.preco) : null, status: a.status,
       observacao: a.observacao || undefined, custo: a.custo != null ? Number(a.custo) : null,
+      conferencia: a.link_conferido_em && a.link_situacao ? { situacao: a.link_situacao, em: a.link_conferido_em, detalhe: a.link_detalhe || null } : null,
     };
   });
   // quem só tem o satélite "Anúncios" VÊ todos (para não duplicar), mas só mexe nos dele (checado na escrita)
@@ -270,6 +330,6 @@ export async function carregarPainel(auth: Autenticado, poderes: Poderes): Promi
     hoje, atualizado, avisos, migracaoFaltando, maquinas, anuncios, canais, meta: config.meta,
     canaisConfig: canaisBanco.map((c) => ({ ...canalDaLinha(c), ativo: c.ativo, ordem: c.ordem })),
     limites: { diasSemDivulgacao: config.dias_sem_divulgacao, diasReservaLonga: config.dias_reserva_longa },
-    config, usuarios: usuarios.filter((u) => u.ativo), poderes, eu: { id: auth.userId, nome: usuario.get(auth.userId)?.nome || auth.email || 'Você' },
+    config, usuarios,
   };
 }

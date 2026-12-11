@@ -164,3 +164,7 @@
   .anu-vendedor .anu-registrar { position: fixed; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); z-index: 50; min-height: 3.25rem; font-size: var(--fs-md); box-shadow: var(--shadow-2); }
   .anu-vendedor { padding-bottom: 6rem; }
 }
+
+/* Fase 2: conferência do link pelo robô */
+.anu-conf.fora { color: var(--c-danger-fg); }
+.anu-conf.incerto { color: var(--c-warning-fg); }
