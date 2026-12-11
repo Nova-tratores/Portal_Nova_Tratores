@@ -9,7 +9,9 @@
 // do cadastro, o "Sim, faturar" só libera depois do "conferi os preços".
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/ppv/api";
-import { authHeaders } from "@/lib/auth/client";
+import { authHeaders, fetchAuth } from "@/lib/auth/client";
+import { CampoMotivo } from "./DescontoPPV";
+import type { PecaAbaixo } from "@/lib/ppv/desconto-regras";
 import ConferenciaOmie from "@/components/comum/ConferenciaOmie";
 import { FaturandoTela, AguardandoNotas } from "@/components/pos/FaturarOSModal";
 import { temAlerta, type ItemParaConferir } from "@/lib/ppv/conferencia-precos";
@@ -43,6 +45,9 @@ export default function FaturarModal({
   const conferencia = useConferenciaPrecos(itensConferir || [], open);
   const [ciente, setCiente] = useState(false);
   const precisaCiente = !!conferencia.resultado && temAlerta(conferencia.resultado.resumo);
+  // peças abaixo da tabela sem motivo registrado: o servidor recusa (409) e pede o motivo
+  const [pendentes, setPendentes] = useState<PecaAbaixo[] | null>(null);
+  const [motivoPrecos, setMotivoPrecos] = useState("");
 
   useEffect(() => {
     if (!open || !ppvId) return;
@@ -77,7 +82,19 @@ export default function FaturarModal({
   const faturar = async () => {
     setEtapa("faturando"); setErro("");
     try {
-      const r = await api.faturar(ppvId, "", userName, aceitouDivRef.current); // sem categoria: usa a do pedido
+      // sem categoria: usa a do pedido. Os itens com alerta conferidos vão para o histórico.
+      const conferidos = ciente && conferencia.resultado
+        ? conferencia.resultado.itens.filter((i) => i.avisos.length).map((i) => ({ codigo: i.codigo, preco: i.preco, cadastro: i.precoCadastro, custo: i.custo, quantidade: i.quantidade }))
+        : [];
+      const resp = await fetchAuth("/api/ppv/pedidos/faturar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: ppvId, categoria: "", userName, aceitouDivergencias: aceitouDivRef.current, motivoPrecos: pendentes ? motivoPrecos.trim() : undefined, conferenciaPrecos: conferidos }),
+      });
+      const r = await resp.json().catch(() => ({ success: false, error: `Erro ${resp.status}` }));
+      if (resp.status === 409 && Array.isArray(r.precosPendentes)) {
+        if (fechouRef.current) { showToast("error", r.error || "Falta o motivo dos preços — abra o faturamento de novo."); return; }
+        setPendentes(r.precosPendentes); setEtapa("confirmar"); return;
+      }
       if (r.success) {
         onDone(); // marca Concluída/Faturado no drawer
         if (fechouRef.current) return; // o aviso chega no sino
@@ -172,6 +189,18 @@ export default function FaturarModal({
         <div style={{ marginBottom: 12, fontSize: 12.5, color: "#94a3b8" }}><i className="fas fa-spinner fa-spin" style={{ marginRight: 6 }} />Conferindo preços…</div>
       )}
       <PainelConferenciaPrecos resultado={conferencia.resultado} titulo="Antes de faturar" />
+      {pendentes && pendentes.length > 0 && (
+        <div style={{ marginBottom: "var(--sp-4)", border: "1px solid var(--c-warning)", borderRadius: 10, padding: "var(--sp-3)", fontSize: "var(--fs-sm)", color: "var(--c-text)", display: "flex", flexDirection: "column", gap: "var(--sp-2)" }}>
+          <b><i className="fas fa-triangle-exclamation" style={{ color: "var(--c-warning)", marginRight: 6 }} />{pendentes.length} peça(s) saem abaixo da tabela sem motivo registrado</b>
+          <ul style={{ margin: 0, paddingLeft: "var(--sp-4)" }}>
+            {pendentes.slice(0, 8).map((p) => (
+              <li key={p.codigo}>{p.descricao || p.codigo}: {brl(p.liquidoUn)}/un{p.precoCadastro ? ` (tabela ${brl(p.precoCadastro)})` : ""}{p.abaixoCusto ? " · abaixo do custo" : ""}</li>
+            ))}
+            {pendentes.length > 8 && <li>e mais {pendentes.length - 8}…</li>}
+          </ul>
+          <CampoMotivo valor={motivoPrecos} onChange={setMotivoPrecos} />
+        </div>
+      )}
       {precisaCiente && (
         <label style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 14, fontSize: 13, color: "#334155", cursor: "pointer" }}>
           <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} style={{ marginTop: 2 }} />
@@ -186,7 +215,7 @@ export default function FaturarModal({
         </div>
       </div>
       <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={faturar} disabled={!previa || (precisaCiente && !ciente)} title={precisaCiente && !ciente ? "Confira os preços e marque a caixa acima" : undefined}
+        <button onClick={faturar} disabled={!previa || (precisaCiente && !ciente) || (!!pendentes && motivoPrecos.trim().length < 3)} title={precisaCiente && !ciente ? "Confira os preços e marque a caixa acima" : undefined}
           style={{ ...btn, flex: 1, background: previa ? "#e8730c" : "#fdba74", color: "#fefefe", cursor: !previa ? "wait" : precisaCiente && !ciente ? "not-allowed" : "pointer", opacity: precisaCiente && !ciente ? 0.55 : 1 }}>
           <i className="fas fa-file-invoice-dollar" /> Sim, faturar
         </button>

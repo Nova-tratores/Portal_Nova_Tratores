@@ -185,6 +185,8 @@ export async function atualizarValorTotal(idPedido: string): Promise<void> {
     "PATCH",
     { valor_total: totalReal }
   );
+  // desconto com motivo (ppv_descontos): as peças mudaram → o % equivalente do pedido muda junto
+  await import("./descontos-server").then((m) => m.sincronizarPercentual(idPedido, detalhes)).catch((e) => console.warn(`[PPV] ${idPedido}: % do desconto não recalculado: ${e instanceof Error ? e.message : e}`));
   // a OS ligada soma as peças deste PPV: recalcula o total dela também (capa do card do POS)
   await import("@/lib/pos/valor-total").then((m) => m.recalcularOSDoPPV(idPedido)).catch(() => {});
 }

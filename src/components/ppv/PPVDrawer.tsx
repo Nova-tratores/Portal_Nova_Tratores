@@ -38,6 +38,7 @@ import QRScanner, { type ScanResultado } from "@/components/pecas/QRScanner";
 import { MSG_SEM_PERMISSAO } from "@/lib/permissoes/ui";
 import { ModalSemCobranca, AvisoFaturarSemCobranca, acaoSemCobranca } from "./SemCobranca";
 import TrocarEmpresaItem from "./TrocarEmpresaItem";
+import { ModalDescontoPPV, ModalMotivoPreco, trocarPrecoPeca, type PedidoDeMotivo } from "./DescontoPPV";
 
 // Previsão de faturamento vazia = hoje (José, 13/10/2026), no fuso de São Paulo, "aaaa-mm-dd".
 const hojeSP = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
@@ -262,7 +263,6 @@ export default function PPVDrawer({
   const [editandoPrecoVal, setEditandoPrecoVal] = useState("");
   const [salvandoPreco, setSalvandoPreco] = useState(false);
   const [desconto, setDesconto] = useState(0); // sempre guardado em % (fonte de verdade)
-  const [descontoModo, setDescontoModo] = useState<"pct" | "valor">("pct"); // lápis alterna % / R$
 
   // ── Espelho do Omie: aba ativa + campos NOVOS (placeholder; // TODO: ligar ao banco) ──
   const [abaAtiva, setAbaAtiva] = useState<string>("Itens da Venda");
@@ -862,10 +862,21 @@ export default function PPVDrawer({
     if (!ppvId) return;
     const preco = parseFloat(editandoPrecoVal.replace(",", "."));
     if (isNaN(preco) || preco < 0) { showToast("error", "Preço inválido"); return; }
+    await gravarPreco(codigo, preco, "");
+  }
+
+  // Troca o preço; abaixo da tabela o servidor pede o motivo (e, abaixo do custo, a permissão).
+  const [pedidoMotivo, setPedidoMotivo] = useState<PedidoDeMotivo | null>(null);
+  const [descontoAberto, setDescontoAberto] = useState(false);
+  async function gravarPreco(codigo: string, preco: number, motivo: string) {
+    if (!ppvId) return;
     setSalvandoPreco(true);
     try {
-      const d = await api.editarPrecoItem(ppvId, codigo, preco, userProfile?.nome || "");
-      setDetails(d);
+      const descricao = details?.produtos?.find((p) => p.codigo === codigo)?.descricao;
+      const r = await trocarPrecoPeca({ id: ppvId, codigo, preco, userName: userProfile?.nome || "", motivo, descricao });
+      if (!r.ok) { setPedidoMotivo(r.pedir); setSalvandoPreco(false); return; }
+      setDetails(r.detalhes);
+      setPedidoMotivo(null);
       setEditandoPrecoCod(null);
       setEditandoPrecoVal("");
       showToast("success", "Preço atualizado");
@@ -1169,31 +1180,15 @@ export default function PPVDrawer({
                             <SeletorTecnicos unico tecnicos={Array.from(new Set([tecnico, ...tecnicos].filter(Boolean)))} t1={tecnico || ""} t2="" podeEditar={podeEditar} onChange={(a) => setTecnico(a)} />
                           </div>
                           <div>
-                            <div style={rotOmie}>
-                              Valor do Desconto{" "}
-                              <button type="button" onClick={() => setDescontoModo((m) => (m === "pct" ? "valor" : "pct"))} title="Alternar entre % e R$"
-                                style={{ border: "none", background: "transparent", cursor: "pointer", color: "#a79f92", fontSize: 10, padding: 0, marginLeft: 2 }}>
-                                <i className="fas fa-pen" />
-                              </button>{" "}
-                              <span style={{ fontSize: 10.5, color: "#b7b0a3" }}>({descontoModo === "pct" ? "%" : "R$"})</span>
-                            </div>
-                            <div style={{ ...boxOmie, padding: "0 8px", gap: 4 }}>
-                              {descontoModo === "pct" ? (
-                                <>
-                                  <input type="number" value={desconto || ""} min={0} max={100} step={0.5} placeholder="0" title="Desconto em %"
-                                    onChange={(e) => { const v = parseFloat(e.target.value); setDesconto(isNaN(v) ? 0 : Math.min(100, Math.max(0, v))); }}
-                                    style={{ width: "100%", border: "none", background: "transparent", textAlign: "right", fontSize: 14, color: "#4a453d", outline: "none", padding: 0, margin: 0, fontFamily: "inherit" }} />
-                                  <span style={{ fontSize: 12, color: "#8a8378" }}>%</span>
-                                </>
-                              ) : (
-                                <>
-                                  <span style={{ fontSize: 12, color: "#8a8378" }}>R$</span>
-                                  <input type="number" value={valorDesconto ? Number(valorDesconto.toFixed(2)) : ""} min={0} max={totalSemDesconto} step={1} placeholder="0,00" title="Desconto em R$"
-                                    onChange={(e) => { const v = parseFloat(e.target.value); const val = isNaN(v) ? 0 : Math.min(totalSemDesconto, Math.max(0, v)); setDesconto(totalSemDesconto > 0 ? (val / totalSemDesconto) * 100 : 0); }}
-                                    style={{ width: "100%", border: "none", background: "transparent", textAlign: "right", fontSize: 14, color: "#4a453d", outline: "none", padding: 0, margin: 0, fontFamily: "inherit" }} />
-                                </>
-                              )}
-                            </div>
+                            <div style={rotOmie}>Valor do Desconto</div>
+                            <button type="button" onClick={() => ppvId && setDescontoAberto(true)} disabled={!ppvId}
+                              title="Desconto do pedido: cortesias, R$ ou %, com motivo. É repartido entre as peças na nota."
+                              style={{ ...boxOmie, padding: "0 8px", gap: 6, width: "100%", cursor: ppvId ? "pointer" : "default", justifyContent: "space-between", fontFamily: "inherit", minHeight: 40 }}>
+                              <span style={{ fontSize: "var(--fs-sm)", color: valorDesconto > 0 ? "var(--c-success)" : "var(--c-text-muted)" }}>
+                                {valorDesconto > 0 ? `${formatarMoeda(valorDesconto)} · ${desconto.toFixed(desconto % 1 ? 2 : 0)}%` : "Sem desconto"}
+                              </span>
+                              <i className="fas fa-pen" style={{ fontSize: "var(--fs-xs)", color: "var(--c-text-muted)" }} />
+                            </button>
                           </div>
                           <div>
                             <label style={labelOmie}>Número de Parcelas</label>
@@ -2094,6 +2089,12 @@ export default function PPVDrawer({
       />
       <ModalImportarKit open={kitModalOpen} onClose={() => setKitModalOpen(false)} onImportar={(produtos) => importarKitItens(produtos)} />
       <ModalImportarOrcamento key={importarOrcOpen ? "aberto" : "fechado"} open={importarOrcOpen} onClose={() => setImportarOrcOpen(false)} clienteSugerido={cliente} osId={modalOSId} onImportar={importarOrcamento} />
+      {descontoAberto && ppvId && <ModalDescontoPPV ppvId={ppvId} podeEditar={!!podeEditar && !faturadoEm}
+        onFechar={() => setDescontoAberto(false)}
+        onSalvo={(d, msg) => { if (d) { setDetails(d); setDesconto(d.desconto || 0); } setDescontoAberto(false); showToast("success", msg); onDirty?.(); }} />}
+      <ModalMotivoPreco key={pedidoMotivo ? pedidoMotivo.codigo + pedidoMotivo.preco : "x"} pedido={pedidoMotivo} salvando={salvandoPreco}
+        onCancelar={() => setPedidoMotivo(null)}
+        onConfirmar={(m) => pedidoMotivo && gravarPreco(pedidoMotivo.codigo, pedidoMotivo.preco, m)} />
       {showFaturar && <FaturarModal
         open={showFaturar}
         ppvId={ppvId}

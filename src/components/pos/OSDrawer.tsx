@@ -20,6 +20,7 @@ import ModalImportarKit from "@/components/orcamentos/ModalImportarKit";
 import ItemOrcamentoModal from "@/components/ppv/ItemOrcamentoModal";
 import TrocarEmpresaItem from "@/components/ppv/TrocarEmpresaItem";
 import ModalEditarItemOS from "./ModalEditarItemOS";
+import { ModalDescontoPPV } from "@/components/ppv/DescontoPPV";
 import { ModalSemCobranca, AvisoFaturarSemCobranca, acaoSemCobranca } from "@/components/ppv/SemCobranca";
 import { PPVMiniProvider } from "@/lib/ppv/PPVContext";
 import OSGarantiaInfo from "@/components/garantias/OSGarantiaInfo";
@@ -434,6 +435,8 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
   // ── Peça "não gerar cobrança" (mexe no PPV da peça; depois recarrega as peças da OS) ──
   const [semCobItem, setSemCobItem] = useState<{ ppvId: string; codigo: string; descricao: string; valorTotal: number; motivoAtual?: string } | null>(null);
   const [semCobBusy, setSemCobBusy] = useState(false);
+  // desconto do pedido de peças (cortesias, R$ ou %, com motivo) — o mesmo do PPV
+  const [descontoPpv, setDescontoPpv] = useState<string | null>(null);
   const recarregarTarefasCount = useCallback(async () => {
     if (!osId) { setTarefasPendentes(0); return; }
     try {
@@ -2827,6 +2830,12 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
                                 {ppvIds.map((id) => <option key={id} value={id}>PPV {id}</option>)}
                               </select>
                             )}
+                            {Array.from(new Set(produtos.filter((p) => p.ppvId && !p.faturado && p.tipoPedido !== "Remessa").map((p) => p.ppvId!))).map((pid) => (
+                              <button key={`desc-${pid}`} type="button" className="pc-kit" onClick={() => setDescontoPpv(pid)} disabled={!podeEditar}
+                                title={!podeEditar ? MSG_SEM_PERMISSAO : "Desconto das peças: cortesias, R$ ou %, com motivo. A nota mostra o preço da tabela e o desconto."}>
+                                <i className="fas fa-tag" /> Desconto{ppvIds.length > 1 ? ` · ${pid}` : ""}
+                              </button>
+                            ))}
                             <button type="button" className="pc-kit" onClick={abrirKitOS} disabled={importandoKitOS || !podeEditar} title={!podeEditar ? MSG_SEM_PERMISSAO : "Importar kit de revisão (inteiro ou só algumas peças)"}>
                               {importandoKitOS ? <i className="fas fa-spinner fa-spin" /> : <><i className="fas fa-box-open" /> Kit de revisão</>}
                             </button>
@@ -3497,6 +3506,9 @@ export default function OSDrawer({ visible, mode, osId, clientes, onClienteCriad
       <ModalSemCobranca item={semCobItem} salvando={semCobBusy} onFechar={() => setSemCobItem(null)}
         onConfirmar={(motivo) => semCobItem && rodarSemCobranca({ acao: "marcar", id: semCobItem.ppvId, codigo: semCobItem.codigo, motivo })}
         onDesmarcar={() => semCobItem && rodarSemCobranca({ acao: "desmarcar", id: semCobItem.ppvId, codigo: semCobItem.codigo })} />
+      {descontoPpv && <ModalDescontoPPV ppvId={descontoPpv} podeEditar={podeEditar}
+        onFechar={() => setDescontoPpv(null)}
+        onSalvo={async () => { setDescontoPpv(null); await loadPPV(ppv); setLogRefreshKey((k) => k + 1); }} />}
       <ModalEditarItemOS
         item={editandoProd && editandoProd.codigo && editandoProd.ppvId ? { ppvId: editandoProd.ppvId, codigo: editandoProd.codigo, descricao: editandoProd.descricao, qtde: editandoProd.qtde, valor: editandoProd.valor } : null}
         tecnico={tecnico1 || ""}

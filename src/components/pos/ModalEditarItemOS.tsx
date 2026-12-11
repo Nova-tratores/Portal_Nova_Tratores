@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { authHeaders } from "@/lib/auth/client";
+import { ModalMotivoPreco, trocarPrecoPeca, type PedidoDeMotivo } from "@/components/ppv/DescontoPPV";
+
+/** O preço ficou abaixo da tabela: a janela do motivo abre e nada fecha. */
+const PEDIU_MOTIVO = "__pediu_motivo__";
 
 export interface ItemOSEditavel {
   ppvId: string;
@@ -41,6 +45,7 @@ function Conteudo({ item, tecnico, userName, podeEditar, onClose, onSalvo, onNao
   const [qtdRemover, setQtdRemover] = useState("1");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [pedirMotivo, setPedirMotivo] = useState<PedidoDeMotivo | null>(null);
 
   async function mover(tipoMovimento: "Saída" | "Devolução", quantidade: number, precoUn: number) {
     const res = await fetch("/api/ppv/movimentacoes", {
@@ -59,7 +64,7 @@ function Conteudo({ item, tecnico, userName, podeEditar, onClose, onSalvo, onNao
       await onSalvo();
       onClose();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Erro ao salvar");
+      if (!(e instanceof Error && e.message === PEDIU_MOTIVO)) setErro(e instanceof Error ? e.message : "Erro ao salvar");
     }
     setSalvando(false);
   }
@@ -73,16 +78,13 @@ function Conteudo({ item, tecnico, userName, podeEditar, onClose, onSalvo, onNao
   const mudouPreco = precoValido && Math.abs(novoPreco - item.valor) >= 0.005;
   const removerValido = !isNaN(remover) && remover > 0 && remover <= item.qtde;
 
-  const salvar = () => executar(async () => {
+  const salvar = (motivo = "") => executar(async () => {
     if (!qtdValida) throw new Error("Quantidade inválida");
     if (!precoValido) throw new Error("Preço inválido");
     if (mudouPreco) {
-      const res = await fetch("/api/ppv/movimentacoes", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-        body: JSON.stringify({ id: item.ppvId, codigo: item.codigo, preco: novoPreco, userName }),
-      });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Erro ao alterar o preço");
+      const r = await trocarPrecoPeca({ id: item.ppvId, codigo: item.codigo, preco: novoPreco, userName, motivo, descricao: item.descricao });
+      if (!r.ok) { setPedirMotivo(r.pedir); throw new Error(PEDIU_MOTIVO); }
+      setPedirMotivo(null);
     }
     if (mudouQtd) {
       const dif = +(novaQtd - item.qtde).toFixed(3);
@@ -167,12 +169,13 @@ function Conteudo({ item, tecnico, userName, podeEditar, onClose, onSalvo, onNao
 
         <div style={{ padding: "12px 18px", borderTop: "1px solid var(--portal-border)", display: "flex", justifyContent: "flex-end", gap: 8 }}>
           <button type="button" onClick={onClose} disabled={salvando} style={{ padding: "9px 16px", borderRadius: 8, border: "1px solid var(--portal-border)", background: "transparent", color: "var(--portal-text)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Cancelar</button>
-          <button type="button" onClick={salvar} disabled={bloqueado || (!mudouQtd && !mudouPreco)}
+          <button type="button" onClick={() => salvar()} disabled={bloqueado || (!mudouQtd && !mudouPreco)}
             style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: bloqueado || (!mudouQtd && !mudouPreco) ? "var(--portal-text-faint)" : "#0d9488", color: "#fff", fontSize: 13, fontWeight: 600, cursor: bloqueado || (!mudouQtd && !mudouPreco) ? "not-allowed" : "pointer" }}>
             {salvando ? <i className="fas fa-spinner fa-spin" /> : "Salvar"}
           </button>
         </div>
       </div>
+      <ModalMotivoPreco pedido={pedirMotivo} salvando={salvando} onCancelar={() => setPedirMotivo(null)} onConfirmar={(m) => salvar(m)} />
     </div>,
     document.body,
   );

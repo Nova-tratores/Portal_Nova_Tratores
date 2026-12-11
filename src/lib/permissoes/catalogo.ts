@@ -130,6 +130,7 @@ export const ACOES_POR_MODULO: Record<string, AcaoPermissao[]> = {
     { id: 'adicionar_item', label: 'Adicionar/editar itens' },
     { id: 'enviar_omie', label: 'Enviar ao Omie' },
     { id: 'faturar', label: 'Faturar (NF-e)' },
+    { id: 'preco_abaixo_custo', label: 'Vender peça abaixo do custo (desconto/preço)' },
     { id: 'cancelar', label: 'Cancelar pedido' },
     { id: 'catalogo', label: 'Gerir catálogo de produtos' },
     { id: 'etiquetas', label: 'Etiquetas de identificação' },

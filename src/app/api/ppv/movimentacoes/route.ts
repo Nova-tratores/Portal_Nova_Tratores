@@ -7,6 +7,7 @@ import { logAndNotify } from "@/lib/server/audit-notify";
 import { autorDe } from "@/lib/ajustes/permissao-server";
 import { protegerRotaOuInterna } from "@/lib/auth/chamada-interna";
 import { semCobrancaDoPPV, TBL_SEM_COBRANCA } from "@/lib/ppv/sem-cobranca";
+import { conferirTrocaDePreco, ErroDesconto } from "@/lib/ppv/descontos-server";
 
 // Itens do PPV são lançados pelo PPV, pelo drawer da OS (POS), pelo "Gerar OS" dos
 // Orçamentos e pelo Catálogo (dentro do PPV); o Tratorilson e o catálogo chamam
@@ -173,12 +174,28 @@ export async function PATCH(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues.map((i) => i.message).join(", ") }, { status: 400 });
     }
-    const { id, codigo, preco, userName } = parsed.data;
+    const { id, codigo, preco, userName, motivo } = parsed.data;
+
+    // Abaixo da tabela pede motivo; abaixo do custo, também a permissão (11/12/2026 — PPV-0555 a R$ 1,00 sem motivo)
+    let textoMotivo = "";
+    try {
+      const det = await buscarPPVPorId(id);
+      if (det?.faturadoOmieEm) return NextResponse.json({ error: "Pedido já faturado — o preço não muda mais." }, { status: 409 });
+      const empresa = det?.produtos.find((p) => p.codigo === codigo)?.empresa;
+      const r = await conferirTrocaDePreco({
+        id, codigo, preco, motivo, empresa,
+        user: g.interno ? null : { id: g.user.id, nome: autorDe(g.user), isAdmin: g.user.isAdmin, modulos: g.user.modulos },
+      });
+      textoMotivo = r.textoLog;
+    } catch (e) {
+      if (e instanceof ErroDesconto) return NextResponse.json({ error: e.message, ...e.extra }, { status: e.status });
+      throw e;
+    }
 
     // Peça marcada "não gerar cobrança": o preço novo vale para quando desmarcar (as linhas ficam em 0)
     if ((await semCobrancaDoPPV(id))[codigo]) {
       await supabaseFetch(`${TBL_SEM_COBRANCA}?id_ppv=eq.${encodeURIComponent(id)}&cod_produto=eq.${encodeURIComponent(codigo)}`, "PATCH", { preco_original: preco });
-      await registrarLog(id, `Preço do item ${codigo} (não cobrado) alterado para R$ ${preco.toFixed(2)}`, autor(g, userName));
+      await registrarLog(id, `Preço do item ${codigo} (não cobrado) alterado para R$ ${preco.toFixed(2)}${textoMotivo}`, autor(g, userName));
       return NextResponse.json(await buscarPPVPorId(id));
     }
 
@@ -193,7 +210,7 @@ export async function PATCH(req: NextRequest) {
     // na Omie, e chega pelo sync. Antes este PATCH gravava o preço do pedido no cadastro,
     // e um valor negociado (ou errado) virava o preço dos próximos pedidos.
     await atualizarValorTotal(id);
-    await registrarLog(id, `Preço do item ${codigo} alterado para R$ ${preco.toFixed(2)}`, autor(g, userName));
+    await registrarLog(id, `Preço do item ${codigo} alterado para R$ ${preco.toFixed(2)}${textoMotivo}`, autor(g, userName));
 
     const detalhes = await buscarPPVPorId(id);
     return NextResponse.json(detalhes);

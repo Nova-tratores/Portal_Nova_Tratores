@@ -8,6 +8,8 @@ import { avisarUsuarioPorEmail } from "@/lib/notif/avisar-usuario";
 import { autenticar } from "@/lib/auth/server";
 import { temModuloPPV } from "@/lib/ppv/server";
 import { logAndNotify, registrarAuditLog } from "@/lib/server/audit-notify";
+import { buscarPPVPorId, registrarLog } from "@/lib/ppv/queries";
+import { pendenciasDePreco, registrarMotivoDasPendencias, ErroDesconto } from "@/lib/ppv/descontos-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,6 +28,31 @@ export async function POST(req: NextRequest) {
     const userName = body?.userName || auth.email || "Sistema";
     if (!id || typeof id !== "string") {
       return NextResponse.json({ error: "ID do PPV obrigatório" }, { status: 400 });
+    }
+
+    // Peça abaixo da tabela/custo sem motivo não sai na nota (11/12/2026 — PPV-0555 a R$ 1,00 sem motivo).
+    // A janela mostra a lista e pede UM motivo; abaixo do custo exige a permissão.
+    const detalhes = await buscarPPVPorId(id);
+    if (detalhes && !/remessa/i.test(detalhes.tipoPedido || "")) {
+      const pend = await pendenciasDePreco(detalhes).catch((e) => { console.warn(`[faturar PPV] ${id}: conferência de preço falhou: ${e instanceof Error ? e.message : e}`); return []; });
+      if (pend.length) {
+        const motivo = String(body?.motivoPrecos || "").trim();
+        if (!motivo) {
+          return NextResponse.json({ error: `${pend.length} peça(s) saem abaixo da tabela sem motivo. Diga o motivo para faturar.`, precosPendentes: pend }, { status: 409 });
+        }
+        try {
+          await registrarMotivoDasPendencias(detalhes, pend, motivo, { id: auth.userId, nome: userName, isAdmin: auth.isAdmin, modulos: auth.modulos });
+        } catch (e) {
+          if (e instanceof ErroDesconto) return NextResponse.json({ error: e.message, ...e.extra }, { status: e.status });
+          throw e;
+        }
+      }
+    }
+    // "Conferi os preços": fica registrado quem faturou com alerta e quais peças (antes não ficava em lugar nenhum)
+    const conferidos = Array.isArray(body?.conferenciaPrecos) ? body.conferenciaPrecos.slice(0, 100) : [];
+    if (conferidos.length) {
+      await registrarLog(id, `Faturar com ${conferidos.length} alerta(s) de preço — conferido por ${userName}`, userName);
+      await registrarAuditLog({ userId: auth.userId, userName, sistema: "ppv", acao: "faturar_precos_conferidos", entidade: "pedido", entidadeId: id, entidadeLabel: `PPV ${id}`, detalhes: { itens: conferidos } });
     }
 
     // Confere de novo AQUI (a janela conferiu antes, mas o pedido pode ter mudado no

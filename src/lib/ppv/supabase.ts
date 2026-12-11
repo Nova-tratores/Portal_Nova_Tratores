@@ -17,7 +17,9 @@ function getSupabaseKey(): string {
 export async function supabaseFetch<T = unknown>(
   endpoint: string,
   method: "GET" | "POST" | "PATCH" | "DELETE" = "GET",
-  payload?: unknown
+  payload?: unknown,
+  /** cabeçalhos extras (ex.: Prefer: "resolution=merge-duplicates" para upsert) */
+  extra?: Record<string, string>
 ): Promise<T> {
   const cleanEndpoint = endpoint.replace(/ /g, "%20");
   const url = `${getSupabaseUrl()}/rest/v1/${cleanEndpoint}`;
@@ -28,6 +30,7 @@ export async function supabaseFetch<T = unknown>(
     Authorization: `Bearer ${key}`,
     "Content-Type": "application/json",
     Prefer: "return=representation",
+    ...(extra || {}),
   };
 
   // Remove o limite padrão de 1000 linhas do PostgREST para GETs sem limit explícito

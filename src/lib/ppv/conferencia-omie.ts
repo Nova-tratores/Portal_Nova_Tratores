@@ -12,6 +12,8 @@ import {
 } from "@/lib/omie/conferencia";
 import { comRobosPausados } from "@/lib/omie/porta";
 import { cfopPadrao, semCfop } from "./cst60";
+import { lerRegistroDesconto } from "./descontos-server";
+import { descontoDosItens } from "./desconto-regras";
 
 type Rec = Record<string, unknown>;
 const n = (v: unknown) => { const x = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(x) ? x : 0; };
@@ -25,18 +27,21 @@ interface PedidoOmie {
   det?: (OmieDetItem & { produto?: OmieDetItem["produto"] & { valor_desconto?: number; percentual_desconto?: number; tipo_desconto?: string } })[];
 }
 
-/** itens do portal: saldo (saídas − devoluções) por código, com o desconto % do pedido */
-function itensDoPortal(d: NonNullable<Awaited<ReturnType<typeof buscarPPVPorId>>>) {
+/** itens do portal: saldo (saídas − devoluções) por código, com o desconto do pedido repartido entre as
+ *  peças em R$ (ppv_descontos com motivo, ou o % antigo) — o mesmo que o envio manda (11/12/2026). */
+async function itensDoPortal(d: NonNullable<Awaited<ReturnType<typeof buscarPPVPorId>>>) {
   const m = new Map<string, { qtde: number; preco: number; descricao: string }>();
   for (const p of d.produtos) {
     const x = m.get(p.codigo) || { qtde: 0, preco: p.preco, descricao: p.descricao };
     x.qtde += n(p.quantidade); m.set(p.codigo, x);
   }
   for (const v of d.devolucoes) { const x = m.get(v.codigo); if (x) x.qtde -= n(v.quantidade); }
-  const perc = n(d.desconto);
-  return Array.from(m.entries()).filter(([, x]) => x.qtde > 0.0005).map(([codigo, x]) => ({
-    codigo, descricao: x.descricao, qtde: x.qtde, preco: n(x.preco), perc,
-    desconto: r2(x.qtde * n(x.preco) * perc / 100),
+  const lista = Array.from(m.entries()).filter(([, x]) => x.qtde > 0.0005);
+  const { reg } = await lerRegistroDesconto(d.id).catch(() => ({ reg: null }));
+  const dist = descontoDosItens(lista.map(([codigo, x]) => ({ codigo, quantidade: x.qtde, preco: n(x.preco) })), reg, n(d.desconto));
+  return lista.map(([codigo, x]) => ({
+    codigo, descricao: x.descricao, qtde: x.qtde, preco: n(x.preco),
+    desconto: r2(dist.porItem[codigo] || 0),
   }));
 }
 
@@ -72,7 +77,7 @@ export async function conferirPPV(idPPV: string, opts: { pronto?: { acc: OmieAcc
   // 50 = "Faturar" (ainda não emitiu); faturado é 60
   if (n(pedido.cabecalho?.etapa) >= 60) return { ...base, numeroOmie: num, pulado: "já está faturado no Omie" };
 
-  const portal = itensDoPortal(d);
+  const portal = await itensDoPortal(d);
   const pItens: ItemComparavel[] = portal.map((x) => ({ chave: x.codigo.trim().toUpperCase(), rotulo: x.codigo, qtde: x.qtde, unit: x.preco, desconto: x.desconto }));
   const oItens: ItemComparavel[] = (pedido.det || []).map((it) => ({
     chave: String(it.produto?.codigo || "").trim().toUpperCase(), rotulo: String(it.produto?.codigo || "?"),
@@ -131,14 +136,14 @@ async function alinharPPVSemPausa(idPPV: string): Promise<ResultadoConferencia> 
   if (conf.erro || conf.pulado || !conf._ctx || !conf.divergencias.length) return limpar(conf);
   const d = (await buscarPPVPorId(idPPV))!;
   const { acc, pedido } = conf._ctx;
-  const portal = itensDoPortal(d);
+  const portal = await itensDoPortal(d);
   const det = pedido.det || [];
 
   const detNovo: Rec[] = [];
   let seq = det.length;
   for (const x of portal) {
     const o = det.find((it) => String(it.produto?.codigo || "").trim().toUpperCase() === x.codigo.trim().toUpperCase());
-    const produto: Rec = { quantidade: x.qtde, valor_unitario: x.preco, tipo_desconto: "P", percentual_desconto: x.perc };
+    const produto: Rec = { quantidade: x.qtde, valor_unitario: x.preco, tipo_desconto: "V", valor_desconto: x.desconto };
     if (o) {
       produto.codigo_produto = o.produto?.codigo_produto;
       if (o.produto?.cfop) produto.cfop = o.produto.cfop;

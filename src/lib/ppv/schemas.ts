@@ -87,6 +87,8 @@ export const editarPrecoItemSchema = z.object({
   codigo: z.string().min(1, "Código obrigatório"),
   preco: z.number().min(0, "Preço inválido"),
   userName: z.string().optional().default(""),
+  /** obrigatório quando o preço fica abaixo da tabela/custo (docs/ppv-preco-motivo-plano.md) */
+  motivo: z.string().optional().default(""),
 });
 
 export const buscaTermoSchema = z.object({

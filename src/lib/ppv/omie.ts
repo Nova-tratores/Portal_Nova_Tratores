@@ -845,14 +845,27 @@ export async function enviarPPVParaOmie(idPPV: string, opcoes?: { remessa?: bool
     const nCodVend = await buscarNcodVend(detalhes.tecnico, acc);
 
     // Resolve o código Omie + o fiscal de cada produto (compartilhado pelos dois fluxos).
-    const totalPedido = produtos.reduce((s, [, p]) => s + p.qtde * p.preco, 0);
-    const itens: Array<{ codInt: string; codigoProdutoOmie: number; qtde: number; preco: number; fiscal: { cfop?: string; imposto?: Record<string, Record<string, unknown>> } | null }> = [];
+    // Desconto do pedido (com motivo — ppv_descontos; ou o % antigo) repartido entre as peças: cada item vai com
+    // o preço de tabela + o desconto dele, e o total/parcelas/departamentos usam o líquido (11/12/2026). Antes o
+    // pedido nascia com o preço cheio e só a conferência antes de faturar aplicava o desconto.
+    const descItem: Record<string, number> = {};
+    if (!isRemessa) {
+      const { lerRegistroDesconto } = await import("./descontos-server");
+      const { descontoDosItens } = await import("./desconto-regras");
+      const { reg } = await lerRegistroDesconto(idPPV).catch(() => ({ reg: null }));
+      const dist = descontoDosItens(produtos.map(([cod, p]) => ({ codigo: cod, quantidade: p.qtde, preco: p.preco })), reg, detalhes.desconto || 0);
+      if (dist.erro) return { sucesso: false, erro: dist.erro };
+      Object.assign(descItem, dist.porItem);
+    }
+    const r2d = (v: number) => Math.round(v * 100) / 100;
+    const totalPedido = r2d(produtos.reduce((s, [cod, p]) => s + p.qtde * p.preco - (descItem[cod] || 0), 0));
+    const itens: Array<{ codInt: string; codigoProdutoOmie: number; qtde: number; preco: number; desconto?: number; fiscal: { cfop?: string; imposto?: Record<string, Record<string, unknown>> } | null }> = [];
     for (let i = 0; i < produtos.length; i++) {
       const [cod, prod] = produtos[i];
       const codigoProdutoOmie = codigosOmie.get(cod) ?? await buscarCodigoProdutoOmie(cod, acc);
       const contaProd = /castro|primari/i.test(prod.empresa || "") ? "castro" : "nova";
       const fiscal = await impostoDoProdutoFiscal(contaProd, codigoProdutoOmie);
-      itens.push({ codInt: `${idPPV}-${i + 1}`, codigoProdutoOmie, qtde: prod.qtde, preco: prod.preco, fiscal });
+      itens.push({ codInt: `${idPPV}-${i + 1}`, codigoProdutoOmie, qtde: prod.qtde, preco: prod.preco, desconto: descItem[cod] || 0, fiscal });
     }
 
     const tipoLabel = isRemessa ? "Remessa" : "Pedido de Venda";
@@ -955,6 +968,7 @@ export async function enviarPPVParaOmie(idPPV: string, opcoes?: { remessa?: bool
       // ── PEDIDO DE VENDA (/produtos/pedido/ IncluirPedido) ──
       const det = itens.map((it) => {
         const produtoObj: Record<string, unknown> = { codigo_produto: it.codigoProdutoOmie, quantidade: it.qtde, valor_unitario: it.preco };
+        if (it.desconto && it.desconto > 0) { produtoObj.tipo_desconto = "V"; produtoObj.valor_desconto = it.desconto; }
         if (it.fiscal?.cfop) produtoObj.cfop = it.fiscal.cfop;
         return { ide: { codigo_item_integracao: it.codInt }, produto: produtoObj, ...(it.fiscal?.imposto ? { imposto: it.fiscal.imposto } : {}) };
       });

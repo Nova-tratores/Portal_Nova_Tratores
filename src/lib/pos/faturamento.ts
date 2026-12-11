@@ -1387,10 +1387,29 @@ async function aplicarFormaNoPedido(pid: string, forma: string | null): Promise<
   } catch (e) { return { falha: `não gravou as parcelas (${e instanceof Error ? e.message : e})` }; }
 }
 
+/** Texto do bloqueio quando o pedido tem peça abaixo da tabela/custo sem motivo (null = pode faturar). */
+async function pendenciasDoPedido(pid: string): Promise<string | null> {
+  try {
+    const { buscarPPVPorId } = await import('@/lib/ppv/queries');
+    const { pendenciasDePreco } = await import('@/lib/ppv/descontos-server');
+    const d = await buscarPPVPorId(pid);
+    if (!d || /remessa/i.test(d.tipoPedido || '')) return null;
+    const pend = await pendenciasDePreco(d);
+    if (!pend.length) return null;
+    return `${pend.length} peça(s) abaixo da tabela sem motivo (${pend.map((p) => p.codigo).join(', ')}) — abra o ${pid} e dê o motivo (no preço da peça ou no Desconto) antes de faturar`;
+  } catch (e) {
+    console.warn(`[faturar OS] ${pid}: conferência de preço falhou: ${e instanceof Error ? e.message : e}`);
+    return null;
+  }
+}
+
 /** Uma peça (pedido) da OS: grava a forma e fatura, lendo o pedido no Omie uma vez só. */
 async function faturarUmPedido(pid: string, forma: string | null): Promise<PecaFaturada> {
   const { faturarPPVNoOmie } = await import('@/lib/ppv/omie');
   try {
+    // peça abaixo da tabela/custo sem motivo não sai na nota (11/12/2026 — PPV-0555 a R$ 1,00 sem motivo)
+    const pend = await pendenciasDoPedido(pid);
+    if (pend) return { id: pid, ok: false, erro: pend };
     const f = await aplicarFormaNoPedido(pid, forma);
     if (f.falha) return { id: pid, ok: false, erro: `forma de pagamento: ${f.falha} — o pedido não foi faturado` };
     const r = await faturarPPVNoOmie(pid, { jaLido: f.jaLido, parcelas: f.parcelas });

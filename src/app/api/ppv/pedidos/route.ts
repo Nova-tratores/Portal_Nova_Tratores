@@ -254,6 +254,14 @@ export async function PATCH(req: NextRequest) {
       }
     } catch { /* se falhar a checagem, segue com o status enviado */ }
 
+    // Desconto agora só pela janela "Desconto" (com motivo, /api/ppv/descontos — 11/12/2026); o salvar do
+    // pedido não mexe mais nele. Sem a migration (sql/ppv-descontos.sql) segue o jeito antigo.
+    if (dados.desconto !== undefined) {
+      const { lerRegistroDesconto } = await import("@/lib/ppv/descontos-server");
+      const { tabela } = await lerRegistroDesconto(dados.id).catch(() => ({ tabela: false }));
+      if (tabela) delete (dados as { desconto?: number }).desconto;
+    }
+
     const payload: Record<string, unknown> = { status: dados.status };
     // Só quem MUDOU A FASE trava o acompanhamento da OS. Antes, qualquer salvamento
     // (fechar a janela já salva o pedido) marcava "mudado na mão" e o PPV parava de

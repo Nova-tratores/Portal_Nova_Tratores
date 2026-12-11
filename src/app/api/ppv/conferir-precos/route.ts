@@ -3,13 +3,10 @@
 // mesma tabela que o PPV e o Orçamento usam na busca) e contra o custo (produtos.cmc).
 // Só leitura, sem Omie. Usado pelo PPV, pelo Orçamento e pela janela de faturar.
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/estoque/supabase";
 import { autenticar } from "@/lib/auth/server";
 import { temModuloPPV } from "@/lib/ppv/server";
-import {
-  conferirPrecos, contaDaLinha, variantesCodigo,
-  type ContaPreco, type CustoCadastro, type ItemParaConferir, type PrecoCadastro,
-} from "@/lib/ppv/conferencia-precos";
+import { conferirPrecos, type ContaPreco, type ItemParaConferir } from "@/lib/ppv/conferencia-precos";
+import { carregarCadastroECusto } from "@/lib/ppv/precos-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,34 +34,7 @@ export async function POST(req: NextRequest) {
     }).filter((i) => i.codigo);
     if (itens.length === 0) return NextResponse.json(conferirPrecos([], [], []));
 
-    // com as grafias sem/com zeros na frente (código colado do Excel perde os zeros)
-    const codigos = [...new Set(itens.flatMap((i) => variantesCodigo(i.codigo)))];
-
-    // em lotes: com as variantes a lista pode passar de mil códigos (URL longa demais)
-    const lotes: string[][] = [];
-    for (let i = 0; i < codigos.length; i += 150) lotes.push(codigos.slice(i, i + 150));
-    const respostas = await Promise.all(lotes.map((lote) => Promise.all([
-      supabase.from("Produtos_Completos").select("Codigo_Produto, Descricao_Produto, Preco_Venda, Empresa, conta_omie").in("Codigo_Produto", lote),
-      supabase.from("produtos").select("codigo, cmc, conta_omie").in("codigo", lote),
-    ])));
-    const cad = { data: respostas.flatMap(([c]) => c.data || []) };
-    const cus = { data: respostas.flatMap(([, c]) => c.data || []) };
-    for (const [c, u] of respostas) {
-      if (c.error) console.error(`[conferir-precos] cadastro: ${c.error.message}`);
-      if (u.error) console.error(`[conferir-precos] custo: ${u.error.message}`);
-    }
-
-    const cadastro: PrecoCadastro[] = (cad.data || []).map((l) => ({
-      codigo: String(l.Codigo_Produto),
-      conta: contaDaLinha(l.conta_omie, l.Empresa),
-      preco: Number(l.Preco_Venda) || 0,
-      descricao: String(l.Descricao_Produto || ""),
-    }));
-    const custos: CustoCadastro[] = (cus.data || []).map((l) => ({
-      codigo: String(l.codigo),
-      conta: contaDaLinha(l.conta_omie, ""),
-      cmc: Number(l.cmc) || 0,
-    }));
+    const { cadastro, custos } = await carregarCadastroECusto(itens.map((i) => i.codigo));
 
     return NextResponse.json(conferirPrecos(itens, cadastro, custos));
   } catch (e) {
