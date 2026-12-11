@@ -27,7 +27,8 @@ export async function vigiarPedidosFaturados(opts: { forcar?: boolean; simular?:
     .gte('faturado_omie_em', desde).lte('faturado_omie_em', ate).is('nf_numero', null).not('pedido_omie', 'is', null).limit(50)
   if (error) return `vigia PPV: ${error.message}`
   const lista = ((data || []) as Rec[]).filter((p) => String(p.Tipo_Pedido || '') !== 'Remessa')
-  if (!lista.length) return ''
+  const direto = await pedidosFaturadosDiretoNoOmie(opts.simular).catch((e) => `vigia PPV (faturado direto no Omie): ${e instanceof Error ? e.message : e}`)
+  if (!lista.length) return direto
 
   let ok = 0, semNota = 0, alertas = 0
   for (const p of lista) {
@@ -61,5 +62,38 @@ export async function vigiarPedidosFaturados(opts: { forcar?: boolean; simular?:
     }
     await new Promise((r) => setTimeout(r, 1500)) // não estoura o limite do Omie
   }
-  return `vigia PPV: ${lista.length} sem nº de NF-e — ${ok} com nota agora, ${semNota} aguardando SEFAZ, ${alertas} aviso(s) de não faturado`
+  return [`vigia PPV: ${lista.length} sem nº de NF-e — ${ok} com nota agora, ${semNota} aguardando SEFAZ, ${alertas} aviso(s) de não faturado`, direto].filter(Boolean).join(' · ')
+}
+
+/**
+ * O CONTRÁRIO do vigia acima: OS já faturada (últimos 30 dias) com pedido de peças que o portal acha que
+ * NÃO faturou — a 1ª tentativa falhou e alguém faturou o pedido direto no Omie. Sem isto o PPV ficava
+ * "Fechado" e a OS com "Falta o pedido de peças" para sempre (OS-0949/PPV-0618, NF-e 8656, 11/12/2026).
+ * O sincronizarFaturamentoPPV só marca quando o Omie mostra o pedido faturado (etapa ≥ 60).
+ */
+async function pedidosFaturadosDiretoNoOmie(simular = false): Promise<string> {
+  const desde = new Date(Date.now() - 30 * 24 * 3600_000).toISOString()
+  const { data: oss, error: e1 } = await sb.from('Ordem_Servico').select('Id_Ordem').gte('faturado_omie_em', desde).limit(500)
+  if (e1) return `vigia PPV (direto no Omie): ${e1.message}`
+  const ids = ((oss || []) as Rec[]).map((o) => String(o.Id_Ordem))
+  if (!ids.length) return ''
+  const { data, error } = await sb.from('pedidos')
+    .select('id_pedido, Tipo_Pedido, status')
+    .in('Id_Os', ids).is('faturado_omie_em', null).not('pedido_omie', 'is', null).neq('pedido_omie', '')
+    .in('status', ['Fechado', 'Enviado Omie']).limit(20)
+  if (error) return `vigia PPV (direto no Omie): ${error.message}`
+  const lista = ((data || []) as Rec[]).filter((p) => String(p.Tipo_Pedido || '') !== 'Remessa')
+  if (!lista.length) return ''
+  if (simular) return `vigia PPV (simulação): conferiria ${lista.length} pedido(s) de OS faturada: ${lista.map((p) => p.id_pedido).join(', ')}`
+  const { sincronizarFaturamentoPPV } = await import('./omie')
+  const achados: string[] = []
+  for (const p of lista) {
+    const id = String(p.id_pedido)
+    try {
+      const r = await sincronizarFaturamentoPPV(id)
+      if (r.faturado) achados.push(`${id}${r.numero ? ` (NF-e ${r.numero})` : ''}`)
+    } catch (e) { console.warn(`[vigia PPV direto] ${id}:`, e instanceof Error ? e.message : e) }
+    await new Promise((r) => setTimeout(r, 1500))
+  }
+  return achados.length ? `vigia PPV: ${achados.length} faturado(s) direto no Omie, marcado(s) no portal: ${achados.join(', ')}` : ''
 }

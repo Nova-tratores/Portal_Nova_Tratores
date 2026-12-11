@@ -373,7 +373,8 @@ export default function PPVDrawer({
       }
       // Auto-detecta faturamento feito no Omie: se está "Enviado Omie" mas já
       // foi faturado lá (etapa >= 60), o portal marca "Faturado" sozinho.
-      if ((d.status || "") === "Enviado Omie" && (d.pedidoOmie || "").trim()) {
+      // "Fechado" = OS enviada ao Omie: o pedido pode ter sido faturado direto lá (PPV-0618, 11/12/2026)
+      if (["Enviado Omie", "Fechado"].includes(d.status || "") && (d.pedidoOmie || "").trim()) {
         (async () => {
           try {
             const r = await fetch(`/api/ppv/nf-sefaz?id=${encodeURIComponent(id)}&sync=1`, { headers: { ...(await authHeaders()) } });

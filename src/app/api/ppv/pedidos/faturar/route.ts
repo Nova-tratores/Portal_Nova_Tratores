@@ -2,7 +2,7 @@
 // EXIGE login + módulo PPV (ao contrário da rota /omie legada). Ato fiscal:
 // a UI faz confirmação dupla; aqui garantimos permissão e anti-duplicidade.
 import { NextRequest, NextResponse, after } from "next/server";
-import { faturarPPVNoOmie, obterComunicacaoSefaz } from "@/lib/ppv/omie";
+import { faturarPPVNoOmie, obterComunicacaoSefaz, atualizarOSdoPedidoFaturado } from "@/lib/ppv/omie";
 import { conferirPPV } from "@/lib/ppv/conferencia-omie";
 import { avisarUsuarioPorEmail } from "@/lib/notif/avisar-usuario";
 import { autenticar } from "@/lib/auth/server";
@@ -87,6 +87,9 @@ export async function POST(req: NextRequest) {
       }
       return NextResponse.json({ error: resultado.erro, jaFaturado: resultado.jaFaturado }, { status: 400 });
     }
+
+    // faturado pela tela do PPV: a OS dele larga o "Falta o pedido de peças" (OS-0965, 11/12/2026)
+    await atualizarOSdoPedidoFaturado(id, resultado.nfNumero ? String(resultado.nfNumero) : null);
 
     await logAndNotify({
       userName, sistema: "ppv", acao: "faturar",

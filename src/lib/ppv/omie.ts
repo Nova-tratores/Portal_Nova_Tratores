@@ -1549,7 +1549,7 @@ export interface ComunicacaoSefaz {
  * Imprimir abria /none.)
  */
 async function situacaoSefazDoPedido(acc: OmieAccount, codigoPedido: number, numeroNF?: string): Promise<
-  { autorizada: boolean; rejeitada: boolean; motivo?: string; protocolo?: string } | null
+  { autorizada: boolean; rejeitada: boolean; motivo?: string; protocolo?: string; numero?: string; dataFatura?: string; horaFatura?: string } | null
 > {
   try {
     const r = await omieCall<{ ListaNfe?: Array<Record<string, unknown>> }>("/produtos/pedido/", "StatusPedido", { codigo_pedido: codigoPedido }, acc.key, acc.secret);
@@ -1566,6 +1566,7 @@ async function situacaoSefazDoPedido(acc: OmieAccount, codigoPedido: number, num
       autorizada: protocolo > 0,
       rejeitada: protocolo <= 0 && !!motivo && !enviando,
       motivo, protocolo: protocolo > 0 ? String(protocolo) : undefined,
+      numero: sem0(nf.numero_nfe) || undefined, dataFatura: String(nf.data_fatura || "") || undefined, horaFatura: String(nf.hora_fatura || "") || undefined,
     };
   } catch (e) {
     console.error(`[Omie SEFAZ] StatusPedido (${acc.name}, pedido ${codigoPedido}): ${(e as Error).message}`);
@@ -1772,14 +1773,37 @@ export async function sincronizarFaturamentoPPV(idPPV: string): Promise<{ fatura
   const codPed = Number(achado.pedido.cabecalho?.codigo_pedido) || 0;
   const codCli = Number(achado.pedido.cabecalho?.codigo_cliente) || undefined;
   const nf = codPed ? await buscarNFdoPedido(achado.acc, codPed, codCli) : null;
-  const numeroNf = nf ? numeroNfDe(nf) : undefined;
+  // o ListarNF só olha 1 semana em volta de HOJE: nota antiga não aparece — o StatusPedido traz nº e data
+  const st = !nf && codPed ? await situacaoSefazDoPedido(achado.acc, codPed) : null;
+  const numeroNf = nf ? numeroNfDe(nf) : st?.numero;
+  // data da NOTA (não a de agora): o vigia pode achar dias depois (PPV-0618, NF-e 8656 de 04/12 achada em 11/12)
+  const ide = (nf?.ide || {}) as Record<string, string>;
+  const dia = String(ide.dEmi || st?.dataFatura || ""), hora = String(ide.hEmi || st?.horaFatura || "");
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dia);
+  const quando = m ? `${m[3]}-${m[2]}-${m[1]}T${/^\d{2}:\d{2}(:\d{2})?$/.test(hora) ? hora : "12:00:00"}-03:00` : new Date().toISOString();
   await supabaseFetch(`${TBL_PEDIDOS}?id_pedido=eq.${encodeURIComponent(idPPV)}`, "PATCH", {
-    faturado_omie_em: new Date().toISOString(), status: "Concluída", omie_empresa: achado.acc.name,
+    faturado_omie_em: quando, status: "Concluída", omie_empresa: achado.acc.name,
     ...(numeroNf ? { nf_numero: numeroNf } : {}),
   });
-    avisarPosVendas(idPPV);
+  avisarPosVendas(idPPV);
   await registrarLog(idPPV, `Faturamento detectado no Omie (etapa ${etapa}${numeroNf ? `, NF-e ${numeroNf}` : ""}) — marcado como Faturado.`);
+  await atualizarOSdoPedidoFaturado(idPPV, numeroNf || null);
   return { faturado: true, numero: numeroNf };
+}
+
+/**
+ * Pedido de peças faturado FORA do faturamento da OS (tela do PPV, direto no Omie, vigia): a OS guarda o
+ * resultado de cada pedido (faturamento_pecas) — troca o erro antigo por "faturado" e conclui a OS se era
+ * só isso que faltava (OS-0949 ficou com "Falta o pedido de peças" com a NF-e 8656 emitida).
+ */
+export async function atualizarOSdoPedidoFaturado(idPPV: string, nf: string | null): Promise<void> {
+  try {
+    const cab = await lerCabecalhoPPV(idPPV);
+    const osId = String(cab?.Id_Os || "");
+    if (!osId) return;
+    const { marcarPecaFaturadaNaOS } = await import("@/lib/pos/faturamento");
+    await marcarPecaFaturadaNaOS(osId, idPPV, { pedidoOmie: String(cab?.pedido_omie || ""), nf });
+  } catch (e) { console.error(`[Omie PPV] ${idPPV}: atualizar a OS do pedido: ${(e as Error).message}`); }
 }
 
 // PDF do PEDIDO DE VENDA no Omie (o documento do pedido, não a NF-e).

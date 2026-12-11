@@ -396,6 +396,25 @@ async function concluirSeTudoFaturado(id: string, userName: string, motivo: stri
   return false;
 }
 
+/**
+ * O pedido de peças foi faturado por OUTRO caminho (direto no Omie, tela do PPV, vigia): a OS ainda guardava
+ * o erro da 1ª tentativa em faturamento_pecas e mostrava "Falta o pedido de peças" (OS-0949/PPV-0618,
+ * 11/12/2026). Troca a linha por "faturado" e conclui a OS se era só isso que faltava.
+ */
+export async function marcarPecaFaturadaNaOS(osId: string, ppvId: string, info: { pedidoOmie?: string; nf?: string | null } = {}): Promise<void> {
+  const os = await lerOS(osId);
+  if (!os) return;
+  const lista: PecaFaturada[] = Array.isArray(os.faturamento_pecas) ? os.faturamento_pecas : [];
+  const i = lista.findIndex((p) => p.id === ppvId);
+  if (i >= 0 && !lista[i].ok) {
+    lista[i] = { id: ppvId, pedidoOmie: lista[i].pedidoOmie || info.pedidoOmie, ok: true, erro: null, nf: info.nf ?? null };
+    await gravarOS(osId, { faturamento_pecas: lista });
+  }
+  if (os.faturado_omie_em && !ehConcluidaOuCancelada(os.Status) && os.faturado_por !== 'Omie (faturada direto lá)') {
+    await concluirSeTudoFaturado(osId, os.faturado_por || 'Sistema', 'pedido de peças faturado depois da OS');
+  }
+}
+
 /** Notificação no sino para QUEM faturou (achado pelo e-mail gravado em faturado_por). */
 async function notificarQuemFaturou(quem: string | null | undefined, titulo: string, descricao: string, link: string) {
   const email = String(quem || '').trim();
