@@ -77,8 +77,9 @@ export async function POST(req: NextRequest) {
     else after(async () => {
       for (let i = 0; i < 8; i++) {
         await new Promise((ok) => setTimeout(ok, 30_000));
-        const c = await obterComunicacaoSefaz(id, { refresh: true }).catch(() => null) as { faturado?: boolean; numero?: string } | null;
-        if (c?.faturado && c.numero) { await avisarUsuarioPorEmail(auth.email, "ppv", `NF-e ${semZeros(c.numero)}${pedidoTxt} pronta`, `PPV ${id} faturada no Omie.`, link); return; }
+        const c = await obterComunicacaoSefaz(id, { refresh: true }).catch(() => null);
+        if (c?.rejeitada) { await avisarUsuarioPorEmail(auth.email, "ppv", `PPV ${id}: NF-e ${semZeros(c.numero)} REJEITADA pela SEFAZ`, `Motivo: ${c.motivoRejeicao || "sem motivo"}. Transmita a nota de novo no Omie${pedidoTxt}.`, link); return; }
+        if (c?.faturado && c.numero && !c.aguardandoSefaz) { await avisarUsuarioPorEmail(auth.email, "ppv", `NF-e ${semZeros(c.numero)}${pedidoTxt} pronta`, `PPV ${id} faturada no Omie.`, link); return; }
       }
       await avisarUsuarioPorEmail(auth.email, "ppv", `PPV ${id}: NF-e ainda em autorização`, `O pedido${pedidoTxt} foi faturado, mas a SEFAZ ainda não devolveu a NF-e. Confira no bloco de notas.`, link);
     });

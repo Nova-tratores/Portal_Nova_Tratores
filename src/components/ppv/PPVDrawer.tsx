@@ -1941,7 +1941,16 @@ export default function PPVDrawer({
                                 <style>{`@keyframes ppvNfBarra { 0% { transform: translateX(-100%) } 100% { transform: translateX(250%) } } .ppv-nf-barra { animation: ppvNfBarra 1.4s ease-in-out infinite; }`}</style>
                               </div>
                             )}
-                            {faturado && nf?.numero && doc("Nota fiscal (NF-e)", `nº ${String(nf.numero).replace(/^0+/, "")}`,
+                            {faturado && nf?.numero && nf.rejeitada && (
+                              <div style={{ padding: "8px 10px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b" }}>
+                                <div style={{ fontSize: 12, fontWeight: 800 }}><i className="fas fa-triangle-exclamation" /> NF-e nº {String(nf.numero).replace(/^0+/, "")} rejeitada pela SEFAZ</div>
+                                <div style={{ fontSize: 11, marginTop: 3, lineHeight: 1.45 }}><b>Motivo:</b> {nf.motivoRejeicao || "a SEFAZ recusou a nota"}<br />Transmita a nota de novo no Omie (pedido {numOmie}).</div>
+                                <button type="button" onClick={() => void carregarSefaz(true)} style={{ marginTop: 6, border: "none", background: "none", color: "#0891A8", fontWeight: 800, cursor: "pointer", padding: 0, fontSize: 11.5, fontFamily: "inherit" }}>
+                                  <i className={`fas fa-rotate${sefazLoading ? " fa-spin" : ""}`} /> Conferir de novo
+                                </button>
+                              </div>
+                            )}
+                            {faturado && nf?.numero && !nf.rejeitada && doc("Nota fiscal (NF-e)", `nº ${String(nf.numero).replace(/^0+/, "")}`,
                               <span style={{ fontSize: 11.5, color: "#64748b" }}>
                                 {[nf?.emitidaEm ? `emitida em ${nf.emitidaEm}` : "", !faturadoEm ? "faturada direto no Omie" : ""].filter(Boolean).join(" · ") || "nota das peças"}
                               </span>,

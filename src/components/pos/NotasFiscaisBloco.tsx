@@ -22,7 +22,11 @@ interface EstadoNfse {
 }
 /** situação conferida direto no sistema nacional */
 interface SituacaoGov { nfse: string; chave: string; atual: boolean; situacao: string; conferidoEm: string }
-interface NfPedido { faturado: boolean; numero?: string; emitidaEm?: string; canceladaEm?: string; erro?: string; remessa?: boolean; numeroRemessa?: string }
+interface NfPedido {
+  faturado: boolean; numero?: string; emitidaEm?: string; canceladaEm?: string; erro?: string; remessa?: boolean; numeroRemessa?: string;
+  /** SEFAZ recusou (tem chave, mas não vale) / ainda não respondeu — ver situacaoSefazDoPedido */
+  rejeitada?: boolean; motivoRejeicao?: string; aguardandoSefaz?: boolean;
+}
 
 const semZeros = (n: string | null | undefined) => String(n || "").replace(/^0+(?=\d)/, "");
 
@@ -86,7 +90,7 @@ export default function NotasFiscaisBloco({ osId, ordemOmie = "", anteriores: do
   const esperando = !!esperandoDesde;
   const pedidosFaturados = useMemo(() => new Set((nfse?.pecas || []).filter((p) => p.ok).map((p) => p.id)), [nfse]);
   const nfseOk = !!nfse?.nfseNumero || nfse?.status === "nfse_autorizada" || nfse?.status === "nfse_rejeitada" || nfse?.status === "recibo_emitido";
-  const pedidoAguardando = (pid: string) => esperando && pedidosFaturados.has(pid) && !(nfs[pid]?.faturado && !nfs[pid]?.canceladaEm);
+  const pedidoAguardando = (pid: string) => esperando && pedidosFaturados.has(pid) && !(nfs[pid]?.faturado && !nfs[pid]?.canceladaEm && !nfs[pid]?.aguardandoSefaz);
   const falta = esperando && (!nfseOk || pedidos.some(pedidoAguardando));
   useEffect(() => {
     if (!esperandoDesde) return;
@@ -237,16 +241,24 @@ export default function NotasFiscaisBloco({ osId, ordemOmie = "", anteriores: do
           <>serviço · OS {semZeros(ordemOmie)} · {faturandoAgora ? chip("sendo gerada…", "#075985", "#e0f2fe") : chip("ainda não emitida", "#b45309", "#fef3c7")}</>, null, true)}
         {pedidos.map((pid, i) => {
           const nf = nfs[pid];
-          const ok = !!nf?.faturado && !nf.canceladaEm;
+          // rejeitada pela SEFAZ: tem nº e chave no Omie, mas a nota NÃO vale e não tem PDF
+          const rejeitada = !!nf?.faturado && !nf.canceladaEm && !!nf.rejeitada;
+          const ok = !!nf?.faturado && !nf.canceladaEm && !nf.rejeitada && !nf.aguardandoSefaz;
           // OS interna: as peças vão como REMESSA — a nota é a NF-e de remessa (faturada no Omie)
           const rem = !!nf?.remessa;
           return linha(pid,
-            ok && nf?.numero ? `NF-e ${rem ? "de remessa " : ""}${semZeros(nf.numero)}` : rem ? "NF-e de remessa" : "NF-e",
-            <>{rem ? <>peças · remessa {semZeros(nf?.numeroRemessa || ppvOmieMap[pid])}</> : <>peças · pedido {semZeros(ppvOmieMap[pid])}</>} · {pedidoAguardando(pid) ? chip("aguardando a SEFAZ", "#075985", "#e0f2fe") : nf === undefined ? "conferindo…" : ok ? (nf.emitidaEm ? `emitida ${String(nf.emitidaEm).slice(0, 10)}` : chip("emitida", "#047857", "#d1fae5")) : nf?.canceladaEm ? chip("cancelada", "#b91c1c", "#fee2e2") : faturandoAgora ? chip("aguardando o faturamento da OS", "#075985", "#e0f2fe") : rem ? chip("remessa ainda não faturada", "#6d28d9", "#ede9fe") : chip("ainda não emitida", "#b45309", "#fef3c7")}</>,
+            (ok || rejeitada) && nf?.numero ? `NF-e ${rem ? "de remessa " : ""}${semZeros(nf.numero)}` : rem ? "NF-e de remessa" : "NF-e",
+            <>{rem ? <>peças · remessa {semZeros(nf?.numeroRemessa || ppvOmieMap[pid])}</> : <>peças · pedido {semZeros(ppvOmieMap[pid])}</>} · {rejeitada ? chip("rejeitada pela SEFAZ", "#b91c1c", "#fee2e2") : pedidoAguardando(pid) || nf?.aguardandoSefaz ? chip("aguardando a SEFAZ", "#075985", "#e0f2fe") : nf === undefined ? "conferindo…" : ok ? (nf.emitidaEm ? `emitida ${String(nf.emitidaEm).slice(0, 10)}` : chip("emitida", "#047857", "#d1fae5")) : nf?.canceladaEm ? chip("cancelada", "#b91c1c", "#fee2e2") : faturandoAgora ? chip("aguardando o faturamento da OS", "#075985", "#e0f2fe") : rem ? chip("remessa ainda não faturada", "#6d28d9", "#ede9fe") : chip("ainda não emitida", "#b45309", "#fef3c7")}</>,
             ok ? linkPdf(`Imprimir a NF-e ${rem ? "da remessa" : "do pedido"} ${semZeros(nf?.numeroRemessa || ppvOmieMap[pid])}`, () => abrirDanfe(pid), abrindo === pid) : null,
             !temOS && !ordemOmie && i === 0,
+            rejeitada
+              ? <div style={{ margin: "0 2px 9px", padding: "8px 10px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", fontSize: 11.5, color: "#991b1b", lineHeight: 1.45 }}>
+                  <b>Motivo:</b> {nf?.motivoRejeicao || "a SEFAZ recusou a nota"}<br />
+                  Transmita a nota de novo no Omie (pedido {semZeros(ppvOmieMap[pid])}).{" "}
+                  <button type="button" onClick={() => void carregarNfs(true)} style={{ border: "none", background: "none", color: "#0891A8", fontWeight: 800, cursor: "pointer", padding: 0, fontSize: 11.5, fontFamily: "inherit" }}>Conferir de novo</button>
+                </div>
             // remessa ainda não faturada: botão de largura inteira embaixo
-            !ok && rem && nf && !nf.canceladaEm
+            : !ok && rem && nf && !nf.canceladaEm
               ? <div style={{ padding: "0 2px 9px" }}><FaturarRemessaBotao ppvId={pid} numero={semZeros(nf.numeroRemessa || ppvOmieMap[pid])} onFeito={() => { void carregarNfs(true); }} /></div>
               : null);
         })}

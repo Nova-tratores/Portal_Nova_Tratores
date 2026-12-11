@@ -671,7 +671,8 @@ export function AguardandoNotas({ osId, comOS, ppvIds, numeroOS, concluida, onFe
             if (nfes[id].estado !== "aguardando" || aindaFaturando.has(id)) continue;
             const r = await fetch(`/api/ppv/nf-sefaz?id=${encodeURIComponent(id)}`, { headers: h });
             const j = await r.json().catch(() => ({}));
-            if (vivo && j?.faturado && j?.numero && !j?.canceladaEm) setNfes((x) => ({ ...x, [id]: { estado: "ok", numero: String(j.numero).replace(/^0+/, "") } }));
+            if (vivo && j?.rejeitada) setNfes((x) => ({ ...x, [id]: { estado: "erro", msg: `NF-e ${String(j.numero || "").replace(/^0+/, "")} rejeitada pela SEFAZ: ${j.motivoRejeicao || "sem motivo"}. Transmita de novo no Omie.` } }));
+            else if (vivo && j?.faturado && j?.numero && !j?.canceladaEm && !j?.aguardandoSefaz) setNfes((x) => ({ ...x, [id]: { estado: "ok", numero: String(j.numero).replace(/^0+/, "") } }));
             else if (vivo && j?.denegada) setNfes((x) => ({ ...x, [id]: { estado: "erro", msg: "denegada pela SEFAZ" } }));
           }
         }

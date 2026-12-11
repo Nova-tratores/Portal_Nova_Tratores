@@ -1518,6 +1518,45 @@ export interface ComunicacaoSefaz {
   eventos: EventoSefaz[];
   atualizadoEm?: string;
   erro?: string;
+  /** nº do protocolo da SEFAZ: só existe quando a nota foi AUTORIZADA de verdade */
+  protocolo?: string;
+  /** a SEFAZ recusou a nota (a chave existe, mas a nota não vale) — motivo em motivoRejeicao */
+  rejeitada?: boolean;
+  motivoRejeicao?: string;
+  /** nota criada no Omie, mas a SEFAZ ainda não respondeu */
+  aguardandoSefaz?: boolean;
+}
+
+/**
+ * Situação REAL da NF-e na SEFAZ, pelo StatusPedido (/produtos/pedido/).
+ * A chave de acesso o Omie cria ANTES de transmitir — nota rejeitada também tem chave.
+ * O que prova a autorização é o PROTOCOLO (> 0). Sem protocolo e com mensagem = rejeitada.
+ * (11/12/2026: NF-e 8681–8684 rejeitadas — 999 / 806 CEST — apareciam como "emitida" e o
+ * Imprimir abria /none.)
+ */
+async function situacaoSefazDoPedido(acc: OmieAccount, codigoPedido: number, numeroNF?: string): Promise<
+  { autorizada: boolean; rejeitada: boolean; motivo?: string; protocolo?: string } | null
+> {
+  try {
+    const r = await omieCall<{ ListaNfe?: Array<Record<string, unknown>> }>("/produtos/pedido/", "StatusPedido", { codigo_pedido: codigoPedido }, acc.key, acc.secret);
+    const lista = r?.ListaNfe || [];
+    const sem0 = (x: unknown) => String(x ?? "").replace(/^0+(?=\d)/, "");
+    const nf = (numeroNF ? lista.find((n) => sem0(n.numero_nfe) === sem0(numeroNF)) : null) || lista[lista.length - 1];
+    if (!nf) return null;
+    const protocolo = Number(nf.protocolo) || 0;
+    const msgs = (Array.isArray(nf.mensagens) ? nf.mensagens : []) as Array<{ cCodigo?: string; cDescricao?: string }>;
+    const motivo = msgs.map((m) => [m.cCodigo, m.cDescricao].filter(Boolean).join(" - ")).filter(Boolean).join(" · ") || undefined;
+    // status_nfe "ENV" = retransmitida, esperando a SEFAZ (a mensagem da rejeição antiga continua na lista)
+    const enviando = /^[a-z]+$/i.test(String(nf.status_nfe || ""));
+    return {
+      autorizada: protocolo > 0,
+      rejeitada: protocolo <= 0 && !!motivo && !enviando,
+      motivo, protocolo: protocolo > 0 ? String(protocolo) : undefined,
+    };
+  } catch (e) {
+    console.error(`[Omie SEFAZ] StatusPedido (${acc.name}, pedido ${codigoPedido}): ${(e as Error).message}`);
+    return null;
+  }
 }
 
 // Data DD/MM/YYYY a partir de uma referência ISO (ou agora) + offset em dias.
@@ -1628,9 +1667,10 @@ export async function obterComunicacaoSefaz(idPPV: string, opts: { refresh?: boo
     };
   }
 
-  if (!opts.refresh && cab.nf_sefaz && typeof cab.nf_sefaz === "object") {
-    return cab.nf_sefaz as unknown as ComunicacaoSefaz;
-  }
+  // cache só vale para nota CONFERIDA como autorizada (tem protocolo). Rejeitada / aguardando /
+  // cache antigo (sem protocolo) consulta o Omie de novo — assim pega a retransmissão.
+  const cache = cab.nf_sefaz && typeof cab.nf_sefaz === "object" ? cab.nf_sefaz as unknown as ComunicacaoSefaz : null;
+  if (!opts.refresh && cache && (cache.protocolo || cache.canceladaEm)) return cache;
 
   const achado = await resolverContaDoPedido(idPPV, cab.omie_empresa as string | null);
   if (!achado) return { faturado: false, eventos: [], erro: "Pedido não encontrado no Omie (ConsultarPedido)." };
@@ -1649,6 +1689,22 @@ export async function obterComunicacaoSefaz(idPPV: string, opts: { refresh?: boo
   }
 
   const com = montarComunicacao(nf, acc.name);
+  // situação real na SEFAZ (protocolo / rejeição). Se o Omie não responder, fica como antes, sem cachear.
+  const sit = codigoPedido ? await situacaoSefazDoPedido(acc, codigoPedido, com.numero) : null;
+  if (!sit) return com;
+  if (sit.autorizada) {
+    com.protocolo = sit.protocolo;
+  } else {
+    // tira o "autorizada" que o montarComunicacao deduziu só pela chave
+    com.eventos = com.eventos.filter((e) => !/ autorizada\./.test(e.descricao));
+    if (sit.rejeitada) {
+      com.rejeitada = true; com.motivoRejeicao = sit.motivo;
+      com.eventos.unshift({ data: "", hora: "", descricao: `NF-e ${com.numero} REJEITADA pela SEFAZ: ${sit.motivo}. Transmita de novo no Omie (pedido ${String(cab.pedido_omie).replace(/^0+(?=\d)/, "")}).`, usuario: "SEFAZ", ok: false });
+    } else {
+      com.aguardandoSefaz = true;
+      com.eventos.unshift({ data: "", hora: "", descricao: `NF-e ${com.numero} aguardando a autorização da SEFAZ.`, usuario: "SEFAZ", ok: false });
+    }
+  }
   // Cacheia — best-effort. Se a coluna nf_sefaz não existe, grava só o nf_numero.
   try {
     await supabaseFetch(`${TBL_PEDIDOS}?id_pedido=eq.${encodeURIComponent(idPPV)}`, "PATCH",
@@ -1665,6 +1721,8 @@ export async function obterUrlDanfePPV(idPPV: string): Promise<{ url: string } |
   const com = await obterComunicacaoSefaz(idPPV);
   if (com.remessa) return com.danfeUrl ? { url: com.danfeUrl } : { erro: com.erro || "A remessa ainda não tem NF-e." };
   if (!com.nCodNF) return { erro: com.erro || "Sem NF-e para gerar o DANFE." };
+  if (com.rejeitada) return { erro: `A NF-e ${com.numero} foi REJEITADA pela SEFAZ (${com.motivoRejeicao}). Não existe PDF: transmita a nota de novo no Omie.` };
+  if (com.aguardandoSefaz) return { erro: `A NF-e ${com.numero} ainda está aguardando a autorização da SEFAZ. Tente de novo em alguns minutos.` };
   // A nota já diz de qual empresa é: não precisa achar o PEDIDO de novo no Omie
   // (13/10/2026: PPV-0518 da Castro dava "Pedido não encontrado" com a NF-e 9360 emitida).
   let accNF: OmieAccount | null = com.empresa ? getAccount(com.empresa) : null;
@@ -1676,7 +1734,8 @@ export async function obterUrlDanfePPV(idPPV: string): Promise<{ url: string } |
   try {
     const r = await omieCall<Record<string, unknown>>("/produtos/notafiscalutil/", "GetUrlDanfe", { nCodNF: com.nCodNF }, accNF.key, accNF.secret);
     const url = (r?.cUrlDanfe || r?.cUrlDANFE || r?.url) as string | undefined;
-    if (!url) return { erro: "Omie não retornou a URL do DANFE." };
+    // sem PDF o Omie responde a palavra "none" (não vazio) — virava o endereço /none
+    if (!url || !/^https?:\/\//i.test(String(url))) return { erro: `O Omie ainda não gerou o PDF da NF-e ${com.numero || ""}. Tente de novo em alguns minutos.`.replace("  ", " ") };
     return { url: String(url) };
   } catch (e) {
     console.error(`[Omie SEFAZ] GetUrlDanfe (${idPPV}): ${(e as Error).message}`);
